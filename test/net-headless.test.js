@@ -135,3 +135,81 @@ describe('headless.withHub with a net session', () => {
     expect(seen.o.netProxy).toBe(proxy)
   })
 })
+
+describe('isActive only counts BTNet_ specs that would run', () => {
+  const suite = (ann, body = 'BTNet_mock({ url: "x" })') => `${ann}\nclass S\n  sub t()\n    ${body}\n  end sub\nend class\n`
+  const active = (over) => nh.isActive(cfgAt(tmp, over))
+  it('a non-ignored BTNet_ suite triggers', () => {
+    put('source/a.spec.bs', suite('@suite("A")'))
+    expect(active()).toBe(true)
+  })
+  it('an ignored suite does not trigger (either annotation order)', () => {
+    put('source/a.spec.bs', suite('@suite("A")\n@ignore'))
+    expect(active()).toBe(false)
+    put('source/a.spec.bs', suite('@ignore\n@suite("A")'))
+    expect(active()).toBe(false)
+    expect(findNetSpecs(cfgAt(tmp)).length).toBe(1) // the device lane still drops it
+  })
+  it('mixed file: ignored BTNet_ suite plus a running BTNet_ suite triggers; plus a running plain suite does not', () => {
+    put('source/a.spec.bs', suite('@suite("A")\n@ignore') + suite('@suite("B")'))
+    expect(active()).toBe(true)
+    put('source/a.spec.bs', suite('@suite("A")\n@ignore') + suite('@suite("B")', 'print 1'))
+    expect(active()).toBe(false)
+  })
+  it('@ignore in a comment or string is not a marker', () => {
+    put('source/a.spec.bs', suite("@suite(\"A\")\n' @ignore\n@tags(\"@ignore\")"))
+    expect(active()).toBe(true)
+  })
+  it('BTNet_ only in a comment or string does not trigger', () => {
+    put('source/a.spec.bs', suite('@suite("A")', "print \"BTNet_mock\" ' BTNet_fault"))
+    expect(active()).toBe(false)
+  })
+  it('handles CRLF line endings', () => {
+    put('source/a.spec.bs', suite('@suite("A")\n@ignore').replace(/\n/g, '\r\n'))
+    expect(active()).toBe(false)
+  })
+  it('testsFilePattern is not consulted (the Rooibos fork selects specs with includeFilters)', () => {
+    put('source/a.spec.bs', suite('@suite("A")'))
+    expect(active({ testsFilePattern: 'other/**/*.spec.bs' })).toBe(true)
+    expect(active({ testsFilePattern: ['**/*.spec.bs', '!source/**'] })).toBe(true)
+  })
+  const helper = 'namespace H\n  function countNet()\n    return BTNet_requests({}).count()\n  end function\nend namespace\n'
+  const user = '@suite("HelperUser")\nclass U\n  sub t()\n    print tests.countNet()\n  end sub\nend class\n'
+  const parked = '@ignore\n@suite("Parked")\nclass P\n  sub t()\n    print 1\n  end sub\nend class\n'
+  it('shared helper after, between or before suites survives an ignored suite', () => {
+    put('source/a.spec.bs', user + parked + helper)
+    expect(active()).toBe(true)
+    put('source/a.spec.bs', parked + user + helper)
+    expect(active()).toBe(true)
+    put('source/a.spec.bs', user + helper + parked)
+    expect(active()).toBe(true)
+    put('source/a.spec.bs', helper + parked + user)
+    expect(active()).toBe(true)
+    put('source/a.spec.bs', parked + helper + user)
+    expect(active()).toBe(true)
+  })
+  it('a helper with no runnable suite still does not trigger', () => {
+    put('source/a.spec.bs', parked + helper)
+    expect(active()).toBe(false)
+  })
+  it('an ignored suite alone with BTNet_ in its class stays off even with a plain suite and helper-free code', () => {
+    put('source/a.spec.bs', suite('@suite("A")\n@ignore') + '@suite("B")\nclass B\n  sub t()\n    print 1\n  end sub\nend class\n')
+    expect(active()).toBe(false)
+  })
+  it('template strings are masked as strings but their code is not', () => {
+    put('source/a.spec.bs', suite('@suite("A")', 'x = `BTNet_mock`'))
+    expect(active()).toBe(false)
+    put('source/a.spec.bs', suite('@suite("A")', 'x = `a ${BTNet_requests({}).count()}`'))
+    expect(active()).toBe(true)
+  })
+  it('an apostrophe or quote inside a template string does not hide a following BTNet_ call', () => {
+    put('source/a.spec.bs', suite('@suite("A")', "x = `it's` : n = BTNet_requests({}).count()"))
+    expect(active()).toBe(true)
+    put('source/a.spec.bs', suite('@suite("A")', 'x = `say "hi` : n = BTNet_requests({}).count()'))
+    expect(active()).toBe(true)
+  })
+  it('explicit instrument.net still activates', () => {
+    put('source/a.spec.bs', suite('@suite("A")\n@ignore'))
+    expect(active({ instrument: { net: true } })).toBe(true)
+  })
+})
