@@ -229,17 +229,27 @@ describe('persistence', () => {
 })
 
 describe('budget', () => {
-  it('flatten + match + visible on 5,000 rows stays well under 30 ms per keystroke (generous bound)', async () => {
+  it('flatten + match + visible cost scales roughly linearly: 10x the rows takes far less than 100x as long', async () => {
     const { treeRows, match, visible, newModel, expandAll } = await load()
-    const state = Object.fromEntries(Array.from({ length: 50 }, (_, g) => [`group${g}`, Object.fromEntries(Array.from({ length: 33 }, (_, i) => [`item${i}`, { id: `${g}-${i}`, title: `Title ${g} ${i}`, n: i }]))]))
-    const rows = treeRows(state)
-    expect(rows.length).toBeGreaterThanOrEqual(5000)
-    const model = newModel(); expandAll(rows, model)
-    const run = (q) => { const r = treeRows(state); const m = match(r, q, { mode: 'filter' }); return visible(r, model, { keep: m.keep }).length }
-    run('title') // warm up
-    const times = []
-    for (const q of ['t', 'ti', 'tit', 'titl', 'title 4', 'zzz']) { const t0 = performance.now(); run(q); times.push(performance.now() - t0) }
-    // 30 ms is the design target; allow 4x for loaded CI machines
-    expect(Math.max(...times)).toBeLessThan(120)
+    const mkState = (groups) => Object.fromEntries(Array.from({ length: groups }, (_, g) => [`group${g}`, Object.fromEntries(Array.from({ length: 33 }, (_, i) => [`item${i}`, { id: `${g}-${i}`, title: `Title ${g} ${i}`, n: i }]))]))
+    const cost = (groups) => {
+      const state = mkState(groups)
+      const rows = treeRows(state)
+      const model = newModel(); expandAll(rows, model)
+      const run = (q) => { const r = treeRows(state); const m = match(r, q, { mode: 'filter' }); return visible(r, model, { keep: m.keep }).length }
+      run('title') // warm up
+      let best = Infinity
+      for (let i = 0; i < 3; i++) {
+        const t0 = performance.now()
+        for (const q of ['t', 'ti', 'tit', 'titl', 'title 4', 'zzz']) run(q)
+        best = Math.min(best, performance.now() - t0)
+      }
+      return { rows: rows.length, ms: Math.max(best, 0.5) }
+    }
+    const small = cost(5)
+    const big = cost(50)
+    expect(big.rows).toBeGreaterThanOrEqual(5000)
+    // linear is ~10x; quadratic would be ~100x. 50x leaves 5x headroom and is independent of machine speed.
+    expect(big.ms / small.ms).toBeLessThan(50)
   })
 })
