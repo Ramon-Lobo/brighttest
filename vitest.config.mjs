@@ -11,5 +11,14 @@ export default defineConfig({
     testTimeout: 30000,
     hookTimeout: 30000,
     setupFiles: ['./test/support/no-foreground-check.js', './test/support/win32-long-tmpdir.js'],
+    // Used by `npm run test:coverage` only. json-summary feeds scripts/coverage-floor.js (CI floor + per-file table).
+    coverage: {
+      provider: 'v8',
+      reporter: ['text', 'json-summary'],
+      reportsDirectory: './coverage',
+      reportOnFailure: true,
+      include: ['lib/**/*.js', 'bin/**/*.js'],
+      exclude: ['lib/studio/web/**', 'lib/studio/public/**'],
+    },
   },
 })
