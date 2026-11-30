@@ -16,6 +16,15 @@ describe('brighttest studio passes the raw host and password', () => {
   })
 })
 
+describe('brighttest studio banner with several cached devices', () => {
+  it('reads as no device plus the server notice, never the cached last device', () => {
+    const { studioTargetLabel } = require('../bin/cli')
+    const server = { cachedNotice: '2 cached devices; pick one in the Devices tab or pass --host <ip>' }
+    const label = studioTargetLabel({}, null, () => ({ host: '192.0.2.2', source: 'cache' }), server)
+    expect(label).toBe('no device (2 cached devices; pick one in the Devices tab or pass --host <ip>)')
+  })
+})
+
 describe('brighttest studio --as', () => {
   it('becomes the lease holder label; absent leaves leaseOpts unset', () => {
     expect(studioStartOptions(parseStudioArgs(['--as', 'dev#2']), {}).leaseOpts).toEqual({ acquireOpts: { agent: 'dev#2' } })

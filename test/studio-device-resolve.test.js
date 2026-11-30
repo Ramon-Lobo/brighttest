@@ -22,15 +22,20 @@ beforeEach(() => {
 afterEach(() => { for (const k of Object.keys(saved)) { if (saved[k] === undefined) delete process.env[k]; else process.env[k] = saved[k] } })
 
 describe('studio device resolution', () => {
-  it('two cached devices and no host: fails with a clear message, no guess', () => {
+  it('two cached devices and no host: device-less with the count, no guess', () => {
     seed({ '192.0.2.1': { password: 'a' }, '192.0.2.2': { password: 'b' } }, '192.0.2.2')
-    expect(() => studio.resolveStudioTarget({})).toThrow(/multiple devices are cached.*--host/)
+    expect(studio.resolveStudioTarget({})).toEqual({ host: null, password: null, cachedCount: 2 })
   })
-  it('two cached devices and no host: start() rejects/throws before opening a server', async () => {
+  it('two cached devices and no host: start() opens a device-less server with a notice', async () => {
     seed({ '192.0.2.1': { password: 'a' }, '192.0.2.2': { password: 'b' } }, '192.0.2.2')
-    const err = await Promise.resolve().then(() => studio.start({ port: 0, rootDir: dir })).catch((e) => e)
-    expect(err).toBeInstanceOf(Error)
-    expect(err.message).toMatch(/multiple devices are cached/)
+    const server = await studio.start({ port: 0, rootDir: dir })
+    try {
+      expect(server.cachedNotice).toBe('2 cached devices; pick one in the Devices tab or pass --host <ip>')
+      expect(server.hubNotice.line).toBe('hub: off (no device)')
+      const { port } = server.address()
+      const r = await fetch(`http://127.0.0.1:${port}/api/cached`)
+      expect((await r.json()).map((d) => d.host).sort()).toEqual(['192.0.2.1', '192.0.2.2'])
+    } finally { await new Promise((r) => server.close(r)) }
   })
   it('explicit host is never replaced by a cached device, even with several cached', () => {
     seed({ '192.0.2.1': { password: 'a' }, '192.0.2.2': { password: 'b' } }, '192.0.2.2')

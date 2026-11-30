@@ -251,11 +251,12 @@ function studioExitCode(e) {
 }
 
 // Banner target: the simulator engine (name@version, flavor) or the device.
-function studioTargetLabel(o, sim, resolveDevice) {
+function studioTargetLabel(o, sim, resolveDevice, server) {
   if (sim && typeof sim.info === 'function') {
     const e = sim.info().engine || {};
     return `simulator ${e.name}@${e.version} (${e.flavor})`;
   }
+  if (server && server.cachedNotice) return `no device (${server.cachedNotice})`;
   const r = o.host ? { host: o.host, source: 'flag' } : resolveDevice({});
   return r.host ? `device ${r.host}${r.source !== 'flag' ? ` (${r.source})` : ''}` : 'no device — discover one in the Devices tab';
 }
@@ -572,7 +573,8 @@ Usage:
   brighttest studio --simulator [--port 8700] [--flows-dir flows] [--open]
 
 Options:
-  --host <ip>        Roku device IP (or ROKU_HOST)
+  --host <ip>        Roku device IP (or ROKU_HOST). Without one: the only cached device; several cached
+                     or none start Studio with no device, pick one in the Devices tab
   --password <pw>    Roku dev password — discouraged (it shows in the process list); set ROKU_PASSWORD instead. Enables screenshots
   --port <n>         Local port for the studio (default 8700; if busy, the first free of 8701-8709)
   --app <id>         Channel to launch / drive (default: dev)
@@ -846,7 +848,7 @@ async function main() {
     if (o.simulator && o.password) console.error('[brighttest studio] warning: --password is ignored with --simulator');
     if (o.simulator && o.host) { console.error('[brighttest studio] --simulator cannot be combined with --host'); process.exit(2); }
     // The raw --host/--password go to the server, which owns the device rules (explicit host wins, several cached
-    // devices fail instead of guessing, none starts device-less). The CLI never resolves the host for studio.
+    // devices or none start device-less, never a guess). The CLI never resolves the host for studio.
     // Without --port, fall back to 8701-8709 when 8700 is taken (parallel worktrees each running a Studio).
     const fallback = o.port ? null : [8701, 8702, 8703, 8704, 8705, 8706, 8707, 8708, 8709];
     const ppid0 = process.ppid; // taken before start(): a parent that dies during startup must still be noticed
@@ -861,7 +863,7 @@ async function main() {
     if (!o.port && port !== 8700) console.log(`(port 8700 is in use; using ${port})`);
     const url = `http://localhost:${port}`;
     // Display only: the server already chose the target with its own rules.
-    const dev = studioTargetLabel(o, server.sim, require('../lib/devices').resolveDevice);
+    const dev = studioTargetLabel(o, server.sim, require('../lib/devices').resolveDevice, server);
     console.log(`brighttest studio → ${url}  ·  ${dev}`);
     if (server.hubNotice) { // what the hub will do once Studio holds the lease, and why not
       console.log(server.hubNotice.line);
