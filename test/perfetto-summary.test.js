@@ -240,12 +240,13 @@ describe('perfetto summary: retained-memory guards (REV-PRF03-C76)', () => {
     expect(r.summary.input.packets).toBe(100)
     expect(r.summary.undecoded).toEqual({ 'packet.field15': 10000000 })
     // Work must scale linearly with the field count: 4x the fields per packet may cost about 4x as much
-    // (a quadratic parser would cost about 16x). Compare best-of-3 runs in the same process; the limit is twice the linear ratio.
-    const best = (b) => Math.min(...Array.from({ length: 3 }, () => { const t = process.hrtime.bigint(); summarizeTrace(b); return Number(process.hrtime.bigint() - t) }))
-    const small = best(mk(25000))
-    const large = best(buf)
+    // (a quadratic parser would cost about 16x). Measured on small inputs so it stays cheap under coverage;
+    // best-of-5 runs in the same process; the limit is twice the linear ratio.
+    const best = (b) => Math.min(...Array.from({ length: 5 }, () => { const t = process.hrtime.bigint(); summarizeTrace(b); return Number(process.hrtime.bigint() - t) }))
+    const small = best(mk(5000))
+    const large = best(mk(20000))
     expect(large / small).toBeLessThan(8)
-  })
+  }, 120000)
   it('many distinct unknown field numbers collapse into the overflow key, deterministically', () => {
     const fields = Buffer.concat(Array.from({ length: 100000 }, (_, i) => vf(1000 + i, 0)))
     const buf = ld(1, fields)
