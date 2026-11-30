@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 'use strict'
 
-// Coverage floor + per-file table for the unit suite (ASM-CQ-02).
+// Coverage floor + per-file table for the unit suite.
 //   node scripts/coverage-floor.js [summary.json] [floor-file]
 // Reads vitest's json-summary report, prints total and the ten least-covered files (by line coverage) as
 // Markdown (appended to $GITHUB_STEP_SUMMARY when set) and exits 1 when total line coverage is below the
