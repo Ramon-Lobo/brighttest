@@ -10,7 +10,7 @@
   import Stage from './lib/Stage.svelte';
   import FeedPanel from './lib/FeedPanel.svelte';
   import { focusSig, settleStep } from './lib/feed.js';
-  import { treeNeeded, treeIntervalMs, saveOverlay, shotNeeded, shotDecision, treeSignature, visiblePanels, monitorVisible } from './lib/treepolicy.js';
+  import { treeNeeded, treeIntervalMs, saveOverlay, shotNeeded, isShotImage, shotDecision, treeSignature, visiblePanels, monitorVisible } from './lib/treepolicy.js';
   import Inspector from './lib/Inspector.svelte';
   import Remote from './lib/Remote.svelte';
   import Editor from './lib/Editor.svelte';
@@ -120,6 +120,7 @@
     try {
       const r = await fetch(api.screenshotUrl());
       if (r.status === 423) { studio.lease = await r.json(); return; }
+      if (!isShotImage(r)) return; // keep the last good picture; a failed shot is not one
       const blob = await r.blob();
       const url = URL.createObjectURL(blob);
       const prev = shotSrc; shotSrc = url;

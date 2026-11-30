@@ -98,3 +98,32 @@ describe('screenshot policy wiring', () => {
     expect(st).toMatch(/data-testid="monitor-shot-age"/)
   })
 })
+
+describe('no-picture monitor', () => {
+  const res = (ok, type) => ({ ok, status: ok ? 200 : 500, headers: { get: () => type } })
+
+  it('accepts only an ok image response as a picture', async () => {
+    const { isShotImage } = await load()
+    expect(isShotImage(res(true, 'image/png'))).toBe(true)
+    expect(isShotImage(res(true, 'image/jpeg'))).toBe(true)
+    expect(isShotImage(res(false, 'application/json'))).toBe(false) // 404/500 with a JSON body
+    expect(isShotImage(res(false, 'image/png'))).toBe(false)
+    expect(isShotImage(res(true, 'application/json'))).toBe(false)
+    expect(isShotImage(null)).toBe(false)
+  })
+
+  it('names the empty monitor by cause', async () => {
+    const { noShotText } = await load()
+    expect(noShotText({ connected: false })).toBe('No device connected')
+    expect(noShotText({ connected: true })).toBe('No screen yet')
+    expect(noShotText(null)).toBe('No screen yet')
+  })
+
+  it('renders a placeholder, not an <img>, when there is no picture, and App keeps the last good one', () => {
+    const stage = fs.readFileSync(path.join(__dirname, '../lib/studio/web/src/lib/Stage.svelte'), 'utf8')
+    expect(stage).toMatch(/\{#if shotSrc\}\s*<img[^>]*monitor-screenshot[\s\S]*?\{:else\}\s*<div class="noshot" data-testid="monitor-no-shot"/)
+    const app = fs.readFileSync(path.join(__dirname, '../lib/studio/web/src/App.svelte'), 'utf8')
+    expect(app.indexOf('if (!isShotImage(r)) return')).toBeGreaterThan(0)
+    expect(app.indexOf('if (!isShotImage(r)) return')).toBeLessThan(app.indexOf('URL.createObjectURL(blob)'))
+  })
+})
