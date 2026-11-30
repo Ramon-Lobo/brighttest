@@ -468,14 +468,17 @@ describe('event reader', () => {
 });
 
 describe('performance smoke', () => {
-  it('3,400 realistic loopback key dirs (queue/, dir.id, events.log): a steady snapshot is fast and hides them', () => {
+  const populate = (n) => {
     const dir = mk();
-    for (let i = 0; i < 3400; i++) {
+    for (let i = 0; i < n; i++) {
       const k = path.join(dir, `127.0.0.1_p${10000 + i}`);
       fs.mkdirSync(path.join(k, 'queue'), { recursive: true });
       fs.writeFileSync(path.join(k, 'dir.id'), 'abcdef0123456789');
       fs.writeFileSync(path.join(k, 'events.log'), ev('acquired', 1000, { leaseId: `x${i}`, waitedMs: 0 }) + '\n');
     }
+    return dir;
+  };
+  const cost = (dir) => {
     const v = view(dir);
     v.snapshot();
     let best = Infinity; let b;
@@ -484,7 +487,13 @@ describe('performance smoke', () => {
       b = v.snapshot();
       best = Math.min(best, Number(process.hrtime.bigint() - t0) / 1e6);
     }
-    expect(b.hidden.keys).toBe(3400);
-    expect(best).toBeLessThan(process.platform === 'win32' ? 1500 : 300); // best of 3, so one slow tick cannot fail it
+    return { b, ms: Math.max(best, 0.5) };
+  };
+  it('3,400 realistic loopback key dirs (queue/, dir.id, events.log): a steady snapshot hides them and scales roughly linearly', () => {
+    const small = cost(populate(340));
+    const big = cost(populate(3400));
+    expect(big.b.hidden.keys).toBe(3400);
+    // linear is ~10x; quadratic would be ~100x. 50x leaves 5x headroom and is independent of machine speed.
+    expect(big.ms / small.ms).toBeLessThan(50);
   });
 });
