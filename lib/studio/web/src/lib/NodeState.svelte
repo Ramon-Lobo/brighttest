@@ -1,7 +1,7 @@
 <script>
   import { onMount, onDestroy, untrack } from 'svelte';
   import { api } from './api.js';
-  import { studio } from './store.svelte.js';
+  import { studio, treeStore } from './store.svelte.js';
   import HeldNotice from './HeldNotice.svelte';
   import {
     readOnlyReason, parseEdit, refusalText, splitError, readFailure, dupCount, dupText, nodeByIdPath,
@@ -37,7 +37,7 @@
   let busy = false, alive = true, timer = null, tick = null;
 
   const id = $derived(effectiveId(node, typed));
-  const dups = $derived(node && node.id ? dupCount(studio.nodes, node.id) : 0);
+  const dups = $derived(node && node.id ? dupCount(treeStore.nodes, node.id) : 0);
   const rows = $derived(value && typeof value === 'object' ? treeRows(value) : []);
   const pending = $derived(Object.values(chips).some((c) => c.status === 'pending'));
   const fieldNames = $derived(layer === 'node' && node ? Object.keys(node.attrs || {}) : []);
@@ -124,7 +124,7 @@
   const chipClass = (c) => (c.status === 'failed' ? 'bad' : c.status === 'done' ? 'ok' : 'pend');
   const chipText = (c) => (c.status === 'failed' ? c.error || 'failed' : c.status === 'done' ? c.phase || 'done' : c.phase || 'sent');
 
-  function goto(target) { const p = nodeByIdPath(studio.nodes, target); if (p) studio.selectedPath = p; }
+  function goto(target) { const p = nodeByIdPath(treeStore.nodes, target); if (p) studio.selectedPath = p; }
 
   onMount(() => {
     const step = async () => {
@@ -204,8 +204,8 @@
           onkeydown={(e) => { if (e.key === 'Enter') commit(); else if (e.key === 'Escape') editing = null; }} />
         <button onclick={commit}>set</button>
       {:else if r.kind === 'node'}
-        <button class="val link" data-testid="node-state-goto" title={nodeByIdPath(studio.nodes, r.id) ? 'select that node' : 'not in the tree'}
-          disabled={!nodeByIdPath(studio.nodes, r.id)} onclick={() => goto(r.id)}>→ #{r.id}{r.subtype ? ` (${r.subtype})` : ''}</button>
+        <button class="val link" data-testid="node-state-goto" title={nodeByIdPath(treeStore.nodes, r.id) ? 'select that node' : 'not in the tree'}
+          disabled={!nodeByIdPath(treeStore.nodes, r.id)} onclick={() => goto(r.id)}>→ #{r.id}{r.subtype ? ` (${r.subtype})` : ''}</button>
       {:else if r.editable && !err}
         <button class="val {r.type} edit" data-testid="node-state-edit" title="click to edit" onclick={() => startEdit(r)}>{#if r.type === 'string'}"<Marked text={r.value} search={sr} />"{:else}<Marked text={String(r.value)} search={sr} />{/if}</button>
       {:else}

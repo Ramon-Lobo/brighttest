@@ -1,7 +1,7 @@
 <script>
   import { onMount } from 'svelte';
   import { api } from './lib/api.js';
-  import { studio, selectedNode, commitLayout } from './lib/store.svelte.js';
+  import { studio, treeStore, selectedNode, commitLayout } from './lib/store.svelte.js';
   import LeaseTake from './lib/LeaseTake.svelte';
   import { heldText } from './lib/leasecta.js';
   import TileGrid from './lib/TileGrid.svelte';
@@ -10,7 +10,7 @@
   import Stage from './lib/Stage.svelte';
   import FeedPanel from './lib/FeedPanel.svelte';
   import { focusSig, settleStep } from './lib/feed.js';
-  import { treeNeeded, treeIntervalMs, saveOverlay, shotNeeded, isShotImage, shotDecision, treeSignature, visiblePanels, monitorVisible } from './lib/treepolicy.js';
+  import { treeNeeded, treeIntervalMs, saveOverlay, shotNeeded, isShotImage, shotDecision, treeSignature, applyTree, visiblePanels, monitorVisible } from './lib/treepolicy.js';
   import Inspector from './lib/Inspector.svelte';
   import Remote from './lib/Remote.svelte';
   import Editor from './lib/Editor.svelte';
@@ -85,7 +85,7 @@
 
   let treeBusy = false, shotBusy = false;
   // Screenshots on demand: dirtyAt is the newest press or tree change not yet covered by a shot.
-  let dirtyAt = null, dirtySince = null, lastTreeSig = '';
+  let dirtyAt = null, dirtySince = null, lastTreeSig = '', lastPayloadSig = null;
   const markDirty = () => { dirtyAt = Date.now(); dirtySince ??= dirtyAt; };
 
   // Simulator target: Studio runs the app in the local engine, no device. Device-only panels say so.
@@ -106,10 +106,14 @@
       const d = await api.tree();
       if (d.code === 'LOCKED') { studio.lease = d; studio.status = 'paused'; return; }
       if (d.error) { studio.status = d.error; return; }
-      studio.scene = d.scene; studio.nodes = d.nodes; studio.appState = d.appState; studio.agent = d.agent || null; studio.status = `${d.nodes.length} nodes`;
       treeAt = Date.now();
+      // Signature first: an unchanged answer (the idle case) assigns nothing and wakes no reactive work.
+      const r = applyTree(lastPayloadSig, d, (t) => { studio.scene = t.scene; treeStore.nodes = t.nodes; studio.appState = t.appState; studio.agent = t.agent || null; studio.status = `${t.nodes.length} nodes`; });
+      lastPayloadSig = r.sig;
+      // Settling still advances on an unchanged answer: two equal focus signatures in a row is what ends it.
       settleState = { ...settleState, ...settleStep(settleState, focusSig(d.nodes), treeAt) };
       if (settling !== settleState.settling) settling = settleState.settling;
+      if (!r.changed) return;
       const sig = treeSignature(d.nodes); if (lastTreeSig && sig !== lastTreeSig) markDirty(); lastTreeSig = sig;
     } catch { studio.status = 'tree error'; } finally { treeBusy = false; }
   }

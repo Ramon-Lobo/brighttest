@@ -1,6 +1,6 @@
 <script>
   import { tick } from 'svelte';
-  import { studio } from './store.svelte.js';
+  import { studio, treeStore } from './store.svelte.js';
 
   let q = $state('');
   let collapsed = $state({}); // path -> true when collapsed
@@ -9,7 +9,7 @@
   // Rebuild the nested tree from the flat, DFS-ordered node list using each node's depth.
   const roots = $derived.by(() => {
     const stack = [], out = [];
-    for (const n of studio.nodes) {
+    for (const n of treeStore.nodes) {
       const node = { ...n, children: [] };
       if (n.depth === 0 || !stack[n.depth - 1]) out.push(node);
       else stack[n.depth - 1].children.push(node);
@@ -22,7 +22,7 @@
     const s = `${n.subtype} ${n.id || ''} ${n.text || ''}`.toLowerCase();
     return s.includes(q.trim().toLowerCase());
   };
-  const matches = $derived.by(() => (q.trim() ? studio.nodes.filter(hit) : null));
+  const matches = $derived.by(() => (q.trim() ? treeStore.nodes.filter(hit) : null));
 
   const pick = (n) => (studio.selectedPath = n.path);
   const inspect = (n) => { studio.selectedPath = n.path; studio.nodeView = 'state'; studio.openTab = 'node'; };

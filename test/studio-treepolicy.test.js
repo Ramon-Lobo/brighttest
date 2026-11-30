@@ -82,3 +82,51 @@ describe('studio tree policy', () => {
     for (const state of ['min', 'hidden']) expect(monitorVisible([{ id: 'monitor', state }])).toBe(false);
   });
 });
+
+describe('studio tree assignment (signature first)', () => {
+  const mk = (text = 'a') => ({ scene: { w: 1920, h: 1080 }, nodes: [{ path: '0', id: 'x', text, abs: { x: 0, y: 0, w: 1, h: 1 } }], appState: null, agent: null });
+
+  it('assigns once for the same payload seen twice', async () => {
+    const { applyTree } = await import('../lib/studio/web/src/lib/treepolicy.js');
+    let calls = 0;
+    const r1 = applyTree(null, mk(), () => { calls++; });
+    const r2 = applyTree(r1.sig, mk(), () => { calls++; });
+    expect(r1.changed).toBe(true);
+    expect(r2.changed).toBe(false);
+    expect(calls).toBe(1);
+  });
+
+  it('assigns when the payload changes, including state outside the nodes', async () => {
+    const { applyTree } = await import('../lib/studio/web/src/lib/treepolicy.js');
+    let calls = 0;
+    const r1 = applyTree(null, mk('a'), () => { calls++; });
+    const r2 = applyTree(r1.sig, mk('b'), () => { calls++; });
+    const withState = { ...mk('b'), appState: { present: true } };
+    const r3 = applyTree(r2.sig, withState, () => { calls++; });
+    expect(r2.changed && r3.changed).toBe(true);
+    expect(calls).toBe(3);
+  });
+
+  it('hands the nodes over as the same object (no copy, no proxy)', async () => {
+    const { applyTree } = await import('../lib/studio/web/src/lib/treepolicy.js');
+    const d = mk(); let got;
+    applyTree(null, d, (t) => { got = t.nodes; });
+    expect(got).toBe(d.nodes);
+    expect(Object.getOwnPropertySymbols(got)).toEqual([]);
+  });
+
+  it('computes the signature before any assignment', async () => {
+    const { applyTree } = await import('../lib/studio/web/src/lib/treepolicy.js');
+    const order = []; const d = mk();
+    Object.defineProperty(d, 'nodes', { get() { order.push('read'); return [{ path: '0' }]; } });
+    applyTree(null, d, () => order.push('assign'));
+    expect(order[0]).toBe('read');
+    expect(order[order.length - 1]).toBe('assign');
+  });
+
+  it('the store holds nodes with $state.raw', async () => {
+    const { readFileSync } = await import('node:fs');
+    const src = readFileSync(new URL('../lib/studio/web/src/lib/store.svelte.js', import.meta.url), 'utf8');
+    expect(src).toMatch(/nodes\s*=\s*\$state\.raw\(/);
+  });
+});

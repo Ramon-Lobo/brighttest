@@ -1,12 +1,12 @@
 <script>
-  import { studio, selectedNode } from './store.svelte.js';
+  import { studio, treeStore, selectedNode } from './store.svelte.js';
   import { matchesSel, parseSel } from './match.js';
 
   let { onadd } = $props();
   const node = $derived(selectedNode());
   let test = $state('');
 
-  const count = (sel) => studio.nodes.filter((n) => matchesSel(n, sel)).length;
+  const count = (sel) => treeStore.nodes.filter((n) => matchesSel(n, sel)).length;
 
   const candidates = $derived.by(() => {
     if (!node) return [];

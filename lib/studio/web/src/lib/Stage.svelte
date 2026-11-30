@@ -1,5 +1,5 @@
 <script>
-  import { studio } from './store.svelte.js';
+  import { studio, treeStore } from './store.svelte.js';
   import { matchesSel as matches } from './match.js';
   import { formatShotAge, noShotText } from './treepolicy.js';
   import { cropTransform, boxAgeText } from './feed.js';
@@ -20,7 +20,7 @@
     node.srcObject = stream;
     return { update(s) { node.srcObject = s; }, destroy() { node.srcObject = null; } };
   }
-  const focusedNodes = $derived(studio.nodes.filter((n) => n.focused && n.abs));
+  const focusedNodes = $derived(treeStore.nodes.filter((n) => n.focused && n.abs));
 
   // sgnodes/all dumps the whole tree, so most nodes with bounds are NOT on screen — hidden drawers,
   // preloaded sibling screens, ArrayGrid items scrolled out of view. The server derives `onScreen`
@@ -69,7 +69,7 @@
         {#each focusedNodes as n (n.path)}<rect class="aidnode" x={n.abs.x} y={n.abs.y} width={n.abs.w} height={n.abs.h}></rect>{/each}
       {/if}
       {#if studio.overlay}
-      {#each studio.nodes as n (n.path)}
+      {#each treeStore.nodes as n (n.path)}
         {#if drawable(n)}
           {@const r = rectOf(n)}
           <!-- svelte-ignore a11y_click_events_have_key_events a11y_no_noninteractive_element_interactions -->
