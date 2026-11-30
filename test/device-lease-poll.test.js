@@ -141,3 +141,11 @@ describe('batched start-time lookup', () => {
     expect(batches[0]).toHaveLength(5)
   })
 })
+
+describe('primePidStarts when ps rejects the batch', () => {
+  it('caches nothing on empty output so live PIDs still resolve per PID', () => {
+    L.clearPidStartCache();
+    L.primePidStarts([process.pid, process.ppid, 4194999], { platform: 'darwin', run: () => '' });
+    expect(L.pidStart(process.pid, { platform: 'darwin', run: () => 'Mon Nov 30 10:00:00 2026\n' })).toBe('Mon Nov 30 10:00:00 2026');
+  });
+});
