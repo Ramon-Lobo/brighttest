@@ -32,7 +32,15 @@ jobs:
           node-version: ${{ matrix.node-version }}
           cache: npm
       - run: npm ci
+      # Coverage on one Node version only: the floor in docs/.coverage-floor is checked on 22 and the per-file table
+      # goes to the job summary. The other matrix leg runs the plain suite.
       - run: npm run test:unit
+        if: matrix.node-version != '22'
+      - run: npm run test:coverage
+        if: matrix.node-version == '22'
+      - name: Coverage floor and per-file table
+        if: matrix.node-version == '22'
+        run: node scripts/coverage-floor.js
 
   # Slower end-to-end suite: spawns the real CLI, compiles fixtures with bsc, runs them on the
   # brs-node simulator. Node 22 (the LTS floor) is enough — this exercises the runtime pipeline.
