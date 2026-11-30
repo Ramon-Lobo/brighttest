@@ -11,7 +11,7 @@ const require = createRequire(import.meta.url)
 process.env.BRIGHTTEST_CACHE = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'bt-trd-cache-')), 'devices.json')
 const studio = require('../lib/studio/server.js')
 
-describe('trace download (ASM-RL-05)', () => {
+describe('trace download', () => {
   let server, port, root, prof
   const get = (p) => new Promise((resolve, reject) => {
     http.get({ host: '127.0.0.1', port, path: p, timeout: 5000 }, (res) => {
