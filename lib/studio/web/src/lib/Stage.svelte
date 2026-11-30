@@ -1,7 +1,7 @@
 <script>
   import { studio } from './store.svelte.js';
   import { matchesSel as matches } from './match.js';
-  import { formatShotAge } from './treepolicy.js';
+  import { formatShotAge, noShotText } from './treepolicy.js';
   import { cropTransform, boxAgeText } from './feed.js';
   // fit 'width' (Record): the box takes the width and grows in height. 'contain' (tiles): the largest 16:9 box that
   // fits the container, letterboxed; the picture and the overlay fill that one box, so they stay aligned at any size.
@@ -56,7 +56,11 @@
         <video autoplay muted playsinline data-testid="monitor-video" aria-label="live capture-card feed" use:attach={source.stream} style="transform: {cropTransform(source.rect)}"></video>
       </div>
     {:else}
+    {#if shotSrc}
     <img src={shotSrc} data-testid="monitor-screenshot" alt="live device screen" draggable="false" />
+    {:else}
+    <div class="noshot" data-testid="monitor-no-shot" role="status">{noShotText(studio.device)}</div>
+    {/if}
     {/if}
     {#if studio.overlay || aid}
     <svg viewBox="0 0 {studio.scene.w} {studio.scene.h}" preserveAspectRatio="none" data-testid="monitor-overlay" class:settling={isFeed && settling} aria-label="node overlay">
@@ -123,6 +127,7 @@
   svg.settling .box { opacity: .35; }
   .aidframe { fill: none; stroke: #4cd7ff; stroke-width: 1.5; stroke-dasharray: 8 6; vector-effect: non-scaling-stroke; pointer-events: none; }
   .aidnode { fill: none; stroke: #ff5ca8; stroke-width: 1.5; vector-effect: non-scaling-stroke; pointer-events: none; }
+  .noshot { position: absolute; inset: 10px; display: flex; align-items: center; justify-content: center; border-radius: 6px; background: #0b0c12; color: var(--color-haze); font-size: 13px; }
   .bezel img { position: absolute; inset: 10px; width: calc(100% - 20px); height: calc(100% - 20px); object-fit: fill; border-radius: 6px; }
   svg { position: absolute; inset: 10px; width: calc(100% - 20px); height: calc(100% - 20px); }
 
