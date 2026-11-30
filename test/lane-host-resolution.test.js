@@ -119,7 +119,7 @@ describe('--device host/password resolution', () => {
 })
 
 describe('--cross-check host/password resolution', () => {
-  const PASS = '> SUITE: S\nDescribe: G\n<<<< END It: t (PASS)\n'
+  const PASS = '> SUITE: S\nDescribe: G\n<<<< END It: t (PASS)\n[Rooibos Result]: PASS\n'
   async function runCross(opts) {
     const seen = {}
     const code = await crossCheck.run(cfg, opts, {

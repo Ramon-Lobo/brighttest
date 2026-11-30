@@ -90,7 +90,7 @@ describe('device lane with --device any', () => {
 })
 
 describe('cross-check with --device any', () => {
-  const PASS = '> SUITE: S\nDescribe: G\n<<<< END It: t (PASS)\n'
+  const PASS = '> SUITE: S\nDescribe: G\n<<<< END It: t (PASS)\n[Rooibos Result]: PASS\n'
   it('the pool is picked after the headless leg, so no device is held during it', async () => {
     let seen
     const deps = {
