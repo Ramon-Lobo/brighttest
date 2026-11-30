@@ -215,12 +215,13 @@ describe('perfetto summary: bounded memory and ADR keys', () => {
 describe('perfetto summary: retained-memory guards (REV-PRF03-C76)', () => {
   const GIB = 1024 * 1024 * 1024
   // Runs fn, asserts it finishes quickly and the heap does not grow by anywhere near 1 GiB; returns the result.
+  // ms = null skips the wall-clock check (the caller bounds the work another way).
   const bounded = (fn, ms = 15000) => {
     if (global.gc) global.gc()
     const before = process.memoryUsage().heapUsed
     const t = Date.now()
     const r = fn()
-    expect(Date.now() - t).toBeLessThan(ms)
+    if (ms !== null) expect(Date.now() - t).toBeLessThan(ms)
     expect(process.memoryUsage().heapUsed - before).toBeLessThan(GIB / 2)
     return r
   }
@@ -228,12 +229,22 @@ describe('perfetto summary: retained-memory guards (REV-PRF03-C76)', () => {
   const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
 
   it('100 packets of 100,000 empty length-delimited fields stay bounded', () => {
-    const pkt = ld(1, rep(Buffer.from([0x7a, 0x00]), 100000)) // field 15, wire type 2, length 0
-    const buf = Buffer.concat(Array.from({ length: 100 }, () => pkt))
-    const r = bounded(() => summarizeTrace(buf))
+    const mk = (fieldsPerPacket) => {
+      const pkt = ld(1, rep(Buffer.from([0x7a, 0x00]), fieldsPerPacket)) // field 15, wire type 2, length 0
+      return Buffer.concat(Array.from({ length: 100 }, () => pkt))
+    }
+    const buf = mk(100000)
+    // Memory is bounded and the result is exact; no absolute time limit (it flakes under coverage or load).
+    const r = bounded(() => summarizeTrace(buf), null)
     expect(r.ok).toBe(true)
     expect(r.summary.input.packets).toBe(100)
     expect(r.summary.undecoded).toEqual({ 'packet.field15': 10000000 })
+    // Work must scale linearly with the field count: 4x the fields per packet may cost about 4x as much
+    // (a quadratic parser would cost about 16x). Compare best-of-3 runs in the same process; the limit is twice the linear ratio.
+    const best = (b) => Math.min(...Array.from({ length: 3 }, () => { const t = process.hrtime.bigint(); summarizeTrace(b); return Number(process.hrtime.bigint() - t) }))
+    const small = best(mk(25000))
+    const large = best(buf)
+    expect(large / small).toBeLessThan(8)
   })
   it('many distinct unknown field numbers collapse into the overflow key, deterministically', () => {
     const fields = Buffer.concat(Array.from({ length: 100000 }, (_, i) => vf(1000 + i, 0)))
