@@ -232,7 +232,7 @@ exit code does not change).
 brighterscript validates the whole program, and an app that was never written for it can report hundreds of errors
 (`1104` local named like a function, `1140` unknown function, `1067`, `1068`, `1054`, ...) although it runs fine on a
 Roku. These are compiler checks, not Roku runtime errors. `instrument build` therefore fails only on plugin errors
-(`BT9001` to `BT9006`, including `BT9003`) and on parse errors in files the plugin may rewrite. Every other bsc error is a
+(`BT9001` to `BT9006`, including `BT9003`), on parse errors in files the plugin may rewrite, and when the plugin wrote no `BT_AGENT` flag because the staging directory has no manifest (`manifest-flag-missing`). Every other bsc error is a
 warning: the first ten are listed (all with `--verbose`; the same file, line and code across scopes is shown once),
 followed by a count per code and a ready-to-paste line:
 

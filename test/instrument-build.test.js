@@ -427,3 +427,28 @@ describe('NET-N-T14 renderBtConfig netObserve', () => {
     expect(renderBtConfig('0'.repeat(32), {})).not.toContain('netObserve')
   })
 })
+
+describe('instrument build: manifest flag', () => {
+  it('fails with a typed error naming the staging directory when no manifest was merged', async () => {
+    const app = mkapp('no-manifest-flag', {})
+    // hide the staged manifest while the instrument plugin runs, then put it back so bsc can still zip the package
+    const stagedManifest = (arg) => path.join(((arg && arg.program) || arg).options.stagingDir, 'manifest')
+    let held = null
+    const hideManifest = { name: 'hide-manifest',
+      beforeProgramTranspile: (arg) => { held = fs.readFileSync(stagedManifest(arg)); fs.rmSync(stagedManifest(arg)) },
+      afterProgramTranspile: (arg) => { fs.writeFileSync(stagedManifest(arg), held) } }
+    const out = path.join(tmp, 'out-no-manifest-flag.zip')
+    const r = await run(app, 'no-manifest-flag', { out, plugins: [hideManifest] })
+    expect(r.exitCode).not.toBe(0)
+    expect(r.result.manifestWritten).toBe(false)
+    const line = r.log.find((l) => /manifest-flag-missing/.test(l))
+    expect(line).toMatch(/^build error: manifest-flag-missing/)
+    expect(line).toContain(path.join(tmp, 'stage-no-manifest-flag'))
+    expect(fs.existsSync(out)).toBe(false)
+  })
+  it('a normal build writes the flag and succeeds', async () => {
+    const r = await run(mkapp('manifest-flag-ok', {}), 'manifest-flag-ok')
+    expect(r.exitCode).toBe(0)
+    expect(r.result.manifestWritten).toBe(true)
+  })
+})

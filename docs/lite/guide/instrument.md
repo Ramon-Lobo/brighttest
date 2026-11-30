@@ -238,7 +238,7 @@ npx brighttest instrument build --from build/app.zip --out debug.bt-instrumented
 
 Apps not written for brighterscript can report hundreds of compiler errors (`1104`, `1140`, `1067`, `1068`, `1054`...) that are not Roku runtime errors.
 
-- The build fails only on plugin errors (`BT9001` to `BT9006`, incl. `BT9003`) and parse errors in rewritable files.
+- The build fails only on plugin errors (`BT9001` to `BT9006`, incl. `BT9003`) parse errors in rewritable files, and a staging directory with no manifest to carry the `BT_AGENT` flag (`manifest-flag-missing`).
 - Other bsc errors are warnings: first ten listed (all with `--verbose`; duplicates across scopes once), then per-code counts and a paste-ready line.
 - `--fail-on-bsc-errors`: any bsc error fails (no package, same histogram).
 - `diagnosticFilters`: top-level array of bsc codes (`1107` always filtered), hidden in instrument builds and headless and device lanes.
