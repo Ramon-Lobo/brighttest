@@ -6,7 +6,7 @@ const { parseFlow } = require('../lib/e2e/flow.js')
 
 const flow = (step) => parseFlow(`steps:\n  - ${step}\n`).steps[0]
 
-describe('step validation (ASM-RL-07)', () => {
+describe('step validation', () => {
   it('keeps a leading-zero code as text: text: 007', () => {
     expect(flow('text: 007').value).toBe('007')
     expect(flow('text: 0000').value).toBe('0000')
