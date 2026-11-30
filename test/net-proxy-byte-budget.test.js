@@ -15,7 +15,7 @@ async function harness(o) { const h = await startHarness(o); cleanups.push(() =>
 function tmp() { const d = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-budget-')); cleanups.push(() => fs.rmSync(d, { recursive: true, force: true })); return d; }
 const kb = (n, ch = 'x') => ch.repeat(n * 1024);
 
-describe('proxy ring byte budget (ASM-PF-01)', () => {
+describe('proxy ring byte budget', () => {
   it('evicts the oldest entries until the total is under the byte budget', async () => {
     const h = await harness({ ringBytes: 350 * 1024 });
     h.proxy.ruleSet.addConfig([{ url: 'https://h.test/**', status: 200, body: kb(100) }]);
