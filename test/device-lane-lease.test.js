@@ -97,7 +97,7 @@ describe('buildAndRun (async, same contract)', () => {
 })
 
 describe('cross-check under the lease', () => {
-  const PASS = '> SUITE: S\nDescribe: G\n<<<< END It: t (PASS)\n'
+  const PASS = '> SUITE: S\nDescribe: G\n<<<< END It: t (PASS)\n[Rooibos Result]: PASS\n'
   it('headless phase first (no lease), lease only around the device phase, released before the report', async () => {
     const deps = {
       headless: async () => { log.push('headless'); return { built: true, output: PASS } },

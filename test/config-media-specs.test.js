@@ -89,7 +89,7 @@ describe('cross-check with BTMedia_ suites', () => {
     put('manifest', 'title=x\n')
     put('source/tests/A.spec.bs', '@suite("alpha")\nBTMedia_load(v)\n')
     const HL = '> SUITE: alpha\nDescribe: g\n<<<< END It: a (PASS)\n> SUITE: S\nDescribe: G\n<<<< END It: t (PASS)\n'
-    const DEV = '> SUITE: S\nDescribe: G\n<<<< END It: t (PASS)\n'
+    const DEV = '> SUITE: S\nDescribe: G\n<<<< END It: t (PASS)\n[Rooibos Result]: PASS\n'
     const lines = []
     vi.spyOn(console, 'log').mockImplementation((m) => lines.push(String(m)))
     vi.spyOn(console, 'error').mockImplementation(() => {})
