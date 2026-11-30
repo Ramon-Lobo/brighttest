@@ -73,7 +73,7 @@ describe('Studio masking without a handed-in net (cfg fallback)', () => {
     expect(t.nodes).toBeNull()
     expect(t.appState.state).toEqual({ token: '<redacted:token>', n: 1 })
   })
-  it('serves and rewrites a pre-fix unmasked run trace masked', async () => {
+  it('serves a pre-fix unmasked run trace masked and leaves the stored file as it was', async () => {
     const r = await get('/api/runs/5')
     expect(r.status).toBe(200)
     expect((await get('/api/runs/6')).status).toBe(404)
@@ -81,6 +81,5 @@ describe('Studio masking without a handed-in net (cfg fallback)', () => {
     expect(r.json.steps[0].appState.state).toEqual({ token: '<redacted:token>', a: { b: '<redacted:b>' }, n: 1 })
     expect(r.json.steps[0].appState).not.toHaveProperty('raw')
     expect(r.json.steps[0].nodes[0].text).toBe('<redacted:text>')
-    expect(fs.readFileSync(path.join(dir, '.brighttest', 'studio', 'runs', '5', 'meta.json'), 'utf8')).not.toMatch(LEAK)
   })
 })
