@@ -538,13 +538,15 @@ Exit codes: the command's own code · 75 busy / wait timed out · 77 lease lost,
 
 // `brighttest studio` — visual studio (web app) for authoring & debugging e2e flows on a device.
 function parseStudioArgs(rest) {
-  const o = { host: null, password: null, port: null, app: 'dev', flowsDir: null, open: false, simulator: false, as: null, help: false };
+  const o = { host: null, pickHost: false, password: null, port: null, app: 'dev', flowsDir: null, open: false, simulator: false, as: null, help: false };
   for (let i = 0; i < rest.length; i++) {
     const a = rest[i];
     if (a === '--simulator') o.simulator = true;
     else if (a.startsWith('--simulator=')) o.badSimulator = a;
-    else if (a === '--host') o.host = rest[++i];
-    else if (a.startsWith('--host=')) o.host = a.slice(7);
+    else if (a === '--host') { // bare --host (end of args, or another flag next) asks for the device picker
+      if (rest[i + 1] === undefined || String(rest[i + 1]).startsWith('-')) o.pickHost = true; else o.host = rest[++i];
+    }
+    else if (a.startsWith('--host=')) { o.host = a.slice(7); if (!o.host) { o.host = null; o.pickHost = true; } }
     else if (a === '--password' || a === '--pass') o.password = rest[++i];
     else if (a.startsWith('--password=')) o.password = a.slice(11);
     else if (a === '--port') o.port = parseInt(rest[++i], 10) || null;
@@ -570,11 +572,15 @@ brighttest studio — visual studio for authoring & debugging e2e flows on a dev
 
 Usage:
   brighttest studio --host <ip> [--port 8700] [--app dev] [--as <agent>] [--flows-dir flows] [--open]
+  brighttest studio --host                (no value: pick from cached + discovered devices)
   brighttest studio --simulator [--port 8700] [--flows-dir flows] [--open]
 
 Options:
   --host <ip>        Roku device IP (or ROKU_HOST). Without one: the only cached device; several cached
-                     or none start Studio with no device, pick one in the Devices tab
+                     or none start Studio with no device, pick one in the Devices tab.
+                     --host with no value lists cached devices plus Rokus found on the network (about 3 s)
+                     and asks which to use; the last choice starts Studio without a device. Without a
+                     terminal it starts without a device. Cannot be combined with --simulator.
   --password <pw>    Roku dev password — discouraged (it shows in the process list); set ROKU_PASSWORD instead. Enables screenshots
   --port <n>         Local port for the studio (default 8700; if busy, the first free of 8701-8709)
   --app <id>         Channel to launch / drive (default: dev)
@@ -846,7 +852,13 @@ async function main() {
     if (o.badSimulator) { console.error(`[brighttest studio] ${o.badSimulator}: --simulator is a flag and takes no value`); process.exit(2); }
     if (o.as !== null && !String(o.as || '').trim()) { console.error('[brighttest studio] --as needs an agent name, e.g. --as dev#2'); process.exit(2); }
     if (o.simulator && o.password) console.error('[brighttest studio] warning: --password is ignored with --simulator');
-    if (o.simulator && o.host) { console.error('[brighttest studio] --simulator cannot be combined with --host'); process.exit(2); }
+    if (o.simulator && (o.host || o.pickHost)) { console.error('[brighttest studio] --simulator cannot be combined with --host'); process.exit(2); }
+    if (o.pickHost) { // bare --host: choose a device (or none) before starting; Ctrl-C exits 130
+      const hp = require('../lib/studio/host-picker');
+      const dv = require('../lib/devices');
+      try { o.host = (await hp.pickHost({ cachedDevices: dv.cachedDevices, discover: dv.discover, ask: hp.readlineAsk })).host; }
+      catch (e) { if (e && e.code === 'ABORT') { console.error(''); process.exit(130); } throw e; }
+    }
     // The raw --host/--password go to the server, which owns the device rules (explicit host wins, several cached
     // devices or none start device-less, never a guess). The CLI never resolves the host for studio.
     // Without --port, fall back to 8701-8709 when 8700 is taken (parallel worktrees each running a Studio).

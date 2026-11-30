@@ -5,6 +5,12 @@ Versions follow semver; while on 0.x, a minor release may contain breaking chang
 
 ## Unreleased {#unreleased}
 
+### Features
+- **Studio:** `brighttest studio --host` with no value (or followed by another flag) lists the cached devices and the
+  Rokus found on the network, shows a numbered picker (name, model, IP, cached or found) and starts Studio on your
+  choice. The last entry starts without a device. Without a terminal it starts without a device and says so; Ctrl-C
+  exits 130. Not allowed with `--simulator`.
+
 ### Fixes
 - **Studio:** `brighttest studio` with several cached devices and no `--host` now starts with no device and prints
   `N cached devices; pick one in the Devices tab or pass --host <ip>`, instead of exiting. It never picks one for you.

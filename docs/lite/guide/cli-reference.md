@@ -197,12 +197,13 @@ Local web app mirroring a device ([Studio guide](/guide/studio)). Takes the [dev
 
 ```text
 studio --host <ip> [--port 8700] [--app dev] [--as <agent>] [--flows-dir flows] [--open]
+studio --host                    # no value: pick from cached + discovered devices
 studio --simulator [--port 8700] [--flows-dir flows] [--open]
 ```
 
 | Flag | Meaning |
 |---|---|
-| `--host` / `--password` (`--pass`) | Or `ROKU_HOST` / `ROKU_PASSWORD` |
+| `--host` / `--password` (`--pass`) | Or `ROKU_HOST` / `ROKU_PASSWORD`. `--host` with no value: numbered picker of cached + discovered devices (about 3 s), last entry starts with no device; no terminal = no device; exit 2 with `--simulator` |
 | `--port <n>` | Default 8700; if busy and not given, first free of 8701-8709; an explicit busy `--port` fails |
 | `--app <id>` / `--flows-dir <dir>` | Default `dev` / `./flows` |
 | `--as <agent>` | Lease holder label (tip below) |

@@ -202,10 +202,11 @@ failed (also `--fail-on-skip` with a skip, or no flow ran), `2` usage or device-
 
 ```text
 studio --host <ip> [--port 8700] [--app dev] [--as <agent>] [--flows-dir flows] [--open]
+studio --host                    # no value: pick from cached + discovered devices
 studio --simulator [--port 8700] [--flows-dir flows] [--open]
 ```
 
-`--host` (or `ROKU_HOST`), `--password` (`--pass`, or `ROKU_PASSWORD`), `--port <n>` (default 8700; if busy and `--port` was not given, the first free of
+`--host` (or `ROKU_HOST`; with no value it lists cached and discovered devices and asks which to use, or none; no terminal means no device), `--password` (`--pass`, or `ROKU_PASSWORD`), `--port <n>` (default 8700; if busy and `--port` was not given, the first free of
 8701-8709; an explicit busy `--port` fails), `--app <id>` (default `dev`), `--flows-dir <dir>` (default `./flows`),
 `--as <agent>` (device lease holder label, or `BRIGHTTEST_AGENT`), `-o`, `--open` (open the browser). Studio takes the [device lease](/guide/device-lease#studio) while you use it. See the [Studio guide](/guide/studio).
 
