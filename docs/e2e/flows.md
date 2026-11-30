@@ -17,8 +17,17 @@ steps:
 
 A step is either a **bare word** (`launch`, `back`, `home`) or a **single-key map** (`press: Select`,
 `assertVisible: { id: x }`). Values are scalars or inline maps like `{ id: foo, count: 2 }`, which may
-nest. This is a deliberately small YAML subset — anything outside it raises a clear, line-referenced
-error rather than being silently misparsed.
+nest. This is a deliberately small YAML subset, and the parser rejects these with a line-referenced error:
+
+- tabs, and any line that is indented differently from its block (a mis-indented or orphaned line);
+- a duplicate key in a block map (the error names the first line that set it);
+- a block line that is not `key: value`, an unterminated string or inline map or list, and trailing text after an
+  inline value;
+- an unknown step name, an unknown key inside a step map, and a flow with no `steps:` sequence or an empty one.
+
+It does not catch everything: a top-level key other than `appId`, `config`, `steps` and `requires` is ignored, a
+duplicate key inside an inline `{ … }` map keeps the last value, and YAML extras such as anchors are read as plain
+text. Check those by eye.
 
 ## Steps
 

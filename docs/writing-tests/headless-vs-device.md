@@ -49,7 +49,7 @@ out over frames, Task-node I/O, live remote input. The device lane is the **fide
 ::: tip Headless coverage + node tests — no device required
 `brighttest --coverage` runs the **stock Rooibos runner on the brs-node simulator** (SceneGraph enabled),
 writes LCOV, **and** runs `@SGNode` node suites — the latter via a small [rooibos-roku
-patch](/maintainers#sgnode-headless-patch) brighttest ships. It's slower than the default lane (it boots a
+patch](/maintainers-history#sgnode-headless-patch) brighttest ships. It's slower than the default lane (it boots a
 scene), so use the default for the fast inner loop and `--coverage` when you want coverage and/or node
 tests — including in CI, with no hardware.
 :::
@@ -67,9 +67,9 @@ is leased, so a second run queues instead of replacing the first ([device lease]
   coverage collector's field observers work — yielding coverage + LCOV headless.
 - **`@SGNode` node tests** also run in the `--coverage` lane, in full. Two brs-node/Rooibos gaps had to be
   closed, both via patches brighttest ships: node suites didn't *complete* (Rooibos's promise library relies
-  on a field observer brs-node rejects → [rooibos-roku patch](/maintainers#sgnode-headless-patch)), and XML
+  on a field observer brs-node rejects → [rooibos-roku patch](/maintainers-history#sgnode-headless-patch)), and XML
   `onChange` handlers didn't *fire* mid-test (brs-node batches notifications →
-  [brs-node patch](/maintainers#brs-node-onchange-patch) dispatches them synchronously, like real Roku).
+  [brs-node patch](/maintainers-history#brs-node-onchange-patch) dispatches them synchronously, like real Roku).
   What's still best verified on **device**: behaviour tied to real wall-clock render timing.
 
 There is no desktop Roku emulator, but coverage and full `@SGNode` component testing no longer require
@@ -189,7 +189,18 @@ DIVERGENT        : 0    (headless ≠ device — fidelity risk)
 Because `@SGNode` suites now run headless too, they're cross-checked as well — the example above includes
 this project's Theme node suite, verified identical on both lanes.
 
-Any divergent test is listed with its headless vs device result, and the run fails (exit ≠ 0). Run it
+Any divergent test is listed with its headless vs device result, and the run fails (exit ≠ 0). A run also fails
+(exit 1) when either leg is incomplete, because a diff of a partial run proves nothing:
+
+- the headless leg was stopped (a kill reason such as a timeout), its process died on a signal or exited non-zero
+  before Rooibos shut down, or fewer tests ran than the summary declared;
+- the device run timed out, or printed no `[Rooibos Result]` line;
+- either lane produced no test results at all;
+- some headless tests did not run on the device and are not an explained skip. `BTNet_` and `BTMedia_` suites are the
+  explained skips (headless-only by design); anything else headless-only usually means the device run stopped early.
+
+Incomplete legs are listed under "Incomplete leg(s)" before the exit. A host or password that is missing or ambiguous
+exits 2 before any run starts. Run it
 periodically (e.g. nightly) so you learn immediately if the simulator stops being a faithful proxy for your
 code. This turns "the simulator might differ" from an unknown risk into a monitored one.
 

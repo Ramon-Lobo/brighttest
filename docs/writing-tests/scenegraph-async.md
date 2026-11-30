@@ -12,8 +12,8 @@ and how to keep them rare.
   quick pure-logic inner loop).
 - **Coverage lane** (`brighttest --coverage`) — a **headless** lane (no device) with SceneGraph enabled, so
   `@SGNode` suites run in full: component logic, computed state, **and** XML `onChange` observer cascades.
-  This works via two patches brighttest ships — a [rooibos-roku patch](/maintainers#sgnode-headless-patch)
-  (node suites complete headless) and a [brs-node patch](/maintainers#brs-node-onchange-patch) (`onChange`
+  This works via two patches brighttest ships — a [rooibos-roku patch](/maintainers-history#sgnode-headless-patch)
+  (node suites complete headless) and a [brs-node patch](/maintainers-history#brs-node-onchange-patch) (`onChange`
   fires synchronously). The default lane runs the same node suites; `--coverage` just adds LCOV.
 - **Device lane** (`brighttest --device`) — runs them for real on hardware.
 
@@ -40,7 +40,7 @@ exactly. Both of these now work headless in `--coverage`:
 - **XML `onChange` cascades**: "set `padding` → all four sides update", "set `text` → the label mirrors
   it", "set `focusPercent` → layers cross-fade". These fire on the simulator, matching hardware.
 
-This needed a small [brs-node patch](/maintainers#brs-node-onchange-patch) brighttest ships — brs-node
+This needed a small [brs-node patch](/maintainers-history#brs-node-onchange-patch) brighttest ships — brs-node
 normally batches field-change notifications and wouldn't fire `onChange` mid-test; the patch dispatches
 them synchronously, like real Roku. What's still genuinely device-only: behavior that depends on **real
 wall-clock render timing** (animations playing out, Task-node I/O, live remote input). Run

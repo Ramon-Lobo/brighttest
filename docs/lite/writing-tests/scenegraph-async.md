@@ -24,8 +24,8 @@ Where `@SGNode` suites run.
 
 Two patches brighttest ships make the headless lanes work:
 
-- a [rooibos-roku patch](full:/maintainers#sgnode-headless-patch): node suites complete headless;
-- a [brs-node patch](full:/maintainers#brs-node-onchange-patch): `onChange` fires synchronously.
+- a [rooibos-roku patch](full:/maintainers-history#sgnode-headless-patch): node suites complete headless;
+- a [brs-node patch](full:/maintainers-history#brs-node-onchange-patch): `onChange` fires synchronously.
 
 ::: tip `autoImportComponentScript` is set for you
 brighttest sets this required compiler option. Without it, generated node components do not link their own script and
@@ -52,7 +52,7 @@ A complex widget (ButtonEx: layout math, key handling, opacity interpolation, **
   "set `focusPercent` → layers cross-fade".
 
 brs-node normally batches field-change notifications, so `onChange` would not fire mid-test; the
-[brs-node patch](full:/maintainers#brs-node-onchange-patch) dispatches them synchronously, like real Roku.
+[brs-node patch](full:/maintainers-history#brs-node-onchange-patch) dispatches them synchronously, like real Roku.
 :::
 
 ::: warning Still device-only
