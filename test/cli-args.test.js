@@ -11,7 +11,7 @@ const CLI = path.join(__dirname, '..', 'bin', 'cli.js')
 
 const run = (args, cwd) => spawnSync(process.execPath, [CLI, ...args], { cwd, encoding: 'utf8', timeout: 30000 })
 
-describe('validateMainArgs (ASM-RL-03)', () => {
+describe('validateMainArgs', () => {
   it('accepts every known flag form', () => {
     const ok = [
       [], ['--coverage'], ['--device'], ['--device', 'any'], ['--device=any'], ['-d'], ['--host', '1.2.3.4'], ['--host=1.2.3.4'],
@@ -43,7 +43,7 @@ describe('validateMainArgs (ASM-RL-03)', () => {
   })
 })
 
-describe('CLI exit codes (ASM-RL-03, ASM-RL-04)', () => {
+describe('CLI exit codes', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-cliargs-'))
   it('--covrage exits 2 with a hint', () => {
     const r = run(['--covrage'], dir)
@@ -69,7 +69,7 @@ describe('CLI exit codes (ASM-RL-03, ASM-RL-04)', () => {
   })
 })
 
-describe('loadConfig typed error (ASM-RL-04)', () => {
+describe('loadConfig typed error', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-cfgerr-'))
   it('throws ConfigError for a missing explicit path', () => {
     expect(() => loadConfig(dir, path.join(dir, 'nope.json'))).toThrow(ConfigError)
