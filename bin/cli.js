@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 'use strict';
-const { loadConfig } = require('../lib/config');
+const { loadConfig, ConfigError } = require('../lib/config');
 
 // Prompt a line from the terminal; `hidden` masks the typed characters (for passwords).
 function askLine(q, hidden = false) {
@@ -998,6 +998,8 @@ async function main() {
     } catch (e) { console.error(`\ncould not reach ${dev.host}: ${e.message}`); process.exit(1); }
   }
 
+  const argErrors = argv.some((a) => a === '--help' || a === '-h' || a === '--version' || a === '-v') ? [] : require('../lib/cli-args').validateMainArgs(argv);
+  if (argErrors.length) { for (const m of argErrors) console.error(`[brighttest] ${m}`); process.exit(2); }
   const opts = parseArgs(argv);
   if (opts.version) { console.log(require('../package.json').version); process.exit(0); }
   if (opts.help) { console.log(HELP); process.exit(0); }
@@ -1006,7 +1008,9 @@ async function main() {
     try { opts.idleTimeout = require('../lib/config').parseIdleTimeout(opts.idleTimeout, '--idle-timeout'); }
     catch (e) { console.error(`[brighttest] ${e.message}`); process.exit(2); }
   }
-  const cfg = loadConfig(process.cwd(), opts.config);
+  let cfg;
+  try { cfg = loadConfig(process.cwd(), opts.config); }
+  catch (e) { if (e instanceof ConfigError) { console.error(`[brighttest] ${e.message}`); process.exit(2); } throw e; }
   if ((opts.netRecord || opts.netUnmatched !== undefined) && (opts.device || opts.crossCheck)) {
     console.error('[brighttest] --net-record / --net-unmatched apply to the headless lanes only (not --device or --cross-check).');
     process.exit(2);
