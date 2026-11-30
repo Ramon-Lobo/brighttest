@@ -1,6 +1,21 @@
 #!/usr/bin/env node
 'use strict';
 const { loadConfig, ConfigError } = require('../lib/config');
+const { parseFlags, exitAfterFlush } = require('../lib/cli-parse');
+
+// Table-driven parse: defaults merged under the parsed values. `noPositionals` turns a stray argument into an error.
+function parseWith(spec, defaults, argv, noPositionals = false) {
+  const r = parseFlags(spec, argv);
+  if (noPositionals) for (const p of r.positionals) r.errors.push(`unexpected argument "${p}"`);
+  return { o: { ...defaults, ...r.values }, positionals: r.positionals, errors: r.errors };
+}
+
+// Print each parse error for a command and give the usage exit code.
+function usageErrors(cmd, errors) {
+  for (const m of errors) console.error(`[brighttest ${cmd}] ${m}`);
+  console.error(`see: brighttest ${cmd} --help`);
+  return 2;
+}
 
 // Prompt a line from the terminal; `hidden` masks the typed characters (for passwords).
 function askLine(q, hidden = false) {
@@ -74,21 +89,14 @@ Usage: brighttest doctor [--host <ip>] [--ecp-port <n>] [--json] [--show-serial]
   that opt-in hub probe needs ROKU_PASSWORD, takes the lease and replaces the dev channel. Exit 0 when every check passes,
   1 when one fails or the device is unreachable, 2 on a usage error. The serial is hidden unless --show-serial.
 `;
-function parseDoctorArgs(rest) {
-  const o = { host: null, ecpPort: null, json: false, showSerial: false, engines: false, help: false };
-  for (let i = 0; i < rest.length; i++) {
-    const a = rest[i];
-    if (a === '--host') o.host = rest[++i];
-    else if (a.startsWith('--host=')) o.host = a.slice(7);
-    else if (a === '--ecp-port') o.ecpPort = rest[++i];
-    else if (a.startsWith('--ecp-port=')) o.ecpPort = a.slice(11);
-    else if (a === '--json') o.json = true;
-    else if (a === '--show-serial') o.showSerial = true;
-    else if (a === '--engines') o.engines = true;
-    else if (a === '--help' || a === '-h') o.help = true;
-  }
-  return o;
-}
+const DOCTOR_SPEC = {
+  host: { flags: ['--host'], type: 'string' }, ecpPort: { flags: ['--ecp-port'], type: 'string' },
+  json: { flags: ['--json'], type: 'boolean' }, showSerial: { flags: ['--show-serial'], type: 'boolean' },
+  engines: { flags: ['--engines'], type: 'boolean' }, help: { flags: ['--help', '-h'], type: 'boolean' },
+};
+const DOCTOR_DEFAULTS = { host: null, ecpPort: null, json: false, showSerial: false, engines: false, help: false };
+const doctorFlags = (rest) => parseWith(DOCTOR_SPEC, DOCTOR_DEFAULTS, rest, true);
+function parseDoctorArgs(rest) { return doctorFlags(rest).o; }
 
 const DEVICES_HELP = `
 brighttest devices — discover Rokus on the network and cache one's credentials
@@ -115,23 +123,16 @@ Usage: brighttest setup [--host <ip>] [--write | --print] [--shell bash|zsh|fish
   stored or printed: set ROKU_PASSWORD, or run brighttest devices to cache it. --force writes even when a check fails.
   Exit 0 done, 1 the device check failed (nothing written), 2 usage or no host chosen.
 `;
-function parseSetupArgs(rest) {
-  const o = { host: null, write: false, print: false, shell: null, envFile: null, ecpPort: null, force: false, json: false, help: false };
-  for (let i = 0; i < rest.length; i++) {
-    const a = rest[i];
-    const val = (n) => (a === n ? rest[++i] : a.slice(n.length + 1));
-    if (a === '--host' || a.startsWith('--host=')) o.host = val('--host');
-    else if (a === '--shell' || a.startsWith('--shell=')) o.shell = val('--shell');
-    else if (a === '--env-file' || a.startsWith('--env-file=')) o.envFile = val('--env-file');
-    else if (a === '--ecp-port' || a.startsWith('--ecp-port=')) o.ecpPort = val('--ecp-port');
-    else if (a === '--write') o.write = true;
-    else if (a === '--print') o.print = true;
-    else if (a === '--force') o.force = true;
-    else if (a === '--json') o.json = true;
-    else if (a === '--help' || a === '-h') o.help = true;
-  }
-  return o;
-}
+const SETUP_SPEC = {
+  host: { flags: ['--host'], type: 'string' }, shell: { flags: ['--shell'], type: 'string' },
+  envFile: { flags: ['--env-file'], type: 'string' }, ecpPort: { flags: ['--ecp-port'], type: 'string' },
+  write: { flags: ['--write'], type: 'boolean' }, print: { flags: ['--print'], type: 'boolean' },
+  force: { flags: ['--force'], type: 'boolean' }, json: { flags: ['--json'], type: 'boolean' },
+  help: { flags: ['--help', '-h'], type: 'boolean' },
+};
+const SETUP_DEFAULTS = { host: null, write: false, print: false, shell: null, envFile: null, ecpPort: null, force: false, json: false, help: false };
+const setupFlags = (rest) => parseWith(SETUP_SPEC, SETUP_DEFAULTS, rest, true);
+function parseSetupArgs(rest) { return setupFlags(rest).o; }
 
 // `brighttest mcp`: stdio MCP server (brighttest-mcp/v1) exposing the e2e primitives to agents.
 // Tool names come from the real registry (the same list `tools/list` returns), so help cannot drift.
@@ -163,47 +164,40 @@ brighttest net token --ensure
   Keep the hub token per package: reuse the token stored (0600, under .brighttest/hub-tokens/) for the latest
   \`instrument build --net\`, or generate and store one. Prints the file path, the package hash prefix and
   created or reused; never the token. Export it with: export BRIGHTTEST_HUB_TOKEN="$(node -p "require('<file>').token")"`;
-function parseNetArgs(argv) {
-  const o = { action: null, file: null, out: null, help: false, ensure: false };
-  for (let i = 0; i < argv.length; i++) {
-    const a = argv[i];
-    if (a === '--help' || a === '-h') o.help = true;
-    else if (a === '--ensure') o.ensure = true;
-    else if (a === '-o' || a === '--out') o.out = argv[++i];
-    else if (a.startsWith('--out=')) o.out = a.slice(6);
-    else if (!o.action) o.action = a;
-    else if (!o.file) o.file = a;
-  }
-  return o;
+const NET_SPEC = {
+  help: { flags: ['--help', '-h'], type: 'boolean' }, ensure: { flags: ['--ensure'], type: 'boolean' },
+  out: { flags: ['-o', '--out'], type: 'string' },
+};
+const NET_DEFAULTS = { action: null, file: null, out: null, help: false, ensure: false };
+function netFlags(argv) {
+  const r = parseWith(NET_SPEC, NET_DEFAULTS, argv);
+  r.o.action = r.positionals[0] || null;
+  r.o.file = r.positionals[1] || null;
+  if (r.positionals.length > 2) r.errors.push(`unexpected argument "${r.positionals[2]}"`);
+  return r;
 }
+function parseNetArgs(argv) { return netFlags(argv).o; }
 
 // `brighttest skills [install|update|export|list|uninstall] …` — a positional subcommand with its own parser.
 const SKILLS_ACTIONS = ['install', 'update', 'export', 'list', 'uninstall'];
-function parseSkillsArgs(rest) {
-  const opts = { skillsAction: 'install', agent: null, skill: null, out: null, ref: null, skillsDir: null, force: false, noSafety: false, noAgents: false, withHook: false, withMcp: false, check: false, help: false };
-  for (let i = 0; i < rest.length; i++) {
-    const a = rest[i];
-    if (SKILLS_ACTIONS.includes(a)) opts.skillsAction = a;
-    else if (a === '--agent') opts.agent = rest[++i];
-    else if (a.startsWith('--agent=')) opts.agent = a.slice(8);
-    else if (a === '--skill') opts.skill = rest[++i];
-    else if (a.startsWith('--skill=')) opts.skill = a.slice(8);
-    else if (a === '--out' || a === '-o') opts.out = rest[++i];
-    else if (a.startsWith('--out=')) opts.out = a.slice(6);
-    else if (a === '--ref') opts.ref = rest[++i];
-    else if (a.startsWith('--ref=')) opts.ref = a.slice(6);
-    else if (a === '--skills-dir') opts.skillsDir = rest[++i];
-    else if (a.startsWith('--skills-dir=')) opts.skillsDir = a.slice(13);
-    else if (a === '--check') opts.check = true;
-    else if (a === '--no-safety') opts.noSafety = true;
-    else if (a === '--no-agents') opts.noAgents = true;
-    else if (a === '--with-hook') opts.withHook = true;
-    else if (a === '--with-mcp') opts.withMcp = true;
-    else if (a === '--force' || a === '-f') opts.force = true;
-    else if (a === '--help' || a === '-h') opts.help = true;
+const SKILLS_SPEC = {
+  agent: { flags: ['--agent'], type: 'string' }, skill: { flags: ['--skill'], type: 'string' },
+  out: { flags: ['--out', '-o'], type: 'string' }, ref: { flags: ['--ref'], type: 'string' },
+  skillsDir: { flags: ['--skills-dir'], type: 'string' }, check: { flags: ['--check'], type: 'boolean' },
+  noSafety: { flags: ['--no-safety'], type: 'boolean' }, noAgents: { flags: ['--no-agents'], type: 'boolean' },
+  withHook: { flags: ['--with-hook'], type: 'boolean' }, withMcp: { flags: ['--with-mcp'], type: 'boolean' },
+  force: { flags: ['--force', '-f'], type: 'boolean' }, help: { flags: ['--help', '-h'], type: 'boolean' },
+};
+const SKILLS_DEFAULTS = { skillsAction: 'install', agent: null, skill: null, out: null, ref: null, skillsDir: null, force: false, noSafety: false, noAgents: false, withHook: false, withMcp: false, check: false, help: false };
+function skillsFlags(rest) {
+  const r = parseWith(SKILLS_SPEC, SKILLS_DEFAULTS, rest);
+  for (const p of r.positionals) {
+    if (SKILLS_ACTIONS.includes(p)) r.o.skillsAction = p;
+    else r.errors.push(`unexpected argument "${p}"; actions: ${SKILLS_ACTIONS.join(', ')}`);
   }
-  return opts;
+  return r;
 }
+function parseSkillsArgs(rest) { return skillsFlags(rest).o; }
 
 // `brighttest instrument build [--out <zip>] [--strict|--no-strict] [--verbose] [--config <path>]`
 const INSTRUMENT_ACTIONS = ['build', 'verify', 'census'];
@@ -603,17 +597,14 @@ Source checkouts:
 `;
 
 // `brighttest init [--force]`
-function parseInitArgs(rest) {
-  const opts = { force: false, brownfield: false, greenfield: false, dryRun: false, help: false };
-  for (const a of rest) {
-    if (a === '--force' || a === '-f') opts.force = true;
-    else if (a === '--brownfield') opts.brownfield = true;
-    else if (a === '--greenfield') opts.greenfield = true;
-    else if (a === '--dry-run') opts.dryRun = true;
-    else if (a === '--help' || a === '-h') opts.help = true;
-  }
-  return opts;
-}
+const INIT_SPEC = {
+  force: { flags: ['--force', '-f'], type: 'boolean' }, brownfield: { flags: ['--brownfield'], type: 'boolean' },
+  greenfield: { flags: ['--greenfield'], type: 'boolean' }, dryRun: { flags: ['--dry-run'], type: 'boolean' },
+  help: { flags: ['--help', '-h'], type: 'boolean' },
+};
+const INIT_DEFAULTS = { force: false, brownfield: false, greenfield: false, dryRun: false, help: false };
+const initFlags = (rest) => parseWith(INIT_SPEC, INIT_DEFAULTS, rest, true);
+function parseInitArgs(rest) { return initFlags(rest).o; }
 
 const INIT_HELP = `
 brighttest init — scaffold a project for testing
@@ -744,120 +735,121 @@ Config (brighttest.json, all optional):
     "testsFilePattern": "**/*.spec.bs", "stagingDir": ".brighttest" }
 `;
 
-async function main() {
-  const argv = process.argv.slice(2);
+// Runs one CLI invocation and returns the exit code (a number). It never exits the process itself; an
+// undefined return means a long-running command (studio) keeps the process alive and exits on its own.
+async function run(argv) {
 
   // `-v` / `--version` as the first token: print the version and exit (before subcommand dispatch).
   if (argv[0] === '--version' || argv[0] === '-v') {
     console.log(require('../package.json').version);
-    process.exit(0);
+    return 0;
   }
 
   // Positional subcommands (init, skills). The flag-only lanes below are untouched.
   if (argv[0] === 'init') {
-    const iOpts = parseInitArgs(argv.slice(1));
-    if (iOpts.help) { console.log(INIT_HELP); process.exit(0); }
-    if (iOpts.dryRun && !iOpts.brownfield) { process.stderr.write('[brighttest init] --dry-run is only supported with --brownfield\nUsage: brighttest init --brownfield [--force] [--dry-run]\n'); process.exit(2); }
+    const { o: iOpts, errors } = initFlags(argv.slice(1));
+    if (iOpts.help) { console.log(INIT_HELP); return 0; }
+    if (errors.length) return usageErrors('init', errors);
+    if (iOpts.dryRun && !iOpts.brownfield) { process.stderr.write('[brighttest init] --dry-run is only supported with --brownfield\nUsage: brighttest init --brownfield [--force] [--dry-run]\n'); return 2; }
     const code = await require('../lib/init').run(null, iOpts);
-    process.exit(code);
+    return code;
   }
   if (argv[0] === 'skills') {
-    const sOpts = parseSkillsArgs(argv.slice(1));
-    if (sOpts.help) { console.log(SKILLS_HELP); process.exit(0); }
+    const { o: sOpts, errors } = skillsFlags(argv.slice(1));
+    if (sOpts.help) { console.log(SKILLS_HELP); return 0; }
+    if (errors.length) return usageErrors('skills', errors);
     const code = await require('../lib/skills').run(null, sOpts);
-    process.exit(code);
+    return code;
   }
   if (argv[0] === 'instrument') {
     const o = parseInstrumentArgs(argv.slice(1));
-    if (o.help) { console.log(INSTRUMENT_HELP); process.exit(0); }
+    if (o.help) { console.log(INSTRUMENT_HELP); return 0; }
     if (!INSTRUMENT_ACTIONS.includes(o.instrumentAction)) {
       console.error(`[brighttest instrument] ${o.instrumentAction ? `unknown action "${o.instrumentAction}"` : 'missing action'}; available: ${INSTRUMENT_ACTIONS.join(', ')} (see: instrument --help)`);
-      process.exit(2);
+      return 2;
     }
-    if (o.unknown.length) { console.error(`[brighttest instrument] unknown option(s): ${o.unknown.join(' ')}`); process.exit(2); }
+    if (o.unknown.length) { console.error(`[brighttest instrument] unknown option(s): ${o.unknown.join(' ')}`); return 2; }
     if (o.instrumentAction === 'verify') {
-      if (!o.target) { console.error('[brighttest instrument verify] needs a <zip|dir> to check'); process.exit(2); }
+      if (!o.target) { console.error('[brighttest instrument verify] needs a <zip|dir> to check'); return 2; }
       let r;
-      try { r = await require('../lib/instrument/verify').verify(o.target); } catch (e) { console.error(`[brighttest instrument verify] ${e.message}`); process.exit(2); }
+      try { r = await require('../lib/instrument/verify').verify(o.target); } catch (e) { console.error(`[brighttest instrument verify] ${e.message}`); return 2; }
       if (r.exitCode === 0) console.log(`instrument verify: clean (no instrumentation markers in ${o.target})`);
       else {
         console.error(`instrument verify: INSTRUMENTED: ${r.markers.length} marker(s) in ${o.target}; do not release this package`);
         for (const m of r.markers) console.error(`  ${m.kind}: ${m.path}${m.detail ? ` (${m.detail})` : ''}`);
       }
-      process.exit(r.exitCode);
+      return r.exitCode;
     }
     if (o.instrumentAction === 'census') {
       const censusMod = require('../lib/instrument/census');
       let c;
-      try { c = await censusMod.census(process.cwd(), { config: o.config }); } catch (e) { console.error(`[brighttest instrument census] ${e.message}`); process.exit(2); }
+      try { c = await censusMod.census(process.cwd(), { config: o.config }); } catch (e) { console.error(`[brighttest instrument census] ${e.message}`); return 2; }
       if (o.out) {
         const w = censusMod.write(c, require('path').resolve(o.out));
         console.error(`instrument census: wrote ${w.json} and ${w.md}`);
       }
       console.log(o.json ? JSON.stringify(c, null, 2) : censusMod.renderMarkdown(c));
-      process.exit(0);
+      return 0;
     }
     let target = null;
     if (o.sideload) {
       // --host, else ROKU_HOST (shell or project .env), as `builds install` does; no cached-device guess.
       // The password comes from the host's :pw, ROKU_PASSWORD or the credential path.
       const inline = require('../lib/instrument/build').resolveSideloadHost(o.host, process.env, process.cwd());
-      if (!inline) { console.error('[brighttest instrument] --sideload needs a device: pass --host <ip> or set ROKU_HOST (in the shell or the project .env); no cached-device guess'); process.exit(2); }
+      if (!inline) { console.error('[brighttest instrument] --sideload needs a device: pass --host <ip> or set ROKU_HOST (in the shell or the project .env); no cached-device guess'); return 2; }
       target = { host: inline.host, password: require('../lib/devices').resolveDevice({ host: inline.host, password: inline.password }).password };
     }
     const cfg = loadConfig(process.cwd(), o.config);
-    if (o.reuse && o.from) { console.error('[brighttest instrument] --reuse cannot be combined with --from (no fingerprint of a prebuilt input); drop one of them'); process.exit(2); }
+    if (o.reuse && o.from) { console.error('[brighttest instrument] --reuse cannot be combined with --from (no fingerprint of a prebuilt input); drop one of them'); return 2; }
     if (o.reuse && !target) console.error('instrument build: --reuse only applies with --sideload; building as usual');
     if (o.reuse && target) {
       const rr = await require('../lib/instrument/build').tryReuse(cfg, { out: o.out, strict: o.strict, net: o.net, failOnBscErrors: o.failOnBsc }, { ...target, wait: o.wait, max: o.max, expect: o.expect, as: o.as, purpose: o.purpose || 'instrument build --reuse' });
-      if (rr.reused) process.exit(rr.exitCode);
+      if (rr.reused) return rr.exitCode;
     }
     const r = await require('../lib/instrument/build').build(cfg, { out: o.out, strict: o.strict, verbose: o.verbose, net: o.net, from: o.from, failOnBscErrors: o.failOnBsc });
-    if (r.exitCode !== 0 || !target) process.exit(r.exitCode);
+    if (r.exitCode !== 0 || !target) return r.exitCode;
     const code = await require('../lib/instrument/sideload').sideload(cfg, { zip: r.out, ...target, record: r.record ? { store: r.record.store, id: r.record.id, via: 'build' } : null, wait: o.wait, max: o.max, expect: o.expect, as: o.as, purpose: o.purpose });
-    process.exit(code);
+    return code;
   }
   if (argv[0] === 'builds') {
-    const code = await require('../lib/builds/cli').run(argv.slice(1));
-    process.stdout.write('', () => process.exit(code));
-    return;
+    return await require('../lib/builds/cli').run(argv.slice(1));
   }
   if (argv[0] === 'e2e') {
     const eOpts = parseE2eArgs(argv.slice(1));
-    if (eOpts.help) { console.log(E2E_HELP); process.exit(0); }
+    if (eOpts.help) { console.log(E2E_HELP); return 0; }
     if (!SCREENSHOT_MODES.includes(eOpts.screenshotsMode)) {
       console.error(`[brighttest e2e] --screenshots-mode must be one of: ${SCREENSHOT_MODES.join(', ')}`);
-      process.exit(2);
+      return 2;
     }
     if (eOpts.e2eAction === 'stamp') {
       const src = eOpts.flows[0];
-      if (!src || !eOpts.out) { console.error('[brighttest e2e] stamp needs <srcDir> and --out <dir>'); process.exit(2); }
+      if (!src || !eOpts.out) { console.error('[brighttest e2e] stamp needs <srcDir> and --out <dir>'); return 2; }
       const { stampProject } = require('../lib/e2e/stamp-ids');
       const { files, nodes } = stampProject(src, eOpts.out, {});
       console.log(`brighttest e2e stamp: injected ${nodes} id(s) across ${files} component(s) → ${eOpts.out}`);
-      process.exit(0);
+      return 0;
     }
     if (eOpts.e2eAction === 'lint') {
-      if (!eOpts.flows.length) { console.error('[brighttest e2e] lint needs <flow…>'); process.exit(2); }
-      process.exit(require('../lib/e2e/lint').lint(eOpts.flows, console.log, loadConfig(process.cwd(), null)));
+      if (!eOpts.flows.length) { console.error('[brighttest e2e] lint needs <flow…>'); return 2; }
+      return require('../lib/e2e/lint').lint(eOpts.flows, console.log, loadConfig(process.cwd(), null));
     }
     const cfg = loadConfig(process.cwd(), null);
     console.log('brighttest: e2e lane\n');
     const code = await require('../lib/e2e/run').run(cfg, eOpts);
-    process.exit(code);
+    return code;
   }
   if (argv[0] === 'studio') {
     const o = parseStudioArgs(argv.slice(1));
-    if (o.help) { console.log(STUDIO_HELP); process.exit(0); }
-    if (o.badSimulator) { console.error(`[brighttest studio] ${o.badSimulator}: --simulator is a flag and takes no value`); process.exit(2); }
-    if (o.as !== null && !String(o.as || '').trim()) { console.error('[brighttest studio] --as needs an agent name, e.g. --as dev#2'); process.exit(2); }
+    if (o.help) { console.log(STUDIO_HELP); return 0; }
+    if (o.badSimulator) { console.error(`[brighttest studio] ${o.badSimulator}: --simulator is a flag and takes no value`); return 2; }
+    if (o.as !== null && !String(o.as || '').trim()) { console.error('[brighttest studio] --as needs an agent name, e.g. --as dev#2'); return 2; }
     if (o.simulator && o.password) console.error('[brighttest studio] warning: --password is ignored with --simulator');
-    if (o.simulator && (o.host || o.pickHost)) { console.error('[brighttest studio] --simulator cannot be combined with --host'); process.exit(2); }
+    if (o.simulator && (o.host || o.pickHost)) { console.error('[brighttest studio] --simulator cannot be combined with --host'); return 2; }
     if (o.pickHost) { // bare --host: choose a device (or none) before starting; Ctrl-C exits 130
       const hp = require('../lib/studio/host-picker');
       const dv = require('../lib/devices');
       try { o.host = (await hp.pickHost({ cachedDevices: dv.cachedDevices, discover: dv.discover, ask: hp.readlineAsk })).host; }
-      catch (e) { if (e && e.code === 'ABORT') { console.error(''); process.exit(130); } throw e; }
+      catch (e) { if (e && e.code === 'ABORT') { console.error(''); return 130; } throw e; }
     }
     // The raw --host/--password go to the server, which owns the device rules (explicit host wins, several cached
     // devices or none start device-less, never a guess). The CLI never resolves the host for studio.
@@ -869,7 +861,7 @@ async function main() {
       server = await require('../lib/studio/server').start(studioStartOptions(o, { requireUi: true, port: o.port || 8700, portFallback: fallback, rootDir: process.cwd(), cfg: loadConfig(process.cwd(), null), simLog: (m) => console.error(m) }));
     } catch (e) {
       console.error(`[brighttest studio] ${e.message}`);
-      process.exit(studioExitCode(e));
+      return studioExitCode(e);
     }
     const port = server.address().port;
     if (!o.port && port !== 8700) console.log(`(port 8700 is in use; using ${port})`);
@@ -895,137 +887,133 @@ async function main() {
       if (stopping) return;
       stopping = true;
       if (why) console.error(`[brighttest studio] ${why}; stopping`);
-      const force = setTimeout(() => process.exit(code), 3000);
+      const force = setTimeout(() => exitAfterFlush(code), 3000);
       if (force.unref) force.unref();
-      try { server.close(() => process.exit(code)); if (server.closeAllConnections) server.closeAllConnections(); } catch { process.exit(code); }
+      try { server.close(() => exitAfterFlush(code)); if (server.closeAllConnections) server.closeAllConnections(); } catch { exitAfterFlush(code); }
     };
     for (const [sig, code] of [['SIGINT', 130], ['SIGTERM', 143], ['SIGHUP', 129]]) process.on(sig, () => shutdown(null, code));
     require('../lib/studio/parent-watch').watchParent({ ppid0, onGone: () => shutdown('parent process exited', 0) });
     return; // keep the process alive — the server is listening
   }
   if (argv[0] === 'mcp') {
-    if (argv.length > 1 && argv[1] !== '--help' && argv[1] !== '-h') { console.error('[brighttest mcp] takes no arguments (see: brighttest mcp --help)'); process.exit(2); }
-    if (argv[1]) { console.log(mcpHelp()); process.exit(0); }
-    process.exit(await require('../lib/mcp/server').run({ cwd: process.cwd() }));
+    if (argv.length > 1 && argv[1] !== '--help' && argv[1] !== '-h') { console.error('[brighttest mcp] takes no arguments (see: brighttest mcp --help)'); return 2; }
+    if (argv[1]) { console.log(mcpHelp()); return 0; }
+    return await require('../lib/mcp/server').run({ cwd: process.cwd() });
   }
   if (argv[0] === 'net') {
-    const n = parseNetArgs(argv.slice(1));
+    const { o: n, errors: netErrors } = netFlags(argv.slice(1));
+    if (netErrors.length && !n.help) return usageErrors('net', netErrors);
     if (n.action === 'token' && !n.help) {
-      if (!n.ensure) { console.error('[brighttest net] token needs --ensure (see: brighttest net --help)'); process.exit(2); }
+      if (!n.ensure) { console.error('[brighttest net] token needs --ensure (see: brighttest net --help)'); return 2; }
       let root = process.cwd();
       try { root = loadConfig(process.cwd(), null).rootDir || root; } catch { /* no config: the current directory */ }
       const { hubTokenFromEnv } = require('../lib/instrument/hub');
       const store = require('../lib/instrument/hub-token-store');
       try {
-        if (hubTokenFromEnv(process.env)) { console.log('BRIGHTTEST_HUB_TOKEN is already set in this shell; nothing stored or changed'); process.exit(0); }
+        if (hubTokenFromEnv(process.env)) { console.log('BRIGHTTEST_HUB_TOKEN is already set in this shell; nothing stored or changed'); return 0; }
         const r = store.ensureToken(root);
         const rel = require('path').relative(root, r.file) || r.file;
         console.log(`${r.created ? 'created' : 'reused'} hub token: ${rel} (package ${store.shaPrefix(r.sha256)})`);
         console.log(`BRIGHTTEST_HUB_TOKEN is not set in this shell. Export it without printing it: export BRIGHTTEST_HUB_TOKEN="$(node -p "require('${r.file}').token")"`);
-        process.exit(0);
-      } catch (e) { console.error(`[brighttest net] ${e.message}`); process.exit(1); }
+        return 0;
+      } catch (e) { console.error(`[brighttest net] ${e.message}`); return 1; }
     }
-    if (n.help || n.action !== 'convert') { console.log(NET_HELP); process.exit(n.help ? 0 : 2); }
-    process.exit(require('../lib/instrument/net-convert').run(n));
+    if (n.help || n.action !== 'convert') { console.log(NET_HELP); return n.help ? 0 : 2; }
+    return require('../lib/instrument/net-convert').run(n);
   }
   if (argv[0] === 'device') {
     const o = parseDeviceArgs(argv.slice(1));
-    if (o.help || !o.deviceAction) { console.log(DEVICE_HELP); process.exit(o.help ? 0 : 2); }
-    if (o.deviceAction === 'hook') process.exit(await require('../lib/device-hook').main()); // PreToolUse guard: always exit 0
+    if (o.help || !o.deviceAction) { console.log(DEVICE_HELP); return o.help ? 0 : 2; }
+    if (o.deviceAction === 'hook') return await require('../lib/device-hook').main(); // PreToolUse guard: always exit 0
     const cfg = loadConfig(process.cwd(), null);
-    if (o.deviceAction === 'reset') process.exit(await require('../lib/e2e/reset').cmdReset(o, cfg));
+    if (o.deviceAction === 'reset') return await require('../lib/e2e/reset').cmdReset(o, cfg);
     const code = await require('../lib/device-command').run(o, cfg);
-    // process.exit() drops pending async pipe writes (a piped `device log --json` was cut at 8192 bytes):
-    // exit only once stdout has flushed. Streams through the pipe, no extra buffering.
-    process.stdout.write('', () => process.exit(code));
-    return;
+    return code;
   }
   if (argv[0] === 'assess') {
     const code = await require('../lib/assess').run(argv.slice(1));
-    process.stdout.write('', () => process.exit(code));
-    return;
+    return code;
   }
   if (argv[0] === 'features') {
     const code = await require('../lib/features').run(argv.slice(1));
-    process.stdout.write('', () => process.exit(code));
-    return;
+    return code;
   }
   if (argv[0] === 'issue') {
     const code = await require('../lib/issue').run(argv.slice(1));
-    process.stdout.write('', () => process.exit(code));
-    return;
+    return code;
   }
   if (argv[0] === 'doctor') {
-    const o = parseDoctorArgs(argv.slice(1));
-    if (o.help) { console.log(DOCTOR_HELP); process.exit(0); }
+    const { o, errors } = doctorFlags(argv.slice(1));
+    if (o.help) { console.log(DOCTOR_HELP); return 0; }
+    if (errors.length) return usageErrors('doctor', errors);
     if (o.engines) {
       let code;
       try { code = require('../lib/engine-caps').doctorEngines(loadConfig(process.cwd(), null), { json: o.json }); }
       catch (e) {
-        if (e && e.name === 'EngineError') { console.error(`[brighttest] ${e.message}`); process.exit(2); }
+        if (e && e.name === 'EngineError') { console.error(`[brighttest] ${e.message}`); return 2; }
         throw e;
       }
-      process.exit(code);
+      return code;
     }
     const code = await require('../lib/doctor').run(o);
-    process.exit(code);
+    return code;
   }
   if (argv[0] === 'setup') {
-    const o = parseSetupArgs(argv.slice(1));
-    if (o.help) { console.log(SETUP_HELP); process.exit(0); }
+    const { o, errors } = setupFlags(argv.slice(1));
+    if (o.help) { console.log(SETUP_HELP); return 0; }
+    if (errors.length) return usageErrors('setup', errors);
     const code = await require('../lib/setup').run(o, { ask: askLine });
-    process.stdout.write('', () => process.exit(code));
-    return;
+    return code;
   }
   if (argv[0] === 'devices') {
-    if (argv.slice(1).some((a) => a === '--help' || a === '-h')) { console.log(DEVICES_HELP); process.exit(0); }
+    if (argv.slice(1).some((a) => a === '--help' || a === '-h')) { console.log(DEVICES_HELP); return 0; }
     const d = require('../lib/devices');
     process.stderr.write('(to see who is using a device, run: brighttest device status)\n');
     process.stdout.write('discovering Roku devices on the network…\n');
     const list = await d.discover({ timeoutMs: 4000 });
-    if (!list.length) { console.log('  none found — make sure a Roku is powered on and on this LAN.'); process.exit(0); }
+    if (!list.length) { console.log('  none found — make sure a Roku is powered on and on this LAN.'); return 0; }
     list.forEach((dev, i) => console.log(`  ${i + 1}. ${dev.name}  ·  ${dev.model}  ·  ${dev.host}${dev.hasPassword ? '  (password cached)' : ''}`));
-    if (!process.stdin.isTTY) process.exit(0);
+    if (!process.stdin.isTTY) return 0;
     const dev = list[parseInt(await askLine(`\nselect a device to save [1-${list.length}] (Enter to skip): `), 10) - 1];
-    if (!dev) process.exit(0);
+    if (!dev) return 0;
     let pw = d.cachedPassword(dev.host);
     if (!pw) pw = await askLine(`dev password for ${dev.name} (${dev.host}): `, true);
     try {
       const info = await require('../lib/e2e/ecp').createDevice({ host: dev.host, password: pw }).deviceInfo();
       d.rememberDevice(dev.host, pw, info.model);
       console.log(`\nsaved ${dev.name} (${dev.host}) — commands now default to it (no --host needed).`);
-      process.exit(0);
-    } catch (e) { console.error(`\ncould not reach ${dev.host}: ${e.message}`); process.exit(1); }
+      return 0;
+    } catch (e) { console.error(`\ncould not reach ${dev.host}: ${e.message}`); return 1; }
   }
 
   const argErrors = argv.some((a) => a === '--help' || a === '-h' || a === '--version' || a === '-v') ? [] : require('../lib/cli-args').validateMainArgs(argv);
-  if (argErrors.length) { for (const m of argErrors) console.error(`[brighttest] ${m}`); process.exit(2); }
+  if (argErrors.length) { for (const m of argErrors) console.error(`[brighttest] ${m}`); return 2; }
   const opts = parseArgs(argv);
-  if (opts.version) { console.log(require('../package.json').version); process.exit(0); }
-  if (opts.help) { console.log(HELP); process.exit(0); }
+  if (opts.version) { console.log(require('../package.json').version); return 0; }
+  if (opts.help) { console.log(HELP); return 0; }
 
   if (opts.idleTimeout !== undefined) {
     try { opts.idleTimeout = require('../lib/config').parseIdleTimeout(opts.idleTimeout, '--idle-timeout'); }
-    catch (e) { console.error(`[brighttest] ${e.message}`); process.exit(2); }
+    catch (e) { console.error(`[brighttest] ${e.message}`); return 2; }
   }
   let cfg;
   try { cfg = loadConfig(process.cwd(), opts.config); }
-  catch (e) { if (e instanceof ConfigError) { console.error(`[brighttest] ${e.message}`); process.exit(2); } throw e; }
+  catch (e) { if (e instanceof ConfigError) { console.error(`[brighttest] ${e.message}`); return 2; } throw e; }
   if ((opts.netRecord || opts.netUnmatched !== undefined) && (opts.device || opts.crossCheck)) {
     console.error('[brighttest] --net-record / --net-unmatched apply to the headless lanes only (not --device or --cross-check).');
-    process.exit(2);
+    return 2;
   }
   if (opts.netUnmatched !== undefined && opts.netUnmatched !== 'fail' && opts.netUnmatched !== 'passthrough') {
     console.error('[brighttest] --net-unmatched must be "fail" or "passthrough".');
-    process.exit(2);
+    return 2;
   }
   if (opts.instrumentValue !== undefined) {
     console.error('[brighttest] --instrument takes no value (use --instrument alone)');
-    process.exit(2);
+    return 2;
   }
   if (opts.instrument && (opts.device || opts.crossCheck)) {
     console.error('[brighttest] --instrument applies to the headless lanes only (for a device build use: brighttest instrument build --sideload)');
-    process.exit(2);
+    return 2;
   }
   let lane, label;
   if (opts.crossCheck) { lane = require('../lib/cross-check'); label = 'cross-check (headless vs device)'; }
@@ -1038,18 +1026,26 @@ async function main() {
     if (!opts.device) require('../lib/engine-caps').warnNonDeviceUse(cfg); // BRS-02 is non-device: say so on stderr
     code = await lane.run(cfg, opts);
   } catch (e) {
-    if (e && e.name === 'EngineError') { console.error(`[brighttest] ${e.message}`); process.exit(2); }
+    if (e && e.name === 'EngineError') { console.error(`[brighttest] ${e.message}`); return 2; }
     throw e;
   }
-  process.exit(code);
+  return code;
+}
+
+// The one top-level entry: run the command, then exit once stdout and stderr have flushed.
+function main() {
+  run(process.argv.slice(2)).then(
+    (code) => { if (typeof code === 'number') exitAfterFlush(code); },
+    (e) => { console.error(e && e.stack ? e.stack : String(e)); exitAfterFlush(1); },
+  );
 }
 
 // Only run the CLI when executed directly (not when required by tests).
 if (require.main === module) {
   // A reader that closes early (`brighttest skills list | head`) is not an error: exit quietly with status 0.
   // Any other stdout write error stays visible (rethrown as uncaught).
-  process.stdout.on('error', (e) => { if (e && e.code === 'EPIPE') process.exit(0); throw e; });
+  process.stdout.on('error', (e) => { if (e && e.code === 'EPIPE') { exitAfterFlush(0); return; } throw e; });
   main();
 }
 
-module.exports = { parseNetArgs, studioStartOptions, parseArgs, parseInstrumentArgs, INSTRUMENT_ACTIONS, parseSkillsArgs, parseInitArgs, parseE2eArgs, parseStudioArgs, studioExitCode, studioTargetLabel, parseDeviceArgs, parseDoctorArgs, parseSetupArgs, SKILLS_ACTIONS, E2E_ACTIONS, DEVICE_ACTIONS, SCREENSHOT_MODES };
+module.exports = { run, parseNetArgs, studioStartOptions, parseArgs, parseInstrumentArgs, INSTRUMENT_ACTIONS, parseSkillsArgs, parseInitArgs, parseE2eArgs, parseStudioArgs, studioExitCode, studioTargetLabel, parseDeviceArgs, parseDoctorArgs, parseSetupArgs, SKILLS_ACTIONS, E2E_ACTIONS, DEVICE_ACTIONS, SCREENSHOT_MODES };
