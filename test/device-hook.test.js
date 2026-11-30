@@ -231,9 +231,9 @@ describe('hook classify: host is an environment variable', () => {
   it('works with no registered hosts', () => {
     expect(classify('curl -X POST http://$ROKU_HOST/keypress/Home', { hosts: [] }).decision).toBe('deny')
   })
-  // Assessment finding RL-22 (ASM-RL-22): a variable-host reference has host null; a second host-like token on the
+  // A variable-host reference has host null; a second host-like token on the
   // ECP port in the same word used to throw on r.host.length, which the hook turns into "allow".
-  it('RL-22: variable host plus a second host:8060 token is denied, not thrown', () => {
+  it('variable host plus a second host:8060 token is denied, not thrown', () => {
     const cmd = "curl -d '' 'http://$ROKU_HOST:8060/keypress/Home?next=http://192.168.77.5:8060/x'"
     expect(() => classify(cmd, opts)).not.toThrow()
     expect(classify(cmd, opts).decision).toBe('deny')
