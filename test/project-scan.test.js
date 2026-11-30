@@ -31,10 +31,12 @@ describe('project scan', () => {
     // each directory was listed at most once across all finders
     const listed = spy.mock.calls.map((c) => String(c[0]))
     expect(new Set(listed).size).toBe(listed.length)
-    expect(first[0]).toEqual(['source/tests/a/A.spec.bs'])
-    expect(first[1]).toEqual(['source/tests/a/deep/B.spec.bs:2'])
-    expect(first[2].map((x) => x.path)).toEqual(['source/tests/a/A.spec.bs'])
-    expect(first[4].map((x) => x.path)).toEqual(['source/tests/a/deep/B.spec.bs'])
+    // Paths come back with the platform separator; compare with forward slashes so Windows passes too.
+    const slash = (s) => s.replace(/\\/g, '/')
+    expect(first[0].map(slash)).toEqual(['source/tests/a/A.spec.bs'])
+    expect(first[1].map(slash)).toEqual(['source/tests/a/deep/B.spec.bs:2'])
+    expect(first[2].map((x) => slash(x.path))).toEqual(['source/tests/a/A.spec.bs'])
+    expect(first[4].map((x) => slash(x.path))).toEqual(['source/tests/a/deep/B.spec.bs'])
   })
 
   it('a new config object gets a fresh scan, and invalidation rescans the same object', () => {
