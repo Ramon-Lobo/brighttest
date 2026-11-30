@@ -40,7 +40,7 @@ From `brighttest studio --help`:
 
 | Flag | Meaning |
 | --- | --- |
-| `--host <ip>` | Roku IP (or `ROKU_HOST`). Without it: the only cached device; several cached devices → refuses and exits; none → starts with no device, pick one on Devices. |
+| `--host <ip>` | Roku IP (or `ROKU_HOST`). Without it: the only cached device; several cached devices or none → starts with no device (no guess), pick one on Devices. |
 | `--password <pw>` | Discouraged (visible in the process list). Use `ROKU_PASSWORD`, `.env` or the device cache. Studio refuses to start for a host with no known password. |
 | `--port <n>` | Default 8700. Without `--port`, a busy 8700 falls back to the first free of 8701-8709 (printed). An explicit busy port fails. |
 | `--app <id>` | Channel to launch and drive (default `dev`). |

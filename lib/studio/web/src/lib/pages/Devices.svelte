@@ -7,6 +7,9 @@
 
   const dev = $derived(studio.device);
   let list = $state([]);
+  let cached = $state([]); // the device cache, listed on open so a device-less Studio can connect without a scan
+  // Discovered devices first; cached ones the scan did not find (or before any scan) follow.
+  const rows = $derived([...list, ...cached.filter((c) => !list.some((d) => d.host === c.host))]);
   let scanning = $state(false);
   let msg = $state('');
   let connecting = $state(null); // host being connected
@@ -16,6 +19,7 @@
   let boardError = $state('');
   onMount(() => {
     let alive = true;
+    api.cachedDevices().then((c) => { if (alive && Array.isArray(c)) cached = c; }).catch(() => {});
     let busy = false;
     const load = async () => {
       if (busy) return; // skip a tick while the last request is still in flight
@@ -67,15 +71,15 @@
 
   {#if msg}<p class="msg" data-testid="devices-message" role="status">{msg}</p>{/if}
 
-  {#if list.length}
-    <div class="eyebrow">on this network</div>
-    <ul data-testid="device-list" aria-label="Discovered devices">
-      {#each list as d}
+  {#if rows.length}
+    <div class="eyebrow">cached and on this network</div>
+    <ul data-testid="device-list" aria-label="Cached and discovered devices">
+      {#each rows as d}
         <li data-testid="device-row">
           <span class="ddot" class:on={d.host === dev?.host && dev?.connected}></span>
-          <div class="dinfo"><span class="dname">{d.name}</span><span class="dmeta">{d.model} · {d.host}</span></div>
+          <div class="dinfo"><span class="dname">{d.name || d.host}</span><span class="dmeta">{d.model ? `${d.model} · ` : ''}{d.host}</span></div>
           {#if d.hasPassword}<span class="cached">password cached</span>{/if}
-          <button class="connect" data-testid="device-connect" aria-label="Connect to {d.name}" onclick={() => connect(d)} disabled={connecting === d.host}>
+          <button class="connect" data-testid="device-connect" aria-label="Connect to {d.name || d.host}" onclick={() => connect(d)} disabled={connecting === d.host}>
             {connecting === d.host ? 'Connecting…' : d.host === dev?.host && dev?.connected ? 'Reconnect' : 'Connect'}
           </button>
         </li>

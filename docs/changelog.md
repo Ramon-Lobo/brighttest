@@ -5,6 +5,11 @@ Versions follow semver; while on 0.x, a minor release may contain breaking chang
 
 ## Unreleased {#unreleased}
 
+### Fixes
+- **Studio:** `brighttest studio` with several cached devices and no `--host` now starts with no device and prints
+  `N cached devices; pick one in the Devices tab or pass --host <ip>`, instead of exiting. It never picks one for you.
+  The test lanes keep refusing in that case.
+
 ## v0.8.0 - 2026-11-27 {#v0-8-0}
 
 ### Breaking changes
