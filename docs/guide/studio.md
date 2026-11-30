@@ -32,7 +32,7 @@ net config is `instrument.net` merged with the flow's `config.net` (the flow win
 
 | Flag | Meaning |
 | --- | --- |
-| `--host <ip>` | Roku IP (or `ROKU_HOST`). Without one, Studio uses the only cached device; with several cached devices or none it starts with no device (it never guesses) and you pick one on the Devices page. |
+| `--host <ip>` | Roku IP (or `ROKU_HOST`). Without one, Studio uses the only cached device; with several cached devices or none it starts with no device (it never guesses) and you pick one on the Devices page. `--host` with no value (or followed by another flag) opens a numbered picker of cached devices plus Rokus found on the network (about 3 seconds), with a last entry to start without a device. Without a terminal it starts without a device and says so; Ctrl-C exits 130. Not allowed with `--simulator`. |
 | `--password <pw>` | Discouraged: the password shows in the process list. Set `ROKU_PASSWORD` (or use `.env` or the device cache) instead. Studio refuses to start for a host with no known password. |
 | `--port <n>` | Local port, default 8700. Without `--port`, a busy 8700 falls back to the first free port of 8701-8709 and prints it; an explicit busy port fails. |
 | `--app <id>` | Channel to launch and drive (default `dev`). |
