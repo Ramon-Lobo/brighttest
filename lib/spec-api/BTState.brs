@@ -83,8 +83,15 @@ function BTState_compat_(old as dynamic, nv as dynamic) as boolean
   if ok = "invalid" then return nk <> "other"
   if nk = "other" or nk = "invalid" then return false
   if ok <> nk then return false
-  if ok = "number" and old = Int(old) and nv <> Int(nv) then return false
+  if ok = "number" and BTState_isWhole_(old) and not BTState_isWhole_(nv) and nv <> Int(nv) then return false
   return true
+end function
+
+' Whole-number field = integer-typed, decided by type (same rule as the device agent's BT_wIsWhole), not by value: a float
+' field that currently holds 2.0 stays a float field and accepts 2.5.
+function BTState_isWhole_(v as dynamic) as boolean
+  t = Type(v)
+  return t = "Integer" or t = "roInt" or t = "roInteger" or t = "LongInteger" or t = "roLongInteger"
 end function
 
 function BTState_isMarker_(v as dynamic) as boolean

@@ -63,5 +63,23 @@ namespace tests
       BTState_seedGlobals({ region: "ca" })
       m.assertEqual(m.global.region, "ca")
     end function
+
+    @it("treats a float field holding a whole value as a float field (type-based check)")
+    function _()
+      m.assertTrue(BTState_compat_(3.0, 3.5))
+      m.assertTrue(BTState_compat_(3.0, 4.0))
+    end function
+
+    @it("refuses a fractional value over an integer field and a genuine float field accepts one")
+    function _()
+      m.assertFalse(BTState_compat_(3, 3.5))
+      m.assertTrue(BTState_compat_(3.5, 4.25))
+    end function
+
+    @it("keeps integer behaviour: integer over integer is accepted, a whole float over an integer too")
+    function _()
+      m.assertTrue(BTState_compat_(3, 4))
+      m.assertTrue(BTState_compat_(3, 4.0))
+    end function
   end class
 end namespace
