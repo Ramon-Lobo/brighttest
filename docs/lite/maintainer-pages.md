@@ -11,7 +11,7 @@ each link opens the full version.
 
 | Page | What it covers |
 |---|---|
-| [Maintainer internals](full:/maintainers) | Package layout, worktrees, issue triage, delivery, the internals of each lane (headless, device, e2e, instrumentation, lease), type checking, skills, the Rooibos and brs-node patches, device-free tests, docs site, publishing and the probe baseline |
+| [Maintainer internals](full:/maintainers) | Package layout, worktrees, issue triage, delivery, the internals of each lane (headless, device, e2e, instrumentation, lease), type checking, skills, the earlier patch model (history page), device-free tests, docs site, publishing and the probe baseline |
 | [Contributing](full:/contributing) | Ways to contribute, development setup, making changes, commit and PR conventions, and the license |
 | [Changelog](full:/changelog) | User-facing changes per release (breaking changes listed first) |
 | [Design decisions](full:/decisions-summary) | The main architecture choices, why they were made, and what they cost |

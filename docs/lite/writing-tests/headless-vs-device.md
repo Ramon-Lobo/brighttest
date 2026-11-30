@@ -56,7 +56,7 @@ divergent**. Only **real wall-clock timing** stays device-only. The device lane 
 
 ::: tip Headless coverage + node tests, no device required
 `brighttest --coverage` runs the **stock Rooibos runner on the brs-node simulator** (SceneGraph enabled), writes LCOV
-**and** runs `@SGNode` suites (via a [rooibos-roku patch](full:/maintainers#sgnode-headless-patch) brighttest ships).
+**and** runs `@SGNode` suites (via a [rooibos-roku patch](full:/maintainers-history#sgnode-headless-patch) brighttest ships).
 It is slower than the default lane (it boots a scene). Use it for coverage and node tests, including in CI with no
 hardware.
 :::
@@ -85,8 +85,8 @@ Each lane runs a different driver.
 
 | Gap | Cause | Fix |
 |---|---|---|
-| Node suites did not *complete* | Rooibos's promise library relies on a field observer brs-node rejects | [rooibos-roku patch](full:/maintainers#sgnode-headless-patch) |
-| XML `onChange` did not *fire* mid-test | brs-node batches notifications | [brs-node patch](full:/maintainers#brs-node-onchange-patch) dispatches them synchronously, like real Roku |
+| Node suites did not *complete* | Rooibos's promise library relies on a field observer brs-node rejects | [rooibos-roku patch](full:/maintainers-history#sgnode-headless-patch) |
+| XML `onChange` did not *fire* mid-test | brs-node batches notifications | [brs-node patch](full:/maintainers-history#brs-node-onchange-patch) dispatches them synchronously, like real Roku |
 
 Still best verified on **device**: behaviour tied to real wall-clock render timing. There is no desktop Roku emulator,
 but coverage and full `@SGNode` testing no longer need hardware.
@@ -196,6 +196,10 @@ Because `@SGNode` suites now run headless too, they are cross-checked as well. T
 Theme node suite, identical in both lanes.
 
 - Each divergent test is listed with its headless and device result, and the run fails (exit ≠ 0).
+- The run also fails (exit 1) when either leg is incomplete: the headless leg was stopped, died or ran fewer tests than
+  declared; the device run timed out or printed no `[Rooibos Result]` line; a lane produced no results; or headless
+  tests did not run on the device and are not an explained skip (`BTNet_` and `BTMedia_` suites are explained).
+  A missing or ambiguous host or password exits 2 before any run starts.
 - Run it periodically (for example nightly). It turns "the simulator might differ" into a monitored risk.
 
 ## Practical workflow

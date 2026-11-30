@@ -26,8 +26,10 @@ steps:
 ```
 
 A step is a **bare word** (`launch`, `back`, `home`) or a **single-key map** (`press: Select`). Values are scalars
-or inline maps (`{ id: foo, count: 2 }`) that may nest. It is a deliberately small YAML subset: anything else raises
-a line-referenced error instead of being misparsed.
+or inline maps (`{ id: foo, count: 2 }`) that may nest. It is a deliberately small YAML subset. These raise a
+line-referenced error: tabs, a mis-indented or orphaned line, a duplicate key in a block map, a line that is not
+`key: value`, an unterminated string or inline map, an unknown step or step key, and a missing or empty `steps:`.
+Not caught: an unknown top-level key (ignored) and a duplicate key inside an inline `{ … }` map (last value wins).
 
 ## Steps
 

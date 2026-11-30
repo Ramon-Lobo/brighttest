@@ -23,7 +23,7 @@ const { tierMap } = require('./docs-tiers.js')
 // Lite pages that have no full twin by design (they keep their usual URL).
 const LITE_ONLY = ['cheat-sheet.md', 'maintainer-pages.md']
 // Full pages that have no lite page by design (maintainer-facing; they keep their usual URL).
-const FULL_ONLY = ['changelog.md', 'contributing.md', 'decisions-summary.md', 'maintainers.md']
+const FULL_ONLY = ['changelog.md', 'contributing.md', 'decisions-summary.md', 'maintainers.md', 'maintainers-history.md']
 // Short pointer pages: headings only.
 const POINTER = ['motivation.md', 'architecture.md']
 
