@@ -6,7 +6,7 @@ import path from 'node:path'
 const require = createRequire(import.meta.url)
 const { parseFlow } = require('../lib/e2e/flow.js')
 
-describe('flow parser strictness (ASM-RL-02)', () => {
+describe('flow parser strictness', () => {
   it('errors on a mis-indented step instead of dropping the rest', () => {
     const src = 'steps:\n  - launch\n  - press: Select\n   - assertVisible: {id: mustExist}\n  - assertText: {id: t, equals: hi}\n'
     expect(() => parseFlow(src)).toThrow(/line 4: unexpected indentation/)
