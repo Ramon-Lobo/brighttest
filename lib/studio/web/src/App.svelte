@@ -9,7 +9,7 @@
   import { setState, defaultLayout, preset } from './lib/layout.js';
   import Stage from './lib/Stage.svelte';
   import FeedPanel from './lib/FeedPanel.svelte';
-  import { focusSig, settleStep } from './lib/feed.js';
+  import { focusSig, settleStep, feedActive, autoRect } from './lib/feed.js';
   import { treeNeeded, treeIntervalMs, saveOverlay, shotNeeded, isShotImage, shotDecision, treeSignature, applyTree, visiblePanels, monitorVisible } from './lib/treepolicy.js';
   import Inspector from './lib/Inspector.svelte';
   import Remote from './lib/Remote.svelte';
@@ -65,7 +65,14 @@
   let treeAt = $state(0);
   let settling = $state(false);
   let settleState = { settling: false, prev: null, pressAt: 0 };
-  const feedSource = $derived(feed ? { kind: 'feed', stream: feed.stream, rect: feed.rect } : null);
+  // A server source (the bridge's MJPEG) replaces the screenshot only while the bridge is starting or live.
+  const feedOn = $derived(feedActive(feed));
+  function feedSize(w, h) {
+    if (!feed || feed.kind !== 'server' || !w || !h || (feed.w === w && feed.h === h)) return;
+    feed = { ...feed, w, h, rect: feed.auto ? autoRect(w, h) : feed.rect };
+  }
+  const feedSource = $derived(!feedOn ? null : feed.kind === 'server' ? { kind: 'server', url: '/api/feed.mjpg', rect: feed.rect, onsize: feedSize, onerror: () => feedPanel?.streamFailed() } : { kind: 'feed', stream: feed.stream, rect: feed.rect });
+  let feedPanel = $state(null);
   // After a press the boxes draw dimmed until two tree reads agree on the focused set.
   const markPress = () => { settleState = { settling: true, prev: null, pressAt: Date.now() }; settling = true; };
   let shotAt = $state(0);
@@ -124,7 +131,7 @@
     } catch { studio.status = 'tree error'; } finally { treeBusy = false; }
   }
   async function grabShot() {
-    if (shotBusy || feed || !shotNeeded({ page: studio.page, live: studio.live, sim, lease: studio.lease, monitor: monitorOpen })) return;
+    if (shotBusy || feedOn || !shotNeeded({ page: studio.page, live: studio.live, sim, lease: studio.lease, monitor: monitorOpen })) return;
     shotBusy = true;
     const startedAt = Date.now();
     try {
@@ -143,7 +150,7 @@
   let lastShotTry = 0, wasShown = false;
   async function shotTick(forced = false) {
     // A monitor that just appeared (restored tile, Record page, Live turned on) gets a picture at once.
-    const shown = !feed && shotNeeded({ page: studio.page, live: studio.live, sim, lease: studio.lease, monitor: monitorOpen });
+    const shown = !feedOn && shotNeeded({ page: studio.page, live: studio.live, sim, lease: studio.lease, monitor: monitorOpen });
     if (shown && !wasShown && !forced) markDirty();
     wasShown = shown;
     const d = shotDecision({ now: Date.now(), lastShotAt: Math.max(shotAt, lastShotTry), dirtyAt, dirtySince, forced });
@@ -392,7 +399,7 @@
       {#if heldByOther}<span class="hdrtake"><LeaseTake compact testid="lease-take-header" /></span>{/if}
     {/if}
     {#if !sim && (studio.page === 'inspect' || studio.page === 'record')}
-      <FeedPanel bind:feed bind:calibrating />
+      <FeedPanel bind:this={feedPanel} bind:feed bind:calibrating />
     {/if}
     {#if studio.page === 'inspect' || studio.page === 'record'}
       <label class="tog" title="draw node outlines on the picture and click them to select; off shows only the device picture"><input type="checkbox" data-testid="toggle-overlay" aria-label="show node overlay" checked={studio.overlay} onchange={(e) => { studio.overlay = e.currentTarget.checked; saveOverlay(localStorage, studio.overlay); }} /> overlay</label>
