@@ -30,6 +30,7 @@
     "lib/instrument",
     "lib/lease",
     "lib/mcp",
+    "lib/skills",
     "lib/spec-api",
     "lib/studio/*.js",
     "lib/studio/public",
