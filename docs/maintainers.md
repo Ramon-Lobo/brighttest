@@ -458,7 +458,10 @@ devDependencies, nothing runs at runtime and nothing joins the published package
 - Size rules (`max-lines-per-function`, `complexity`, `max-params`, `max-len`) are warnings with a ceiling per area
   (default, `scripts/`, `test/`, Studio web) set at the worst value in the tree. Lower a ceiling in the change that
   splits the function that set it; never raise one.
-- The `lint (node 22)` CI job is non-required for now (errors fail it, warnings do not).
+- `npm run lint` fails on any warning (`--max-warnings 0`), so a new function over a ceiling fails. Run `npm run format`
+  before committing; `npm run format:check` must pass.
+- The `lint (node 22)` CI job runs both and blocks; it becomes a required check after it has been green on `main` for a
+  while.
 - The repository was formatted in one commit, listed in `.git-blame-ignore-revs`. GitHub's blame view skips it
   automatically; for local blame run once per clone `git config blame.ignoreRevsFile .git-blame-ignore-revs`. A later
   formatter upgrade that reformats files lands the same way and adds its own line to that file.
