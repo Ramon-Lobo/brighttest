@@ -72,7 +72,8 @@ describe('studio run history memory', () => {
     expect((await get('/api/runs/1?step=9')).status).toBe(404)
     const whole = await get('/api/runs/1')
     expect(whole.json.steps).toHaveLength(2)
-    expect(whole.json.steps[0].nodes).toHaveLength(50)
+    expect(whole.json.steps[0].nodes).toBeUndefined()
+    expect((await get('/api/runs/1?step=0')).json.nodes).toHaveLength(50)
   })
 
   it('still lists and serves a run stored with nodes inside meta.json, and does not rewrite it', async () => {
