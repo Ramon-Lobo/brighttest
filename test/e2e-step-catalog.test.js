@@ -10,7 +10,8 @@ const stateSteps = require('../lib/e2e/state-steps.js')
 
 const read = (p) => fs.readFileSync(new URL(p, import.meta.url), 'utf8')
 const parse = (line) => parseFlow(`appId: dev\nsteps:\n  ${line}\n`)
-const caseKeys = (src) => [...src.matchAll(/case '([A-Za-z]+)'/g)].map((m) => m[1])
+// keys of a top-level `const NAME = { key: handler, … };` dispatch table in a source file
+const tableKeys = (src, name) => [...new RegExp(`const ${name} = \\{([^}]*)\\}`).exec(src)[1].matchAll(/^\s*([A-Za-z]+):/gm)].map((m) => m[1])
 
 describe('step catalog (ADR 0047)', () => {
   it('has unique keys, valid groups and a lookup', () => {
@@ -51,8 +52,8 @@ describe('step catalog (ADR 0047)', () => {
     const flowSrc = read('../lib/e2e/flow.js')
     const runSrc = read('../lib/e2e/run.js')
     const handled = new Set([
-      ...caseKeys(flowSrc.slice(flowSrc.indexOf('function normalizeStep'))),
-      ...caseKeys(runSrc.slice(runSrc.indexOf('async function execStep'))),
+      ...tableKeys(flowSrc, 'NORMALIZERS'),
+      ...tableKeys(runSrc, 'EXEC_HANDLERS'),
       ...netSteps.NET_OPS, ...stateSteps.STATE_OPS,
       ...Object.keys(eval('(' + /const BARE_OPS = (\{[^}]*\})/.exec(flowSrc)[1] + ')')),
     ])
