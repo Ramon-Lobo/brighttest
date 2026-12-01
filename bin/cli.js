@@ -3,6 +3,16 @@
 const { loadConfig, ConfigError } = require('../lib/config');
 const { parseFlags, exitAfterFlush } = require('../lib/cli-parse');
 
+// loadConfig for command paths with no handler of their own: a bad or unreadable config prints one
+// "[brighttest] <message>" line (the message names the file) and exits 2, never a stack trace.
+function loadConfigOrExit(cwd, configPath) {
+  try { return loadConfig(cwd, configPath); }
+  catch (e) {
+    if (e instanceof ConfigError || (e && e.name === 'InstrumentConfigError')) { console.error(`[brighttest] ${e.message}`); process.exit(2); }
+    throw e;
+  }
+}
+
 // Table-driven parse: defaults merged under the parsed values. `noPositionals` turns a stray argument into an error.
 function parseWith(spec, defaults, argv, noPositionals = false) {
   const r = parseFlags(spec, argv);
@@ -759,7 +769,7 @@ async function run(argv) {
       if (!inline) { console.error('[brighttest instrument] --sideload needs a device: pass --host <ip> or set ROKU_HOST (in the shell or the project .env); no cached-device guess'); return 2; }
       target = { host: inline.host, password: require('../lib/devices').resolveDevice({ host: inline.host, password: inline.password }).password };
     }
-    const cfg = loadConfig(process.cwd(), o.config);
+    const cfg = loadConfigOrExit(process.cwd(), o.config);
     if (o.reuse && o.from) { console.error('[brighttest instrument] --reuse cannot be combined with --from (no fingerprint of a prebuilt input); drop one of them'); return 2; }
     if (o.reuse && !target) console.error('instrument build: --reuse only applies with --sideload; building as usual');
     if (o.reuse && target) {
@@ -792,9 +802,9 @@ async function run(argv) {
     }
     if (eOpts.e2eAction === 'lint') {
       if (!eOpts.flows.length) { console.error('[brighttest e2e] lint needs <flow…>'); return 2; }
-      return require('../lib/e2e/lint').lint(eOpts.flows, console.log, loadConfig(process.cwd(), null));
+      return require('../lib/e2e/lint').lint(eOpts.flows, console.log, loadConfigOrExit(process.cwd(), null));
     }
-    const cfg = loadConfig(process.cwd(), null);
+    const cfg = loadConfigOrExit(process.cwd(), null);
     console.log('brighttest: e2e lane\n');
     const code = await require('../lib/e2e/run').run(cfg, eOpts);
     return code;
@@ -887,7 +897,7 @@ async function run(argv) {
     const o = parseDeviceArgs(argv.slice(1));
     if (o.help || !o.deviceAction) { console.log(DEVICE_HELP); return o.help ? 0 : 2; }
     if (o.deviceAction === 'hook') return await require('../lib/device-hook').main(); // PreToolUse guard: always exit 0
-    const cfg = loadConfig(process.cwd(), null);
+    const cfg = loadConfigOrExit(process.cwd(), null);
     if (o.deviceAction === 'reset') return await require('../lib/e2e/reset').cmdReset(o, cfg);
     const code = await require('../lib/device-command').run(o, cfg);
     return code;
@@ -910,7 +920,7 @@ async function run(argv) {
     if (errors.length) return usageErrors('doctor', errors);
     if (o.engines) {
       let code;
-      try { code = require('../lib/engine-caps').doctorEngines(loadConfig(process.cwd(), null), { json: o.json }); }
+      try { code = require('../lib/engine-caps').doctorEngines(loadConfigOrExit(process.cwd(), null), { json: o.json }); }
       catch (e) {
         if (e && e.name === 'EngineError') { console.error(`[brighttest] ${e.message}`); return 2; }
         throw e;
