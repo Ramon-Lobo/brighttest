@@ -315,6 +315,12 @@ one picked by `POST /api/feed/select`). It takes no device lease and never conta
 | `POST /api/feed/select` | `{ "device": "<label from /api/feed/devices>" }` for this session only; `400` or `404` with a code if invalid or absent. |
 | `POST /api/feed/restart` | Clears a `failed` state and starts again if someone is waiting. |
 
+- **In Studio:** when ffmpeg is found and a device is listed, the Screen source selector gains a "Server:" entry
+  (session only, never written to the config). Picking it shows the stream in the monitor, turns screenshots off while it
+  is live (the overlay keeps reading the tree) and saves the calibration per server device in the browser. A chip next to
+  the selector says off, starting, live, no-signal or failed, and a failure is explained in words (for example "the capture
+  card is in use by another app" or "server capture needs ffmpeg") with a Retry button. On failure or no signal the
+  monitor goes back to device screenshots. Without ffmpeg the entry is hidden and the panel says so.
 - **Lifecycle:** nothing runs until a viewer or a `latest.jpg` request arrives. The process stops 15 s after the last
   one leaves (a `latest.jpg` request counts for 15 s) and whenever Studio closes. The first 1.5 s of frames (the card's
   splash) are dropped.

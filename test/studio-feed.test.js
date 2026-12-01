@@ -179,3 +179,69 @@ describe('feed overlay age and settling', () => {
     expect(settleStep({ settling: false, prev: null }, 'z', 5).prev).toBe('z')
   })
 })
+
+describe('server capture helpers', () => {
+  it('keys the calibration and the select value by server:<label>', async () => {
+    const { serverFeedId, isServerFeedId, serverFeedLabel, loadCal, saveCal } = await load()
+    expect(serverFeedId('Cam One')).toBe('server:Cam One')
+    expect(isServerFeedId('server:Cam One')).toBe(true)
+    expect(isServerFeedId('abc123')).toBe(false)
+    expect(serverFeedLabel('server:Cam One')).toBe('Cam One')
+    expect(serverFeedLabel('abc123')).toBe('')
+    const st = mem()
+    saveCal(st, serverFeedId('Cam One'), { C: { x: 0, y: 0, w: 1, h: 1 } })
+    expect(Object.keys(st.m)).toEqual(['bt.studio.feed.server:Cam One'])
+    expect(loadCal(st, 'Cam One')).toBeNull()
+  })
+
+  it('maps bridge states to the chip and treats stalled as starting and a missing ffmpeg as off', async () => {
+    const { feedChip } = await load()
+    for (const s of ['starting', 'live', 'no-signal', 'failed', 'off'])
+      expect(feedChip({ enabled: true, state: s }).key).toBe(s)
+    expect(feedChip({ enabled: true, state: 'stalled' }).key).toBe('starting')
+    expect(feedChip({ enabled: false, state: 'live' }).key).toBe('off')
+    expect(feedChip(null).key).toBe('off')
+    expect(feedChip({ enabled: true, state: 'weird' }).key).toBe('off')
+  })
+
+  it('gives every typed code a sentence without the raw code, and nothing for no code', async () => {
+    const { friendlyFeedCode } = await load()
+    const codes = [
+      'FEED_BUSY',
+      'FEED_DEVICE_BUSY',
+      'FEED_NO_FFMPEG',
+      'FEED_NO_SIGNAL',
+      'FEED_NOT_CONFIGURED',
+      'FEED_DEVICE_NOT_FOUND',
+      'FEED_PERMISSION',
+      'FEED_MODE_UNSUPPORTED',
+      'FEED_STALLED',
+      'FEED_SPEC_INVALID',
+      'FEED_EXITED',
+    ]
+    const seen = new Set()
+    for (const c of codes) {
+      const t = friendlyFeedCode(c)
+      expect(t.length).toBeGreaterThan(20)
+      expect(t).not.toContain('FEED_')
+      seen.add(t)
+    }
+    expect(friendlyFeedCode('FEED_BUSY')).toMatch(/too many/i)
+    expect(friendlyFeedCode('FEED_DEVICE_BUSY')).toMatch(/in use/i)
+    expect(friendlyFeedCode('FEED_NO_FFMPEG')).toMatch(/ffmpeg/)
+    expect(friendlyFeedCode('FEED_NO_SIGNAL')).toMatch(/no signal/i)
+    expect(friendlyFeedCode('FEED_NOT_CONFIGURED')).toMatch(/no capture device/i)
+    expect(friendlyFeedCode('FEED_DEVICE_NOT_FOUND')).toMatch(/not found/i)
+    expect(seen.size).toBeGreaterThan(8)
+    expect(friendlyFeedCode(undefined)).toBe('')
+  })
+
+  it('shows the stream (and keeps screenshots off) only while a server source is starting or live', async () => {
+    const { feedActive } = await load()
+    expect(feedActive(null)).toBe(false)
+    expect(feedActive({ stream: {} })).toBe(true)
+    expect(feedActive({ kind: 'server', state: 'starting' })).toBe(true)
+    expect(feedActive({ kind: 'server', state: 'live' })).toBe(true)
+    for (const s of ['failed', 'no-signal', 'off']) expect(feedActive({ kind: 'server', state: s })).toBe(false)
+  })
+})

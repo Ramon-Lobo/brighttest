@@ -5,10 +5,11 @@
   import { cropTransform, boxAgeText } from './feed.js';
   // fit 'width' (Record): the box takes the width and grows in height. 'contain' (tiles): the largest 16:9 box that
   // fits the container, letterboxed; the picture and the overlay fill that one box, so they stay aligned at any size.
-  // source: { kind: 'feed', stream, rect } shows a live capture-card video instead of the screenshot (shotSrc).
+  // source: { kind: 'feed', stream, rect } or { kind: 'server', url, rect, onsize, onerror } (the bridge's MJPEG) shows a live capture-card video instead of the screenshot (shotSrc).
   // treeAt: when the boxes were read; settling: a press is still moving things; aid: calibration guides.
   let { shotSrc, oncontext, fit = 'width', shotAt = 0, onrefresh, source = null, treeAt = 0, settling = false, aid = false } = $props();
-  const isFeed = $derived(source?.kind === 'feed');
+  const isServer = $derived(source?.kind === 'server');
+  const isFeed = $derived(source?.kind === 'feed' || isServer);
 
   // The age of the shown picture, redrawn once a second so a stale monitor is visible (four times a second for a feed's box age).
   let now = $state(Date.now());
@@ -50,7 +51,12 @@
 
 <div class="monitor" class:contain={fit === 'contain'} data-testid="monitor-stage" role="presentation" onclick={() => { if (studio.overlay) studio.selectedPath = null; }}>
   <div class="bezel">
-    {#if isFeed}
+    {#if isServer}
+      <div class="vwrap">
+        <img src={source.url} data-testid="monitor-feed-img" alt="live capture-card feed" draggable="false" style="transform: {cropTransform(source.rect)}"
+          onload={(e) => source.onsize?.(e.currentTarget.naturalWidth, e.currentTarget.naturalHeight)} onerror={() => source.onerror?.()} />
+      </div>
+    {:else if isFeed}
       <div class="vwrap">
         <!-- svelte-ignore a11y_media_has_caption -->
         <video autoplay muted playsinline data-testid="monitor-video" aria-label="live capture-card feed" use:attach={source.stream} style="transform: {cropTransform(source.rect)}"></video>
@@ -123,7 +129,7 @@
     box-shadow: 0 24px 60px rgba(0,0,0,.55), inset 0 0 0 1px rgba(255,255,255,.02);
   }
   .vwrap { position: absolute; inset: 10px; overflow: hidden; border-radius: 6px; }
-  .vwrap video { width: 100%; height: 100%; object-fit: fill; transform-origin: 0 0; display: block; }
+  .vwrap video, .vwrap img { width: 100%; height: 100%; object-fit: fill; transform-origin: 0 0; display: block; }
   svg.settling .box { opacity: .35; }
   .aidframe { fill: none; stroke: #4cd7ff; stroke-width: 1.5; stroke-dasharray: 8 6; vector-effect: non-scaling-stroke; pointer-events: none; }
   .aidnode { fill: none; stroke: #ff5ca8; stroke-width: 1.5; vector-effect: non-scaling-stroke; pointer-events: none; }

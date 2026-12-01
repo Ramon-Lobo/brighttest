@@ -287,3 +287,261 @@ describe.skipIf(!chrome || !built)('Studio capture-card feed (headless Chrome, f
     }
   }, 120000)
 })
+
+// Server source: the capture bridge (fake ffmpeg, decodable test-card frames) shown through the same selector.
+const FAKE_FFMPEG = path.join(root, 'test/fixtures/fake-ffmpeg/ffmpeg')
+const posix = process.platform !== 'win32'
+if (chrome && built && !posix)
+  console.warn('studio-feed-chrome: server source cases skipped on Windows (fake ffmpeg is a shell shim)')
+
+async function withServerStudio(studioOpts, body) {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-feedserver-'))
+  process.env.BRIGHTTEST_LEASE_DIR = path.join(tmp, 'leases')
+  process.env.BRIGHTTEST_CACHE = path.join(tmp, 'devices.json')
+  const studio = require('../../lib/studio/server.js')
+  const { createFakeRoku } = require('../fixtures/fake-roku/server.js')
+  const fake = createFakeRoku({ scenario: 'healthy', ecpPort: 0, installerPort: 0, consolePort: 0, debugPort: 0 })
+  const ports = await fake.start()
+  process.env.ROKU_ECP_PORT = String(ports.ecpPort)
+  const rootDir = path.join(tmp, 'project')
+  fs.mkdirSync(path.join(rootDir, 'flows'), { recursive: true })
+  const server = await studio.start({
+    host: '127.0.0.1',
+    password: 'fake-password',
+    port: 0,
+    rootDir,
+    flowsDir: path.join(rootDir, 'flows'),
+    leaseOpts: { acquireOpts: { dir: process.env.BRIGHTTEST_LEASE_DIR, timers: false, identity: {} }, tickMs: 50 },
+    feedDir: path.join(tmp, 'feed'),
+    feedTimings: { splashMs: 200, graceMs: 600, stallMs: 5000, firstFrameMs: 5000, restartDelayMs: 100 },
+    feedList: async () => ({ devices: [{ label: 'Fake Cam', ref: '0' }] }),
+    ...studioOpts,
+  })
+  const base = `http://localhost:${server.address().port}`
+  let ws = null
+  let proc = null
+  const extra = []
+  const cleanup = () => {
+    try {
+      ws && ws.close()
+    } catch {
+      /* already gone */
+    }
+    for (const r of extra) {
+      try {
+        r.destroy()
+      } catch {
+        /* already gone */
+      }
+    }
+    try {
+      proc && proc.kill('SIGKILL')
+    } catch {
+      /* already gone */
+    }
+    try {
+      server.closeAllConnections && server.closeAllConnections()
+      server.close()
+    } catch {
+      /* already gone */
+    }
+    try {
+      fake.stop()
+    } catch {
+      /* already gone */
+    }
+    try {
+      fs.rmSync(tmp, { recursive: true, force: true })
+    } catch {
+      /* already gone */
+    }
+  }
+  const killer = setTimeout(cleanup, 80000)
+  try {
+    proc = spawn(
+      chrome,
+      [
+        '--headless=new',
+        '--disable-gpu',
+        '--no-first-run',
+        '--hide-scrollbars',
+        `--user-data-dir=${path.join(tmp, 'chrome')}`,
+        '--remote-debugging-port=0',
+        '--window-size=1440,1000',
+        'about:blank',
+      ],
+      { stdio: 'ignore' },
+    )
+    const portFile = path.join(tmp, 'chrome', 'DevToolsActivePort')
+    for (let i = 0; i < 100 && !fs.existsSync(portFile); i++) await sleep(100)
+    const dtPort = fs.readFileSync(portFile, 'utf8').split('\n')[0]
+    let page = null
+    for (let i = 0; i < 50 && !page; i++) {
+      page = (await getJson(`http://127.0.0.1:${dtPort}/json/list`)).find((t) => t.type === 'page')
+      if (!page) await sleep(100)
+    }
+    ws = new WebSocket(page.webSocketDebuggerUrl)
+    await new Promise((r, j) => {
+      ws.onopen = r
+      ws.onerror = j
+    })
+    let id = 0
+    const waiting = new Map()
+    const seen = { shots: 0 }
+    const cdp = (method, params = {}) =>
+      new Promise((r, j) => {
+        waiting.set(++id, { r, j })
+        ws.send(JSON.stringify({ id, method, params }))
+      })
+    ws.onmessage = (m) => {
+      const d = JSON.parse(m.data)
+      if (d.method === 'Fetch.requestPaused') {
+        seen.shots++
+        cdp('Fetch.fulfillRequest', {
+          requestId: d.params.requestId,
+          responseCode: 200,
+          responseHeaders: [{ name: 'Content-Type', value: 'image/png' }],
+          body: PNG,
+        }).catch(() => {})
+        return
+      }
+      if (d.id && waiting.has(d.id)) {
+        const { r, j } = waiting.get(d.id)
+        waiting.delete(d.id)
+        d.error ? j(new Error(d.error.message)) : r(d.result)
+      }
+    }
+    const js = async (expr) => {
+      const r = await cdp('Runtime.evaluate', { expression: expr, awaitPromise: true, returnByValue: true })
+      if (r.exceptionDetails) throw new Error(r.exceptionDetails.text + ' ' + expr)
+      return r.result.value
+    }
+    const until = async (expr, what, tries = 100) => {
+      for (let i = 0; i < tries; i++) {
+        if (await js(expr)) return
+        await sleep(100)
+      }
+      throw new Error(`timed out waiting for ${what}`)
+    }
+    const q = (tid) => `document.querySelector('[data-testid="${tid}"]')`
+    const shotDir = process.env.BT_FEED_SHOTS
+    const shot = async (name) => {
+      if (!shotDir) return
+      await sleep(300)
+      const { data } = await cdp('Page.captureScreenshot', { format: 'png' })
+      fs.mkdirSync(shotDir, { recursive: true })
+      fs.writeFileSync(path.join(shotDir, name), Buffer.from(data, 'base64'))
+    }
+    const chooseServer = () =>
+      js(
+        `(() => { const s = ${q('feed-source')}; const o = [...s.options].find((x) => x.value.startsWith('server:')); s.value = o.value; s.dispatchEvent(new Event('change', { bubbles: true })) })()`,
+      )
+    await cdp('Page.enable')
+    await cdp('Fetch.enable', { patterns: [{ urlPattern: '*/api/screenshot*' }] })
+    await cdp('Emulation.setDeviceMetricsOverride', { width: 1440, height: 1000, deviceScaleFactor: 1, mobile: false })
+    await cdp('Page.navigate', { url: base })
+    await until(q('monitor-screenshot'), 'the screenshot monitor')
+    await body({ base, js, until, q, shot, chooseServer, seen, track: (r) => extra.push(r), cdp })
+  } finally {
+    clearTimeout(killer)
+    cleanup()
+  }
+}
+
+describe.skipIf(!chrome || !built || !posix)('Studio server capture source (headless Chrome, fake ffmpeg)', () => {
+  it('shows the bridge stream in the stage, stops screenshots while live and keys calibration by server label', async () => {
+    await withServerStudio(
+      { feedFfmpegPath: FAKE_FFMPEG, feedInputOverride: ['--mode', 'jpeg'] },
+      async ({ js, until, q, shot, chooseServer, seen }) => {
+        await until(
+          `${q('feed-source')} && [...${q('feed-source')}.options].some((o) => o.value.startsWith('server:'))`,
+          'the server source entry',
+        )
+        expect(await js(`[...${q('feed-source')}.options].map((o) => o.textContent).join('|')`)).toContain(
+          'Server: Fake Cam',
+        )
+        await shot('01-server-source-in-list.png')
+        await chooseServer()
+        await until(`${q('monitor-feed-img')} && ${q('monitor-feed-img')}.naturalWidth > 0`, 'the stream picture')
+        expect(await js(`${q('monitor-feed-img')}.getAttribute('src')`)).toBe('/api/feed.mjpg')
+        expect(await js(`!!${q('monitor-screenshot')}`)).toBe(false)
+        await until(`${q('feed-status')}.textContent.startsWith('live')`, 'the live chip', 60)
+        expect(await js(`${q('feed-status')}.textContent`)).toBe('live 160x90')
+        await shot('02-server-source-live.png')
+
+        // No screenshot request while live (longer than the 5 s idle timer); the overlay and its box age still update.
+        await sleep(700)
+        const during = seen.shots
+        await until(q('monitor-box-age'), 'the box age label')
+        await sleep(6500)
+        expect(seen.shots).toBe(during)
+        expect(await js(`!!${q('monitor-overlay')}`)).toBe(true)
+
+        // Calibration is keyed by the server label.
+        await js(`${q('feed-calibrate')}.click()`)
+        await js(`${q('feed-nudge-left')}.click()`)
+        expect(await js(`localStorage.getItem('bt.studio.feed.server:Fake Cam') !== null`)).toBe(true)
+        await shot('03-server-source-calibration.png')
+
+        // Back to device screenshots frees the bridge consumer and screenshots return.
+        await js(
+          `(() => { const s = ${q('feed-source')}; s.value = ''; s.dispatchEvent(new Event('change', { bubbles: true })) })()`,
+        )
+        await until(q('monitor-screenshot'), 'the screenshot monitor to return')
+        expect(await js(`!!${q('monitor-feed-img')}`)).toBe(false)
+      },
+    )
+  }, 120000)
+
+  it('says "too many tabs" in words when the stream is refused with FEED_BUSY', async () => {
+    await withServerStudio(
+      {
+        feedFfmpegPath: FAKE_FFMPEG,
+        feedInputOverride: ['--mode', 'jpeg'],
+        cfg: { studio: { feed: { device: 'Fake Cam', fps: 15, width: 320, quality: 5 } } },
+      },
+      async ({ base, js, until, q, shot, chooseServer, track }) => {
+        // Four other viewers fill the cap.
+        for (let i = 0; i < 4; i++) {
+          const r = http.get({ host: '127.0.0.1', port: new URL(base).port, path: '/api/feed.mjpg' }, (res) =>
+            res.resume(),
+          )
+          r.on('error', () => {})
+          track(r)
+        }
+        let viewers = 0
+        for (let i = 0; i < 100 && viewers < 4; i++) {
+          viewers = (await getJson(`${base}/api/feed/status`)).viewers
+          if (viewers < 4) await sleep(50)
+        }
+        expect(viewers).toBe(4)
+        await until(
+          `${q('feed-source')} && [...${q('feed-source')}.options].some((o) => o.value.startsWith('server:'))`,
+          'the server source entry',
+        )
+        await chooseServer()
+        await until(`!!${q('feed-message')}`, 'the friendly message')
+        const text = await js(`${q('feed-message')}.textContent`)
+        expect(text).toMatch(/too many/i)
+        expect(text).not.toContain('FEED_')
+        expect(await js(`${q('feed-status')}.textContent`)).toBe('failed')
+        expect(await js(`!!${q('monitor-feed-img')}`)).toBe(false)
+        await shot('04-server-source-busy.png')
+      },
+    )
+  }, 120000)
+
+  it('says ffmpeg is missing in words (no raw code) when the bridge cannot start', async () => {
+    await withServerStudio(
+      { feedFfmpegPath: path.join(os.tmpdir(), 'no-such-ffmpeg-binary') },
+      async ({ js, until, q, shot }) => {
+        await until(`!!${q('feed-message')}`, 'the friendly message')
+        const text = await js(`${q('feed-message')}.textContent`)
+        expect(text).toMatch(/ffmpeg/i)
+        expect(text).not.toContain('FEED_')
+        expect(await js(`[...${q('feed-source')}.options].some((o) => o.value.startsWith('server:'))`)).toBe(false)
+        await shot('05-server-source-no-ffmpeg.png')
+      },
+    )
+  }, 120000)
+})
