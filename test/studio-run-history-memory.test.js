@@ -56,6 +56,17 @@ describe('studio run history memory', () => {
     expect(list.json.map((r) => r.total)).toEqual([2, 2])
   })
 
+  it('opens only the newest runs at startup and keeps older ids reserved', async () => {
+    for (let i = 1; i <= 25; i++) writeRun(i, false, 2)
+    const spy = vi.spyOn(fs, 'readFileSync')
+    await boot()
+    const opened = spy.mock.calls.map((c) => String(c[0])).filter((f) => f.startsWith(runsDir))
+    expect(opened).toHaveLength(20)
+    expect(opened).not.toContain(path.join(runsDir, '5', 'meta.json'))
+    const list = await get('/api/runs')
+    expect(list.json).toHaveLength(20)
+  })
+
   it('serves one step masked with the redact paths in force at request time', async () => {
     writeRun(1, false)
     const cfg = { instrument: { state: { redact: { paths: [] } } } }
