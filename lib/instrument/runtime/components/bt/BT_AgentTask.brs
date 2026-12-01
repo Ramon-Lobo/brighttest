@@ -29,6 +29,7 @@ sub BT_agentTaskRun()
     poll = invalid
     post = invalid
     queue = []
+    retried = false
     while true
         now = clock.TotalMilliseconds()
         if now >= nextTick then
@@ -61,6 +62,7 @@ sub BT_agentTaskRun()
         end if
         if queue.count() > 0 and post = invalid and session <> "" then
             post = BT_wPostEvents(cfg, session, queue, port)
+            sent = queue
             queue = []
         end if
         BT_inputSweep(inbox, clock.TotalMilliseconds(), BT_inputTtlMs())
@@ -110,7 +112,12 @@ sub BT_agentTaskRun()
                 end if
             else if post <> invalid and id = post.GetIdentity() then
                 post = invalid
-                if msg.GetResponseCode() = 409 then
+                code = msg.GetResponseCode()
+                ' keep the batch until a 200: put it back once (ahead of newer acks), then drop it
+                requeue = code <> 200 and code <> 409 and not retried
+                if requeue then queue = BT_wQueueAcks(sent, queue, session <> "", 200)
+                retried = requeue
+                if code = 409 then
                     session = ""
                     m.top.session = ""
                     retryAt = clock.TotalMilliseconds()

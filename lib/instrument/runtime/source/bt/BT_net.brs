@@ -14,7 +14,7 @@ end function
 
 function BT_netState() as object
     g = GetGlobalAA()
-    if g.__btNet = invalid then g.__btNet = { base: "", checked: false, retryAt: 0, clock: CreateObject("roTimespan") }
+    if g.__btNet = invalid then g.__btNet = { base: "", checked: false, retryAt: 0, fails: 0, clock: CreateObject("roTimespan") }
     return g.__btNet
 end function
 
@@ -62,7 +62,7 @@ function BT_netBase() as string
     if st.checked and now < st.retryAt then return ""
     st.checked = true
     st.base = BT_netHello()
-    if st.base = "" then st.retryAt = now + 3000
+    if st.base = "" then st.retryAt = now + BT_wHelloBackoff(st.fails) : st.fails = st.fails + 1 else st.fails = 0
     return st.base
 end function
 
