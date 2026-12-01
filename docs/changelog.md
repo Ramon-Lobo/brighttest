@@ -21,6 +21,11 @@ Versions follow semver; while on 0.x, a minor release may contain breaking chang
   set. A bad value exits 2 on the headless lanes.
 
 ### Fixes
+- **Headless coverage:** when every test passes and the engine then crashes while Rooibos hands over the coverage results
+  (for example `Rendezvous timeout ... set task.coverageresults` on a slow runner with a large project), the run now ends
+  with `COVERAGE STEP FAILED: all N test(s) passed`, the crash line and the engine log path, and keeps the passed-test
+  counts, instead of `RUN CRASHED: results are incomplete`. The exit code stays 1 because no LCOV was written. See
+  [troubleshooting](/guide/troubleshooting#headless-coverage-says-coverage-step-failed).
 - **E2E:** flow steps are now checked when the flow is parsed. Map keys must be listed in the step catalog (an unknown
   key fails instead of being ignored). Counts (`press` `count`, `pressUntil` `max`, `focus` `maxPresses`) must be whole
   numbers from 1 to 1000 and timeouts (`waitFor`, `assertPlaying`, `assertMedia`, `assertState`, `assertLog`,

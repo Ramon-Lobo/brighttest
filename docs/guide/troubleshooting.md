@@ -53,6 +53,21 @@ smaller heap than a large one.
 also applies to the fast headless lane, which otherwise keeps the engine's default heap. A value above the machine's
 memory is accepted with a warning.
 
+## Headless coverage says "COVERAGE STEP FAILED"
+
+Every test passed, then the engine crashed while Rooibos handed the coverage results to the scene, so no LCOV was
+written. The console shows `COVERAGE STEP FAILED: all N test(s) passed`, the crash line (for example
+`Rendezvous timeout: render thread blocked while serving set task.coverageresults`) and the engine log path
+(`.brighttest/headless-coverage/run-output.log`). The exit code is still 1, because the coverage you asked for is missing,
+but the passed-test count is kept and the run is not reported as a test crash.
+
+The simulator gives the render thread a fixed 10 s to take a field set. Rooibos sets the whole coverage model (every
+instrumented file, line, function and branch) in one field, so a project with hundreds of instrumented files on a slow
+or busy machine can run past it. It is not configurable through the engine CLI. What helps today:
+
+- Run the default lane for pass/fail and the coverage lane as a separate step you can retry.
+- Retry the coverage step, or give it a faster runner.
+
 ## `assertEqual` fails on equal-looking numbers
 
 `expected "2147483647 (Float)" to equal "2147483647 (Double)"` — Rooibos's `assertEqual` is

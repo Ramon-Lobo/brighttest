@@ -24,6 +24,7 @@ One row per problem on this page. Follow the link for the details.
 | [Headless run: 0 passed / 0 failed](#headless-run-produces-no-results-0-passed-0-failed) | Already handled; see the four causes |
 | [`RUN CRASHED (EXIT_BRIGHTSCRIPT_CRASH)`](#headless-run-says-run-crashed-exit-brightscript-crash) | Fix the error line above the crash |
 | [Headless engine out of memory](#headless-engine-runs-out-of-memory) | Set `engineHeapMb` |
+| [`COVERAGE STEP FAILED`](#headless-coverage-says-coverage-step-failed) | Retry the coverage step; run the default lane for pass/fail |
 | [`assertEqual` fails on equal-looking numbers](#assertequal-fails-on-equal-looking-numbers) | Compare with `m.assertTrue(x = ...)` |
 | [`--printLcov` wrote no file](#printlcov-produced-no-file-and-how-lcov-actually-works) | Use brighttest's `--lcov` |
 | [Which interpreter runs my tests?](#interpreter-notes) | `brs-node`, not `@rokucommunity/brs` |
@@ -80,6 +81,13 @@ Four distinct causes, all handled by the tool now.
 - **Cause:** a large SceneGraph suite holds a lot of data in the engine process. The scene and coverage lanes get the smaller of 8192 MB and 3/4 of machine memory (floor 512).
 - **What you see:** a V8 `JavaScript heap out of memory` error, or swapping.
 - **Fix:** set `engineHeapMb` (integer MB, at least 256) in `brighttest.json`. It also applies to the fast headless lane, which otherwise keeps the engine default heap.
+
+### Headless coverage says "COVERAGE STEP FAILED"
+
+- **Cause:** every test passed, then the engine crashed while Rooibos handed the coverage results to the scene (for example `Rendezvous timeout: render thread blocked while serving set task.coverageresults`). No LCOV is written.
+- **What you see:** `COVERAGE STEP FAILED: all N test(s) passed`, the crash line and the engine log path (`.brighttest/headless-coverage/run-output.log`). Exit code 1, passed counts kept.
+- **Why:** the simulator gives the render thread a fixed 10 s to take a field set, and Rooibos sets the whole coverage model in one field. A project with hundreds of instrumented files on a slow or busy machine can run past it. The engine CLI has no option for it.
+- **Fix:** run the default lane for pass/fail and the coverage lane as a separate step you can retry or use a faster runner.
 
 ### `assertEqual` fails on equal-looking numbers
 
