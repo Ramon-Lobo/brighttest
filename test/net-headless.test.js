@@ -11,13 +11,26 @@ const nh = require('../lib/instrument/net-headless.js')
 const headless = require('../lib/headless.js')
 
 let tmp
-beforeEach(() => { tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-nethl-')) })
-afterEach(() => { fs.rmSync(tmp, { recursive: true, force: true }) })
+beforeEach(() => {
+  tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-nethl-'))
+})
+afterEach(() => {
+  fs.rmSync(tmp, { recursive: true, force: true })
+})
 
 const cfgAt = (root, over = {}) => ({
-  rootDir: root, sourceGlobs: ['manifest', 'source/**/*'], testsFilePattern: '**/*.spec.bs', stagingDir: path.join(root, '.brighttest'), ...over,
+  rootDir: root,
+  sourceGlobs: ['manifest', 'source/**/*'],
+  testsFilePattern: '**/*.spec.bs',
+  stagingDir: path.join(root, '.brighttest'),
+  ...over,
 })
-const put = (rel, text) => { const f = path.join(tmp, rel); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, text); return f }
+const put = (rel, text) => {
+  const f = path.join(tmp, rel)
+  fs.mkdirSync(path.dirname(f), { recursive: true })
+  fs.writeFileSync(f, text)
+  return f
+}
 const quiet = { log: () => {}, warn: () => {} }
 
 describe('parseArgs net flags', () => {
@@ -48,9 +61,15 @@ describe('findNetSpecs and the device lane skip', () => {
     put('manifest', 'title=x\n')
     put('source/tests/A.spec.bs', '@suite("alpha")\nBTNet_reset()\n')
     const log = []
-    const orig = console.log; console.log = (m) => log.push(m)
+    const orig = console.log
+    console.log = (m) => log.push(m)
     let dev, hl
-    try { dev = writeBsConfig(cfgAt(tmp), 'device'); hl = writeBsConfig(cfgAt(tmp), 'headless') } finally { console.log = orig }
+    try {
+      dev = writeBsConfig(cfgAt(tmp), 'device')
+      hl = writeBsConfig(cfgAt(tmp), 'headless')
+    } finally {
+      console.log = orig
+    }
     const read = (p) => JSON.parse(fs.readFileSync(p.bsconfigPath, 'utf8'))
     expect(read(dev).files).toContain('!source/tests/A.spec.bs')
     expect(read(hl).files).not.toContain('!source/tests/A.spec.bs')
@@ -61,7 +80,11 @@ describe('findNetSpecs and the device lane skip', () => {
 describe('writeBsConfig with extra.net', () => {
   it('adds the instrument plugin, options and a BT_config.brs pointing at the hub', () => {
     put('manifest', 'title=x\n')
-    const { bsconfigPath } = writeBsConfig(cfgAt(tmp, { instrument: { strict: true, net: { fixtures: ['a.json'] } } }), 'headless', { net: { token: 'a'.repeat(32), host: '127.0.0.1', port: 4321 } })
+    const { bsconfigPath } = writeBsConfig(
+      cfgAt(tmp, { instrument: { strict: true, net: { fixtures: ['a.json'] } } }),
+      'headless',
+      { net: { token: 'a'.repeat(32), host: '127.0.0.1', port: 4321 } },
+    )
     const bs = JSON.parse(fs.readFileSync(bsconfigPath, 'utf8'))
     expect(bs.plugins.length).toBe(2)
     expect(bs.plugins[1]).toMatch(/instrument[\\/]plugin\.js$/)
@@ -101,8 +124,12 @@ describe('net-headless isActive / prepare', () => {
     put('fx/b.rules.json', JSON.stringify({ rules: [{ url: 'https://h.example/b', status: 201 }] }))
     const s = nh.prepare(cfgAt(tmp, { instrument: { net: { fixtures: ['fx/*.rules.json'] } } }), {}, quiet)
     expect(s.ruleSet.configCount()).toBe(2)
-    expect(() => nh.prepare(cfgAt(tmp, { instrument: { net: { fixtures: ['nope/*.json'] } } }), {}, quiet)).toThrow(/matched no files/)
-    expect(() => nh.prepare(cfgAt(tmp, { instrument: { net: { fixtures: ['../x.json'] } } }), {}, quiet)).toThrow(/inside the project root/)
+    expect(() => nh.prepare(cfgAt(tmp, { instrument: { net: { fixtures: ['nope/*.json'] } } }), {}, quiet)).toThrow(
+      /matched no files/,
+    )
+    expect(() => nh.prepare(cfgAt(tmp, { instrument: { net: { fixtures: ['../x.json'] } } }), {}, quiet)).toThrow(
+      /inside the project root/,
+    )
     s.finish()
   })
   it('--net-record needs upstreamHosts; --net-unmatched is validated', () => {
@@ -128,16 +155,29 @@ describe('headless.withHub with a net session', () => {
   it('uses the session token and mounts its proxy', async () => {
     const seen = {}
     const hubMod = require('../lib/instrument/hub.js')
-    const deps = { startHub: async (o) => { seen.o = o; return hubMod.startHub(o) }, localLease: hubMod.localLease }
+    const deps = {
+      startHub: async (o) => {
+        seen.o = o
+        return hubMod.startHub(o)
+      },
+      localLease: hubMod.localLease,
+    }
     const proxy = { handle: async () => {} }
-    await headless.withHub(async (hub) => { expect(hub.port).toBeGreaterThan(0) }, deps, { token: 'tok', proxy })
+    await headless.withHub(
+      async (hub) => {
+        expect(hub.port).toBeGreaterThan(0)
+      },
+      deps,
+      { token: 'tok', proxy },
+    )
     expect(seen.o.tokens).toEqual(['tok'])
     expect(seen.o.netProxy).toBe(proxy)
   })
 })
 
 describe('isActive only counts BTNet_ specs that would run', () => {
-  const suite = (ann, body = 'BTNet_mock({ url: "x" })') => `${ann}\nclass S\n  sub t()\n    ${body}\n  end sub\nend class\n`
+  const suite = (ann, body = 'BTNet_mock({ url: "x" })') =>
+    `${ann}\nclass S\n  sub t()\n    ${body}\n  end sub\nend class\n`
   const active = (over) => nh.isActive(cfgAt(tmp, over))
   it('a non-ignored BTNet_ suite triggers', () => {
     put('source/a.spec.bs', suite('@suite("A")'))
@@ -157,11 +197,11 @@ describe('isActive only counts BTNet_ specs that would run', () => {
     expect(active()).toBe(false)
   })
   it('@ignore in a comment or string is not a marker', () => {
-    put('source/a.spec.bs', suite("@suite(\"A\")\n' @ignore\n@tags(\"@ignore\")"))
+    put('source/a.spec.bs', suite('@suite("A")\n\' @ignore\n@tags("@ignore")'))
     expect(active()).toBe(true)
   })
   it('BTNet_ only in a comment or string does not trigger', () => {
-    put('source/a.spec.bs', suite('@suite("A")', "print \"BTNet_mock\" ' BTNet_fault"))
+    put('source/a.spec.bs', suite('@suite("A")', 'print "BTNet_mock" \' BTNet_fault'))
     expect(active()).toBe(false)
   })
   it('handles CRLF line endings', () => {
@@ -173,7 +213,8 @@ describe('isActive only counts BTNet_ specs that would run', () => {
     expect(active({ testsFilePattern: 'other/**/*.spec.bs' })).toBe(true)
     expect(active({ testsFilePattern: ['**/*.spec.bs', '!source/**'] })).toBe(true)
   })
-  const helper = 'namespace H\n  function countNet()\n    return BTNet_requests({}).count()\n  end function\nend namespace\n'
+  const helper =
+    'namespace H\n  function countNet()\n    return BTNet_requests({}).count()\n  end function\nend namespace\n'
   const user = '@suite("HelperUser")\nclass U\n  sub t()\n    print tests.countNet()\n  end sub\nend class\n'
   const parked = '@ignore\n@suite("Parked")\nclass P\n  sub t()\n    print 1\n  end sub\nend class\n'
   it('shared helper after, between or before suites survives an ignored suite', () => {
@@ -193,7 +234,10 @@ describe('isActive only counts BTNet_ specs that would run', () => {
     expect(active()).toBe(false)
   })
   it('an ignored suite alone with BTNet_ in its class stays off even with a plain suite and helper-free code', () => {
-    put('source/a.spec.bs', suite('@suite("A")\n@ignore') + '@suite("B")\nclass B\n  sub t()\n    print 1\n  end sub\nend class\n')
+    put(
+      'source/a.spec.bs',
+      suite('@suite("A")\n@ignore') + '@suite("B")\nclass B\n  sub t()\n    print 1\n  end sub\nend class\n',
+    )
     expect(active()).toBe(false)
   })
   it('template strings are masked as strings but their code is not', () => {

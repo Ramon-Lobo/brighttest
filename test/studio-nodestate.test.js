@@ -5,8 +5,18 @@ const load = () => import('../lib/studio/web/src/lib/nodestate.js')
 describe('Node State helpers', () => {
   it('flattens a read into rows: node refs and markers are leaves, redacted and null are read only', async () => {
     const { rowsOfNode } = await load()
-    const rows = rowsOfNode({ title: 'Home', count: 3, on: true, empty: null, token: '<redacted:token>', deep: '$truncated:depth', kind: '$type:roFunction',
-      owner: { $node: 'hero', subtype: 'Poster' }, list: ['a', { b: 1 }], sub: { x: 1 } })
+    const rows = rowsOfNode({
+      title: 'Home',
+      count: 3,
+      on: true,
+      empty: null,
+      token: '<redacted:token>',
+      deep: '$truncated:depth',
+      kind: '$type:roFunction',
+      owner: { $node: 'hero', subtype: 'Poster' },
+      list: ['a', { b: 1 }],
+      sub: { x: 1 },
+    })
     const by = (k) => rows.find((r) => r.key === k)
     expect(by('title')).toMatchObject({ path: 'title', kind: 'value', type: 'string', editable: true })
     expect(by('count')).toMatchObject({ type: 'number', editable: true })
@@ -32,19 +42,39 @@ describe('Node State helpers', () => {
 
   it('maps refusals to a hint and splits the agent error text', async () => {
     const { refusalText, splitError, refusalHint } = await load()
-    expect(splitError('TYPE_MISMATCH: title holds a string; got a number')).toEqual({ code: 'TYPE_MISMATCH', message: 'title holds a string; got a number' })
+    expect(splitError('TYPE_MISMATCH: title holds a string; got a number')).toEqual({
+      code: 'TYPE_MISMATCH',
+      message: 'title holds a string; got a number',
+    })
     expect(splitError('plain')).toEqual({ code: '', message: 'plain' })
-    expect(refusalText('FIELD_NOT_FOUND: no field zz on that node')).toMatch(/^FIELD_NOT_FOUND - no field zz on that node - No such field/)
-    for (const c of ['FIELD_NOT_FOUND', 'TYPE_MISMATCH', 'PATH_UNDER_NODE', 'M_NOT_AVAILABLE', 'M_PATH_FORBIDDEN', 'NODE_NOT_FOUND', 'REDACTED_VALUE', 'STATE_TOO_LARGE']) expect(refusalHint(c)).not.toBe('')
+    expect(refusalText('FIELD_NOT_FOUND: no field zz on that node')).toMatch(
+      /^FIELD_NOT_FOUND - no field zz on that node - No such field/,
+    )
+    for (const c of [
+      'FIELD_NOT_FOUND',
+      'TYPE_MISMATCH',
+      'PATH_UNDER_NODE',
+      'M_NOT_AVAILABLE',
+      'M_PATH_FORBIDDEN',
+      'NODE_NOT_FOUND',
+      'REDACTED_VALUE',
+      'STATE_TOO_LARGE',
+    ])
+      expect(refusalHint(c)).not.toBe('')
   })
 
   it('turns a failed read into a reason, never silence', async () => {
     const { readFailure } = await load()
     expect(readFailure({ status: 423, error: 'held' })).toMatchObject({ kind: 'locked' })
     expect(readFailure({ status: 503, error: '  ' })).toMatchObject({ kind: 'nohub' })
-    expect(readFailure({ status: 503, error: 'hub token is not set', code: 'NO_HUB' }).text).toBe('hub token is not set')
+    expect(readFailure({ status: 503, error: 'hub token is not set', code: 'NO_HUB' }).text).toBe(
+      'hub token is not set',
+    )
     expect(readFailure({ status: 409, code: 'STATE_NOT_INSTRUMENTED', error: 'x' })).toMatchObject({ kind: 'noagent' })
-    expect(readFailure({ status: 413, code: 'STATE_TOO_LARGE' })).toMatchObject({ kind: 'large', text: 'Over 64 KB at the current caps.' })
+    expect(readFailure({ status: 413, code: 'STATE_TOO_LARGE' })).toMatchObject({
+      kind: 'large',
+      text: 'Over 64 KB at the current caps.',
+    })
     expect(readFailure({ status: 404, code: 'NODE_NOT_FOUND', error: 'no node hero' }).kind).toBe('gone')
     expect(readFailure({ status: 409, code: 'M_NOT_AVAILABLE', error: 'built-in' }).text).toMatch(/no `m`/)
     expect(readFailure({ status: 504, code: 'ACK_TIMEOUT', error: 'slow' }).text).toMatch(/ACK_TIMEOUT/)
@@ -90,8 +120,12 @@ describe('Node State helpers', () => {
   it('offers + assert (assertState) for plain leaves of both layers', async () => {
     const { assertStateLine } = await load()
     const row = (path, value, type, extra = {}) => ({ path, value, type, branch: false, kind: 'value', ...extra })
-    expect(assertStateLine('hero', 'node', row('opacity', 1, 'number'))).toBe('- assertState: { layer: node, node: { id: "hero" }, path: opacity, equals: 1 }')
-    expect(assertStateLine('panel', 'm', row('a.name', 'x y', 'string'))).toBe('- assertState: { layer: m, node: { id: "panel" }, path: a.name, equals: "x y" }')
+    expect(assertStateLine('hero', 'node', row('opacity', 1, 'number'))).toBe(
+      '- assertState: { layer: node, node: { id: "hero" }, path: opacity, equals: 1 }',
+    )
+    expect(assertStateLine('panel', 'm', row('a.name', 'x y', 'string'))).toBe(
+      '- assertState: { layer: m, node: { id: "panel" }, path: a.name, equals: "x y" }',
+    )
     expect(assertStateLine('hero', 'node', row('t', '<redacted:t>', 'string', { kind: 'redacted' }))).toBe(null)
     expect(assertStateLine('hero', 'node', row('t', 1, 'number', { kind: 'marker' }))).toBe(null)
     expect(assertStateLine('', 'node', row('t', 1, 'number'))).toBe(null)

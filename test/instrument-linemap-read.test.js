@@ -9,12 +9,27 @@ const lm = require('../lib/instrument/linemap.js')
 const { writeFailureBundle } = require('../lib/e2e/logs.js')
 
 let tmp
-beforeAll(() => { tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-lmread-')) })
+beforeAll(() => {
+  tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-lmread-'))
+})
 afterAll(() => fs.rmSync(tmp, { recursive: true, force: true }))
 
-const MAP = { schema: 1, files: { 'source/net.brs': [[10, 7], [11, 8], [12, 8]] } }
+const MAP = {
+  schema: 1,
+  files: {
+    'source/net.brs': [
+      [10, 7],
+      [11, 8],
+      [12, 8],
+    ],
+  },
+}
 const bt = () => ({
-  message: 'Type Mismatch', code: '&hf4', file: 'pkg:/source/net.brs', line: 11, location: 'pkg:/source/net.brs(11)',
+  message: 'Type Mismatch',
+  code: '&hf4',
+  file: 'pkg:/source/net.brs',
+  line: 11,
+  location: 'pkg:/source/net.brs(11)',
   frames: [
     { index: 0, fn: 'a', file: 'pkg:/source/net.brs', line: 11 },
     { index: 1, fn: 'b', file: 'pkg:/source/plain.brs', line: 3 },
@@ -22,7 +37,14 @@ const bt = () => ({
   ],
   summary: 'Type Mismatch (runtime error &hf4) at pkg:/source/net.brs(11)',
 })
-const norm = (m) => lm.loadLineMap((() => { const f = path.join(tmp, `m${Math.random()}.json`); fs.writeFileSync(f, JSON.stringify(m)); return f })()).map
+const norm = (m) =>
+  lm.loadLineMap(
+    (() => {
+      const f = path.join(tmp, `m${Math.random()}.json`)
+      fs.writeFileSync(f, JSON.stringify(m))
+      return f
+    })(),
+  ).map
 
 describe('linemap reader', () => {
   it('translates mapped frames, keeps package lines, leaves unmapped and partially mapped frames alone', () => {
@@ -36,7 +58,8 @@ describe('linemap reader', () => {
     expect(backtrace.sourceLocation).toBe('pkg:/source/net.brs(8)')
   })
   it('matches file names case-insensitively', () => {
-    const b = bt(); b.frames[0].file = 'pkg:/Source/NET.brs'
+    const b = bt()
+    b.frames[0].file = 'pkg:/Source/NET.brs'
     expect(lm.translateBacktrace(b, norm(MAP)).backtrace.frames[0].sourceLine).toBe(8)
   })
   it('missing map: a one-line note, no throw', () => {
@@ -48,7 +71,8 @@ describe('linemap reader', () => {
   })
   it('malformed map: ignored with a note', () => {
     for (const body of ['{not json', '{"schema":2,"files":{}}', '{"schema":1,"files":{"a":[["x",1]]}}', '[]']) {
-      const f = path.join(tmp, 'bad.json'); fs.writeFileSync(f, body)
+      const f = path.join(tmp, 'bad.json')
+      fs.writeFileSync(f, body)
       const r = lm.loadLineMap(f)
       expect(r.map).toBeUndefined()
       expect(r.note).toMatch(/is unreadable/)
@@ -59,8 +83,16 @@ describe('linemap reader', () => {
   })
   it('resolves the path: string against rootDir, true beside the default instrument package, else null', () => {
     const root = path.join(tmp, 'proj')
-    expect(lm.resolveLineMapPath({ rootDir: root, instrument: { lineMap: '../m/x.json' } })).toBe(path.join(tmp, 'm/x.json'))
-    expect(lm.resolveLineMapPath({ rootDir: root, stagingDir: path.join(root, '.brighttest'), instrument: { lineMap: true } })).toBe(path.join(root, '.brighttest/instrument/bt-linemap.json'))
+    expect(lm.resolveLineMapPath({ rootDir: root, instrument: { lineMap: '../m/x.json' } })).toBe(
+      path.join(tmp, 'm/x.json'),
+    )
+    expect(
+      lm.resolveLineMapPath({
+        rootDir: root,
+        stagingDir: path.join(root, '.brighttest'),
+        instrument: { lineMap: true },
+      }),
+    ).toBe(path.join(root, '.brighttest/instrument/bt-linemap.json'))
     expect(lm.resolveLineMapPath({ rootDir: root, instrument: {} })).toBeNull()
     expect(lm.resolveLineMapPath({ rootDir: root, instrument: { lineMap: false } })).toBeNull()
   })
@@ -70,7 +102,15 @@ describe('failure bundle crash lines', () => {
   const logs = () => ({ crash: () => ({ summary: bt().summary, backtrace: bt() }), tail: () => [], error: null })
   const run = async (name, cfg) => {
     const dir = path.join(tmp, name)
-    await writeFailureBundle(dir, { flow: 'f', step: null, error: new Error('x'), logs: logs(), shot: null, device: null, cfg })
+    await writeFailureBundle(dir, {
+      flow: 'f',
+      step: null,
+      error: new Error('x'),
+      logs: logs(),
+      shot: null,
+      device: null,
+      cfg,
+    })
     return JSON.parse(fs.readFileSync(path.join(dir, 'error.json'), 'utf8'))
   }
   it('no cfg: unchanged (no note, no sourceLine)', async () => {
@@ -93,7 +133,10 @@ describe('failure bundle crash lines', () => {
     expect(e.crash.summary).toMatch(/\(source line 8\)$/)
   })
   it('map present but no frame in a rewritten file: says so', async () => {
-    fs.writeFileSync(path.join(tmp, 'other.json'), JSON.stringify({ schema: 1, files: { 'source/other.brs': [[1, 1]] } }))
+    fs.writeFileSync(
+      path.join(tmp, 'other.json'),
+      JSON.stringify({ schema: 1, files: { 'source/other.brs': [[1, 1]] } }),
+    )
     const e = await run('other', { rootDir: tmp, instrument: { lineMap: 'other.json' } })
     expect(e.lineMapNote).toMatch(/no frame is in a rewritten file/)
   })

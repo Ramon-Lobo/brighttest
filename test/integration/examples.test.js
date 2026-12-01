@@ -20,10 +20,17 @@ function copyApp(name) {
 // Remove only this suite's own dirs. A straggler process can still be writing into the tree for a moment, which
 // makes a plain rmSync fail with ENOTEMPTY, so retry; a cleanup failure is logged and never fails the suite.
 afterAll(() => {
-  try { cleanupTemp() } catch (e) { console.warn(`bt-examples cleanupTemp failed: ${e.message}`) }
+  try {
+    cleanupTemp()
+  } catch (e) {
+    console.warn(`bt-examples cleanupTemp failed: ${e.message}`)
+  }
   for (const d of tmp) {
-    try { fs.rmSync(d, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }) }
-    catch (e) { console.warn(`bt-examples cleanup failed for ${d}: ${e.message}`) }
+    try {
+      fs.rmSync(d, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 })
+    } catch (e) {
+      console.warn(`bt-examples cleanup failed for ${d}: ${e.message}`)
+    }
   }
 })
 
@@ -56,13 +63,14 @@ describe('legacy-app', () => {
     const c = scale(3, out)
     const base = census(path.join(EXAMPLES, 'legacy-app'))
     expect(c.components).toBe(base.components * 3)
-    expect(c.brsFiles).toBe(base.brsFiles + (base.brsFiles - 3 /* source-level .brs */) * 2)
+    expect(c.brsFiles).toBe(base.brsFiles + (base.brsFiles - 3) /* source-level .brs */ * 2)
     const names = []
-    const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).forEach((e) => {
-      const p = path.join(d, e.name)
-      if (e.isDirectory()) walk(p)
-      else if (p.endsWith('.xml')) names.push(/<component\s+name="(\w+)"/.exec(fs.readFileSync(p, 'utf8'))[1])
-    })
+    const walk = (d) =>
+      fs.readdirSync(d, { withFileTypes: true }).forEach((e) => {
+        const p = path.join(d, e.name)
+        if (e.isDirectory()) walk(p)
+        else if (p.endsWith('.xml')) names.push(/<component\s+name="(\w+)"/.exec(fs.readFileSync(p, 'utf8'))[1])
+      })
     walk(path.join(out, 'components'))
     expect(new Set(names).size).toBe(names.length)
   }, 30000)

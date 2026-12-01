@@ -12,8 +12,22 @@ const CYCLES = path.join(ROOT, 'test', 'fixtures', 'feature-graph', 'cycles')
 const readJson = (p) => JSON.parse(fs.readFileSync(p, 'utf8'))
 
 const NODE_KINDS = ['file', 'component', 'builtin', 'global', 'registry', 'entry']
-const EDGE_KINDS = ['extends', 'script', 'import', 'child', 'creates', 'runs-task', 'calls', 'callfunc', 'observes',
-  'global-read', 'global-write', 'registry', 'spec-covers', 'entry']
+const EDGE_KINDS = [
+  'extends',
+  'script',
+  'import',
+  'child',
+  'creates',
+  'runs-task',
+  'calls',
+  'callfunc',
+  'observes',
+  'global-read',
+  'global-write',
+  'registry',
+  'spec-covers',
+  'entry',
+]
 const CONFS = ['exact', 'name', 'ambiguous', 'dynamic', 'unresolved', 'builtin']
 const FEATURE_KINDS = ['app-shell', 'screen', 'flow', 'service', 'widget', 'shared', 'platform', 'vendor']
 const RISKS = ['low', 'medium', 'high']
@@ -21,16 +35,28 @@ const PATHS = ['leaf-first', 'screen-first']
 
 // Kind-specific content checks. Returns a list of problems, so the mutation tests below can prove it catches errors.
 const CONF_BY_KIND = {
-  extends: ['builtin'], script: ['exact'], import: ['exact'], registry: ['exact'], 'global-read': ['exact'], 'global-write': ['exact'],
-  child: ['name', 'builtin'], creates: ['name', 'dynamic'], 'runs-task': ['name'], entry: ['name'],
-  calls: ['name'], callfunc: ['ambiguous', 'unresolved'], observes: ['name', 'builtin', 'unresolved'], 'spec-covers': ['name'],
+  extends: ['builtin'],
+  script: ['exact'],
+  import: ['exact'],
+  registry: ['exact'],
+  'global-read': ['exact'],
+  'global-write': ['exact'],
+  child: ['name', 'builtin'],
+  creates: ['name', 'dynamic'],
+  'runs-task': ['name'],
+  entry: ['name'],
+  calls: ['name'],
+  callfunc: ['ambiguous', 'unresolved'],
+  observes: ['name', 'builtin', 'unresolved'],
+  'spec-covers': ['name'],
 }
 const lineAt = (root, at) => {
   const i = at.lastIndexOf(':')
-  return (fs.readFileSync(path.join(root, at.slice(0, i)), 'utf8').split('\n')[Number(at.slice(i + 1)) - 1] || '')
+  return fs.readFileSync(path.join(root, at.slice(0, i)), 'utf8').split('\n')[Number(at.slice(i + 1)) - 1] || ''
 }
 // Resolve a script uri or import path, written in the file `fromRel`, to a root-relative path.
-const resolveUri = (uri, fromRel) => (uri.startsWith('pkg:/') ? uri.slice('pkg:/'.length) : path.posix.join(path.posix.dirname(fromRel), uri))
+const resolveUri = (uri, fromRel) =>
+  uri.startsWith('pkg:/') ? uri.slice('pkg:/'.length) : path.posix.join(path.posix.dirname(fromRel), uri)
 const compName = (id) => id.slice('comp:'.length)
 
 function checkEdges(g, root) {
@@ -40,9 +66,12 @@ function checkEdges(g, root) {
     const where = `${e.kind} ${e.from} -> ${e.to} at ${e.at}`
     const fail = (why) => bad.push(`${where}: ${why}`)
     const text = lineAt(root, e.at)
-    const has = (tok) => { if (!text.includes(tok)) fail(`line "${text.trim()}" lacks "${tok}"`) }
+    const has = (tok) => {
+      if (!text.includes(tok)) fail(`line "${text.trim()}" lacks "${tok}"`)
+    }
     if (!CONF_BY_KIND[e.kind].includes(e.conf)) fail(`conf ${e.conf} not allowed for ${e.kind}`)
-    if ((e.conf === 'builtin') !== Boolean(e.to && e.to.startsWith('builtin:'))) fail('conf builtin must go with a builtin target')
+    if ((e.conf === 'builtin') !== Boolean(e.to && e.to.startsWith('builtin:')))
+      fail('conf builtin must go with a builtin target')
     if (e.kind === 'extends') has(`extends="${e.to.slice('builtin:'.length)}"`)
     else if (e.kind === 'script' || e.kind === 'import') {
       const m = e.kind === 'script' ? /uri="([^"]+)"/.exec(text) : /import\s+"([^"]+)"/.exec(text)
@@ -50,17 +79,24 @@ function checkEdges(g, root) {
       if (!m) fail(`no ${e.kind === 'script' ? 'uri' : 'import path'} on the line`)
       else if ('file:' + resolveUri(m[1], fromRel) !== e.to) fail(`${m[1]} resolves to ${resolveUri(m[1], fromRel)}`)
       if (e.kind === 'import') has('import')
-    } else if (e.kind === 'child') has('<' + (e.to.startsWith('comp:') ? compName(e.to) : e.to.slice('builtin:'.length)))
-    else if (e.kind === 'creates') { has('CreateObject('); if (e.to) has(`"${compName(e.to)}"`) }
-    else if (e.kind === 'runs-task') { has('control'); has('RUN') }
-    else if (e.kind === 'entry') has(`CreateScene("${compName(e.to)}")`)
+    } else if (e.kind === 'child')
+      has('<' + (e.to.startsWith('comp:') ? compName(e.to) : e.to.slice('builtin:'.length)))
+    else if (e.kind === 'creates') {
+      has('CreateObject(')
+      if (e.to) has(`"${compName(e.to)}"`)
+    } else if (e.kind === 'runs-task') {
+      has('control')
+      has('RUN')
+    } else if (e.kind === 'entry') has(`CreateScene("${compName(e.to)}")`)
     else if (e.kind === 'global-read' || e.kind === 'global-write') has(e.to.slice('global:'.length))
     else if (e.kind === 'registry') has('roRegistrySection')
     else if (e.kind === 'calls') {
       has(e.detail + '(')
       if (!fileNode.get(e.to).functions.some((f) => f.name === e.detail)) fail(`target does not define ${e.detail}`)
-    } else if (e.kind === 'callfunc') { has('callFunc('); has(`"${e.detail.split(':')[0]}"`) }
-    else if (e.kind === 'observes') has('observeField(')
+    } else if (e.kind === 'callfunc') {
+      has('callFunc(')
+      has(`"${e.detail.split(':')[0]}"`)
+    } else if (e.kind === 'observes') has('observeField(')
     else if (e.kind === 'spec-covers') {
       if (e.to.startsWith('comp:')) has(`@SGNode("${compName(e.to)}")`)
       else has(e.detail + '(')
@@ -88,10 +124,15 @@ describe('feature-tree-app EXPECTED-GRAPH.json', () => {
     }
   })
 
-  it('each component\'s children match its child edges, in order', () => {
+  it("each component's children match its child edges, in order", () => {
     for (const n of g.nodes.filter((x) => x.kind === 'component')) {
-      const edges = g.edges.filter((e) => e.kind === 'child' && e.from === n.id).sort((x, y) => Number(x.at.split(':')[1]) - Number(y.at.split(':')[1]))
-      expect((n.children || []).map((k) => k.tag), n.id).toEqual(edges.map((e) => e.to.replace(/^(comp|builtin):/, '')))
+      const edges = g.edges
+        .filter((e) => e.kind === 'child' && e.from === n.id)
+        .sort((x, y) => Number(x.at.split(':')[1]) - Number(y.at.split(':')[1]))
+      expect(
+        (n.children || []).map((k) => k.tag),
+        n.id,
+      ).toEqual(edges.map((e) => e.to.replace(/^(comp|builtin):/, '')))
     }
   })
 
@@ -178,7 +219,8 @@ describe('feature-tree-app EXPECTED-GRAPH.json', () => {
       for (const f of fs.readdirSync(d, { withFileTypes: true })) {
         const p = path.join(d, f.name)
         if (f.isDirectory()) walk(p)
-        else if (/\.(brs|bs|xml)$/.test(f.name) || f.name === 'manifest') onDisk.push('file:' + path.relative(APP, p).split(path.sep).join('/'))
+        else if (/\.(brs|bs|xml)$/.test(f.name) || f.name === 'manifest')
+          onDisk.push('file:' + path.relative(APP, p).split(path.sep).join('/'))
       }
     }
     walk(APP)
@@ -238,7 +280,16 @@ describe('feature-graph cycles fixture', () => {
   const e = readJson(path.join(CYCLES, 'EXPECTED.json'))
 
   it('EXPECTED.json lists non-empty cases and the files it names exist', () => {
-    for (const k of ['componentCycles', 'selfExtends', 'fileCallCycles', 'ambiguousCalls', 'unresolvedScripts', 'parseErrors', 'neverOpened', 'uncertaintyKinds']) {
+    for (const k of [
+      'componentCycles',
+      'selfExtends',
+      'fileCallCycles',
+      'ambiguousCalls',
+      'unresolvedScripts',
+      'parseErrors',
+      'neverOpened',
+      'uncertaintyKinds',
+    ]) {
       expect(e[k].length).toBeGreaterThan(0)
     }
     for (const cyc of e.fileCallCycles) {
@@ -248,7 +299,8 @@ describe('feature-graph cycles fixture', () => {
     for (const rel of [...e.parseErrors, ...e.neverOpened]) expect(fs.existsSync(path.join(CYCLES, rel))).toBe(true)
     for (const a of e.ambiguousCalls) {
       expect(a.candidates.length).toBeGreaterThan(1)
-      for (const c of a.candidates) expect(fs.readFileSync(path.join(CYCLES, c.slice('file:'.length)), 'utf8')).toContain('function ' + a.name)
+      for (const c of a.candidates)
+        expect(fs.readFileSync(path.join(CYCLES, c.slice('file:'.length)), 'utf8')).toContain('function ' + a.name)
     }
   })
 
@@ -274,26 +326,45 @@ describe('feature-graph cycles fixture', () => {
     for (const u of e.dynamicCallfuncs) expect(read(u.at)).toContain(u.token)
     for (const u of e.unresolvedCallfuncs) expect(read(u.at)).toContain(`callFunc("${u.name}")`)
     for (const u of e.dynamicGlobals) expect(read(u.at)).toContain(u.token)
-    const everyDeclared = fs.readdirSync(path.join(CYCLES, 'components'), { recursive: true }).filter((f) => f.endsWith('.xml'))
-      .map((f) => fs.readFileSync(path.join(CYCLES, 'components', f), 'utf8')).join('\n')
+    const everyDeclared = fs
+      .readdirSync(path.join(CYCLES, 'components'), { recursive: true })
+      .filter((f) => f.endsWith('.xml'))
+      .map((f) => fs.readFileSync(path.join(CYCLES, 'components', f), 'utf8'))
+      .join('\n')
     expect(everyDeclared).not.toContain(`function name="${e.unresolvedCallfuncs[0].name}"`)
-    expect(fs.readFileSync(path.join(CYCLES, e.unresolvedCalls[0].at.split(':')[0]), 'utf8')).not.toContain('function ' + e.unresolvedCalls[0].name)
+    expect(fs.readFileSync(path.join(CYCLES, e.unresolvedCalls[0].at.split(':')[0]), 'utf8')).not.toContain(
+      'function ' + e.unresolvedCalls[0].name,
+    )
   })
 
   it('the diamond has no cycle and the utility is scripted by four components and called from the shared file', () => {
     const d = e.diamond
     for (const x of d.edges) expect(lineAt(CYCLES, x.at)).toContain('<' + x.tag + ' ')
-    expect(d.edges.filter((x) => x.to === d.bottom).map((x) => x.from).sort()).toEqual([d.left, d.right].sort())
-    expect(d.edges.filter((x) => x.from === d.top).map((x) => x.to).sort()).toEqual([d.left, d.right].sort())
+    expect(
+      d.edges
+        .filter((x) => x.to === d.bottom)
+        .map((x) => x.from)
+        .sort(),
+    ).toEqual([d.left, d.right].sort())
+    expect(
+      d.edges
+        .filter((x) => x.from === d.top)
+        .map((x) => x.to)
+        .sort(),
+    ).toEqual([d.left, d.right].sort())
     const u = e.sharedUtility
     expect(u.usedBy.length).toBe(4)
     for (const c of u.usedBy) {
       const line = lineAt(CYCLES, u.scriptAt[c])
       expect(line).toContain('uri="pkg:/' + u.file.slice('file:'.length) + '"')
-      expect(fs.readFileSync(path.join(CYCLES, 'components', 'diamond', compName(c) + '.xml'), 'utf8')).toContain(`name="${compName(c)}"`)
+      expect(fs.readFileSync(path.join(CYCLES, 'components', 'diamond', compName(c) + '.xml'), 'utf8')).toContain(
+        `name="${compName(c)}"`,
+      )
     }
     expect(lineAt(CYCLES, u.call.at)).toContain(u.call.name + '(')
-    expect(fs.readFileSync(path.join(CYCLES, u.file.slice('file:'.length)), 'utf8')).toContain('function ' + u.call.name)
+    expect(fs.readFileSync(path.join(CYCLES, u.file.slice('file:'.length)), 'utf8')).toContain(
+      'function ' + u.call.name,
+    )
   })
 
   it('the hostile names are present escaped in the sources', () => {
@@ -312,7 +383,9 @@ describe('feature-graph cycles fixture', () => {
         expect(fs.lstatSync(path.join(d, s.link)).isSymbolicLink()).toBe(true)
         expect(fs.realpathSync(path.join(d, s.link))).toBe(fs.realpathSync(path.join(d, e.neverOpened[0])))
       }
-    } finally { fs.rmSync(d, { recursive: true, force: true }) }
+    } finally {
+      fs.rmSync(d, { recursive: true, force: true })
+    }
   })
 
   it('the call cycle is closed (Ping -> Pong -> Pang -> Ping)', () => {

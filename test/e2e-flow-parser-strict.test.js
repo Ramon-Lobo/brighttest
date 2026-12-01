@@ -8,7 +8,8 @@ const { parseFlow } = require('../lib/e2e/flow.js')
 
 describe('flow parser strictness', () => {
   it('errors on a mis-indented step instead of dropping the rest', () => {
-    const src = 'steps:\n  - launch\n  - press: Select\n   - assertVisible: {id: mustExist}\n  - assertText: {id: t, equals: hi}\n'
+    const src =
+      'steps:\n  - launch\n  - press: Select\n   - assertVisible: {id: mustExist}\n  - assertText: {id: t, equals: hi}\n'
     expect(() => parseFlow(src)).toThrow(/line 4: unexpected indentation/)
   })
   it('errors on a duplicate top-level key, naming both lines', () => {
@@ -43,7 +44,9 @@ describe('flow parser strictness', () => {
     }
     for (const d of ['examples', 'test/fixtures']) if (fs.existsSync(d)) walk(d)
     for (const f of found) {
-      try { parseFlow(fs.readFileSync(f, 'utf8')) } catch (e) {
+      try {
+        parseFlow(fs.readFileSync(f, 'utf8'))
+      } catch (e) {
         if (!/negative|bad|invalid/i.test(f)) throw new Error(f + ': ' + e.message)
       }
     }

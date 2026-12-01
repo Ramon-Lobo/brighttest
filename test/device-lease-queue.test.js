@@ -12,17 +12,36 @@ const { StudioLease } = require('../lib/studio/lease.js')
 // One lease queue per device: every taker with a known identity takes the identity key, then the address key.
 const lookup = async (h) => ({ address: h })
 let dir
-const seams = (o = {}) => ({ dir, lookup, timers: false, identity: {}, exitOnLost: false, pollMs: 5, settleMs: 0, ...o })
+const seams = (o = {}) => ({
+  dir,
+  lookup,
+  timers: false,
+  identity: {},
+  exitOnLost: false,
+  pollMs: 5,
+  settleMs: 0,
+  ...o,
+})
 const ID = L.keyFromIdentity('SERIAL-Q')
-beforeEach(() => { dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-lease-queue-')) })
-afterEach(() => { fs.rmSync(dir, { recursive: true, force: true }) })
+beforeEach(() => {
+  dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-lease-queue-'))
+})
+afterEach(() => {
+  fs.rmSync(dir, { recursive: true, force: true })
+})
 
 describe('one queue per device', () => {
   it('two takers on one identity via different host names queue on one lease', async () => {
-    const a = await L.acquire(seams({ host: '192.0.2.10', identityKey: ID, agent: 'dev#1', purpose: 'first', waitMs: 0 }))
+    const a = await L.acquire(
+      seams({ host: '192.0.2.10', identityKey: ID, agent: 'dev#1', purpose: 'first', waitMs: 0 }),
+    )
     expect(a.keys).toEqual([ID, '192.0.2.10'])
-    await expect(L.acquire(seams({ host: 'roku-b.example', identityKey: ID, agent: 'dev#2', purpose: 'second', waitMs: 0 }))).rejects.toMatchObject({ code: 'BUSY' })
-    const waiter = L.acquire(seams({ host: '192.0.2.99', identityKey: ID, agent: 'dev#3', purpose: 'third', waitMs: 5000 }))
+    await expect(
+      L.acquire(seams({ host: 'roku-b.example', identityKey: ID, agent: 'dev#2', purpose: 'second', waitMs: 0 })),
+    ).rejects.toMatchObject({ code: 'BUSY' })
+    const waiter = L.acquire(
+      seams({ host: '192.0.2.99', identityKey: ID, agent: 'dev#3', purpose: 'third', waitMs: 5000 }),
+    )
     await new Promise((r) => setTimeout(r, 100))
     const st = L.status({ dir, key: ID })[0]
     expect(st.queue.map((t) => t.agent)).toEqual(['dev#3'])
@@ -36,13 +55,24 @@ describe('one queue per device', () => {
     // an address-only holder (an old client) keeps the address key
     const old = await L.acquire(seams({ host: '192.0.2.10', agent: 'old#1', purpose: 'legacy run', waitMs: 0 }))
     const lines = []
-    const mine = L.acquire(seams({ host: '192.0.2.10', identityKey: ID, agent: 'new#1', purpose: 'queued run', waitMs: 5000 }))
+    const mine = L.acquire(
+      seams({ host: '192.0.2.10', identityKey: ID, agent: 'new#1', purpose: 'queued run', waitMs: 5000 }),
+    )
     await new Promise((r) => setTimeout(r, 150))
     const idRec = L.status({ dir, key: ID })[0].holder
     expect(idRec.waitingOn).toBe('192.0.2.10')
     // a third taker waiting on the identity key sees the real blocker
     const store = L.createStore({ dir })
-    const third = L.acquire(seams({ host: '192.0.2.10', identityKey: ID, agent: 'new#2', purpose: 'behind', waitMs: 300, onWait: (snap) => lines.push(L.formatWaitLine(snap)) })).catch((e) => e)
+    const third = L.acquire(
+      seams({
+        host: '192.0.2.10',
+        identityKey: ID,
+        agent: 'new#2',
+        purpose: 'behind',
+        waitMs: 300,
+        onWait: (snap) => lines.push(L.formatWaitLine(snap)),
+      }),
+    ).catch((e) => e)
     expect((await third).code).toBe('TIMEOUT')
     const text = lines.join('\n')
     expect(text).toMatch(/is held by new#1/)
@@ -58,7 +88,17 @@ describe('one queue per device', () => {
   it('an old lease file without waitingOn still reads', () => {
     const store = L.createStore({ dir })
     store.ensureKeyDir('192.0.2.50')
-    const rec = { schema: L.SCHEMA, leaseId: 'abc', mode: 'command', device: { key: '192.0.2.50', host: '192.0.2.50', port: 8060 }, holder: { agent: 'old#9', purpose: 'p', pid: process.pid, childPids: [] }, acquiredAt: new Date().toISOString(), heartbeatAt: new Date().toISOString(), expiresAt: null, deadline: new Date(Date.now() + 60000).toISOString() }
+    const rec = {
+      schema: L.SCHEMA,
+      leaseId: 'abc',
+      mode: 'command',
+      device: { key: '192.0.2.50', host: '192.0.2.50', port: 8060 },
+      holder: { agent: 'old#9', purpose: 'p', pid: process.pid, childPids: [] },
+      acquiredAt: new Date().toISOString(),
+      heartbeatAt: new Date().toISOString(),
+      expiresAt: null,
+      deadline: new Date(Date.now() + 60000).toISOString(),
+    }
     fs.writeFileSync(store.holderPath('192.0.2.50'), JSON.stringify(rec))
     const st = L.status({ dir, key: '192.0.2.50' })[0]
     expect(st.holder.holder.agent).toBe('old#9')
@@ -73,14 +113,18 @@ describe('one queue per device', () => {
     // the same device through another name is busy: pool moves on to the next member
     const l2 = await L.acquirePool(seams({ hosts: ['192.0.2.10', '192.0.2.20'], waitMs: 0 }))
     expect(l2.poolHost).toBe('192.0.2.20')
-    l.release(); l2.release()
+    l.release()
+    l2.release()
   })
 
   it('identityKeyFor returns the remembered key without a network read, and null when unknown', async () => {
     expect(await identity.identityKeyFor('192.0.2.10', 8060, { dir, read: false })).toBeNull()
     identity.rememberKey(dir, '192.0.2.10', ID)
     expect(await identity.identityKeyFor('192.0.2.10', 8060, { dir, read: false })).toBe(ID)
-    const fetchImpl = async () => ({ ok: true, text: async () => '<device-info><serial-number>SERIAL-Z</serial-number></device-info>' })
+    const fetchImpl = async () => ({
+      ok: true,
+      text: async () => '<device-info><serial-number>SERIAL-Z</serial-number></device-info>',
+    })
     const k = await identity.identityKeyFor('192.0.2.30', 8060, { dir, fetchImpl, cache: new Map() })
     expect(k).toBe(L.keyFromIdentity('SERIAL-Z'))
     expect(await identity.identityKeyFor('192.0.2.30', 8060, { dir, read: false })).toBe(k)
@@ -92,11 +136,36 @@ describe('Studio across both keys', () => {
   it('takes the identity key then the address key, and yields to a CLI waiter queued on the identity key', async () => {
     identity.rememberKey(dir, '192.0.2.10', ID)
     const clock = { t: Date.now() }
-    const s = new StudioLease({ host: '192.0.2.10', cfg, env: { BRIGHTTEST_LEASE_DIR: dir }, now: () => clock.t, log: () => {}, acquireOpts: seams({ now: () => clock.t, sleep: async (ms) => { clock.t += ms; await new Promise((r) => setImmediate(r)) } }) })
+    const s = new StudioLease({
+      host: '192.0.2.10',
+      cfg,
+      env: { BRIGHTTEST_LEASE_DIR: dir },
+      now: () => clock.t,
+      log: () => {},
+      acquireOpts: seams({
+        now: () => clock.t,
+        sleep: async (ms) => {
+          clock.t += ms
+          await new Promise((r) => setImmediate(r))
+        },
+      }),
+    })
     try {
       expect(await s.ensure({ user: true })).toBe(true)
       expect(s.lease.keys).toEqual([ID, '192.0.2.10'])
-      const cli = L.acquire(seams({ host: 'roku-b.example', identityKey: ID, agent: 'dev#4', purpose: 'e2e run', waitMs: 600000, now: () => clock.t, sleep: async (ms) => { await new Promise((r) => setTimeout(r, Math.min(ms, 5))) } })).catch(() => null)
+      const cli = L.acquire(
+        seams({
+          host: 'roku-b.example',
+          identityKey: ID,
+          agent: 'dev#4',
+          purpose: 'e2e run',
+          waitMs: 600000,
+          now: () => clock.t,
+          sleep: async (ms) => {
+            await new Promise((r) => setTimeout(r, Math.min(ms, 5)))
+          },
+        }),
+      ).catch(() => null)
       for (let i = 0; i < 50 && !s.waiters().length; i++) await new Promise((r) => setTimeout(r, 10))
       expect(s.waiters().map((w) => w.agent)).toEqual(['dev#4'])
       clock.t += 6000
@@ -104,6 +173,9 @@ describe('Studio across both keys', () => {
       expect(s.holding).toBe(false)
       const got = await cli
       if (got) got.release()
-    } finally { s.cancel(); s.release('test cleanup') }
+    } finally {
+      s.cancel()
+      s.release('test cleanup')
+    }
   })
 })

@@ -1,12 +1,27 @@
 import { describe, it, expect } from 'vitest'
-import { SIM_STATES, simText, simCls, simPollMs, simTail, mergeDevice, shouldPoll, isSim } from '../lib/studio/web/src/lib/simbadge.js'
+import {
+  SIM_STATES,
+  simText,
+  simCls,
+  simPollMs,
+  simTail,
+  mergeDevice,
+  shouldPoll,
+  isSim,
+} from '../lib/studio/web/src/lib/simbadge.js'
 
 const eng = { name: 'brs-node', version: '2.7.1', flavor: 'stock' }
 const sim = (state, extra = {}) => ({ connected: true, target: 'simulator', engine: eng, state, ...extra })
 
 describe('simulator badge helpers', () => {
   it('maps all five server states', () => {
-    const want = { starting: ['starting', 'wait'], settling: ['settling', 'wait'], running: ['running', 'mine'], 'no-hello': ['no hello from the app', 'other'], exited: ['engine exited', 'other'] }
+    const want = {
+      starting: ['starting', 'wait'],
+      settling: ['settling', 'wait'],
+      running: ['running', 'mine'],
+      'no-hello': ['no hello from the app', 'other'],
+      exited: ['engine exited', 'other'],
+    }
     expect(Object.keys(SIM_STATES).sort()).toEqual(Object.keys(want).sort())
     for (const [st, [text, cls]] of Object.entries(want)) {
       expect(simText(sim(st))).toBe(`simulator · brs-node@2.7.1 (stock) · ${text}`)

@@ -18,10 +18,25 @@ const typed = (code, msg = code) => Object.assign(new Error(msg), { code })
 
 function get(p) {
   return new Promise((resolve, reject) => {
-    http.get({ host: '127.0.0.1', port, path: p }, (res) => {
-      let b = ''; res.on('data', (c) => (b += c))
-      res.on('end', () => resolve({ status: res.statusCode, headers: res.headers, json: (() => { try { return JSON.parse(b) } catch { return null } })() }))
-    }).on('error', reject)
+    http
+      .get({ host: '127.0.0.1', port, path: p }, (res) => {
+        let b = ''
+        res.on('data', (c) => (b += c))
+        res.on('end', () =>
+          resolve({
+            status: res.statusCode,
+            headers: res.headers,
+            json: (() => {
+              try {
+                return JSON.parse(b)
+              } catch {
+                return null
+              }
+            })(),
+          }),
+        )
+      })
+      .on('error', reject)
   })
 }
 
@@ -37,14 +52,23 @@ beforeEach(async () => {
   const real = origFetch
   impl = (...args) => real(...args)
   sg.fetchTree = (...args) => impl(...args)
-  server = await studio.start({ host: '127.0.0.1', password: 'rokudev-test', port: 0, rootDir: dir, leaseOpts: { acquireOpts: { dir, timers: false, identity: {} }, tickMs: 20 } })
+  server = await studio.start({
+    host: '127.0.0.1',
+    password: 'rokudev-test',
+    port: 0,
+    rootDir: dir,
+    leaseOpts: { acquireOpts: { dir, timers: false, identity: {} }, tickMs: 20 },
+  })
   port = server.address().port
 })
 afterEach(async () => {
   sg.fetchTree = origFetch
-  server.close(); await fake.stop()
-  if (prevPort === undefined) delete process.env.ROKU_ECP_PORT; else process.env.ROKU_ECP_PORT = prevPort
-  delete process.env.BRIGHTTEST_LEASE_DIR; delete process.env.BRIGHTTEST_CACHE
+  server.close()
+  await fake.stop()
+  if (prevPort === undefined) delete process.env.ROKU_ECP_PORT
+  else process.env.ROKU_ECP_PORT = prevPort
+  delete process.env.BRIGHTTEST_LEASE_DIR
+  delete process.env.BRIGHTTEST_CACHE
   fs.rmSync(dir, { recursive: true, force: true })
 })
 
@@ -53,7 +77,9 @@ describe('/api/tree transient sgnodes failures', () => {
     const fresh = await get('/api/tree')
     expect(fresh.status).toBe(200)
     expect(fresh.json).not.toHaveProperty('stale')
-    impl = async () => { throw typed('RPC_TIMEOUT', 'sgnodes timed out after 4 attempts (render thread busy?).') }
+    impl = async () => {
+      throw typed('RPC_TIMEOUT', 'sgnodes timed out after 4 attempts (render thread busy?).')
+    }
     const stale = await get('/api/tree')
     expect(stale.status).toBe(200)
     expect(stale.json.stale).toBe(true)
@@ -67,18 +93,24 @@ describe('/api/tree transient sgnodes failures', () => {
 
   it.each(['SGNODES_FAILED', 'ECONNRESET'])('treats %s as transient too', async (code) => {
     await get('/api/tree')
-    impl = async () => { throw typed(code) }
+    impl = async () => {
+      throw typed(code)
+    }
     expect((await get('/api/tree')).json.stale).toBe(true)
   })
 
   it('treats a fetch timeout (TimeoutError) as transient', async () => {
     await get('/api/tree')
-    impl = async () => { throw Object.assign(new Error('The operation was aborted due to timeout'), { name: 'TimeoutError' }) }
+    impl = async () => {
+      throw Object.assign(new Error('The operation was aborted due to timeout'), { name: 'TimeoutError' })
+    }
     expect((await get('/api/tree')).json.stale).toBe(true)
   })
 
   it('answers 503 with Retry-After when there is no good tree yet', async () => {
-    impl = async () => { throw typed('RPC_TIMEOUT') }
+    impl = async () => {
+      throw typed('RPC_TIMEOUT')
+    }
     const r = await get('/api/tree')
     expect(r.status).toBe(503)
     expect(r.headers['retry-after']).toBe('1')
@@ -86,7 +118,9 @@ describe('/api/tree transient sgnodes failures', () => {
   })
 
   it('keeps 502 for non-transient errors', async () => {
-    impl = async () => { throw typed('LIMITED_MODE') }
+    impl = async () => {
+      throw typed('LIMITED_MODE')
+    }
     const r = await get('/api/tree')
     expect(r.status).toBe(502)
     expect(r.json.code).toBe('LIMITED_MODE')
@@ -95,8 +129,20 @@ describe('/api/tree transient sgnodes failures', () => {
   it('still answers 423 (not stale, not 503) when another holder has the lease', async () => {
     await get('/api/tree')
     await fetchRelease() // Studio holds the lease after the first poll; free it so the other holder can take it
-    const o = await lease.acquire({ dir, timers: false, identity: {}, key: `127.0.0.1_p${process.env.ROKU_ECP_PORT}`, agent: 'device-qa#1', purpose: 'e2e run', pid: process.ppid, waitMs: 0, exitOnLost: false })
-    impl = async () => { throw typed('RPC_TIMEOUT') }
+    const o = await lease.acquire({
+      dir,
+      timers: false,
+      identity: {},
+      key: `127.0.0.1_p${process.env.ROKU_ECP_PORT}`,
+      agent: 'device-qa#1',
+      purpose: 'e2e run',
+      pid: process.ppid,
+      waitMs: 0,
+      exitOnLost: false,
+    })
+    impl = async () => {
+      throw typed('RPC_TIMEOUT')
+    }
     const r = await get('/api/tree')
     expect(r.status).toBe(423)
     expect(r.json.code).toBe('LOCKED')
@@ -107,7 +153,14 @@ describe('/api/tree transient sgnodes failures', () => {
 function fetchRelease() {
   return new Promise((resolve, reject) => {
     const body = JSON.stringify({ action: 'release' })
-    const r = http.request({ host: '127.0.0.1', port, method: 'POST', path: '/api/lease', headers: { 'Content-Type': 'application/json' } }, (res) => { res.resume(); res.on('end', resolve) })
-    r.on('error', reject); r.end(body)
+    const r = http.request(
+      { host: '127.0.0.1', port, method: 'POST', path: '/api/lease', headers: { 'Content-Type': 'application/json' } },
+      (res) => {
+        res.resume()
+        res.on('end', resolve)
+      },
+    )
+    r.on('error', reject)
+    r.end(body)
   })
 }

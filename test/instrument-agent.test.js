@@ -13,25 +13,44 @@ const pluginPath = path.resolve(__dirname, '../lib/instrument/plugin.js')
 const createPlugin = require(pluginPath)
 const brsCli = path.resolve(__dirname, '../node_modules/@ramonlobo/brs-node/bin/brs.cli.js')
 const RT = path.resolve(__dirname, '../lib/instrument/runtime')
-const CORE = fs.readFileSync(path.join(RT, 'source/bt/BT_core.brs'), 'utf8').split('\n').filter((l) => !l.startsWith('#')).join('\n')
+const CORE = fs
+  .readFileSync(path.join(RT, 'source/bt/BT_core.brs'), 'utf8')
+  .split('\n')
+  .filter((l) => !l.startsWith('#'))
+  .join('\n')
 
 let tmp
-beforeAll(() => { tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-agent-')) })
+beforeAll(() => {
+  tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-agent-'))
+})
 afterAll(() => fs.rmSync(tmp, { recursive: true, force: true }))
 
 function runBrs(name, cfgBody, mainBody) {
   const file = path.join(tmp, name + '.brs')
-  fs.writeFileSync(file, `function BT_config() as object\n    return ${cfgBody}\nend function\n${CORE}\nsub main()\n${mainBody}\nend sub\n`)
+  fs.writeFileSync(
+    file,
+    `function BT_config() as object\n    return ${cfgBody}\nend function\n${CORE}\nsub main()\n${mainBody}\nend sub\n`,
+  )
   return new Promise((resolve) => {
     const child = spawn(process.execPath, [brsCli, file], { stdio: ['ignore', 'pipe', 'pipe'] })
     let out = ''
     const timer = setTimeout(() => child.kill('SIGKILL'), 20000)
-    child.stdout.on('data', (d) => { out += d })
-    child.stderr.on('data', (d) => { out += d })
-    child.on('close', () => { clearTimeout(timer); resolve(out) })
+    child.stdout.on('data', (d) => {
+      out += d
+    })
+    child.stderr.on('data', (d) => {
+      out += d
+    })
+    child.on('close', () => {
+      clearTimeout(timer)
+      resolve(out)
+    })
   })
 }
-const lineAfter = (out, tag) => { const l = out.split(/\r?\n/).find((x) => x.startsWith(tag)); return l ? l.slice(tag.length) : null }
+const lineAfter = (out, tag) => {
+  const l = out.split(/\r?\n/).find((x) => x.startsWith(tag))
+  return l ? l.slice(tag.length) : null
+}
 
 const SAMPLE = [
   '    deep = {a: 1}',
@@ -49,15 +68,21 @@ const SAMPLE = [
 
 describe('BT_core serializer (headless, fork engine)', () => {
   let out
-  beforeAll(async () => { out = await runBrs('sample', '{ caps: {}, publish: {} }', SAMPLE) }, 30000)
+  beforeAll(async () => {
+    out = await runBrs('sample', '{ caps: {}, publish: {} }', SAMPLE)
+  }, 30000)
 
   it('caps depth, array items and string length, and names every cut in truncated', () => {
     const j = JSON.parse(lineAfter(out, 'J:'))
     const t = JSON.parse(lineAfter(out, 'T:'))
     expect(j.big).toHaveLength(50)
     expect(j.s).toHaveLength(2048)
-    let d = j.deep; let levels = 0
-    while (typeof d === 'object' && d !== null) { d = d.n; levels++ }
+    let d = j.deep
+    let levels = 0
+    while (typeof d === 'object' && d !== null) {
+      d = d.n
+      levels++
+    }
     expect(d).toBe('$truncated:depth')
     expect(levels).toBe(5) // root layer + 5 nested containers = depth 6
     expect(t).toEqual(['global.big:items', 'global.deep.n.n.n.n.n:depth', 'global.s:string'])
@@ -135,13 +160,24 @@ describe('BT_labelJson maxBytes (headless)', () => {
   const run = async (name, cfg) => {
     const file = path.join(tmp, name + '.brs')
     const core = CORE.replace(/function BT_nodeFields[\s\S]*?end function/, STUB)
-    fs.writeFileSync(file, `function BT_config() as object\n    return ${cfg}\nend function\n${core}\nsub main()\n    raw = BT_labelJson(7, \"G\", invalid, BT_config(), 2)\n    j = ParseJson(raw)\n    print "B:" + Len(raw).toStr()\n    print "T:" + j.truncated.count().toStr()\n    gl = j.snapshot.layers.global\n    if gl <> invalid then\n        print "K:" + gl.count().toStr()\n        print "M:" + (gl.k001 = "$truncated:bytes").toStr()\n    end if\nend sub\n`)
+    fs.writeFileSync(
+      file,
+      `function BT_config() as object\n    return ${cfg}\nend function\n${core}\nsub main()\n    raw = BT_labelJson(7, \"G\", invalid, BT_config(), 2)\n    j = ParseJson(raw)\n    print "B:" + Len(raw).toStr()\n    print "T:" + j.truncated.count().toStr()\n    gl = j.snapshot.layers.global\n    if gl <> invalid then\n        print "K:" + gl.count().toStr()\n        print "M:" + (gl.k001 = "$truncated:bytes").toStr()\n    end if\nend sub\n`,
+    )
     return new Promise((resolve) => {
       const child = spawn(process.execPath, [brsCli, file], { stdio: ['ignore', 'pipe', 'pipe'] })
       let o = ''
       const timer = setTimeout(() => child.kill('SIGKILL'), 20000)
-      child.stdout.on('data', (d) => { o += d }); child.stderr.on('data', (d) => { o += d })
-      child.on('close', () => { clearTimeout(timer); resolve(o) })
+      child.stdout.on('data', (d) => {
+        o += d
+      })
+      child.stderr.on('data', (d) => {
+        o += d
+      })
+      child.on('close', () => {
+        clearTimeout(timer)
+        resolve(o)
+      })
     })
   }
 
@@ -167,11 +203,17 @@ describe('BT_labelJson maxBytes (headless)', () => {
 })
 
 // ---- plugin AST tests ---------------------------------------------------------------------------------------------
-const CONFIG = '#if BT_AGENT\nfunction BT_config() as object\n    return { token: "t", hub: { host: "auto", port: 8790 }, features: { net: true, state: true, op: true }, caps: {} }\nend function\n#end if\n'
-const XML = (name, ext, extra = '') => `<?xml version="1.0" encoding="utf-8" ?>\n<component name="${name}" extends="${ext}"><script type="text/brightscript" uri="pkg:/components/${name}.brs"/>${extra}</component>\n`
+const CONFIG =
+  '#if BT_AGENT\nfunction BT_config() as object\n    return { token: "t", hub: { host: "auto", port: 8790 }, features: { net: true, state: true, op: true }, caps: {} }\nend function\n#end if\n'
+const XML = (name, ext, extra = '') =>
+  `<?xml version="1.0" encoding="utf-8" ?>\n<component name="${name}" extends="${ext}"><script type="text/brightscript" uri="pkg:/components/${name}.brs"/>${extra}</component>\n`
 function mkapp(name, files) {
   const dir = path.join(tmp, 'src-' + name)
-  const all = { manifest: 'title=T\nmajor_version=1\nminor_version=0\nbuild_version=1\n', 'source/main.brs': 'sub main()\nend sub\n', ...files }
+  const all = {
+    manifest: 'title=T\nmajor_version=1\nminor_version=0\nbuild_version=1\n',
+    'source/main.brs': 'sub main()\nend sub\n',
+    ...files,
+  }
   for (const [rel, text] of Object.entries(all)) {
     fs.mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true })
     fs.writeFileSync(path.join(dir, rel), text)
@@ -182,11 +224,22 @@ async function build(dir, name, extra = {}) {
   const out = path.join(tmp, 'out-' + name)
   const pb = new ProgramBuilder()
   await pb.run({
-    cwd: dir, rootDir: dir, stagingDir: path.join(out, 'staging'), createPackage: false, copyToStaging: true,
-    files: ['manifest', 'source/**/*', 'components/**/*'], plugins: [pluginPath], logLevel: 'error',
-    autoImportComponentScript: false, diagnosticFilters: [1107, 1009], ...extra,
+    cwd: dir,
+    rootDir: dir,
+    stagingDir: path.join(out, 'staging'),
+    createPackage: false,
+    copyToStaging: true,
+    files: ['manifest', 'source/**/*', 'components/**/*'],
+    plugins: [pluginPath],
+    logLevel: 'error',
+    autoImportComponentScript: false,
+    diagnosticFilters: [1107, 1009],
+    ...extra,
   })
-  const errors = pb.program.getDiagnostics().filter((d) => d.severity === 1).map((d) => `${d.code} ${d.message}`)
+  const errors = pb.program
+    .getDiagnostics()
+    .filter((d) => d.severity === 1)
+    .map((d) => `${d.code} ${d.message}`)
   return { staging: path.join(out, 'staging'), errors, result: createPlugin.lastInstance.getResult() }
 }
 const read = (b, rel) => fs.readFileSync(path.join(b.staging, rel), 'utf8')
@@ -206,7 +259,8 @@ describe('Scene bootstrap and agent components (plugin AST)', () => {
     expect(b.errors).toEqual([])
     expect(read(b, 'components/Scn.brs')).toMatch(/sub init\(\) : BT_bootstrap\(m\.top\)/)
     expect(read(b, 'components/Grp.brs')).not.toContain('BT_bootstrap')
-    for (const f of ['BT_Agent.xml', 'BT_Agent.brs', 'BT_AgentTask.xml', 'BT_AgentTask.brs']) expect(has(b, 'components/bt/' + f), f).toBe(true)
+    for (const f of ['BT_Agent.xml', 'BT_Agent.brs', 'BT_AgentTask.xml', 'BT_AgentTask.brs'])
+      expect(has(b, 'components/bt/' + f), f).toBe(true)
     const rt = read(b, 'source/bt/BT_runtime.brs')
     expect(rt).toContain('top.createChild("BT_Agent")')
     expect(rt).toContain('if not top.isSubtype("Scene") then return')
@@ -236,7 +290,13 @@ describe('Scene bootstrap and agent components (plugin AST)', () => {
     expect(read(b, 'source/bt/BT_runtime.brs')).not.toContain('BT_Agent')
   })
   it('the runtime names are reserved: a user BT_labelJson fails the build (BT9001)', async () => {
-    const b = await build(mkapp('res', { ...SCENE_APP, 'source/u.brs': 'function BT_labelJson() as string\n    return ""\nend function\n' }), 'res')
+    const b = await build(
+      mkapp('res', {
+        ...SCENE_APP,
+        'source/u.brs': 'function BT_labelJson() as string\n    return ""\nend function\n',
+      }),
+      'res',
+    )
     expect(b.errors.some((e) => e.startsWith('BT9001'))).toBe(true)
   })
 })
@@ -244,12 +304,15 @@ describe('Scene bootstrap and agent components (plugin AST)', () => {
 describe('agent is read-only in v0', () => {
   it('no write path in the agent components or the serializer', () => {
     const src = ['source/bt/BT_core.brs', 'components/bt/BT_Agent.brs', 'components/bt/BT_AgentTask.brs']
-      .map((f) => fs.readFileSync(path.join(RT, f), 'utf8')).join('\n')
+      .map((f) => fs.readFileSync(path.join(RT, f), 'utf8'))
+      .join('\n')
     // STA-S-T1b: the registry layer reads sections with roRegistrySection (GetKeyList/Read); every other registry class stays out
     expect(src.replace(/roRegistrySection/g, '')).not.toMatch(/roRegistry/i)
     expect(src).not.toMatch(/\.Flush\(|\.setField\(|\.update\(|\.callFunc\(|\.write\(|\.delete\(|roUrlTransfer/i)
     expect(src).not.toMatch(/m\.global\.[A-Za-z_]+\s*=/)
     // STA-S-T10: the agent adds the `__btEv` queue and `__btSub` flag its wrap hooks need; nothing else
-    expect(src.replace('m.global.addFields({ __btEv: {}, __btSub: false })', '')).not.toMatch(/m\.global\.(add|set)Fields?/i)
+    expect(src.replace('m.global.addFields({ __btEv: {}, __btSub: false })', '')).not.toMatch(
+      /m\.global\.(add|set)Fields?/i,
+    )
   })
 })

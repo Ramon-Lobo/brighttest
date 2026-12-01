@@ -4,7 +4,10 @@ import os from 'node:os'
 import path from 'node:path'
 import { parseHosts, parseTargets, buildPlan } from '../lib/e2e/run.js'
 
-afterEach(() => { delete process.env.ROKU_HOST; delete process.env.ROKU_PASSWORD })
+afterEach(() => {
+  delete process.env.ROKU_HOST
+  delete process.env.ROKU_PASSWORD
+})
 
 describe('parseHosts', () => {
   it('splits a comma list, trims, and de-dupes', () => {
@@ -20,7 +23,12 @@ describe('parseHosts', () => {
   it('returns [] when nothing is set (no env, empty .env dir, empty cache)', () => {
     const d = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-plan-'))
     process.env.BRIGHTTEST_CACHE = path.join(d, 'devices.json')
-    try { expect(parseHosts({ cwd: d })).toEqual([]) } finally { delete process.env.BRIGHTTEST_CACHE; fs.rmSync(d, { recursive: true, force: true }) }
+    try {
+      expect(parseHosts({ cwd: d })).toEqual([])
+    } finally {
+      delete process.env.BRIGHTTEST_CACHE
+      fs.rmSync(d, { recursive: true, force: true })
+    }
   })
 })
 
@@ -33,7 +41,7 @@ describe('parseTargets — per-host passwords', () => {
   })
   it('falls back to --password for a host without an inline one', () => {
     const { passwords } = parseTargets({ host: '10.0.0.1:abc,10.0.0.2', password: 'shared' })
-    expect(passwords.get('10.0.0.1')).toBe('abc')   // inline wins
+    expect(passwords.get('10.0.0.1')).toBe('abc') // inline wins
     expect(passwords.get('10.0.0.2')).toBe('shared') // fallback
   })
   it('falls back to ROKU_PASSWORD when no --password', () => {

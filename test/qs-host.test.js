@@ -18,21 +18,30 @@ const stubs = []
 beforeEach(() => {
   dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-qs1-'))
   process.env.BRIGHTTEST_CACHE = path.join(dir, 'devices.json')
-  delete process.env.ROKU_HOST; delete process.env.ROKU_PASSWORD
+  delete process.env.ROKU_HOST
+  delete process.env.ROKU_PASSWORD
   cwd0 = process.cwd()
 })
 afterEach(async () => {
   process.chdir(cwd0)
   vi.restoreAllMocks()
-  delete process.env.BRIGHTTEST_CACHE; delete process.env.ROKU_HOST; delete process.env.ROKU_PASSWORD
+  delete process.env.BRIGHTTEST_CACHE
+  delete process.env.ROKU_HOST
+  delete process.env.ROKU_PASSWORD
   await Promise.all(stubs.splice(0).map((s) => s.stop()))
   fs.rmSync(dir, { recursive: true, force: true })
 })
 const dotenv = (text) => fs.writeFileSync(path.join(dir, '.env'), text)
 function capture() {
   let out = ''
-  vi.spyOn(process.stdout, 'write').mockImplementation((s) => { out += s; return true })
-  vi.spyOn(process.stderr, 'write').mockImplementation((s) => { out += s; return true })
+  vi.spyOn(process.stdout, 'write').mockImplementation((s) => {
+    out += s
+    return true
+  })
+  vi.spyOn(process.stderr, 'write').mockImplementation((s) => {
+    out += s
+    return true
+  })
   return () => out
 }
 async function boot(scenario) {
@@ -48,7 +57,11 @@ describe('resolveDevice source', () => {
     rememberDevice('10.0.0.5', 'pw')
     expect(resolveDevice({ cwd: dir }).source).toBe('cache')
     dotenv('ROKU_HOST=10.0.0.7\n')
-    expect(resolveDevice({ cwd: dir })).toMatchObject({ host: '10.0.0.7', source: 'dotenv', dotenvPath: path.join(dir, '.env') })
+    expect(resolveDevice({ cwd: dir })).toMatchObject({
+      host: '10.0.0.7',
+      source: 'dotenv',
+      dotenvPath: path.join(dir, '.env'),
+    })
     process.env.ROKU_HOST = '10.0.0.9'
     expect(resolveDevice({ cwd: dir })).toMatchObject({ host: '10.0.0.9', source: 'env' })
     expect(resolveDevice({ host: '1.2.3.4', cwd: dir }).source).toBe('flag')
@@ -81,23 +94,33 @@ describe('e2e run host resolution', () => {
     const a = await boot('limited')
     dotenv('ROKU_HOST=127.0.0.1\nROKU_PASSWORD=rokudev-test\n')
     const get = capture()
-    const code = await e2e.run(loadConfig(dir, null), { e2eAction: 'run', flows: [flow], ecpPort: a.ecpPort, screenshotsMode: 'off' }, { acquireForLane: vi.fn(async () => ({ lease: null })) })
+    const code = await e2e.run(
+      loadConfig(dir, null),
+      { e2eAction: 'run', flows: [flow], ecpPort: a.ecpPort, screenshotsMode: 'off' },
+      { acquireForLane: vi.fn(async () => ({ lease: null })) },
+    )
     expect(code).toBe(1) // reached the device: the Limited-ECP preflight failed
     expect(get()).toContain('Control by mobile apps')
   })
   it('refuses when several devices are cached and no host is given', async () => {
-    rememberDevice('10.0.0.5', 'a'); rememberDevice('10.0.0.6', 'b')
+    rememberDevice('10.0.0.5', 'a')
+    rememberDevice('10.0.0.6', 'b')
     const get = capture()
     const code = await e2e.run(loadConfig(dir, null), { e2eAction: 'run', flows: [flow], screenshotsMode: 'off' }, {})
     expect(code).toBe(2)
     expect(get()).toContain('multiple devices are cached')
   })
   it('a .env host decides even when several devices are cached', async () => {
-    rememberDevice('10.0.0.5', 'a'); rememberDevice('10.0.0.6', 'b')
+    rememberDevice('10.0.0.5', 'a')
+    rememberDevice('10.0.0.6', 'b')
     const a = await boot('limited')
     dotenv('ROKU_HOST=127.0.0.1\n')
     const get = capture()
-    const code = await e2e.run(loadConfig(dir, null), { e2eAction: 'run', flows: [flow], ecpPort: a.ecpPort, password: 'x', screenshotsMode: 'off' }, { acquireForLane: vi.fn(async () => ({ lease: null })) })
+    const code = await e2e.run(
+      loadConfig(dir, null),
+      { e2eAction: 'run', flows: [flow], ecpPort: a.ecpPort, password: 'x', screenshotsMode: 'off' },
+      { acquireForLane: vi.fn(async () => ({ lease: null })) },
+    )
     expect(code).toBe(1)
     expect(get()).not.toContain('multiple devices')
   })
@@ -123,8 +146,11 @@ describe('doctor shows the host source', () => {
     await doctor.run({ ecpPort: a.ecpPort }, { probeBind: async () => ({ ok: true }) })
     expect(get()).toContain('(from ROKU_HOST in the environment)')
     vi.restoreAllMocks()
-    delete process.env.ROKU_HOST; fs.rmSync(path.join(dir, '.env'))
-    rememberDevice('127.0.0.1', 'a'); rememberDevice('10.0.0.6', 'b'); rememberDevice('127.0.0.1', 'a')
+    delete process.env.ROKU_HOST
+    fs.rmSync(path.join(dir, '.env'))
+    rememberDevice('127.0.0.1', 'a')
+    rememberDevice('10.0.0.6', 'b')
+    rememberDevice('127.0.0.1', 'a')
     get = capture()
     await doctor.run({ ecpPort: a.ecpPort }, { probeBind: async () => ({ ok: true }) })
     expect(get()).toContain('(from the cached device)')
@@ -135,7 +161,15 @@ describe('doctor shows the host source', () => {
     process.chdir(dir)
     dotenv('ROKU_HOST=127.0.0.1:secretpw\n')
     const get = capture()
-    await doctor.run({ ecpPort: a.ecpPort, json: true }, { createDevice: () => ({ deviceCapabilities: async () => ({ model: 'x', developerEnabled: true, ecpSettingMode: 'permissive' }) }), probeBind: async () => ({ ok: true }) })
+    await doctor.run(
+      { ecpPort: a.ecpPort, json: true },
+      {
+        createDevice: () => ({
+          deviceCapabilities: async () => ({ model: 'x', developerEnabled: true, ecpSettingMode: 'permissive' }),
+        }),
+        probeBind: async () => ({ ok: true }),
+      },
+    )
     const j = JSON.parse(get())
     expect(j.hostSource).toBe('dotenv')
     expect(j.hostWarnings.join(' ')).toContain('only e2e run accepts')

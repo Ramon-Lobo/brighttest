@@ -11,7 +11,12 @@ const require = createRequire(import.meta.url)
 const { redact } = require('../lib/instrument/events')
 const brsCli = path.resolve(__dirname, '../node_modules/@ramonlobo/brs-node/bin/brs.cli.js')
 const SRC = path.resolve(__dirname, '../lib/instrument/runtime/source')
-const strip = (f) => fs.readFileSync(path.join(SRC, f), 'utf8').split('\n').filter((l) => !l.startsWith('#')).join('\n')
+const strip = (f) =>
+  fs
+    .readFileSync(path.join(SRC, f), 'utf8')
+    .split('\n')
+    .filter((l) => !l.startsWith('#'))
+    .join('\n')
 const RUNTIME = ['bt/BT_core.brs', 'bt/BT_write.brs', 'btop/BT_mOp.brs'].map(strip).join('\n')
 
 const PAYLOAD = { user: { token: 'dummy-a', name: 'sample' }, card: ['one', 'two'], keep: { n: 1 } }
@@ -20,7 +25,8 @@ const BRS_PAYLOAD = '{ user: { token: "dummy-a", name: "sample" }, card: ["one",
 
 let tmp
 const run = async (name, cfgRedact) => {
-  const body = `function BT_config() as object\n    return { token: "${'a'.repeat(32)}", hub: { host: "127.0.0.1", port: 1 }, caps: {}, publish: {}${cfgRedact} }\nend function\n${RUNTIME}\n` +
+  const body =
+    `function BT_config() as object\n    return { token: "${'a'.repeat(32)}", hub: { host: "127.0.0.1", port: 1 }, caps: {}, publish: {}${cfgRedact} }\nend function\n${RUNTIME}\n` +
     `sub main()\n    g = CreateObject("roSGNode", "Node")\n    g.addFields({ "__btEv": {}, "__btSub": true })\n` +
     `    BT_dwEmit(g, "dispatchAction", { type: "t", payload: ${BRS_PAYLOAD} }, "h")\n` +
     `    print "E:" + BT_dwDrain(g, "s1")\nend sub\n`
@@ -28,9 +34,18 @@ const run = async (name, cfgRedact) => {
   const child = spawn(process.execPath, [brsCli, '-r', '.', name], { cwd: tmp, stdio: ['ignore', 'pipe', 'pipe'] })
   let out = ''
   const timer = setTimeout(() => child.kill('SIGKILL'), 60000)
-  child.stdout.on('data', (d) => { out += d })
-  child.stderr.on('data', (d) => { out += d })
-  await new Promise((resolve) => child.on('close', () => { clearTimeout(timer); resolve() }))
+  child.stdout.on('data', (d) => {
+    out += d
+  })
+  child.stderr.on('data', (d) => {
+    out += d
+  })
+  await new Promise((resolve) =>
+    child.on('close', () => {
+      clearTimeout(timer)
+      resolve()
+    }),
+  )
   const l = out.split(/\r?\n/).find((x) => x.startsWith('E:'))
   return JSON.parse(l.slice(2)).data.payload
 }

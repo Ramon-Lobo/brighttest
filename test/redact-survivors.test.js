@@ -12,27 +12,38 @@ const files = fs.readdirSync(path.join(DIR, 'raw')).sort()
 const raw = Object.fromEntries(files.map((f) => [f, fs.readFileSync(path.join(DIR, 'raw', f), 'utf8')]))
 const seeded = JSON.parse(fs.readFileSync(path.join(DIR, 'seeded.json'), 'utf8'))
 
-const makeCtx = (extra = {}) => R.createContext({
-  ci: false,
-  knownSecrets: [{ name: 'ROKU_PASSWORD', value: 'SEEDED-PASSWORD-0001' }],
-  denyTerms: ['Examplecorp', 'Sample Channel'],
-  projectRoots: ['/home/devuser-seeded/work/examplecorp-app'],
-  homeDirs: [],
-  ...extra,
-})
+const makeCtx = (extra = {}) =>
+  R.createContext({
+    ci: false,
+    knownSecrets: [{ name: 'ROKU_PASSWORD', value: 'SEEDED-PASSWORD-0001' }],
+    denyTerms: ['Examplecorp', 'Sample Channel'],
+    projectRoots: ['/home/devuser-seeded/work/examplecorp-app'],
+    homeDirs: [],
+    ...extra,
+  })
 const redactAll = (ctx) => {
-  const out = R.redact(files.map((f) => ({ name: f, text: raw[f] })), ctx)
+  const out = R.redact(
+    files.map((f) => ({ name: f, text: raw[f] })),
+    ctx,
+  )
   return Object.fromEntries(out.map((o) => [o.name, o.text]))
 }
 const alnum = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, '')
-const variants = (v) => [v, v.toLowerCase(), encodeURIComponent(v), Buffer.from(v).toString('base64'), Buffer.from(v).toString('base64').replace(/=+$/, '')]
+const variants = (v) => [
+  v,
+  v.toLowerCase(),
+  encodeURIComponent(v),
+  Buffer.from(v).toString('base64'),
+  Buffer.from(v).toString('base64').replace(/=+$/, ''),
+]
 const survivors = (outputs) => {
   const found = []
   for (const s of seeded) {
     const text = outputs[s.file]
     const lc = text.toLowerCase()
     for (const v of variants(s.value)) if (lc.includes(v.toLowerCase())) found.push(`${s.file}: ${s.kind} (variant)`)
-    if (alnum(s.value).length >= 8 && alnum(text).includes(alnum(s.value))) found.push(`${s.file}: ${s.kind} (separator variant)`)
+    if (alnum(s.value).length >= 8 && alnum(text).includes(alnum(s.value)))
+      found.push(`${s.file}: ${s.kind} (separator variant)`)
   }
   return [...new Set(found)]
 }
@@ -57,7 +68,10 @@ describe('survivor corpus', () => {
       const lines = raw[s.file].split('\n')
       const idx = lines.findIndex((l) => l.includes(s.value))
       const leaks = R.verify(raw[s.file], makeCtx())
-      if (!leaks.some((l) => l.kind === s.kind && (l.line === idx + 1 || (s.kind === 'private-key' && l.line >= idx - 1)))) missed.push(`${s.file}:${idx + 1} ${s.kind}`)
+      if (
+        !leaks.some((l) => l.kind === s.kind && (l.line === idx + 1 || (s.kind === 'private-key' && l.line >= idx - 1)))
+      )
+        missed.push(`${s.file}:${idx + 1} ${s.kind}`)
     }
     expect(missed).toEqual([])
   })
@@ -87,7 +101,10 @@ describe('survivor corpus', () => {
       expect(survivors(weak).length, `disabling ${kind} must leave a survivor`).toBeGreaterThan(0)
       // and verify (which ignores the disable list) still sees it
       const leaks = files.flatMap((f) => R.verify(weak[f], makeCtx({ disable: [kind] })))
-      expect(leaks.some((l) => l.kind === kind), `verify finds ${kind}`).toBe(true)
+      expect(
+        leaks.some((l) => l.kind === kind),
+        `verify finds ${kind}`,
+      ).toBe(true)
     }
   })
 })

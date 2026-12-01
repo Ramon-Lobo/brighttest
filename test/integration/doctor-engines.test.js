@@ -20,7 +20,11 @@ function fakeEngine(dir, name, { stamp, caps }) {
   return d
 }
 function doctor(dir, env = {}, args = ['doctor', '--engines']) {
-  const r = spawnSync(process.execPath, [CLI, ...args], { cwd: dir, encoding: 'utf8', env: { ...process.env, BRIGHTTEST_ENGINES: '', ...env } })
+  const r = spawnSync(process.execPath, [CLI, ...args], {
+    cwd: dir,
+    encoding: 'utf8',
+    env: { ...process.env, BRIGHTTEST_ENGINES: '', ...env },
+  })
   return { status: r.status, out: r.stdout || '', err: r.stderr || '' }
 }
 const PATCHED = { 'BRS-01': 1, 'BRS-02': 1, 'BRS-03': 1, 'BRS-04': 1, 'BRS-06': 1 }
@@ -49,7 +53,9 @@ describe('doctor --engines', () => {
 
   it('stock flavor: BRS-02 absent, exit 0', () => {
     const dir = makeEmptyDir()
-    fakeEngine(dir, 'brs-node', { caps: { ...PATCHED, 'BRS-01': 0, 'BRS-02': 0, 'BRS-03': 0, 'BRS-04': 0, 'BRS-06': 0 } })
+    fakeEngine(dir, 'brs-node', {
+      caps: { ...PATCHED, 'BRS-01': 0, 'BRS-02': 0, 'BRS-03': 0, 'BRS-04': 0, 'BRS-06': 0 },
+    })
     const roo = path.join(dir, 'node_modules', 'rooibos-roku')
     fs.mkdirSync(roo, { recursive: true })
     fs.writeFileSync(path.join(roo, 'package.json'), JSON.stringify({ name: 'rooibos-roku', version: '5.17.0' }))
@@ -62,7 +68,10 @@ describe('doctor --engines', () => {
   it('stamp without BRS-06 (detached findNode dropped) and with CLI-level BRS-07/BRS-08: metadata-only rows, exit 0', () => {
     const dir = makeEmptyDir()
     const { 'BRS-06': _drop, ...patches } = STAMP.patches
-    fakeEngine(dir, '@ramonlobo/brs-node', { stamp: { ...STAMP, patches: { ...patches, 'BRS-07': 1, 'BRS-08': 1 } }, caps: { ...PATCHED, 'BRS-06': 0 } })
+    fakeEngine(dir, '@ramonlobo/brs-node', {
+      stamp: { ...STAMP, patches: { ...patches, 'BRS-07': 1, 'BRS-08': 1 } },
+      caps: { ...PATCHED, 'BRS-06': 0 },
+    })
     const r = doctor(dir)
     expect(r.status).toBe(0)
     expect(r.out).toMatch(/BRS-06\s+absent\s+absent/)
@@ -73,7 +82,10 @@ describe('doctor --engines', () => {
 
   it('metadata claims a patch the probe lacks: hard failure naming both values', () => {
     const dir = makeEmptyDir()
-    fakeEngine(dir, '@ramonlobo/brs-node', { stamp: { ...STAMP, patches: { ...STAMP.patches, 'BRS-06': 1 } }, caps: { ...PATCHED, 'BRS-06': 0 } })
+    fakeEngine(dir, '@ramonlobo/brs-node', {
+      stamp: { ...STAMP, patches: { ...STAMP.patches, 'BRS-06': 1 } },
+      caps: { ...PATCHED, 'BRS-06': 0 },
+    })
     const r = doctor(dir)
     expect(r.status).not.toBe(0)
     expect(r.err).toContain('MISMATCH BRS-06: metadata says yes, probe says absent')
@@ -105,12 +117,18 @@ describe('run-time non-device warning', () => {
     fs.writeFileSync(path.join(dir, 'source', 'tests', 'Title.spec.bs'), extra)
     fakeEngine(dir, '@ramonlobo/brs-node', { stamp: STAMP, caps: PATCHED })
     fakeEngine(dir, 'brs-node', { caps: {} })
-    const r = spawnSync(process.execPath, [CLI], { cwd: dir, encoding: 'utf8', env: { ...process.env, BRIGHTTEST_ENGINES: '', ...env } })
+    const r = spawnSync(process.execPath, [CLI], {
+      cwd: dir,
+      encoding: 'utf8',
+      env: { ...process.env, BRIGHTTEST_ENGINES: '', ...env },
+    })
     return r.stderr || ''
   }
   it('patched run names file:line; stock run and unrelated source stay silent', () => {
     const used = '\nsub t()\n  l.forceUpperCase = true\nend sub\n'
-    expect(runWith({}, used)).toMatch(/nondevice-field: Label\.forceUpperCase used in source\/tests\/Title\.spec\.bs:3 /)
+    expect(runWith({}, used)).toMatch(
+      /nondevice-field: Label\.forceUpperCase used in source\/tests\/Title\.spec\.bs:3 /,
+    )
     expect(runWith({ BRIGHTTEST_ENGINES: 'stock' }, used)).not.toContain('nondevice-field')
     expect(runWith({}, "' nothing\n")).not.toContain('nondevice-field')
   })

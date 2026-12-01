@@ -17,14 +17,48 @@ const { createFakeRoku } = require('./fixtures/fake-roku/server.js')
 // Hosts are synthetic (example.test); nothing leaves loopback. Secrets below are fixtures, not credentials.
 let dir, fake, server, port, prevPort, harness, log, bus
 const key = () => `127.0.0.1_p${process.env.ROKU_ECP_PORT}`
-const other = () => lease.acquire({ dir, key: key(), agent: 'device-qa#1', purpose: 'e2e run', pid: process.ppid, waitMs: 0, exitOnLost: false, timers: false, identity: {} })
+const other = () =>
+  lease.acquire({
+    dir,
+    key: key(),
+    agent: 'device-qa#1',
+    purpose: 'e2e run',
+    pid: process.ppid,
+    waitMs: 0,
+    exitOnLost: false,
+    timers: false,
+    identity: {},
+  })
 
 function req(method, p, body) {
   return new Promise((resolve, reject) => {
-    const r = http.request({ host: '127.0.0.1', port, method, path: p, headers: method !== 'GET' ? { 'Content-Type': 'application/json' } : {} }, (res) => {
-      let b = ''; res.on('data', (c) => (b += c))
-      res.on('end', () => resolve({ status: res.statusCode, headers: res.headers, text: b, json: (() => { try { return JSON.parse(b) } catch { return null } })() }))
-    })
+    const r = http.request(
+      {
+        host: '127.0.0.1',
+        port,
+        method,
+        path: p,
+        headers: method !== 'GET' ? { 'Content-Type': 'application/json' } : {},
+      },
+      (res) => {
+        let b = ''
+        res.on('data', (c) => (b += c))
+        res.on('end', () =>
+          resolve({
+            status: res.statusCode,
+            headers: res.headers,
+            text: b,
+            json: (() => {
+              try {
+                return JSON.parse(b)
+              } catch {
+                return null
+              }
+            })(),
+          }),
+        )
+      },
+    )
     r.on('error', reject)
     if (body !== undefined) r.write(typeof body === 'string' ? body : JSON.stringify(body))
     r.end()
@@ -35,23 +69,37 @@ function req(method, p, body) {
 function openStream(p) {
   return new Promise((resolve, reject) => {
     const r = http.get({ host: '127.0.0.1', port, path: p }, (res) => {
-      let buf = ''; const events = []
+      let buf = ''
+      const events = []
       res.on('data', (c) => {
         buf += c
         let i
         while ((i = buf.indexOf('\n\n')) >= 0) {
-          const frame = buf.slice(0, i); buf = buf.slice(i + 2)
-          const data = frame.split('\n').filter((l) => l.startsWith('data: ')).map((l) => l.slice(6)).join('\n')
+          const frame = buf.slice(0, i)
+          buf = buf.slice(i + 2)
+          const data = frame
+            .split('\n')
+            .filter((l) => l.startsWith('data: '))
+            .map((l) => l.slice(6))
+            .join('\n')
           if (data) events.push(JSON.parse(data))
-          if (frame === ': ready') resolve({ res, status: res.statusCode, headers: res.headers, events, close: () => r.destroy() })
+          if (frame === ': ready')
+            resolve({ res, status: res.statusCode, headers: res.headers, events, close: () => r.destroy() })
         }
       })
-      if (res.statusCode !== 200) { let b = ''; res.on('data', (c) => (b += c)); res.on('end', () => resolve({ res, status: res.statusCode, text: b, events, close() {} })) }
+      if (res.statusCode !== 200) {
+        let b = ''
+        res.on('data', (c) => (b += c))
+        res.on('end', () => resolve({ res, status: res.statusCode, text: b, events, close() {} }))
+      }
     })
     r.on('error', reject)
   })
 }
-const until = async (fn, what) => { for (let i = 0; i < 250 && !fn(); i++) await new Promise((r) => setTimeout(r, 20)); if (!fn()) throw new Error(`timed out waiting for ${what}`) }
+const until = async (fn, what) => {
+  for (let i = 0; i < 250 && !fn(); i++) await new Promise((r) => setTimeout(r, 20))
+  if (!fn()) throw new Error(`timed out waiting for ${what}`)
+}
 
 beforeEach(async () => {
   dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-studio-net-'))
@@ -64,22 +112,40 @@ beforeEach(async () => {
   log = createEventLog({ sessionId: 'sess1' })
   bus = new EventEmitter()
   harness = await startHarness({ emit: (kind, data) => bus.emit('event', log.push({ src: 'hub', kind, data })) })
-  server = await studio.start({ host: '127.0.0.1', password: 'rokudev-test', port: 0, rootDir: dir, net: { proxy: harness.proxy, events: bus, log },
-    leaseOpts: { acquireOpts: { dir, timers: false, identity: {} }, tickMs: 20 } })
+  server = await studio.start({
+    host: '127.0.0.1',
+    password: 'rokudev-test',
+    port: 0,
+    rootDir: dir,
+    net: { proxy: harness.proxy, events: bus, log },
+    leaseOpts: { acquireOpts: { dir, timers: false, identity: {} }, tickMs: 20 },
+  })
   port = server.address().port
 })
 afterEach(async () => {
-  server.close(); await harness.stop(); await fake.stop()
-  if (prevPort === undefined) delete process.env.ROKU_ECP_PORT; else process.env.ROKU_ECP_PORT = prevPort
-  delete process.env.BRIGHTTEST_LEASE_DIR; delete process.env.BRIGHTTEST_CACHE
+  server.close()
+  await harness.stop()
+  await fake.stop()
+  if (prevPort === undefined) delete process.env.ROKU_ECP_PORT
+  else process.env.ROKU_ECP_PORT = prevPort
+  delete process.env.BRIGHTTEST_LEASE_DIR
+  delete process.env.BRIGHTTEST_CACHE
   fs.rmSync(dir, { recursive: true, force: true })
 })
 
 const SECRET_URL = 'https://api.example.test/v1/home?page=1&access_token=abc123secret'
 // A mocked exchange carrying secrets in the request and the response.
 async function seed() {
-  harness.proxy.ruleSet.add({ id: 'home', url: 'https://api.example.test/v1/home*', status: 200, headers: { 'content-type': 'application/json', 'set-cookie': 'sid=cookie-secret' }, json: { title: 'Hero', token: 'resp-secret-1' } })
-  const r = await request(harness.base + SECRET_URL, { headers: { authorization: 'Bearer auth-secret-1', 'x-trace': 'ok' } })
+  harness.proxy.ruleSet.add({
+    id: 'home',
+    url: 'https://api.example.test/v1/home*',
+    status: 200,
+    headers: { 'content-type': 'application/json', 'set-cookie': 'sid=cookie-secret' },
+    json: { title: 'Hero', token: 'resp-secret-1' },
+  })
+  const r = await request(harness.base + SECRET_URL, {
+    headers: { authorization: 'Bearer auth-secret-1', 'x-trace': 'ok' },
+  })
   expect(r.status).toBe(200)
 }
 
@@ -91,7 +157,14 @@ describe('/api/bt/stream', () => {
     expect(s.headers['content-type']).toMatch(/text\/event-stream/)
     await until(() => s.events.length >= 2, 'backlog')
     expect(s.events.map((e) => e.kind)).toEqual(['net.request', 'net.response'])
-    expect(s.events[0]).toMatchObject({ v: 1, seq: 1, session: 'sess1', src: 'hub', kind: 'net.request', data: { id: 'r-1', method: 'GET', rule: 'home' } })
+    expect(s.events[0]).toMatchObject({
+      v: 1,
+      seq: 1,
+      session: 'sess1',
+      src: 'hub',
+      kind: 'net.request',
+      data: { id: 'r-1', method: 'GET', rule: 'home' },
+    })
     expect(typeof s.events[0].ts).toBe('number')
     expect(s.events[0].data.headers.authorization).toBe('<redacted:authorization>')
     expect(s.events[0].data.url).not.toContain('abc123secret')
@@ -102,7 +175,8 @@ describe('/api/bt/stream', () => {
     // ?after skips what the client already has
     const s2 = await openStream('/api/bt/stream?after=3')
     expect(s2.events.map((e) => e.seq)).toEqual([4])
-    s.close(); s2.close()
+    s.close()
+    s2.close()
     expect(JSON.stringify([...s.events, ...s2.events])).not.toMatch(/auth-secret-1|abc123secret|cookie-secret/)
   })
 
@@ -123,7 +197,14 @@ describe('/api/net/requests', () => {
     expect(red.json.raw).toBe(false)
     expect(red.json.requests).toHaveLength(1)
     const e = red.json.requests[0]
-    expect(e).toMatchObject({ id: 'r-1', method: 'GET', host: 'api.example.test', status: 200, source: 'mock', rule: 'home' })
+    expect(e).toMatchObject({
+      id: 'r-1',
+      method: 'GET',
+      host: 'api.example.test',
+      status: 200,
+      source: 'mock',
+      rule: 'home',
+    })
     expect(e.bytes).toBeGreaterThan(0)
     expect(e.headers.authorization).toBe('<redacted:authorization>')
     expect(e.headers['x-trace']).toBe('ok')
@@ -143,8 +224,14 @@ describe('/api/net/requests', () => {
   it('splits hellos into agentHellos + netHellos so the total is not mistaken for /api/state hellos', async () => {
     server.close()
     const hello = () => ({ hellos: 4, agentHellos: 2, netHellos: 2, lastHelloAt: 5 })
-    server = await studio.start({ host: '127.0.0.1', password: 'rokudev-test', port: 0, rootDir: dir, net: { proxy: harness.proxy, events: bus, log, hello },
-      leaseOpts: { acquireOpts: { dir, timers: false, identity: {} }, tickMs: 20 } })
+    server = await studio.start({
+      host: '127.0.0.1',
+      password: 'rokudev-test',
+      port: 0,
+      rootDir: dir,
+      net: { proxy: harness.proxy, events: bus, log, hello },
+      leaseOpts: { acquireOpts: { dir, timers: false, identity: {} }, tickMs: 20 },
+    })
     port = server.address().port
     const r = await req('GET', '/api/net/requests')
     expect(r.json).toMatchObject({ hellos: 4, agentHellos: 2, netHellos: 2, lastHelloAt: 5 })
@@ -164,8 +251,11 @@ describe('/api/net/mock-this', () => {
     const r = await req('GET', '/api/net/mock-this?id=r-1')
     expect(r.status).toBe(200)
     expect(r.json.rule).toEqual({
-      method: 'GET', url: 'https://api.example.test/v1/home?page=1&access_token=*', status: 200,
-      headers: { 'content-type': 'application/json' }, json: { title: 'Hero', token: 'resp-secret-1' },
+      method: 'GET',
+      url: 'https://api.example.test/v1/home?page=1&access_token=*',
+      status: 200,
+      headers: { 'content-type': 'application/json' },
+      json: { title: 'Hero', token: 'resp-secret-1' },
     })
     expect(r.json.step).toBe(`- mockHttp: ${JSON.stringify(r.json.rule)}`)
     expect(r.text).not.toMatch(/abc123secret|cookie-secret|auth-secret-1/)
@@ -249,9 +339,21 @@ describe('unknown routes and no hub', () => {
   })
 
   it('answers 503 NO_HUB when Studio was started without a hub', async () => {
-    const s2 = await studio.start({ host: '127.0.0.1', password: 'rokudev-test', port: 0, rootDir: dir, leaseOpts: { acquireOpts: { dir, timers: false, identity: {} }, tickMs: 20 } })
+    const s2 = await studio.start({
+      host: '127.0.0.1',
+      password: 'rokudev-test',
+      port: 0,
+      rootDir: dir,
+      leaseOpts: { acquireOpts: { dir, timers: false, identity: {} }, tickMs: 20 },
+    })
     const p2 = s2.address().port
-    const r = await new Promise((resolve) => http.get({ host: '127.0.0.1', port: p2, path: '/api/net/rules' }, (res) => { let b = ''; res.on('data', (c) => (b += c)); res.on('end', () => resolve({ status: res.statusCode, json: JSON.parse(b) })) }))
+    const r = await new Promise((resolve) =>
+      http.get({ host: '127.0.0.1', port: p2, path: '/api/net/rules' }, (res) => {
+        let b = ''
+        res.on('data', (c) => (b += c))
+        res.on('end', () => resolve({ status: res.statusCode, json: JSON.parse(b) }))
+      }),
+    )
     expect(r.status).toBe(503)
     expect(r.json.code).toBe('NO_HUB')
     s2.close()

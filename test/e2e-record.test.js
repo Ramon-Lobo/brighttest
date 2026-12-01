@@ -17,7 +17,11 @@ describe('Recorder', () => {
   it('does not coalesce across a different key', () => {
     const r = new Recorder()
     r.press('Right').press('Down').press('Right')
-    expect(r.steps.filter((s) => s.op === 'press').map((s) => `${s.key}x${s.count}`)).toEqual(['Rightx1', 'Downx1', 'Rightx1'])
+    expect(r.steps.filter((s) => s.op === 'press').map((s) => `${s.key}x${s.count}`)).toEqual([
+      'Rightx1',
+      'Downx1',
+      'Rightx1',
+    ])
   })
   it('records back/home/text/screenshot and assertions with the best selector', () => {
     const r = new Recorder()
@@ -26,9 +30,18 @@ describe('Recorder', () => {
     r.assertVisible({ id: null, text: 'Play', subtype: 'Label' })
     r.assertText({ id: 'hdr', subtype: 'Label', text: 'Settings' })
     const ops = r.steps.map((s) => s.op)
-    expect(ops).toEqual(['launch', 'back', 'home', 'text', 'screenshot', 'assertFocused', 'assertVisible', 'assertText'])
-    expect(r.steps[5].selector).toEqual({ id: 'tile' })      // id preferred
-    expect(r.steps[6].selector).toEqual({ text: 'Play' })     // falls back to text
+    expect(ops).toEqual([
+      'launch',
+      'back',
+      'home',
+      'text',
+      'screenshot',
+      'assertFocused',
+      'assertVisible',
+      'assertText',
+    ])
+    expect(r.steps[5].selector).toEqual({ id: 'tile' }) // id preferred
+    expect(r.steps[6].selector).toEqual({ text: 'Play' }) // falls back to text
     expect(r.steps[7]).toMatchObject({ selector: { id: 'hdr' }, equals: 'Settings' })
   })
   it('bestSelector prefers id → text → subtype', () => {
@@ -64,29 +77,47 @@ describe('Recorder → YAML round-trips through the parser', () => {
 
 // A fake device + fake TTY to exercise the interactive wiring without hardware.
 function fakeDevice() {
-  const focusedTree = '<sgnodes><All_Nodes><Default name="" />' +
+  const focusedTree =
+    '<sgnodes><All_Nodes><Default name="" />' +
     '<Scene name="root" bounds="{0,0,1920,1080}"><Button name="tile" text="Go" focused="true" bounds="{10,10,100,40}" /></Scene>' +
     '</All_Nodes><status>OK</status></sgnodes>'
   const log = []
   return {
     log,
     hasPassword: false,
-    async launch() { log.push('launch'); },
-    async keypress(k) { log.push('key:' + k); },
-    async ecpGet() { return { status: 200, text: focusedTree }; },
+    async launch() {
+      log.push('launch')
+    },
+    async keypress(k) {
+      log.push('key:' + k)
+    },
+    async ecpGet() {
+      return { status: 200, text: focusedTree }
+    },
   }
 }
 function fakeIo() {
   let listeners = []
   const out = []
   const stdin = {
-    isTTY: true, isRaw: false,
-    setRawMode(v) { this.isRaw = !!v; return this },
-    resume() {}, pause() {},
-    on(ev, cb) { if (ev === 'data') listeners.push(cb) },
-    removeListener(ev, cb) { if (ev === 'data') listeners = listeners.filter((l) => l !== cb) },
+    isTTY: true,
+    isRaw: false,
+    setRawMode(v) {
+      this.isRaw = !!v
+      return this
+    },
+    resume() {},
+    pause() {},
+    on(ev, cb) {
+      if (ev === 'data') listeners.push(cb)
+    },
+    removeListener(ev, cb) {
+      if (ev === 'data') listeners = listeners.filter((l) => l !== cb)
+    },
     hasListener: () => listeners.length > 0,
-    async emit(s) { for (const l of [...listeners]) await l(Buffer.from(s)) },
+    async emit(s) {
+      for (const l of [...listeners]) await l(Buffer.from(s))
+    },
   }
   return { stdin, stdout: { write: (s) => out.push(s) }, out }
 }
@@ -98,11 +129,11 @@ describe('runRecord (fake device + TTY)', () => {
     const p = runRecord(device, { app: 'dev' }, io)
     // wait until the raw-mode listener is attached (after launch + settle)
     for (let i = 0; i < 200 && !io.stdin.hasListener(); i++) await sleep(10)
-    await io.stdin.emit('\x1b[C')  // Right
-    await io.stdin.emit('\x1b[C')  // Right (coalesces)
-    await io.stdin.emit('\r')      // Select
-    await io.stdin.emit('a')       // assertFocused on #tile
-    await io.stdin.emit('q')       // save & quit
+    await io.stdin.emit('\x1b[C') // Right
+    await io.stdin.emit('\x1b[C') // Right (coalesces)
+    await io.stdin.emit('\r') // Select
+    await io.stdin.emit('a') // assertFocused on #tile
+    await io.stdin.emit('q') // save & quit
     const yaml = await p
     const flow = parseFlow(yaml)
     expect(flow.steps.map((s) => s.op)).toEqual(['launch', 'press', 'press', 'assertFocused'])
@@ -121,7 +152,10 @@ describe('runRecord prompt Enter handling', () => {
     for (let i = 0; i < 200 && !io.stdin.hasListener(); i++) await sleep(10)
     for (const i of inputs) {
       // t / p open a prompt whose emit only settles once the answer arrives: do not wait for it
-      if (i === 't' || i === 'p') { io.stdin.emit(i); await sleep(20) } else await io.stdin.emit(i)
+      if (i === 't' || i === 'p') {
+        io.stdin.emit(i)
+        await sleep(20)
+      } else await io.stdin.emit(i)
     }
     await io.stdin.emit('q')
     await p

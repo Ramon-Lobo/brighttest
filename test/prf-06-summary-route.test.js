@@ -15,17 +15,21 @@ const fx = (n) => path.join(__dirname, 'fixtures/perfetto', n)
 
 describe('PRF-06 isolated summarizer', () => {
   let dir
-  beforeEach(() => { dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-prf06-')) })
+  beforeEach(() => {
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-prf06-'))
+  })
   afterEach(() => fs.rmSync(dir, { recursive: true, force: true }))
 
   it('returns the summary from a worker thread', async () => {
-    const f = path.join(dir, 'a.perfetto-trace'); fs.writeFileSync(f, makeTrace(SYNTH_A))
+    const f = path.join(dir, 'a.perfetto-trace')
+    fs.writeFileSync(f, makeTrace(SYNTH_A))
     const r = await summarizeIsolated(f)
     expect(r.ok).toBe(true)
     expect(r.summary).toBeTruthy()
   })
   it('passes typed summarizer errors through', async () => {
-    const f = path.join(dir, 'e.perfetto-trace'); fs.writeFileSync(f, Buffer.alloc(0))
+    const f = path.join(dir, 'e.perfetto-trace')
+    fs.writeFileSync(f, Buffer.alloc(0))
     expect((await summarizeIsolated(f)).error.code).toBe('E_TRACE_EMPTY')
     expect((await summarizeIsolated(path.join(dir, 'nope.perfetto-trace'))).error.code).toBe('E_TRACE_READ')
   })
@@ -90,25 +94,41 @@ describe('PRF-06 pool and error hygiene', () => {
 
 describe('PRF-06 Studio route', () => {
   let server, port, root, prof
-  const get = (q) => new Promise((resolve, reject) => {
-    http.get({ host: '127.0.0.1', port, path: `/api/perf/perfetto-summary${q}` }, (res) => {
-      let b = ''; res.on('data', (c) => (b += c)); res.on('end', () => resolve({ status: res.statusCode, json: JSON.parse(b) }))
-    }).on('error', reject)
-  })
+  const get = (q) =>
+    new Promise((resolve, reject) => {
+      http
+        .get({ host: '127.0.0.1', port, path: `/api/perf/perfetto-summary${q}` }, (res) => {
+          let b = ''
+          res.on('data', (c) => (b += c))
+          res.on('end', () => resolve({ status: res.statusCode, json: JSON.parse(b) }))
+        })
+        .on('error', reject)
+    })
   const boot = async (perfettoSummaryOpts) => {
     server = await studio.start({
-      host: '127.0.0.1', password: 'rokudev-test', port: 0, rootDir: root, perfettoSummaryOpts,
-      leaseOpts: { acquireOpts: { dir: path.join(root, 'lease'), timers: false, identity: {}, foregroundCheck: false } },
+      host: '127.0.0.1',
+      password: 'rokudev-test',
+      port: 0,
+      rootDir: root,
+      perfettoSummaryOpts,
+      leaseOpts: {
+        acquireOpts: { dir: path.join(root, 'lease'), timers: false, identity: {}, foregroundCheck: false },
+      },
     })
     port = server.address().port
   }
   beforeEach(() => {
     root = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-prf06-root-'))
-    prof = path.join(root, '.brighttest', 'studio', 'profiling'); fs.mkdirSync(prof, { recursive: true })
+    prof = path.join(root, '.brighttest', 'studio', 'profiling')
+    fs.mkdirSync(prof, { recursive: true })
     fs.writeFileSync(path.join(prof, 'trace-1.perfetto-trace'), makeTrace(SYNTH_A))
     fs.writeFileSync(path.join(root, 'secret.perfetto-trace'), makeTrace(SYNTH_A))
   })
-  afterEach(async () => { if (server) await new Promise((r) => server.close(r)); server = null; fs.rmSync(root, { recursive: true, force: true }) })
+  afterEach(async () => {
+    if (server) await new Promise((r) => server.close(r))
+    server = null
+    fs.rmSync(root, { recursive: true, force: true })
+  })
 
   it('summarizes a saved trace with no device connected', async () => {
     await boot()
@@ -118,7 +138,12 @@ describe('PRF-06 Studio route', () => {
   })
   it('rejects traversal, wrong extension and missing name', async () => {
     await boot()
-    for (const q of ['?file=../../../../secret.perfetto-trace', `?file=${encodeURIComponent(path.join(root, 'secret.perfetto-trace'))}`, '?file=a.txt', '']) {
+    for (const q of [
+      '?file=../../../../secret.perfetto-trace',
+      `?file=${encodeURIComponent(path.join(root, 'secret.perfetto-trace'))}`,
+      '?file=a.txt',
+      '',
+    ]) {
       const r = await get(q)
       expect(r.status).toBe(400)
       expect(r.json.error.code).toBe('E_BAD_FILE')
@@ -152,8 +177,12 @@ describe('PRF-06 Studio route', () => {
     expect(r.json.error.code).toBe('E_BAD_FILE')
   })
   it('rejects a symlink that escapes the profiling dir without leaking paths', async () => {
-    try { fs.symlinkSync(path.join(root, 'secret.perfetto-trace'), path.join(prof, 'link.perfetto-trace')) }
-    catch (e) { if (process.platform === 'win32') return; throw e }
+    try {
+      fs.symlinkSync(path.join(root, 'secret.perfetto-trace'), path.join(prof, 'link.perfetto-trace'))
+    } catch (e) {
+      if (process.platform === 'win32') return
+      throw e
+    }
     await boot()
     const r = await get('?file=link.perfetto-trace')
     expect(r.status).toBe(400)
@@ -161,8 +190,12 @@ describe('PRF-06 Studio route', () => {
     expect(JSON.stringify(r.json)).not.toContain(root)
   })
   it('still follows a symlink that stays inside the profiling dir', async () => {
-    try { fs.symlinkSync(path.join(prof, 'trace-1.perfetto-trace'), path.join(prof, 'inner.perfetto-trace')) }
-    catch (e) { if (process.platform === 'win32') return; throw e }
+    try {
+      fs.symlinkSync(path.join(prof, 'trace-1.perfetto-trace'), path.join(prof, 'inner.perfetto-trace'))
+    } catch (e) {
+      if (process.platform === 'win32') return
+      throw e
+    }
     await boot()
     expect((await get('?file=inner.perfetto-trace')).status).toBe(200)
   })
@@ -176,18 +209,36 @@ describe('PRF-06 Studio route', () => {
   }, 15000)
   it('terminates workers when the client disconnects early', async () => {
     await boot({ workerPath: fx('busy-worker.js'), timeoutMs: 10000 })
-    const abort = () => new Promise((resolve) => {
-      const req = http.get({ host: '127.0.0.1', port, path: '/api/perf/perfetto-summary?file=trace-1.perfetto-trace' })
-      req.on('error', () => {})
-      setTimeout(() => { req.destroy(); resolve() }, 150)
-    })
+    const abort = () =>
+      new Promise((resolve) => {
+        const req = http.get({
+          host: '127.0.0.1',
+          port,
+          path: '/api/perf/perfetto-summary?file=trace-1.perfetto-trace',
+        })
+        req.on('error', () => {})
+        setTimeout(() => {
+          req.destroy()
+          resolve()
+        }, 150)
+      })
     // Without the fix both aborted workers keep their slots for 10 s and a third request gets an instant 503.
-    await abort(); await abort()
+    await abort()
+    await abort()
     await new Promise((r) => setTimeout(r, 300))
     const status = await new Promise((resolve) => {
-      const req = http.get({ host: '127.0.0.1', port, path: '/api/perf/perfetto-summary?file=trace-1.perfetto-trace' }, (res) => { resolve(res.statusCode); res.resume() })
+      const req = http.get(
+        { host: '127.0.0.1', port, path: '/api/perf/perfetto-summary?file=trace-1.perfetto-trace' },
+        (res) => {
+          resolve(res.statusCode)
+          res.resume()
+        },
+      )
       req.on('error', () => {})
-      setTimeout(() => { req.destroy(); resolve('admitted') }, 800)
+      setTimeout(() => {
+        req.destroy()
+        resolve('admitted')
+      }, 800)
     })
     expect(status).toBe('admitted')
   }, 8000)
@@ -196,7 +247,8 @@ describe('PRF-06 Studio route', () => {
     const pending = get('?file=trace-1.perfetto-trace').catch(() => 'closed')
     await new Promise((r) => setTimeout(r, 200))
     const t0 = Date.now()
-    const closed = new Promise((r) => server.close(r)); server = null
+    const closed = new Promise((r) => server.close(r))
+    server = null
     // the in-flight request is answered promptly (worker killed) instead of after the 20 s timeout
     const got = await pending
     expect(got === 'closed' || got.json.error.code === 'E_TRACE_ABORTED').toBe(true)

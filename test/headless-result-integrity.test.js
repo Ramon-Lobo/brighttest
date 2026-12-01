@@ -14,15 +14,42 @@ function quiet(fn) {
   const lw = console.log
   let err = ''
   process.stdout.write = () => true
-  process.stderr.write = (s) => { err += s; return true }
+  process.stderr.write = (s) => {
+    err += s
+    return true
+  }
   console.log = () => {}
-  try { return { value: fn(), err } } finally { process.stdout.write = w; process.stderr.write = we; console.log = lw }
+  try {
+    return { value: fn(), err }
+  } finally {
+    process.stdout.write = w
+    process.stderr.write = we
+    console.log = lw
+  }
 }
 
 describe('scene lane verdict', () => {
   it('fails a stream of passing cases that has no summary and no shutdown marker', () => {
-    const state = { cases: [{ name: 'a', suite: 's' }, { name: 'b', suite: 's' }], passed: 2, failed: 0 }
-    const r = quiet(() => report({ out: 'some output\n', cfg: {}, opts: {}, killReason: null, coverage: false, state, color: false, exit: null }))
+    const state = {
+      cases: [
+        { name: 'a', suite: 's' },
+        { name: 'b', suite: 's' },
+      ],
+      passed: 2,
+      failed: 0,
+    }
+    const r = quiet(() =>
+      report({
+        out: 'some output\n',
+        cfg: {},
+        opts: {},
+        killReason: null,
+        coverage: false,
+        state,
+        color: false,
+        exit: null,
+      }),
+    )
     expect(r.value).toBe(1)
     expect(r.err).toMatch(/no result/)
     expect(r.err).toMatch(/2 streamed case/)
@@ -30,7 +57,18 @@ describe('scene lane verdict', () => {
 
   it('passes when the shutdown marker is present', () => {
     const state = { cases: [{ name: 'a', suite: 's' }], passed: 1, failed: 0 }
-    const r = quiet(() => report({ out: '[Rooibos Shutdown]\n', cfg: {}, opts: {}, killReason: null, coverage: false, state, color: false, exit: { code: 0, signal: null } }))
+    const r = quiet(() =>
+      report({
+        out: '[Rooibos Shutdown]\n',
+        cfg: {},
+        opts: {},
+        killReason: null,
+        coverage: false,
+        state,
+        color: false,
+        exit: { code: 0, signal: null },
+      }),
+    )
     expect(r.value).toBe(0)
   })
 })
@@ -60,7 +98,9 @@ describe('SceneGraph-off result line', () => {
       const args = rootedRunArgs(root, [], 'abc123')
       expect(args).toContain('__bt_nonce.brs')
       expect(fs.readFileSync(path.join(root, '__bt_nonce.brs'), 'utf8')).toMatch(/return "abc123"/)
-    } finally { fs.rmSync(root, { recursive: true, force: true }) }
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true })
+    }
     const driver = fs.readFileSync(path.join(__dirname, '..', 'brs', 'headless_runner.brs'), 'utf8')
     expect(driver).toMatch(/"__RESULT__ nonce=" \+ RBSH_Nonce\(\)/)
   })
@@ -76,7 +116,9 @@ describe('SceneGraph-off JUnit on abort', () => {
       const xml = fs.readFileSync(f, 'utf8')
       expect(xml).toMatch(/failures="1"/)
       expect(xml).toMatch(/timed out/)
-    } finally { fs.rmSync(dir, { recursive: true, force: true }) }
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true })
+    }
   })
 })
 

@@ -12,10 +12,17 @@ const tmp = []
 // Remove only this suite's own dirs. A straggler process can still be writing into the tree for a moment, which
 // makes a plain rmSync fail with ENOTEMPTY, so retry; a cleanup failure is logged and never fails the suite.
 afterAll(() => {
-  try { cleanupTemp() } catch (e) { console.warn(`bt-ftx cleanupTemp failed: ${e.message}`) }
+  try {
+    cleanupTemp()
+  } catch (e) {
+    console.warn(`bt-ftx cleanupTemp failed: ${e.message}`)
+  }
   for (const d of tmp) {
-    try { fs.rmSync(d, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }) }
-    catch (e) { console.warn(`bt-ftx cleanup failed for ${d}: ${e.message}`) }
+    try {
+      fs.rmSync(d, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 })
+    } catch (e) {
+      console.warn(`bt-ftx cleanup failed for ${d}: ${e.message}`)
+    }
   }
 })
 

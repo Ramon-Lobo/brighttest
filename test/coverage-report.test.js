@@ -3,14 +3,7 @@ import { parseLcov, compressRanges, printCoverageTable } from '../lib/coverage-r
 
 describe('parseLcov', () => {
   it('parses a single file record into totals and uncovered lines', () => {
-    const lcov = [
-      'SF:source/util.brs',
-      'DA:1,3',
-      'DA:2,0',
-      'DA:3,1',
-      'DA:4,0',
-      'end_of_record',
-    ].join('\n')
+    const lcov = ['SF:source/util.brs', 'DA:1,3', 'DA:2,0', 'DA:3,1', 'DA:4,0', 'end_of_record'].join('\n')
     const [f] = parseLcov(lcov)
     expect(f.file).toBe('source/util.brs')
     expect(f.total).toBe(4)
@@ -19,10 +12,7 @@ describe('parseLcov', () => {
   })
 
   it('parses multiple file records', () => {
-    const lcov = [
-      'SF:a.brs', 'DA:1,1', 'end_of_record',
-      'SF:b.brs', 'DA:1,0', 'DA:2,0', 'end_of_record',
-    ].join('\n')
+    const lcov = ['SF:a.brs', 'DA:1,1', 'end_of_record', 'SF:b.brs', 'DA:1,0', 'DA:2,0', 'end_of_record'].join('\n')
     const files = parseLcov(lcov)
     expect(files.map((f) => f.file)).toEqual(['a.brs', 'b.brs'])
     expect(files[1]).toMatchObject({ total: 2, covered: 0, uncovered: [1, 2] })
@@ -67,8 +57,14 @@ describe('printCoverageTable', () => {
 
   it('returns the overall line-coverage percentage across files', () => {
     const lcov = [
-      'SF:a.brs', 'DA:1,1', 'DA:2,1', 'end_of_record',
-      'SF:b.brs', 'DA:1,0', 'DA:2,0', 'end_of_record',
+      'SF:a.brs',
+      'DA:1,1',
+      'DA:2,1',
+      'end_of_record',
+      'SF:b.brs',
+      'DA:1,0',
+      'DA:2,0',
+      'end_of_record',
     ].join('\n')
     // 2 of 4 lines covered overall = 50%.
     const overall = printCoverageTable(lcov, { rootDir: '.' }, false)
@@ -82,11 +78,20 @@ describe('printCoverageTable', () => {
 
   it('the table note says function and branch records are in the LCOV file only when FN: lines are present', () => {
     const out = []
-    const spy = vi.spyOn(process.stdout, 'write').mockImplementation((x) => { out.push(String(x)); return true })
+    const spy = vi.spyOn(process.stdout, 'write').mockImplementation((x) => {
+      out.push(String(x))
+      return true
+    })
     try {
-      printCoverageTable(['SF:a.brs', 'FN:1,f', 'FNDA:1,f', 'DA:1,1', 'end_of_record'].join('\n'), { rootDir: '.' }, false)
+      printCoverageTable(
+        ['SF:a.brs', 'FN:1,f', 'FNDA:1,f', 'DA:1,1', 'end_of_record'].join('\n'),
+        { rootDir: '.' },
+        false,
+      )
       printCoverageTable(['SF:a.brs', 'DA:1,1', 'end_of_record'].join('\n'), { rootDir: '.' }, false)
-    } finally { spy.mockRestore() }
+    } finally {
+      spy.mockRestore()
+    }
     const all = out.join('')
     expect(all).toMatch(/function and branch records are in the LCOV file/)
     expect(all).toMatch(/branch & function coverage not emitted by Rooibos/)

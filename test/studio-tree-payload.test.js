@@ -12,29 +12,49 @@ const studio = require('../lib/studio/server.js')
 const { createFakeRoku } = require('./fixtures/fake-roku/server.js')
 
 describe('tree payload cache', () => {
-  const mk = () => { let n = 0; return { builds: () => n, build: async (t) => { n++; return { nodes: t.nodes, tag: n } } } }
+  const mk = () => {
+    let n = 0
+    return {
+      builds: () => n,
+      build: async (t) => {
+        n++
+        return { nodes: t.nodes, tag: n }
+      },
+    }
+  }
 
   it('builds once for the same tree object and again for a new one', async () => {
-    const c = createTreePayloadCache(); const b = mk(); const t1 = { nodes: [1, 2] }
+    const c = createTreePayloadCache()
+    const b = mk()
+    const t1 = { nodes: [1, 2] }
     const a = await c.get(t1, 's', b.build)
-    expect((await c.get(t1, 's', b.build))).toBe(a)
+    expect(await c.get(t1, 's', b.build)).toBe(a)
     expect(b.builds()).toBe(1)
     await c.get({ nodes: [1, 2] }, 's', b.build)
     expect(b.builds()).toBe(2)
   })
 
   it('rebuilds the same tree when the extra key changes', async () => {
-    const c = createTreePayloadCache(); const b = mk(); const t = { nodes: [] }
-    await c.get(t, 'a', b.build); await c.get(t, 'b', b.build)
+    const c = createTreePayloadCache()
+    const b = mk()
+    const t = { nodes: [] }
+    await c.get(t, 'a', b.build)
+    await c.get(t, 'b', b.build)
     expect(b.builds()).toBe(2)
   })
 
   it('concurrent requests share one build, and a failed build is not remembered', async () => {
-    const c = createTreePayloadCache(); const b = mk(); const t = { nodes: [] }
+    const c = createTreePayloadCache()
+    const b = mk()
+    const t = { nodes: [] }
     await Promise.all([c.get(t, 's', b.build), c.get(t, 's', b.build)])
     expect(b.builds()).toBe(1)
     const bad = {}
-    await expect(c.get(bad, 's', async () => { throw new Error('x') })).rejects.toThrow('x')
+    await expect(
+      c.get(bad, 's', async () => {
+        throw new Error('x')
+      }),
+    ).rejects.toThrow('x')
     await expect(c.get(bad, 's', async () => ({ ok: 1 }))).resolves.toBeTruthy()
   })
 
@@ -52,12 +72,16 @@ describe('tree payload cache', () => {
 
 describe('/api/tree revision answers', () => {
   let dir, fake, server, port, prevPort, origFetch, reads, origStringify, stringifies
-  const get = (p) => new Promise((resolve, reject) => {
-    http.get({ host: '127.0.0.1', port, path: p }, (res) => {
-      let b = ''; res.on('data', (c) => (b += c))
-      res.on('end', () => resolve({ status: res.statusCode, text: b, json: JSON.parse(b) }))
-    }).on('error', reject)
-  })
+  const get = (p) =>
+    new Promise((resolve, reject) => {
+      http
+        .get({ host: '127.0.0.1', port, path: p }, (res) => {
+          let b = ''
+          res.on('data', (c) => (b += c))
+          res.on('end', () => resolve({ status: res.statusCode, text: b, json: JSON.parse(b) }))
+        })
+        .on('error', reject)
+    })
   beforeEach(async () => {
     dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-tree-payload-'))
     fake = createFakeRoku({ scenario: 'large-tree-6k', ecpPort: 0, installerPort: 0, consolePort: 0, debugPort: 0 })
@@ -68,17 +92,30 @@ describe('/api/tree revision answers', () => {
     process.env.BRIGHTTEST_CACHE = path.join(dir, 'devices.json')
     origFetch = sg.fetchTree
     // One tree object for every read: the shape the large-tree cache gives the server while idle.
-    let cached = null; reads = 0
-    sg.fetchTree = async (...args) => { reads++; return (cached ||= await origFetch(...args)) }
-    server = await studio.start({ host: '127.0.0.1', password: 'rokudev-test', port: 0, rootDir: dir, leaseOpts: { acquireOpts: { dir, timers: false, identity: {} }, tickMs: 20 } })
+    let cached = null
+    reads = 0
+    sg.fetchTree = async (...args) => {
+      reads++
+      return (cached ||= await origFetch(...args))
+    }
+    server = await studio.start({
+      host: '127.0.0.1',
+      password: 'rokudev-test',
+      port: 0,
+      rootDir: dir,
+      leaseOpts: { acquireOpts: { dir, timers: false, identity: {} }, tickMs: 20 },
+    })
     port = server.address().port
   })
   afterEach(async () => {
     if (origStringify) JSON.stringify = origStringify
     sg.fetchTree = origFetch
-    server.close(); await fake.stop()
-    if (prevPort === undefined) delete process.env.ROKU_ECP_PORT; else process.env.ROKU_ECP_PORT = prevPort
-    delete process.env.BRIGHTTEST_LEASE_DIR; delete process.env.BRIGHTTEST_CACHE
+    server.close()
+    await fake.stop()
+    if (prevPort === undefined) delete process.env.ROKU_ECP_PORT
+    else process.env.ROKU_ECP_PORT = prevPort
+    delete process.env.BRIGHTTEST_LEASE_DIR
+    delete process.env.BRIGHTTEST_CACHE
     fs.rmSync(dir, { recursive: true, force: true })
   })
 
@@ -96,8 +133,12 @@ describe('/api/tree revision answers', () => {
 
   it('serialises the tree once across repeated idle polls of the large fake', async () => {
     const first = await get('/api/tree')
-    origStringify = JSON.stringify; stringifies = 0
-    JSON.stringify = function (v, ...r) { if (v && Array.isArray(v.nodes)) stringifies++; return origStringify.call(this, v, ...r) }
+    origStringify = JSON.stringify
+    stringifies = 0
+    JSON.stringify = function (v, ...r) {
+      if (v && Array.isArray(v.nodes)) stringifies++
+      return origStringify.call(this, v, ...r)
+    }
     for (let i = 0; i < 5; i++) await get('/api/tree?have=' + first.json.rev)
     for (let i = 0; i < 3; i++) expect((await get('/api/tree')).text).toBe(first.text)
     expect(stringifies).toBe(0)

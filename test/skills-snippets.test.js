@@ -52,7 +52,12 @@ describe('skill snippets (AGT-06)', () => {
     expect(bad('brightscript', 'function f()\n  return 1')[0]).toMatch(/unclosed block/)
     expect(bad('brightscript', 'function f()\n  x = foo(1\nend function')[0]).toMatch(/unbalanced brackets/)
     expect(bad('brightscript', 'sub a()\nend function')[0]).toMatch(/unbalanced block/)
-    expect(bad('brightscript', 'function f()\n  o = { g: function() as integer\n    return 1\n  end function }\nend function')).toEqual([])
+    expect(
+      bad(
+        'brightscript',
+        'function f()\n  o = { g: function() as integer\n    return 1\n  end function }\nend function',
+      ),
+    ).toEqual([])
     expect(bad('brightscript', "function greet(n) : h = 1 : ' ...")).toEqual([])
   })
 
@@ -69,6 +74,8 @@ describe('skill snippets (AGT-06)', () => {
       const f = validateSkillSnippets(root, '/nonexistent')
       expect(f).toHaveLength(1)
       expect(f[0]).toMatchObject({ file: 'alpha/SKILL.md', line: 3, lang: 'json' })
-    } finally { fs.rmSync(root, { recursive: true, force: true }) }
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true })
+    }
   })
 })

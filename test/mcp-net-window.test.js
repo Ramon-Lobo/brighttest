@@ -14,7 +14,9 @@ function fakeLeaseLib({ busy = false, command = false } = {}) {
   // Models the lease FILE: expiresAt moves only on acquire, a token re-entry or a renew (as the real session lease does).
   const st = { held: false, leaseId: 'lease-abc', idleMs: 0, expiresAt: 0, acquires: [], released: [], renews: 0 }
   const live = () => st.held && Date.now() < st.expiresAt
-  const touch = () => { st.expiresAt = Date.now() + st.idleMs }
+  const touch = () => {
+    st.expiresAt = Date.now() + st.idleMs
+  }
   const lost = () => Object.assign(new Error('lease is not held'), { code: 'LEASE_LOST' })
   return {
     st,
@@ -28,25 +30,67 @@ function fakeLeaseLib({ busy = false, command = false } = {}) {
       if (busy) throw Object.assign(new Error('busy'), { code: 'BUSY' })
       if (command) {
         // nested in `device with`: a re-entrant view of the outer command lease; renew on it is refused
-        st.held = true; st.idleMs = 1e12; touch()
-        return { leaseId: st.leaseId, mode: 'command', reentrant: true, release() { st.released.push('noop') }, assertHeld: () => { if (!st.held) throw lost() } }
+        st.held = true
+        st.idleMs = 1e12
+        touch()
+        return {
+          leaseId: st.leaseId,
+          mode: 'command',
+          reentrant: true,
+          release() {
+            st.released.push('noop')
+          },
+          assertHeld: () => {
+            if (!st.held) throw lost()
+          },
+        }
       }
-      st.held = true; st.idleMs = o.idleMs; touch()
+      st.held = true
+      st.idleMs = o.idleMs
+      touch()
       return {
         leaseId: st.leaseId,
-        release: (why) => { st.validAtRelease = live(); st.held = false; st.released.push(why) },
-        assertHeld: () => { if (!st.held) throw lost() },
+        release: (why) => {
+          st.validAtRelease = live()
+          st.held = false
+          st.released.push(why)
+        },
+        assertHeld: () => {
+          if (!st.held) throw lost()
+        },
       }
     },
-    renew(token) { if (command) { st.renewRefused = (st.renewRefused || 0) + 1; throw Object.assign(new Error('only session leases are renewed'), { code: 'USAGE' }) } if (token !== st.leaseId || !live()) throw lost(); st.renews++; touch() },
-    tokenValid(token) { return token === st.leaseId && live() },
+    renew(token) {
+      if (command) {
+        st.renewRefused = (st.renewRefused || 0) + 1
+        throw Object.assign(new Error('only session leases are renewed'), { code: 'USAGE' })
+      }
+      if (token !== st.leaseId || !live()) throw lost()
+      st.renews++
+      touch()
+    },
+    tokenValid(token) {
+      return token === st.leaseId && live()
+    },
   }
 }
 
-const mk = (lib, extra = {}) => createNetWindow({ leaseLib: lib, acquireOpts: { host: '10.0.0.5', port: 8060 }, idleMs: 60000, maxMs: 600000, checkMs: 5000, ...extra })
+const mk = (lib, extra = {}) =>
+  createNetWindow({
+    leaseLib: lib,
+    acquireOpts: { host: '10.0.0.5', port: 8060 },
+    idleMs: 60000,
+    maxMs: 600000,
+    checkMs: 5000,
+    ...extra,
+  })
 
-beforeEach(() => { vi.useFakeTimers() })
-afterEach(() => { vi.useRealTimers() })
+beforeEach(() => {
+  vi.useFakeTimers()
+})
+afterEach(() => {
+  vi.useRealTimers()
+})
 
 describe('net window lease', () => {
   it('opens one session lease with the idle TTL and the cap', async () => {
@@ -219,7 +263,13 @@ describe('net window hub', () => {
   const realLib = require('../lib/device-lease.js')
   function spyLib() {
     const calls = []
-    const lib = { ...realLib, acquire: async (o) => { calls.push({ mode: o.mode, token: o.token }); return realLib.acquire(o) } }
+    const lib = {
+      ...realLib,
+      acquire: async (o) => {
+        calls.push({ mode: o.mode, token: o.token })
+        return realLib.acquire(o)
+      },
+    }
     return { lib, calls }
   }
   function hubStub({ fail } = {}) {
@@ -228,7 +278,11 @@ describe('net window hub', () => {
     const fn = async (o) => {
       starts.push(o)
       if (fail) throw Object.assign(new Error(fail.message || 'boom'), { code: fail.code })
-      return { stop: async () => { stops.push(1) } }
+      return {
+        stop: async () => {
+          stops.push(1)
+        },
+      }
     }
     return { fn, starts, stops }
   }
@@ -241,7 +295,9 @@ describe('net window hub', () => {
     await c.initialize()
     return { c, hub, sp }
   }
-  afterEach(async () => { await cleanupMcp() })
+  afterEach(async () => {
+    await cleanupMcp()
+  })
 
   it('starts the hub on the first net call with a random token, the session proxy and the hub port', async () => {
     const { c, hub, sp } = await boot()
@@ -314,7 +370,19 @@ describe('net window hub', () => {
     expect(c.stderr()).toMatch(/\[brighttest hub\] session hub started on port 8790 for 127\.0\.0\.1\n/)
     const { Readable, Writable } = require('stream')
     const req = Object.assign(Readable.from([]), { method: 'GET', headers: {} })
-    const res = Object.assign(new Writable({ write(ch, e, cb) { cb() } }), { writeHead() { this.headersSent = true; return this } })
+    const res = Object.assign(
+      new Writable({
+        write(ch, e, cb) {
+          cb()
+        },
+      }),
+      {
+        writeHead() {
+          this.headersSent = true
+          return this
+        },
+      },
+    )
     await hub.starts[0].netProxy.handle(req, res, 'http://example.test/x?token=QUERYSECRET')
     const err = c.stderr()
     expect(err).toMatch(/\[brighttest hub\] request GET \/x -> 200 \(16 response bytes, source mock\)\n/)
@@ -330,10 +398,24 @@ describe('net window hub', () => {
     await c.tool('net_requests')
     const { Readable, Writable } = require('stream')
     const req = Object.assign(Readable.from([]), { method: 'POST', headers: {} })
-    const res = Object.assign(new Writable({ write(ch, e, cb) { cb() } }), { writeHead() { this.headersSent = true; return this } })
+    const res = Object.assign(
+      new Writable({
+        write(ch, e, cb) {
+          cb()
+        },
+      }),
+      {
+        writeHead() {
+          this.headersSent = true
+          return this
+        },
+      },
+    )
     await hub.starts[0].netProxy.handle(req, res, 'http://127.0.0.1:9/private/x?token=QUERYSECRET')
     const err = c.stderr()
-    const m = err.match(/\[brighttest hub\] request POST \/private\/x -> 403 \((\d+) response bytes, source refused\)\n/)
+    const m = err.match(
+      /\[brighttest hub\] request POST \/private\/x -> 403 \((\d+) response bytes, source refused\)\n/,
+    )
     expect(m).not.toBeNull()
     expect(Number(m[1])).toBeGreaterThan(0)
     expect(err).not.toContain('QUERYSECRET')
@@ -344,8 +426,16 @@ describe('net window hub', () => {
     const { c } = await boot()
     await c.tool('net_requests')
     const sess = c.server.session
-    const ev = (id, method, url, err) => { sess.hubNetEvent('net.request', { id, method, url }); sess.hubNetEvent('net.error', { id, kind: 'upstream', ...err }) }
-    ev(901, 'GET', 'http://h.test/a?q=1', { detail: 'refused: host not allowed', refused: true, status: 403, bytes: 77 })
+    const ev = (id, method, url, err) => {
+      sess.hubNetEvent('net.request', { id, method, url })
+      sess.hubNetEvent('net.error', { id, kind: 'upstream', ...err })
+    }
+    ev(901, 'GET', 'http://h.test/a?q=1', {
+      detail: 'refused: host not allowed',
+      refused: true,
+      status: 403,
+      bytes: 77,
+    })
     ev(902, 'GET', 'http://h.test/b', { detail: 'bad target url', status: 400, bytes: 12 })
     ev(903, 'POST', 'http://h.test/c', { detail: 'refused: host not allowed', refused: true })
     const err = c.stderr()
@@ -383,12 +473,17 @@ describe('net window lease on process stop', () => {
     vi.useRealTimers()
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-mcp-sig-'))
     const env = { ...process.env, BRIGHTTEST_LEASE_DIR: dir, BRIGHTTEST_AGENT: 'mcp-test' }
-    delete env.BRIGHTTEST_LEASE; delete env.BRIGHTTEST_NO_LEASE
+    delete env.BRIGHTTEST_LEASE
+    delete env.BRIGHTTEST_NO_LEASE
     const p = spawn(process.execPath, [child], { env, cwd: dir, stdio: ['pipe', 'pipe', 'pipe'] })
     let out = ''
-    p.stdout.on('data', (d) => { out += d.toString() })
+    p.stdout.on('data', (d) => {
+      out += d.toString()
+    })
     const exited = new Promise((r) => p.on('exit', (code, sig) => r({ code, sig })))
-    const waitFor = async (pred) => { for (let i = 0; i < 400 && !pred(); i++) await new Promise((r) => setTimeout(r, 25)); }
+    const waitFor = async (pred) => {
+      for (let i = 0; i < 400 && !pred(); i++) await new Promise((r) => setTimeout(r, 25))
+    }
     const send = (o) => p.stdin.write(JSON.stringify({ jsonrpc: '2.0', ...o }) + '\n')
     send({ id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18' } })
     send({ id: 2, method: 'tools/call', params: { name: 'net_requests', arguments: {} } })
@@ -398,25 +493,39 @@ describe('net window lease on process stop', () => {
     return { p, dir, exited, waitFor, holders: () => holders(dir) }
   }
 
-  it.skipIf(process.platform === 'win32').each(['SIGTERM', 'SIGINT', 'SIGHUP'])('%s releases the lease before the process ends', async (sig) => {
-    const x = await openWindowIn()
-    try {
-      x.p.kill(sig)
-      const r = await x.exited
-      expect(r.sig).toBe(sig) // default signal semantics kept
-      expect(x.holders()).toHaveLength(0)
-    } finally { x.p.kill('SIGKILL'); fs.rmSync(x.dir, { recursive: true, force: true }) }
-  }, 20000)
+  it.skipIf(process.platform === 'win32').each(['SIGTERM', 'SIGINT', 'SIGHUP'])(
+    '%s releases the lease before the process ends',
+    async (sig) => {
+      const x = await openWindowIn()
+      try {
+        x.p.kill(sig)
+        const r = await x.exited
+        expect(r.sig).toBe(sig) // default signal semantics kept
+        expect(x.holders()).toHaveLength(0)
+      } finally {
+        x.p.kill('SIGKILL')
+        fs.rmSync(x.dir, { recursive: true, force: true })
+      }
+    },
+    20000,
+  )
 
-  it.skipIf(process.platform === 'win32')('an uncaught error (onFatal) releases the window lease and exits 1', async () => {
-    const x = await openWindowIn()
-    try {
-      x.p.kill('SIGUSR2')
-      const r = await x.exited
-      expect(r.code).toBe(1)
-      expect(x.holders()).toHaveLength(0)
-    } finally { x.p.kill('SIGKILL'); fs.rmSync(x.dir, { recursive: true, force: true }) }
-  }, 20000)
+  it.skipIf(process.platform === 'win32')(
+    'an uncaught error (onFatal) releases the window lease and exits 1',
+    async () => {
+      const x = await openWindowIn()
+      try {
+        x.p.kill('SIGUSR2')
+        const r = await x.exited
+        expect(r.code).toBe(1)
+        expect(x.holders()).toHaveLength(0)
+      } finally {
+        x.p.kill('SIGKILL')
+        fs.rmSync(x.dir, { recursive: true, force: true })
+      }
+    },
+    20000,
+  )
 })
 
 describe('net window inside device with (ADR 0058)', () => {

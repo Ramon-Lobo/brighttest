@@ -10,7 +10,9 @@ const require = createRequire(import.meta.url)
 const JSZip = require('jszip')
 const cli = path.resolve(__dirname, '../../bin/cli.js')
 let tmp
-beforeAll(() => { tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-from-i-')) })
+beforeAll(() => {
+  tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-from-i-'))
+})
 afterAll(() => fs.rmSync(tmp, { recursive: true, force: true }))
 
 const FILES = {
@@ -33,7 +35,10 @@ async function mkzip(name, files = FILES) {
   fs.writeFileSync(p, await z.generateAsync({ type: 'nodebuffer' }))
   return p
 }
-const names = async (zip) => Object.keys((await JSZip.loadAsync(fs.readFileSync(zip))).files).filter((n) => !n.endsWith('/')).sort()
+const names = async (zip) =>
+  Object.keys((await JSZip.loadAsync(fs.readFileSync(zip))).files)
+    .filter((n) => !n.endsWith('/'))
+    .sort()
 const run = (cwd, args) => spawnSync(process.execPath, [cli, 'instrument', 'build', ...args], { cwd, encoding: 'utf8' })
 
 describe('instrument build --from (CLI)', () => {

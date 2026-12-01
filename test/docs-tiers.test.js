@@ -16,8 +16,20 @@ const put = (rel) => {
 
 beforeAll(() => {
   dir = fs.mkdtempSync(path.join(os.tmpdir(), 'docs-tiers-'))
-  for (const r of ['index.md', 'guide/studio.md', 'guide/mcp.md', 'changelog.md', 'guide/_part.md', 'public/a.md', '.vitepress/n.md',
-    'lite/index.md', 'lite/guide/studio.md', 'lite/guide/mcp.md', 'lite/cheat-sheet.md']) put(r)
+  for (const r of [
+    'index.md',
+    'guide/studio.md',
+    'guide/mcp.md',
+    'changelog.md',
+    'guide/_part.md',
+    'public/a.md',
+    '.vitepress/n.md',
+    'lite/index.md',
+    'lite/guide/studio.md',
+    'lite/guide/mcp.md',
+    'lite/cheat-sheet.md',
+  ])
+    put(r)
 })
 afterAll(() => fs.rmSync(dir, { recursive: true, force: true }))
 
@@ -37,7 +49,9 @@ describe('tierMap', () => {
       const m = t.tierMap(none)
       expect(m).toEqual({ tiered: [], liteOnly: [], fullOnly: ['index.md'] })
       expect(t.rewritesFor(m)).toEqual({})
-    } finally { fs.rmSync(none, { recursive: true, force: true }) }
+    } finally {
+      fs.rmSync(none, { recursive: true, force: true })
+    }
   })
 })
 
@@ -81,7 +95,15 @@ describe('fullLink and prefixFull', () => {
   })
 
   test('prefixFull returns a copy and leaves untiered links alone', () => {
-    const side = [{ text: 'A', items: [{ text: 'S', link: '/guide/studio' }, { text: 'C', link: '/changelog' }] }]
+    const side = [
+      {
+        text: 'A',
+        items: [
+          { text: 'S', link: '/guide/studio' },
+          { text: 'C', link: '/changelog' },
+        ],
+      },
+    ]
     const out = t.prefixFull(side, m)
     expect(out[0].items.map((i) => i.link)).toEqual(['/full/guide/studio', '/changelog'])
     expect(side[0].items[0].link).toBe('/guide/studio')

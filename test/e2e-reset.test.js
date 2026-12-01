@@ -18,9 +18,22 @@ async function boot(scenario, extra = {}) {
   const stub = createFakeRoku({ scenario, ...extra })
   const a = await stub.start()
   stubs.push(stub)
-  return { stub, args: { host: a.host, password: PW, ecpPort: a.ecpPort, installerPort: a.installerPort, pollMs: 20, homeTimeoutMs: 1000, leaveTimeoutMs: 400 } }
+  return {
+    stub,
+    args: {
+      host: a.host,
+      password: PW,
+      ecpPort: a.ecpPort,
+      installerPort: a.installerPort,
+      pollMs: 20,
+      homeTimeoutMs: 1000,
+      leaveTimeoutMs: 400,
+    },
+  }
 }
-afterEach(async () => { await Promise.all(stubs.splice(0).map((s) => s.stop())) })
+afterEach(async () => {
+  await Promise.all(stubs.splice(0).map((s) => s.stop()))
+})
 
 describe('resetDevice', () => {
   it('Deletes, presses Home, then polls active-app until Home (healthy, halted app, installer page)', async () => {
@@ -28,7 +41,9 @@ describe('resetDevice', () => {
       const { stub, args } = await boot(scenario)
       await resetDevice(args)
       const idx = (f) => stub.log.findIndex(f)
-      const iDel = idx((e) => e.service === 'installer' && e.method === 'POST' && e.endpoint === '/plugin_install' && e.status === 200)
+      const iDel = idx(
+        (e) => e.service === 'installer' && e.method === 'POST' && e.endpoint === '/plugin_install' && e.status === 200,
+      )
       const iHome = idx((e) => e.endpoint === '/keypress/Home')
       const iPoll = idx((e) => e.endpoint === '/query/active-app')
       expect(stub.state.deletes).toBe(1)
@@ -52,13 +67,21 @@ describe('resetDevice', () => {
 
   it('fails with RESET_NO_HOME when Home is never reported (bounded)', async () => {
     const { args } = await boot('healthy')
-    const createDevice = (o) => ({ deleteApp: async () => ({ ok: true }), keypress: async () => {}, isHome: async () => false })
-    await expect(resetDevice({ ...args, createDevice, homeTimeoutMs: 100, pollMs: 10 })).rejects.toMatchObject({ code: 'RESET_NO_HOME' })
+    const createDevice = (o) => ({
+      deleteApp: async () => ({ ok: true }),
+      keypress: async () => {},
+      isHome: async () => false,
+    })
+    await expect(resetDevice({ ...args, createDevice, homeTimeoutMs: 100, pollMs: 10 })).rejects.toMatchObject({
+      code: 'RESET_NO_HOME',
+    })
   })
 })
 
 describe('resetAndProbe', () => {
-  it('N is 2 consecutive failed attempts', () => { expect(DEAD_AFTER).toBe(2) })
+  it('N is 2 consecutive failed attempts', () => {
+    expect(DEAD_AFTER).toBe(2)
+  })
 
   it('healthy device leaves Home on the first attempt', async () => {
     const { args } = await boot('healthy')
@@ -85,18 +108,27 @@ describe('device reset command', () => {
     const out = vi.spyOn(process.stdout, 'write').mockImplementation(() => true)
     const err = vi.spyOn(process.stderr, 'write').mockImplementation(() => true)
     try {
-      for (const [extra, want] of [[{}, 0], [{ deleteFails: true }, 1]]) {
+      for (const [extra, want] of [
+        [{}, 0],
+        [{ deleteFails: true }, 1],
+      ]) {
         const { args } = await boot('healthy', extra)
         const events = []
         const deps = {
           resolveTarget: () => ({ host: args.host, password: PW, ecpPort: args.ecpPort }),
-          acquireForLane: async (a) => { events.push(`acquired hygiene=${a.hygiene}`); return { lease: { release: () => events.push('released') } } },
+          acquireForLane: async (a) => {
+            events.push(`acquired hygiene=${a.hygiene}`)
+            return { lease: { release: () => events.push('released') } }
+          },
           installerPort: args.installerPort,
         }
         expect(await cmdReset({}, {}, deps)).toBe(want)
         expect(events).toEqual(['acquired hygiene=false', 'released'])
       }
-    } finally { out.mockRestore(); err.mockRestore() }
+    } finally {
+      out.mockRestore()
+      err.mockRestore()
+    }
   })
 
   it('passes the lease code through and needs a password', async () => {
@@ -104,8 +136,12 @@ describe('device reset command', () => {
     try {
       const t = { resolveTarget: () => ({ host: '127.0.0.1', password: PW, ecpPort: 8060 }) }
       expect(await cmdReset({}, {}, { ...t, acquireForLane: async () => ({ code: 75 }) })).toBe(75)
-      expect(await cmdReset({}, {}, { resolveTarget: () => ({ host: '127.0.0.1', password: null, ecpPort: 8060 }) })).toBe(2)
-    } finally { err.mockRestore() }
+      expect(
+        await cmdReset({}, {}, { resolveTarget: () => ({ host: '127.0.0.1', password: null, ecpPort: 8060 }) }),
+      ).toBe(2)
+    } finally {
+      err.mockRestore()
+    }
   })
 })
 
@@ -125,18 +161,39 @@ describe('e2e run --reset-device', () => {
     flow = path.join(dir, 'bad.e2e.yaml')
     fs.writeFileSync(flow, 'steps: [')
     seen = { info: [], out: '' }
-    vi.spyOn(process.stdout, 'write').mockImplementation((s) => { seen.out += s; return true })
+    vi.spyOn(process.stdout, 'write').mockImplementation((s) => {
+      seen.out += s
+      return true
+    })
     vi.spyOn(process.stderr, 'write').mockImplementation(() => true)
   })
-  afterEach(() => { vi.restoreAllMocks(); fs.rmSync(dir, { recursive: true, force: true }) })
+  afterEach(() => {
+    vi.restoreAllMocks()
+    fs.rmSync(dir, { recursive: true, force: true })
+  })
 
-  const createDevice = ({ host }) => ({ deviceInfo: async () => { seen.info.push(host); return { model: 'Stub', developerEnabled: true } } })
+  const createDevice = ({ host }) => ({
+    deviceInfo: async () => {
+      seen.info.push(host)
+      return { model: 'Stub', developerEnabled: true }
+    },
+  })
   const acquireForLane = async () => ({ lease: { release: () => {} } })
 
   it('drops a dead host with one summary line and runs all flows on the healthy host', async () => {
-    const resetAndProbe = async ({ host }) => (host === '10.0.0.2' ? { ok: false, attempts: 2, reason: 'never left Home' } : { ok: true, attempts: 1 })
-    const code = await e2e.run(cfg, { e2eAction: 'run', flows: [flow, flow, flow], host: '10.0.0.1:pw,10.0.0.2:pw', screenshotsMode: 'off', resetDevice: true },
-      { createDevice, acquireForLane, resetAndProbe })
+    const resetAndProbe = async ({ host }) =>
+      host === '10.0.0.2' ? { ok: false, attempts: 2, reason: 'never left Home' } : { ok: true, attempts: 1 }
+    const code = await e2e.run(
+      cfg,
+      {
+        e2eAction: 'run',
+        flows: [flow, flow, flow],
+        host: '10.0.0.1:pw,10.0.0.2:pw',
+        screenshotsMode: 'off',
+        resetDevice: true,
+      },
+      { createDevice, acquireForLane, resetAndProbe },
+    )
     expect(code).toBe(1) // the flows are bad on purpose
     expect(seen.info).toEqual(['10.0.0.1'])
     const dead = seen.out.split('\n').filter((l) => /marked dead/.test(l))
@@ -147,20 +204,31 @@ describe('e2e run --reset-device', () => {
 
   it('without the flag nothing is reset', async () => {
     const resetAndProbe = vi.fn()
-    await e2e.run(cfg, { e2eAction: 'run', flows: [flow], host: '10.0.0.1:pw', screenshotsMode: 'off' }, { createDevice, acquireForLane, resetAndProbe })
+    await e2e.run(
+      cfg,
+      { e2eAction: 'run', flows: [flow], host: '10.0.0.1:pw', screenshotsMode: 'off' },
+      { createDevice, acquireForLane, resetAndProbe },
+    )
     expect(resetAndProbe).not.toHaveBeenCalled()
   })
 
   it('every host dead: exit 1, no flows run', async () => {
     const resetAndProbe = async () => ({ ok: false, attempts: 2, reason: 'never left Home' })
-    const code = await e2e.run(cfg, { e2eAction: 'run', flows: [flow], host: '10.0.0.1:pw', screenshotsMode: 'off', resetDevice: true }, { createDevice, acquireForLane, resetAndProbe })
+    const code = await e2e.run(
+      cfg,
+      { e2eAction: 'run', flows: [flow], host: '10.0.0.1:pw', screenshotsMode: 'off', resetDevice: true },
+      { createDevice, acquireForLane, resetAndProbe },
+    )
     expect(code).toBe(1)
     expect(seen.info).toEqual([])
   })
 
   it('a lease failure keeps its exit code', async () => {
-    const code = await e2e.run(cfg, { e2eAction: 'run', flows: [flow], host: '10.0.0.1:pw', screenshotsMode: 'off', resetDevice: true },
-      { createDevice, acquireForLane: async () => ({ code: 75 }), resetAndProbe: async () => ({ ok: true }) })
+    const code = await e2e.run(
+      cfg,
+      { e2eAction: 'run', flows: [flow], host: '10.0.0.1:pw', screenshotsMode: 'off', resetDevice: true },
+      { createDevice, acquireForLane: async () => ({ code: 75 }), resetAndProbe: async () => ({ ok: true }) },
+    )
     expect(code).toBe(75)
   })
 })

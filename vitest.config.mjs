@@ -7,7 +7,12 @@ export default defineConfig({
   test: {
     include: ['test/*.test.js'],
     // Documentation and generated-facts tests run through `npm run test:docs` (vitest.docs.config.mjs).
-    exclude: ['**/node_modules/**', 'test/docs-agent-files.test.js', 'test/docs-seo.test.js', 'test/skills-facts.test.js'],
+    exclude: [
+      '**/node_modules/**',
+      'test/docs-agent-files.test.js',
+      'test/docs-seo.test.js',
+      'test/skills-facts.test.js',
+    ],
     environment: 'node',
     // Many files compile with bsc or spawn the CLI; the 5s default flakes when the suite runs files in parallel on a loaded machine.
     testTimeout: 30000,

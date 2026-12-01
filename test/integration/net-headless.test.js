@@ -15,11 +15,18 @@ function runAsync(dir, args = [], timeoutMs = 110000) {
   return new Promise((resolve, reject) => {
     const child = spawn(process.execPath, [CLI, ...args], { cwd: dir, stdio: ['ignore', 'pipe', 'pipe'] })
     let out = ''
-    child.stdout.on('data', (d) => { out += d })
-    child.stderr.on('data', (d) => { out += d })
+    child.stdout.on('data', (d) => {
+      out += d
+    })
+    child.stderr.on('data', (d) => {
+      out += d
+    })
     const timer = setTimeout(() => child.kill('SIGKILL'), timeoutMs)
     child.on('error', reject)
-    child.on('close', (status) => { clearTimeout(timer); resolve({ status, output: out }) })
+    child.on('close', (status) => {
+      clearTimeout(timer)
+      resolve({ status, output: out })
+    })
   })
 }
 
@@ -39,13 +46,21 @@ function spec(name, url, expected, matcher = 'assertEqual') {
   ].join('\n')
 }
 
-const ndjson = (dir) => readFile(dir, '.brighttest/net/last-run.ndjson').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l))
+const ndjson = (dir) =>
+  readFile(dir, '.brighttest/net/last-run.ndjson')
+    .trim()
+    .split('\n')
+    .filter(Boolean)
+    .map((l) => JSON.parse(l))
 
 afterAll(cleanupTemp)
 
 describe('config fixtures serve mocks in the fast lane and write the run NDJSON', () => {
   let res, dir
-  beforeAll(async () => { dir = makeProject('net-headless'); res = await runAsync(dir, ['--no-sgnode']) })
+  beforeAll(async () => {
+    dir = makeProject('net-headless')
+    res = await runAsync(dir, ['--no-sgnode'])
+  })
 
   it('passes against the fixture rules, no network involved', () => {
     expect(res.status).toBe(0)
@@ -74,7 +89,10 @@ describe('the scene lane (--coverage) serves the same fixtures', () => {
 describe('unmatched requests fail by default and are listed in the summary', () => {
   it('answers 599 and prints the network failures', async () => {
     const dir = makeProject('net-headless')
-    fs.writeFileSync(path.join(dir, 'source/tests/Feed.spec.bs'), spec('feed', 'https://api.example.com/v1/other', '"no rule matched"', 'assertStringContains'))
+    fs.writeFileSync(
+      path.join(dir, 'source/tests/Feed.spec.bs'),
+      spec('feed', 'https://api.example.com/v1/other', '"no rule matched"', 'assertStringContains'),
+    )
     const res = await runAsync(dir, ['--no-sgnode'])
     expect(res.output).toContain('Network failures (1)')
     expect(res.output).toContain('unmatched: GET https://api.example.com/v1/other')
@@ -83,9 +101,14 @@ describe('unmatched requests fail by default and are listed in the summary', () 
 
   it('--net-unmatched passthrough without an allow-list is a config error, not a 403 at run time', async () => {
     const dir = makeProject('net-headless')
-    fs.writeFileSync(path.join(dir, 'source/tests/Feed.spec.bs'), spec('feed', 'http://127.0.0.1:9/x', '"x"', 'assertNotInvalid'))
+    fs.writeFileSync(
+      path.join(dir, 'source/tests/Feed.spec.bs'),
+      spec('feed', 'http://127.0.0.1:9/x', '"x"', 'assertNotInvalid'),
+    )
     const res = await runAsync(dir, ['--no-sgnode', '--net-unmatched', 'passthrough'])
-    expect(res.output).toContain('passthrough needs config.net.upstreamHosts; with an empty list every request is refused (403)')
+    expect(res.output).toContain(
+      'passthrough needs config.net.upstreamHosts; with an empty list every request is refused (403)',
+    )
     expect(res.status).not.toBe(0)
   })
 })
@@ -93,11 +116,16 @@ describe('unmatched requests fail by default and are listed in the summary', () 
 describe('--net-record records a redacted HAR from a local origin that replays offline', () => {
   let origin, port, dir, harFile
   beforeAll(async () => {
-    origin = http.createServer((req, res) => { res.writeHead(200, { 'content-type': 'application/json', 'set-cookie': 'sid=abc' }); res.end('{"ok":true}') })
+    origin = http.createServer((req, res) => {
+      res.writeHead(200, { 'content-type': 'application/json', 'set-cookie': 'sid=abc' })
+      res.end('{"ok":true}')
+    })
     await new Promise((r) => origin.listen(0, '127.0.0.1', r))
     port = origin.address().port
   })
-  afterAll(async () => { await new Promise((r) => origin.close(r)) })
+  afterAll(async () => {
+    await new Promise((r) => origin.close(r))
+  })
 
   it('records, then replays green with the origin down', async () => {
     dir = makeProject('net-headless')

@@ -9,12 +9,24 @@ const METHODS = ['release', 'note', 'addChild', 'killChildren', 'spawn', 'assert
 
 let dir
 const seams = (extra = {}) => ({
-  dir, env: {}, timers: false, identity: { worktree: '/tmp/wt', branch: 'main' }, hostname: 'this-host',
-  isAlive: () => true, pidStart: () => null, random: () => 0.5, waitMs: 0, ...extra,
+  dir,
+  env: {},
+  timers: false,
+  identity: { worktree: '/tmp/wt', branch: 'main' },
+  hostname: 'this-host',
+  isAlive: () => true,
+  pidStart: () => null,
+  random: () => 0.5,
+  waitMs: 0,
+  ...extra,
 })
 
-beforeEach(() => { dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-shape-')) })
-afterEach(() => { fs.rmSync(dir, { recursive: true, force: true }) })
+beforeEach(() => {
+  dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-shape-'))
+})
+afterEach(() => {
+  fs.rmSync(dir, { recursive: true, force: true })
+})
 
 function expectInterface(l) {
   expect(typeof l.leaseId).toBe('string')
@@ -37,7 +49,12 @@ describe('lease shapes share one interface', () => {
     expectInterface(nested)
     session.release()
 
-    const pair = await acquire({ host: '10.0.0.3', deviceId: 'serial-1', lookup: async () => ({ address: '10.0.0.3' }), ...seams({ exitOnLost: false }) })
+    const pair = await acquire({
+      host: '10.0.0.3',
+      deviceId: 'serial-1',
+      lookup: async () => ({ address: '10.0.0.3' }),
+      ...seams({ exitOnLost: false }),
+    })
     expect(pair.keys).toHaveLength(2)
     expectInterface(pair)
     pair.release()

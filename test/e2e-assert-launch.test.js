@@ -8,14 +8,27 @@ const agentXml = (layers) => {
   const doc = JSON.stringify({ v: 1, seq: 1, snapshot: { layers }, truncated: [] }).replace(/"/g, '&quot;')
   return `<sgnodes><All_Nodes><Default name="" /><Scene name="root"><Label name="__bt_agent" text="${doc}" /></Scene></All_Nodes><status>OK</status></sgnodes>`
 }
-const ctx = (layers, ms = 300) => ({ device: { async ecpGet() { return { status: 200, text: agentXml(layers) } } }, stepTimeoutMs: ms })
+const ctx = (layers, ms = 300) => ({
+  device: {
+    async ecpGet() {
+      return { status: 200, text: agentXml(layers) }
+    },
+  },
+  stepTimeoutMs: ms,
+})
 
 describe('assertState path matching ignores case', () => {
   it('matches a differently cased path against a lowercased wire key', async () => {
     const c = ctx({ global: { titlecount: 12, nested: { itemid: 'a' } } })
-    await expect(execStep({ op: 'assertState', layer: 'global', path: 'titleCount', equals: 12 }, c)).resolves.toBeTruthy()
-    await expect(execStep({ op: 'assertState', layer: 'global', path: 'Nested.itemId', equals: 'a' }, c)).resolves.toBeTruthy()
-    await expect(execStep({ op: 'assertState', layer: 'Global', path: 'titlecount', equals: 12 }, c)).resolves.toBeTruthy()
+    await expect(
+      execStep({ op: 'assertState', layer: 'global', path: 'titleCount', equals: 12 }, c),
+    ).resolves.toBeTruthy()
+    await expect(
+      execStep({ op: 'assertState', layer: 'global', path: 'Nested.itemId', equals: 'a' }, c),
+    ).resolves.toBeTruthy()
+    await expect(
+      execStep({ op: 'assertState', layer: 'Global', path: 'titlecount', equals: 12 }, c),
+    ).resolves.toBeTruthy()
   })
   it('exact case wins when both cases exist', () => {
     expect(getPathCI({ a: 1, A: 2 }, 'A').value).toBe(2)
@@ -31,13 +44,20 @@ describe('assertState path matching ignores case', () => {
 })
 
 describe('launch op presses Home first when params are set', () => {
-  afterEach(() => { vi.useRealTimers() })
+  afterEach(() => {
+    vi.useRealTimers()
+  })
   const run = async (step, launchParams) => {
     vi.useFakeTimers()
     const calls = []
     const device = {
-      async keypress(k) { calls.push(['keypress', k, Date.now()]) },
-      async launch(app, params) { calls.push(['launch', params, Date.now()]); throw new Error('stop') },
+      async keypress(k) {
+        calls.push(['keypress', k, Date.now()])
+      },
+      async launch(app, params) {
+        calls.push(['launch', params, Date.now()])
+        throw new Error('stop')
+      },
     }
     const p = execStep(step, { device, opts: {}, flow: {}, launchParams, stepTimeoutMs: 100 }).catch(() => {})
     await vi.advanceTimersByTimeAsync(2000)

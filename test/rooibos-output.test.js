@@ -8,8 +8,10 @@ import { parseLcov as reExported } from '../lib/coverage-report.js'
 
 // Expected values below were recorded from the parsers before they were merged into one pass.
 const OUT = [
-  '\x1b[1m>>>>>> It: adds <<<<<<\x1b[0m', '<<<< END It: adds (PASS) <<<<',
-  '>>>>>> It: raises >>>>>>', '<<<< END It: raises (CRASH) <<<<',
+  '\x1b[1m>>>>>> It: adds <<<<<<\x1b[0m',
+  '<<<< END It: adds (PASS) <<<<',
+  '>>>>>> It: raises >>>>>>',
+  '<<<< END It: raises (CRASH) <<<<',
   '>>>>>> It: hangs >>>>>>',
   '[START TEST REPORT]',
   '|-Suite',
@@ -18,11 +20,17 @@ const OUT = [
   '| |  Message: boom (runtime error &hec)',
   '| |--hangs : ....PASS',
   '| |--later : ....PASS',
-  ' Total: 3', ' Passed: 1', ' Crashed: 1', ' Failed: 0', ' Ignored: 0', ' RESULT: Fail',
+  ' Total: 3',
+  ' Passed: 1',
+  ' Crashed: 1',
+  ' Failed: 0',
+  ' Ignored: 0',
+  ' RESULT: Fail',
   "------ Finished 'pkg' execution [EXIT_BRIGHTSCRIPT_CRASH] ------",
 ].join('\r\n')
 
-const CRASH_WHY = 'the run crashed (EXIT_BRIGHTSCRIPT_CRASH) before this case finished; the engine stopped, so later cases never ran'
+const CRASH_WHY =
+  'the run crashed (EXIT_BRIGHTSCRIPT_CRASH) before this case finished; the engine stopped, so later cases never ran'
 
 describe('parseEngineOutput', () => {
   const p = parseEngineOutput(OUT)
@@ -35,8 +43,10 @@ describe('parseEngineOutput', () => {
   it('fills summary, tree, cases and crash as the separate parsers did', () => {
     expect(p.summary).toEqual({ total: 3, passed: 1, crashed: 1, failed: 0, ignored: 0 })
     expect(p.tree).toEqual([
-      { name: 'adds', status: 'PASS' }, { name: 'raises', status: 'CRASH' },
-      { name: 'hangs', status: 'PASS' }, { name: 'later', status: 'PASS' },
+      { name: 'adds', status: 'PASS' },
+      { name: 'raises', status: 'CRASH' },
+      { name: 'hangs', status: 'PASS' },
+      { name: 'later', status: 'PASS' },
     ])
     expect(p.cases.map((c) => c.name)).toEqual(['hangs', 'later'])
     expect(p.cases[0].reason).toMatch(/^started but never finished/)

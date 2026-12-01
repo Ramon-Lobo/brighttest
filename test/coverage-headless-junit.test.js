@@ -18,7 +18,15 @@ function junitFor(out, killReason, timeout) {
   process.stderr.write = () => true
   let code
   try {
-    code = report({ out, cfg: {}, opts: { junit: file, timeout }, killReason, coverage: false, state: { cases: [], passed: 0, failed: 0 }, color: false })
+    code = report({
+      out,
+      cfg: {},
+      opts: { junit: file, timeout },
+      killReason,
+      coverage: false,
+      state: { cases: [], passed: 0, failed: 0 },
+      color: false,
+    })
   } finally {
     process.stdout.write = write
     process.stderr.write = werr
@@ -45,7 +53,8 @@ describe('JUnit for a run that did not complete', () => {
 
 describe('JUnit for a crashed run', () => {
   it('has one crash entry and no extra "did not complete" entry', () => {
-    const out = ">>>>>> It: a>>>>>>\n<<<< END It: a (PASS) <<<<\n------ Finished 'x.zip' execution [EXIT_BRIGHTSCRIPT_CRASH] ------\n"
+    const out =
+      ">>>>>> It: a>>>>>>\n<<<< END It: a (PASS) <<<<\n------ Finished 'x.zip' execution [EXIT_BRIGHTSCRIPT_CRASH] ------\n"
     const { code, xml } = junitFor(out, undefined)
     expect(code).toBe(1)
     expect(xml).toContain('name="run crashed"')
@@ -76,11 +85,20 @@ describe('flushUnread (end-of-run flush by byte offset)', () => {
 
 describe('crash and missing LCOV are loud', () => {
   const quiet = (fn) => {
-    const w = process.stdout.write.bind(process.stdout), e = process.stderr.write.bind(process.stderr)
+    const w = process.stdout.write.bind(process.stdout),
+      e = process.stderr.write.bind(process.stderr)
     let err = ''
     process.stdout.write = () => true
-    process.stderr.write = (s) => { err += s; return true }
-    try { return { code: fn(), err } } finally { process.stdout.write = w; process.stderr.write = e }
+    process.stderr.write = (s) => {
+      err += s
+      return true
+    }
+    try {
+      return { code: fn(), err }
+    } finally {
+      process.stdout.write = w
+      process.stderr.write = e
+    }
   }
   const ok = '[Rooibos Result]: PASS\nRESULT: Success\n'
   const st = { cases: [], passed: 1, failed: 0 }

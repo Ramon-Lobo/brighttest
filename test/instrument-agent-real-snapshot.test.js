@@ -13,12 +13,19 @@ const require = createRequire(import.meta.url)
 const { startHub } = require('../lib/instrument/hub.js')
 const brsCli = path.resolve(__dirname, '../node_modules/@ramonlobo/brs-node/bin/brs.cli.js')
 const SRC = path.resolve(__dirname, '../lib/instrument/runtime/source/bt')
-const strip = (f) => fs.readFileSync(path.join(SRC, f), 'utf8').split('\n').filter((l) => !l.startsWith('#')).join('\n')
+const strip = (f) =>
+  fs
+    .readFileSync(path.join(SRC, f), 'utf8')
+    .split('\n')
+    .filter((l) => !l.startsWith('#'))
+    .join('\n')
 const RUNTIME = `${strip('BT_core.brs')}\n${strip('BT_write.brs')}`
 const TOKEN = 'b'.repeat(32)
 
 let tmp
-beforeAll(() => { tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-snapack-')) })
+beforeAll(() => {
+  tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-snapack-'))
+})
 afterAll(() => fs.rmSync(tmp, { recursive: true, force: true }))
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
@@ -31,7 +38,9 @@ function post(hub, p, body) {
   return new Promise((resolve, reject) => {
     const r = http.request({ host: '127.0.0.1', port: hub.port, method: 'POST', path: p }, (res) => {
       let b = ''
-      res.on('data', (d) => { b += d })
+      res.on('data', (d) => {
+        b += d
+      })
       res.on('end', () => resolve(JSON.parse(b)))
     })
     r.on('error', reject)
@@ -42,33 +51,57 @@ function post(hub, p, body) {
 // One run: start the hub, start the real agent pump, queue a snapshot, capture its applied ack, stop everything.
 async function captureAck() {
   let lost = null
-  const hub = await startHub({ host: '127.0.0.1', port: 0, mode: 'headless', tokens: [TOKEN], longPollMs: 250, lease: { held: () => true, onLost(cb) { lost = cb }, leaseId: 'lease-snapack' } })
+  const hub = await startHub({
+    host: '127.0.0.1',
+    port: 0,
+    mode: 'headless',
+    tokens: [TOKEN],
+    longPollMs: 250,
+    lease: {
+      held: () => true,
+      onLost(cb) {
+        lost = cb
+      },
+      leaseId: 'lease-snapack',
+    },
+  })
   const file = path.join(tmp, 'agent.brs')
-  fs.writeFileSync(file, [
-    'function BT_config() as object',
-    `    return { token: "${TOKEN}", hub: { host: "127.0.0.1", port: ${hub.port} }, registrySections: [], callFuncAllow: [], caps: {}, publish: {} }`,
-    'end function',
-    RUNTIME,
-    'sub main()',
-    '    g = CreateObject("roSGNode", "Node")',
-    '    g.addFields({ user: { tier: "free" }, count: 3 })',
-    '    sc = CreateObject("roSGNode", "Node")',
-    '    ctx = { global: g, scene: sc, cfg: BT_config(), state: { subscribed: false } }',
-    '    st = { session: "", after: 0 }',
-    '    clock = CreateObject("roTimespan")',
-    '    while clock.TotalMilliseconds() < 30000',
-    '        if BT_wPumpOnce(ctx, st, 3000) < 0 then exit while',
-    '    end while',
-    'end sub',
-  ].join('\n'))
+  fs.writeFileSync(
+    file,
+    [
+      'function BT_config() as object',
+      `    return { token: "${TOKEN}", hub: { host: "127.0.0.1", port: ${hub.port} }, registrySections: [], callFuncAllow: [], caps: {}, publish: {} }`,
+      'end function',
+      RUNTIME,
+      'sub main()',
+      '    g = CreateObject("roSGNode", "Node")',
+      '    g.addFields({ user: { tier: "free" }, count: 3 })',
+      '    sc = CreateObject("roSGNode", "Node")',
+      '    ctx = { global: g, scene: sc, cfg: BT_config(), state: { subscribed: false } }',
+      '    st = { session: "", after: 0 }',
+      '    clock = CreateObject("roTimespan")',
+      '    while clock.TotalMilliseconds() < 30000',
+      '        if BT_wPumpOnce(ctx, st, 3000) < 0 then exit while',
+      '    end while',
+      'end sub',
+    ].join('\n'),
+  )
   const child = spawn(process.execPath, [brsCli, file], { stdio: ['ignore', 'pipe', 'pipe'] })
   const timer = setTimeout(() => child.kill('SIGKILL'), 60000)
-  const closed = new Promise((resolve) => child.on('close', () => { clearTimeout(timer); resolve() }))
+  const closed = new Promise((resolve) =>
+    child.on('close', () => {
+      clearTimeout(timer)
+      resolve()
+    }),
+  )
   try {
     expect(await until(() => hub.hellos > 0, 20000)).toBe(true)
     const c = await post(hub, `/bt/${TOKEN}/state`, JSON.stringify({ op: 'snapshot', args: { name: 'S1' } }))
     expect(await until(() => ['done', 'failed'].includes(hub.stateOps.get(c.id).status), 15000)).toBe(true)
-    const ack = hub.log.since(0).map((e) => e).find((e) => e.kind === 'cmd.ack' && e.data.id === c.id && e.data.phase === 'applied')
+    const ack = hub.log
+      .since(0)
+      .map((e) => e)
+      .find((e) => e.kind === 'cmd.ack' && e.data.id === c.id && e.data.phase === 'applied')
     return { ack: ack.data, stored: hub.stateOps.getSnapshot('S1') }
   } finally {
     if (lost) lost()
@@ -80,7 +113,9 @@ async function captureAck() {
 
 describe('real agent snapshot ack (headless, fork engine)', () => {
   let got
-  beforeAll(async () => { got = await captureAck() }, 90000)
+  beforeAll(async () => {
+    got = await captureAck()
+  }, 90000)
 
   it('the applied ack is ok and carries result.layers as an object, small enough to keep as a fixture', () => {
     expect(got.ack).toMatchObject({ phase: 'applied', ok: true })

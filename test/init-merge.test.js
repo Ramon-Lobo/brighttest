@@ -18,9 +18,22 @@ function scratch(cfgText) {
   else fs.writeFileSync(path.join(d, 'brighttest.json'), cfgText)
   return d
 }
-const run = (cwd, extra = []) => spawnSync(process.execPath, [cli, 'init', '--brownfield', ...extra], { cwd, encoding: 'utf8', timeout: 120000 })
+const run = (cwd, extra = []) =>
+  spawnSync(process.execPath, [cli, 'init', '--brownfield', ...extra], { cwd, encoding: 'utf8', timeout: 120000 })
 const file = (d) => path.join(d, 'brighttest.json')
-const VALID = JSON.stringify({ rootDir: '.', sourceGlobs: ['manifest', 'source/**/*'], testsFilePattern: '**/*.spec.bs', stagingDir: '.brighttest', custom: { a: 1 }, instrument: { strict: false, exclude: ['x/**'], state: { registrySections: ['mine'] } } }, null, 4) + '\n'
+const VALID =
+  JSON.stringify(
+    {
+      rootDir: '.',
+      sourceGlobs: ['manifest', 'source/**/*'],
+      testsFilePattern: '**/*.spec.bs',
+      stagingDir: '.brighttest',
+      custom: { a: 1 },
+      instrument: { strict: false, exclude: ['x/**'], state: { registrySections: ['mine'] } },
+    },
+    null,
+    4,
+  ) + '\n'
 
 describe('init --brownfield merges into an existing brighttest.json', () => {
   it('a valid file is untouched (bytes and mtime) and reported unchanged', () => {
@@ -36,11 +49,19 @@ describe('init --brownfield merges into an existing brighttest.json', () => {
       expect(fs.readFileSync(file(d), 'utf8')).toBe(VALID)
       expect(fs.statSync(file(d)).mtimeMs).toBe(before)
       expect(fs.existsSync(file(d) + '.bak')).toBe(false)
-    } finally { fs.rmSync(d, { recursive: true, force: true }) }
+    } finally {
+      fs.rmSync(d, { recursive: true, force: true })
+    }
   })
 
   it('adds missing keys, keeps existing keys, order and indentation, and is idempotent', () => {
-    const d = scratch(JSON.stringify({ sourceGlobs: ['manifest', 'source/**/*'], custom: 1, instrument: { exclude: ['v/**'] } }, null, 4) + '\n')
+    const d = scratch(
+      JSON.stringify(
+        { sourceGlobs: ['manifest', 'source/**/*'], custom: 1, instrument: { exclude: ['v/**'] } },
+        null,
+        4,
+      ) + '\n',
+    )
     try {
       const r = run(d)
       expect(r.status).toBe(0)
@@ -58,11 +79,26 @@ describe('init --brownfield merges into an existing brighttest.json', () => {
       const r2 = run(d)
       expect(r2.stdout).toContain('unchanged (valid)')
       expect(fs.readFileSync(file(d), 'utf8')).toBe(text)
-    } finally { fs.rmSync(d, { recursive: true, force: true }) }
+    } finally {
+      fs.rmSync(d, { recursive: true, force: true })
+    }
   })
 
   it('fixes an invalid value, reports old -> new, keeps unknown keys', () => {
-    const d = scratch(JSON.stringify({ rootDir: 5, sourceGlobs: ['manifest', 7], testsFilePattern: '**/*.spec.bs', stagingDir: '.brighttest', keep: { z: [1] }, instrument: { strict: 'yes', exclude: ['a'], state: true } }, null, 2) + '\n')
+    const d = scratch(
+      JSON.stringify(
+        {
+          rootDir: 5,
+          sourceGlobs: ['manifest', 7],
+          testsFilePattern: '**/*.spec.bs',
+          stagingDir: '.brighttest',
+          keep: { z: [1] },
+          instrument: { strict: 'yes', exclude: ['a'], state: true },
+        },
+        null,
+        2,
+      ) + '\n',
+    )
     try {
       const r = run(d)
       expect(r.status).toBe(0)
@@ -74,7 +110,9 @@ describe('init --brownfield merges into an existing brighttest.json', () => {
       expect(cfg.keep).toEqual({ z: [1] })
       expect(cfg.instrument.state).toBe(true)
       expect(cfg.instrument.exclude).toEqual(['a'])
-    } finally { fs.rmSync(d, { recursive: true, force: true }) }
+    } finally {
+      fs.rmSync(d, { recursive: true, force: true })
+    }
   })
 
   it('corrupt JSON or a non-object exits 1 and writes nothing', () => {
@@ -87,7 +125,9 @@ describe('init --brownfield merges into an existing brighttest.json', () => {
         expect(fs.readFileSync(file(d), 'utf8')).toBe(bad)
         expect(fs.existsSync(file(d) + '.bak')).toBe(false)
         expect(fs.readFileSync(path.join(d, '.gitignore'), 'utf8')).not.toContain('bt-instrumented')
-      } finally { fs.rmSync(d, { recursive: true, force: true }) }
+      } finally {
+        fs.rmSync(d, { recursive: true, force: true })
+      }
     }
   })
 
@@ -102,8 +142,12 @@ describe('init --brownfield merges into an existing brighttest.json', () => {
       expect(r.stdout).toContain('dry run')
       expect(fs.readFileSync(file(d), 'utf8')).toBe(text)
       expect(fs.existsSync(file(d) + '.bak')).toBe(false)
-      expect(fs.existsSync(path.join(d, '.gitignore')) ? fs.readFileSync(path.join(d, '.gitignore'), 'utf8') : null).toBe(gi)
-    } finally { fs.rmSync(d, { recursive: true, force: true }) }
+      expect(
+        fs.existsSync(path.join(d, '.gitignore')) ? fs.readFileSync(path.join(d, '.gitignore'), 'utf8') : null,
+      ).toBe(gi)
+    } finally {
+      fs.rmSync(d, { recursive: true, force: true })
+    }
   })
 
   it('the legacy-app fixture config: only the missing strict key is added', () => {
@@ -117,7 +161,9 @@ describe('init --brownfield merges into an existing brighttest.json', () => {
       const cfg = JSON.parse(fs.readFileSync(file(d), 'utf8'))
       expect(cfg.sourceGlobs).toEqual(orig.sourceGlobs)
       expect(cfg.instrument.state).toEqual(orig.instrument.state)
-    } finally { fs.rmSync(d, { recursive: true, force: true }) }
+    } finally {
+      fs.rmSync(d, { recursive: true, force: true })
+    }
   })
 
   it('creates the file when absent (unchanged behaviour)', () => {
@@ -128,7 +174,9 @@ describe('init --brownfield merges into an existing brighttest.json', () => {
       const cfg = JSON.parse(fs.readFileSync(file(d), 'utf8'))
       expect(cfg.instrument.strict).toBe(false)
       expect(cfg.instrument.state.registrySections).toEqual(['legacy_prefs', 'legacy_session'])
-    } finally { fs.rmSync(d, { recursive: true, force: true }) }
+    } finally {
+      fs.rmSync(d, { recursive: true, force: true })
+    }
   })
 })
 
@@ -137,8 +185,16 @@ describe('init --brownfield hardening', () => {
     const d = scratch(typeof cfg === 'string' ? cfg : JSON.stringify(cfg, null, 2) + '\n')
     try {
       const r = run(d, extra)
-      return { r, text: fs.readFileSync(file(d), 'utf8'), d, gi: fs.existsSync(path.join(d, '.gitignore')) ? fs.readFileSync(path.join(d, '.gitignore'), 'utf8') : null, bak: fs.existsSync(file(d) + '.bak') }
-    } finally { fs.rmSync(d, { recursive: true, force: true }) }
+      return {
+        r,
+        text: fs.readFileSync(file(d), 'utf8'),
+        d,
+        gi: fs.existsSync(path.join(d, '.gitignore')) ? fs.readFileSync(path.join(d, '.gitignore'), 'utf8') : null,
+        bak: fs.existsSync(file(d) + '.bak'),
+      }
+    } finally {
+      fs.rmSync(d, { recursive: true, force: true })
+    }
   }
   const base = { rootDir: '.', sourceGlobs: ['manifest'], testsFilePattern: '**/*.spec.bs', stagingDir: '.brighttest' }
 
@@ -149,11 +205,24 @@ describe('init --brownfield hardening', () => {
     expect(JSON.parse(m.text).instrument.state).toEqual(state)
     expect(m.r.stdout).toMatch(/needs attention: instrument\.state\.callable: .*duplicate/)
     const { validateBrownfield } = require('../lib/init-merge')
-    expect(validateBrownfield(JSON.parse(m.text), { rootDir: '.', sourceGlobs: [], testsFilePattern: 'x', stagingDir: 's' }).map((c) => c.key)).toContain('instrument.state.callable')
+    expect(
+      validateBrownfield(JSON.parse(m.text), {
+        rootDir: '.',
+        sourceGlobs: [],
+        testsFilePattern: 'x',
+        stagingDir: 's',
+      }).map((c) => c.key),
+    ).toContain('instrument.state.callable')
   })
 
   it('a wrong-typed state sub-key is repaired alone', () => {
-    const m = merged({ ...base, instrument: { strict: false, state: { registrySections: ['auth'], redact: { paths: ['u'] }, callable: 'x', tasks: ['T', 5] } } })
+    const m = merged({
+      ...base,
+      instrument: {
+        strict: false,
+        state: { registrySections: ['auth'], redact: { paths: ['u'] }, callable: 'x', tasks: ['T', 5] },
+      },
+    })
     const st = JSON.parse(m.text).instrument.state
     expect(st).toEqual({ registrySections: ['auth'], redact: { paths: ['u'] }, callable: [], tasks: ['T'] })
   })
@@ -163,19 +232,28 @@ describe('init --brownfield hardening', () => {
     const m = merged({ ...base, sourceGlobs: globs, instrument: { strict: false, state: { registrySections: [] } } })
     expect(m.text).toContain('"dest": "x/",\n      "src": "lib/**/*"')
     expect(JSON.parse(m.text).sourceGlobs).toEqual(['manifest', { dest: 'x/', src: 'lib/**/*' }])
-    const ok = merged({ ...base, sourceGlobs: globs.slice(0, 2), instrument: { strict: false, state: { registrySections: [] } } })
+    const ok = merged({
+      ...base,
+      sourceGlobs: globs.slice(0, 2),
+      instrument: { strict: false, state: { registrySections: [] } },
+    })
     expect(ok.r.stdout).toContain('brighttest.json: unchanged (valid)')
   })
 
   it('--dry-run without --brownfield exits 2 and writes nothing', () => {
-    for (const args of [['init', '--dry-run'], ['init', '--greenfield', '--dry-run']]) {
+    for (const args of [
+      ['init', '--dry-run'],
+      ['init', '--greenfield', '--dry-run'],
+    ]) {
       const d = scratch(null)
       try {
         const r = spawnSync(process.execPath, [cli, ...args], { cwd: d, encoding: 'utf8', timeout: 60000 })
         expect(r.status).toBe(2)
         expect(r.stderr).toContain('Usage: brighttest init --brownfield')
         expect(fs.existsSync(file(d))).toBe(false)
-      } finally { fs.rmSync(d, { recursive: true, force: true }) }
+      } finally {
+        fs.rmSync(d, { recursive: true, force: true })
+      }
     }
   })
 
@@ -189,8 +267,12 @@ describe('init --brownfield hardening', () => {
       expect(r.stdout).not.toMatch(/\bcreated\b/)
       expect(fs.existsSync(file(d))).toBe(false)
       expect(fs.existsSync(file(d) + '.bak')).toBe(false)
-      expect(fs.existsSync(path.join(d, '.gitignore')) ? fs.readFileSync(path.join(d, '.gitignore'), 'utf8') : null).toBe(gi)
-    } finally { fs.rmSync(d, { recursive: true, force: true }) }
+      expect(
+        fs.existsSync(path.join(d, '.gitignore')) ? fs.readFileSync(path.join(d, '.gitignore'), 'utf8') : null,
+      ).toBe(gi)
+    } finally {
+      fs.rmSync(d, { recursive: true, force: true })
+    }
   })
 
   it('gitignores brighttest.json.bak, idempotently', () => {
@@ -201,7 +283,9 @@ describe('init --brownfield hardening', () => {
       const lines = fs.readFileSync(path.join(d, '.gitignore'), 'utf8').split('\n')
       expect(lines.filter((l) => l === 'brighttest.json.bak')).toHaveLength(1)
       expect(lines).toContain('*.bt-instrumented.zip')
-    } finally { fs.rmSync(d, { recursive: true, force: true }) }
+    } finally {
+      fs.rmSync(d, { recursive: true, force: true })
+    }
   })
 
   it('keeps CRLF line endings and tab indentation', () => {
@@ -218,7 +302,9 @@ describe('init --brownfield hardening', () => {
     const m = merged({ ...base, instrument: { strict: 'true', state: { registrySections: [] } } })
     expect(JSON.parse(m.text).instrument.strict).toBe(true)
     expect(m.r.stdout).toMatch(/changed instrument\.strict: "true" -> true/)
-    expect(merged({ ...base, instrument: { strict: 'false', state: { registrySections: [] } } }).text).toContain('"strict": false')
+    expect(merged({ ...base, instrument: { strict: 'false', state: { registrySections: [] } } }).text).toContain(
+      '"strict": false',
+    )
   })
 
   it('prints the stable status lines', () => {

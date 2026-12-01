@@ -13,18 +13,42 @@ const p = (...r) => path.join(cwd, ...r)
 const rd = (f) => JSON.parse(fs.readFileSync(p(f), 'utf8'))
 const go = async (action, extra = {}) => {
   out = ''
-  const spy = vi.spyOn(process.stdout, 'write').mockImplementation((s) => { out += s; return true })
-  try { return await run(null, { skillsAction: action, cwd, agent: 'claude', ...extra }) } finally { spy.mockRestore() }
+  const spy = vi.spyOn(process.stdout, 'write').mockImplementation((s) => {
+    out += s
+    return true
+  })
+  try {
+    return await run(null, { skillsAction: action, cwd, agent: 'claude', ...extra })
+  } finally {
+    spy.mockRestore()
+  }
 }
 const OTHER_HOOK = { matcher: 'Edit', hooks: [{ type: 'command', command: 'echo unrelated' }] }
 const seed = () => {
   fs.mkdirSync(p('.claude'), { recursive: true })
-  fs.writeFileSync(p('.claude', 'settings.json'), JSON.stringify({ permissions: { allow: ['Read'] }, hooks: { PreToolUse: [OTHER_HOOK], PostToolUse: [{ matcher: 'X', hooks: [] }] } }, null, 4) + '\n')
-  fs.writeFileSync(p('.mcp.json'), JSON.stringify({ mcpServers: { other: { command: 'other-server' } } }, null, 2) + '\n')
+  fs.writeFileSync(
+    p('.claude', 'settings.json'),
+    JSON.stringify(
+      {
+        permissions: { allow: ['Read'] },
+        hooks: { PreToolUse: [OTHER_HOOK], PostToolUse: [{ matcher: 'X', hooks: [] }] },
+      },
+      null,
+      4,
+    ) + '\n',
+  )
+  fs.writeFileSync(
+    p('.mcp.json'),
+    JSON.stringify({ mcpServers: { other: { command: 'other-server' } } }, null, 2) + '\n',
+  )
 }
 
-beforeEach(() => { cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-merge-')) })
-afterEach(() => { fs.rmSync(cwd, { recursive: true, force: true }) })
+beforeEach(() => {
+  cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-merge-'))
+})
+afterEach(() => {
+  fs.rmSync(cwd, { recursive: true, force: true })
+})
 
 describe('hook and MCP merge', () => {
   test('creates both files when absent; flags off writes neither', async () => {
@@ -39,7 +63,8 @@ describe('hook and MCP merge', () => {
   test('keeps existing keys, hooks and servers; idempotent over two runs', async () => {
     seed()
     expect(await go('install', { withHook: true, withMcp: true })).toBe(0)
-    const s1 = fs.readFileSync(p('.claude', 'settings.json'), 'utf8'); const m1 = fs.readFileSync(p('.mcp.json'), 'utf8')
+    const s1 = fs.readFileSync(p('.claude', 'settings.json'), 'utf8')
+    const m1 = fs.readFileSync(p('.mcp.json'), 'utf8')
     const s = JSON.parse(s1)
     expect(s.permissions).toEqual({ allow: ['Read'] })
     expect(s.hooks.PostToolUse).toHaveLength(1)

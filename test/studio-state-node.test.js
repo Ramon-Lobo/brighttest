@@ -16,34 +16,67 @@ const { createFakeRoku } = require('./fixtures/fake-roku/server.js')
 // STUDIO-NS-T1: GET /api/state/node against a scripted fake hub. `script(cmd)` returns the agent's ack
 // ({ result } for success, { error: 'CODE: message' } for a refusal) or null for silence. Values are fixtures.
 let dir, fake, server, port, prevPort, hub, script
-const stateNode = (q) => new Promise((resolve, reject) => {
-  http.get({ host: '127.0.0.1', port, path: `/api/state/node${q}` }, (res) => {
-    let b = ''; res.on('data', (c) => (b += c))
-    res.on('end', () => resolve({ status: res.statusCode, text: b, json: (() => { try { return JSON.parse(b) } catch { return null } })() }))
-  }).on('error', reject)
-})
-const post = (p, body) => new Promise((resolve, reject) => {
-  const r = http.request({ host: '127.0.0.1', port, method: 'POST', path: p, headers: { 'Content-Type': 'application/json' } }, (res) => {
-    let b = ''; res.on('data', (c) => (b += c)); res.on('end', () => resolve({ status: res.statusCode }))
+const stateNode = (q) =>
+  new Promise((resolve, reject) => {
+    http
+      .get({ host: '127.0.0.1', port, path: `/api/state/node${q}` }, (res) => {
+        let b = ''
+        res.on('data', (c) => (b += c))
+        res.on('end', () =>
+          resolve({
+            status: res.statusCode,
+            text: b,
+            json: (() => {
+              try {
+                return JSON.parse(b)
+              } catch {
+                return null
+              }
+            })(),
+          }),
+        )
+      })
+      .on('error', reject)
   })
-  r.on('error', reject); r.write(JSON.stringify(body)); r.end()
-})
+const post = (p, body) =>
+  new Promise((resolve, reject) => {
+    const r = http.request(
+      { host: '127.0.0.1', port, method: 'POST', path: p, headers: { 'Content-Type': 'application/json' } },
+      (res) => {
+        let b = ''
+        res.on('data', (c) => (b += c))
+        res.on('end', () => resolve({ status: res.statusCode }))
+      },
+    )
+    r.on('error', reject)
+    r.write(JSON.stringify(body))
+    r.end()
+  })
 
 function makeHub(hellos = 1) {
   const log = createEventLog({ sessionId: 'sess1' })
   const stateOps = createStateOps({ session: 'sess1', timeouts: { received: 600, applied: 600 } })
   let seq = 0
   const h = {
-    sessionId: 'sess1', hellos, lastHelloAt: 1000, log, stateOps, pushed: [], opts: [], events: new EventEmitter(),
+    sessionId: 'sess1',
+    hellos,
+    lastHelloAt: 1000,
+    log,
+    stateOps,
+    pushed: [],
+    opts: [],
+    events: new EventEmitter(),
     push(cmd, opts = {}) {
       const full = { v: 1, id: `${opts.quiet ? 'sr' : 'c'}-${++seq}`, ...cmd, seq, session: 'sess1' }
       h.stateOps.track(full, { ack: opts.ack, now: Date.now() })
-      h.pushed.push(full); h.opts.push(opts)
+      h.pushed.push(full)
+      h.opts.push(opts)
       const a = script ? script(full) : null
-      if (a) setTimeout(() => {
-        h.stateOps.onAck({ id: full.id, seq: full.seq, phase: 'received', session: 'sess1' })
-        h.stateOps.onAck({ id: full.id, seq: full.seq, phase: 'applied', session: 'sess1', ...a })
-      }, 5)
+      if (a)
+        setTimeout(() => {
+          h.stateOps.onAck({ id: full.id, seq: full.seq, phase: 'received', session: 'sess1' })
+          h.stateOps.onAck({ id: full.id, seq: full.seq, phase: 'applied', session: 'sess1', ...a })
+        }, 5)
       return full
     },
   }
@@ -52,8 +85,21 @@ function makeHub(hellos = 1) {
 
 async function boot(h, extra = {}) {
   hub = h
-  server = await studio.start({ host: '127.0.0.1', password: 'rokudev-test', port: 0, rootDir: dir, net: { proxy: {}, hub, events: hub.events, log: hub.log, redactPaths: ['node.title', 'm.profile.nickname'], ...extra },
-    leaseOpts: { acquireOpts: { dir, timers: false, identity: {} }, tickMs: 20 } })
+  server = await studio.start({
+    host: '127.0.0.1',
+    password: 'rokudev-test',
+    port: 0,
+    rootDir: dir,
+    net: {
+      proxy: {},
+      hub,
+      events: hub.events,
+      log: hub.log,
+      redactPaths: ['node.title', 'm.profile.nickname'],
+      ...extra,
+    },
+    leaseOpts: { acquireOpts: { dir, timers: false, identity: {} }, tickMs: 20 },
+  })
   port = server.address().port
 }
 
@@ -65,13 +111,22 @@ beforeEach(async () => {
   process.env.ROKU_ECP_PORT = String(a.ecpPort)
   process.env.BRIGHTTEST_LEASE_DIR = dir
   process.env.BRIGHTTEST_CACHE = path.join(dir, 'devices.json')
-  script = (c) => ({ result: { found: true, value: { visible: true, title: 'Home', password: '<redacted:password>' }, truncated: ['node.items:items'] } })
+  script = (c) => ({
+    result: {
+      found: true,
+      value: { visible: true, title: 'Home', password: '<redacted:password>' },
+      truncated: ['node.items:items'],
+    },
+  })
   await boot(makeHub())
 })
 afterEach(async () => {
-  server.close(); await fake.stop()
-  if (prevPort === undefined) delete process.env.ROKU_ECP_PORT; else process.env.ROKU_ECP_PORT = prevPort
-  delete process.env.BRIGHTTEST_LEASE_DIR; delete process.env.BRIGHTTEST_CACHE
+  server.close()
+  await fake.stop()
+  if (prevPort === undefined) delete process.env.ROKU_ECP_PORT
+  else process.env.ROKU_ECP_PORT = prevPort
+  delete process.env.BRIGHTTEST_LEASE_DIR
+  delete process.env.BRIGHTTEST_CACHE
   fs.rmSync(dir, { recursive: true, force: true })
 })
 
@@ -82,7 +137,15 @@ describe('GET /api/state/node', () => {
     expect(hub.pushed[0]).toMatchObject({ op: 'get', args: { layer: 'node', node: { id: 'hero' } } })
     expect(hub.pushed[0].args).not.toHaveProperty('path')
     expect(hub.opts[0]).toMatchObject({ quiet: true, ack: 'applied' })
-    expect(r.json).toMatchObject({ id: 'hero', layer: 'node', path: '', found: true, depth: null, redacted: true, truncated: ['node.items:items'] })
+    expect(r.json).toMatchObject({
+      id: 'hero',
+      layer: 'node',
+      path: '',
+      found: true,
+      depth: null,
+      redacted: true,
+      truncated: ['node.items:items'],
+    })
     expect(r.json.value.visible).toBe(true)
     expect(r.json.value.title).toBe('<redacted:title>') // configured mask
     expect(r.json.value.password).toBe('<redacted:password>')
@@ -113,12 +176,23 @@ describe('GET /api/state/node', () => {
   })
   it('does not list the quiet read in the state command list', async () => {
     await stateNode('?id=hero&layer=node')
-    const list = await new Promise((resolve) => http.get({ host: '127.0.0.1', port, path: '/api/state' }, (res) => { let b = ''; res.on('data', (c) => (b += c)); res.on('end', () => resolve(JSON.parse(b))) }))
+    const list = await new Promise((resolve) =>
+      http.get({ host: '127.0.0.1', port, path: '/api/state' }, (res) => {
+        let b = ''
+        res.on('data', (c) => (b += c))
+        res.on('end', () => resolve(JSON.parse(b)))
+      }),
+    )
     expect(list.commands).toEqual([])
   })
 
   it.each([
-    ['NODE_NOT_FOUND', 404], ['M_NOT_AVAILABLE', 409], ['M_PATH_FORBIDDEN', 409], ['PATH_UNDER_NODE', 400], ['STATE_TOO_LARGE', 413], ['MYSTERY', 502],
+    ['NODE_NOT_FOUND', 404],
+    ['M_NOT_AVAILABLE', 409],
+    ['M_PATH_FORBIDDEN', 409],
+    ['PATH_UNDER_NODE', 400],
+    ['STATE_TOO_LARGE', 413],
+    ['MYSTERY', 502],
   ])('passes the agent refusal %s through as %i', async (code, status) => {
     script = () => ({ ok: false, error: `${code}: because reasons` })
     const r = await stateNode('?id=hero&layer=m')
@@ -142,8 +216,18 @@ describe('GET /api/state/node', () => {
   })
 
   it('validates input (400 BAD_COMMAND) without queuing a command', async () => {
-    for (const q of ['?layer=node', '?id=x', '?id=x&layer=global', `?id=${'a'.repeat(257)}&layer=node`, '?id=x&layer=m&path=a..b', '?id=x&layer=m&path=.a',
-      `?id=x&layer=m&path=${'a'.repeat(1025)}`, '?id=x&layer=m&depth=0', '?id=x&layer=m&depth=abc', '?id=x&layer=m&depth=1.5']) {
+    for (const q of [
+      '?layer=node',
+      '?id=x',
+      '?id=x&layer=global',
+      `?id=${'a'.repeat(257)}&layer=node`,
+      '?id=x&layer=m&path=a..b',
+      '?id=x&layer=m&path=.a',
+      `?id=x&layer=m&path=${'a'.repeat(1025)}`,
+      '?id=x&layer=m&depth=0',
+      '?id=x&layer=m&depth=abc',
+      '?id=x&layer=m&depth=1.5',
+    ]) {
       const r = await stateNode(q)
       expect(r.status, q.slice(0, 40)).toBe(400)
       expect(r.json.code).toBe('BAD_COMMAND')
@@ -155,22 +239,40 @@ describe('GET /api/state/node', () => {
     expect(r.status).toBe(200)
   })
   it('409 STATE_NOT_INSTRUMENTED when no agent.hello was seen', async () => {
-    server.close(); await boot(makeHub(0))
+    server.close()
+    await boot(makeHub(0))
     const r = await stateNode('?id=hero&layer=node')
     expect(r.status).toBe(409)
     expect(r.json.code).toBe('STATE_NOT_INSTRUMENTED')
     expect(hub.pushed).toEqual([])
   })
   it('503 NO_HUB when Studio has no hub', async () => {
-    server.close(); server = await studio.start({ host: '127.0.0.1', password: 'rokudev-test', port: 0, rootDir: dir, net: { proxy: {} },
-      leaseOpts: { acquireOpts: { dir, timers: false, identity: {} }, tickMs: 20 } })
+    server.close()
+    server = await studio.start({
+      host: '127.0.0.1',
+      password: 'rokudev-test',
+      port: 0,
+      rootDir: dir,
+      net: { proxy: {} },
+      leaseOpts: { acquireOpts: { dir, timers: false, identity: {} }, tickMs: 20 },
+    })
     port = server.address().port
     const r = await stateNode('?id=hero&layer=node')
     expect(r.status).toBe(503)
     expect(r.json.code).toBe('NO_HUB')
   })
   it('423 LOCKED when another agent holds the device lease', async () => {
-    lease.acquire({ dir, key: `127.0.0.1_p${process.env.ROKU_ECP_PORT}`, agent: 'device-qa#1', purpose: 'e2e run', pid: process.ppid, waitMs: 0, exitOnLost: false, timers: false, identity: {} })
+    lease.acquire({
+      dir,
+      key: `127.0.0.1_p${process.env.ROKU_ECP_PORT}`,
+      agent: 'device-qa#1',
+      purpose: 'e2e run',
+      pid: process.ppid,
+      waitMs: 0,
+      exitOnLost: false,
+      timers: false,
+      identity: {},
+    })
     const r = await stateNode('?id=hero&layer=node')
     expect(r.status).toBe(423)
     expect(hub.pushed).toEqual([])

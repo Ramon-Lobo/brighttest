@@ -11,7 +11,9 @@ const createPlugin = require(path.resolve(__dirname, '../lib/instrument/plugin.j
 const lineshift = path.resolve(__dirname, 'fixtures/instrument-plugin/lineshift')
 
 let tmp
-beforeAll(() => { tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-linemap-')) })
+beforeAll(() => {
+  tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-linemap-'))
+})
 afterAll(() => fs.rmSync(tmp, { recursive: true, force: true }))
 
 async function build(name, instrument, extra = {}) {
@@ -21,11 +23,26 @@ async function build(name, instrument, extra = {}) {
   const dir = path.join(tmp, name)
   fs.mkdirSync(dir, { recursive: true })
   await pb.run({
-    cwd: dir, rootDir: lineshift, stagingDir: path.join(dir, 'staging'), createPackage: false, copyToStaging: true,
-    files: ['manifest', 'source/**/*'], plugins: [], logLevel: 'error', autoImportComponentScript: false,
-    diagnosticFilters: [1107, 1140, 1009], ...(instrument === undefined ? {} : { instrument }), ...extra,
+    cwd: dir,
+    rootDir: lineshift,
+    stagingDir: path.join(dir, 'staging'),
+    createPackage: false,
+    copyToStaging: true,
+    files: ['manifest', 'source/**/*'],
+    plugins: [],
+    logLevel: 'error',
+    autoImportComponentScript: false,
+    diagnosticFilters: [1107, 1140, 1009],
+    ...(instrument === undefined ? {} : { instrument }),
+    ...extra,
   })
-  return { dir, staging: path.join(dir, 'staging'), plugin, result: plugin.getResult(), errors: pb.program.getDiagnostics().filter((d) => d.severity === 1) }
+  return {
+    dir,
+    staging: path.join(dir, 'staging'),
+    plugin,
+    result: plugin.getResult(),
+    errors: pb.program.getDiagnostics().filter((d) => d.severity === 1),
+  }
 }
 const lineOf = (text, needle) => text.split('\n').findIndex((l) => l.includes(needle)) + 1
 const src = (f) => fs.readFileSync(path.join(lineshift, f), 'utf8')
@@ -37,7 +54,9 @@ describe('instrument.lineMap', () => {
     expect(off.result.lineMap).toBeUndefined()
     expect(fs.existsSync(path.join(off.dir, 'out', 'bt-linemap.json'))).toBe(false)
     const explicit = await build('explicit-false', { lineMap: false })
-    expect(fs.readFileSync(path.join(explicit.staging, 'source/net.brs'), 'utf8')).toBe(fs.readFileSync(path.join(off.staging, 'source/net.brs'), 'utf8'))
+    expect(fs.readFileSync(path.join(explicit.staging, 'source/net.brs'), 'utf8')).toBe(
+      fs.readFileSync(path.join(off.staging, 'source/net.brs'), 'utf8'),
+    )
   })
 
   it('writes the map outside the staging dir for rewritten files only, and maps the crash line to the source line', async () => {
@@ -57,7 +76,9 @@ describe('instrument.lineMap', () => {
     expect(hit).toEqual([crashStaged, crashSrc])
     // statements after the expanded inline `if` and AA map back too
     const callStaged = lineOf(staged, 'setUrl')
-    expect(map.files['source/net.brs'].find((e) => e[0] === callStaged)[1]).toBe(lineOf(src('source/net.brs'), 'setUrl'))
+    expect(map.files['source/net.brs'].find((e) => e[0] === callStaged)[1]).toBe(
+      lineOf(src('source/net.brs'), 'setUrl'),
+    )
     // the map is not part of the staged output
     expect(fs.existsSync(path.join(on.staging, 'bt-linemap.json'))).toBe(false)
     expect(fs.readdirSync(path.join(on.staging, 'source')).filter((f) => f.endsWith('.map'))).toEqual([])
@@ -131,11 +152,14 @@ describe('instrument.lineMap', () => {
     expect(fs.readdirSync(path.join(dir, 'staging'))).not.toContain('bt-linemap.json')
   })
 
-  it.runIf(process.platform === 'darwin' || process.platform === 'win32')('a case variant of the staging dir is rejected', async () => {
-    const dir = path.join(tmp, 'case')
-    const b = await build('case', { lineMap: path.join(dir, 'STAGING', 'bt-linemap.json') })
-    expect(b.errors.filter((e) => e.code === 'BT9006')[0].message).toMatch(/inside the staging dir/)
-  })
+  it.runIf(process.platform === 'darwin' || process.platform === 'win32')(
+    'a case variant of the staging dir is rejected',
+    async () => {
+      const dir = path.join(tmp, 'case')
+      const b = await build('case', { lineMap: path.join(dir, 'STAGING', 'bt-linemap.json') })
+      expect(b.errors.filter((e) => e.code === 'BT9006')[0].message).toMatch(/inside the staging dir/)
+    },
+  )
 
   it('a path inside rootDir (outside the output dir) is rejected: the next build would package it', async () => {
     const root = fs.mkdtempSync(path.join(tmp, 'root-'))
@@ -144,8 +168,16 @@ describe('instrument.lineMap', () => {
     const pb = new ProgramBuilder()
     pb.plugins.add(plugin)
     await pb.run({
-      cwd: root, rootDir: root, stagingDir: path.join(root, 'build', 'staging'), createPackage: false, files: ['**/*'], plugins: [],
-      logLevel: 'error', autoImportComponentScript: false, diagnosticFilters: [1107, 1140, 1009], instrument: { lineMap: 'bt-linemap.json' },
+      cwd: root,
+      rootDir: root,
+      stagingDir: path.join(root, 'build', 'staging'),
+      createPackage: false,
+      files: ['**/*'],
+      plugins: [],
+      logLevel: 'error',
+      autoImportComponentScript: false,
+      diagnosticFilters: [1107, 1140, 1009],
+      instrument: { lineMap: 'bt-linemap.json' },
     })
     expect(pb.program.getDiagnostics().filter((d) => d.code === 'BT9006')[0].message).toMatch(/inside rootDir/)
     expect(fs.existsSync(path.join(root, 'bt-linemap.json'))).toBe(false)
@@ -170,8 +202,16 @@ describe('instrument.lineMap', () => {
     const pb = new ProgramBuilder()
     pb.plugins.add(plugin)
     await pb.run({
-      cwd: dir, rootDir: lineshift, createPackage: false, retainStagingDir: false, files: ['manifest', 'source/**/*'], plugins: [],
-      logLevel: 'error', autoImportComponentScript: false, diagnosticFilters: [1107, 1140, 1009], instrument: { lineMap: true },
+      cwd: dir,
+      rootDir: lineshift,
+      createPackage: false,
+      retainStagingDir: false,
+      files: ['manifest', 'source/**/*'],
+      plugins: [],
+      logLevel: 'error',
+      autoImportComponentScript: false,
+      diagnosticFilters: [1107, 1140, 1009],
+      instrument: { lineMap: true },
     })
     const r = plugin.getResult()
     expect(r.lineMap).toBe(path.join(dir, 'out', 'bt-linemap.json'))
@@ -199,12 +239,19 @@ describe('instrument.lineMap', () => {
       fs.writeFileSync(parent, 'x')
       expectBroken(await build('wr-file', { lineMap: path.join(parent, 'bt-linemap.json') }))
     })
-    it.runIf(process.platform !== 'win32' && process.getuid && process.getuid() !== 0)('an unwritable directory is a BT9006 and the manifest is still merged', async () => {
-      const ro = path.join(tmp, 'wr-ro-parent')
-      fs.mkdirSync(ro)
-      fs.chmodSync(ro, 0o500)
-      try { expectBroken(await build('wr-ro', { lineMap: path.join(ro, 'sub', 'bt-linemap.json') })) } finally { fs.chmodSync(ro, 0o700) }
-    })
+    it.runIf(process.platform !== 'win32' && process.getuid && process.getuid() !== 0)(
+      'an unwritable directory is a BT9006 and the manifest is still merged',
+      async () => {
+        const ro = path.join(tmp, 'wr-ro-parent')
+        fs.mkdirSync(ro)
+        fs.chmodSync(ro, 0o500)
+        try {
+          expectBroken(await build('wr-ro', { lineMap: path.join(ro, 'sub', 'bt-linemap.json') }))
+        } finally {
+          fs.chmodSync(ro, 0o700)
+        }
+      },
+    )
   })
 
   it('a rewritten file that ends in a sourceMappingURL comment maps without a false BT9006', async () => {
@@ -212,17 +259,33 @@ describe('instrument.lineMap', () => {
     fs.mkdirSync(path.join(root, 'source'))
     fs.writeFileSync(path.join(root, 'manifest'), 'title=t\nmajor_version=1\nminor_version=0\nbuild_version=1\n')
     fs.writeFileSync(path.join(root, 'source', 'main.brs'), 'sub main()\nend sub\n')
-    fs.writeFileSync(path.join(root, 'source', 'lib.brs'), 'sub lib()\n  u = CreateObject("roUrlTransfer")\n  u.setUrl("http://127.0.0.1:1/c")\nend sub\n\'//# sourceMappingURL=./lib.brs.map\n')
+    fs.writeFileSync(
+      path.join(root, 'source', 'lib.brs'),
+      'sub lib()\n  u = CreateObject("roUrlTransfer")\n  u.setUrl("http://127.0.0.1:1/c")\nend sub\n\'//# sourceMappingURL=./lib.brs.map\n',
+    )
     const plugin = createPlugin()
     const pb = new ProgramBuilder()
     pb.plugins.add(plugin)
     const dir = path.join(tmp, 'smu-out')
     fs.mkdirSync(dir, { recursive: true })
     await pb.run({
-      cwd: dir, rootDir: root, stagingDir: path.join(dir, 'staging'), createPackage: false, files: ['manifest', 'source/**/*'], plugins: [],
-      logLevel: 'error', autoImportComponentScript: false, diagnosticFilters: [1107, 1140, 1009], instrument: { lineMap: true },
+      cwd: dir,
+      rootDir: root,
+      stagingDir: path.join(dir, 'staging'),
+      createPackage: false,
+      files: ['manifest', 'source/**/*'],
+      plugins: [],
+      logLevel: 'error',
+      autoImportComponentScript: false,
+      diagnosticFilters: [1107, 1140, 1009],
+      instrument: { lineMap: true },
     })
-    expect(pb.program.getDiagnostics().filter((d) => d.severity === 1).map((d) => d.message)).toEqual([])
+    expect(
+      pb.program
+        .getDiagnostics()
+        .filter((d) => d.severity === 1)
+        .map((d) => d.message),
+    ).toEqual([])
     expect(plugin.getResult().rewritten.map((x) => x.file)).toContain('source/lib.brs')
     const m = JSON.parse(fs.readFileSync(plugin.getResult().lineMap, 'utf8'))
     expect(m.files['source/lib.brs'].length).toBeGreaterThan(0)
@@ -249,18 +312,36 @@ describe('instrument.lineMap', () => {
     fs.mkdirSync(path.join(root, 'source'))
     fs.writeFileSync(path.join(root, 'manifest'), 'title=t\nmajor_version=1\nminor_version=0\nbuild_version=1\n')
     fs.writeFileSync(path.join(root, 'source', 'main.brs'), 'sub main()\nend sub\n')
-    fs.writeFileSync(path.join(root, 'source', 'lib.brs'), 'sub lib()\n  u = CreateObject("roUrlTransfer")\n  u.setUrl("http://127.0.0.1:1/c")\nend sub\n\'//# sourceMappingURL=a b\n')
+    fs.writeFileSync(
+      path.join(root, 'source', 'lib.brs'),
+      'sub lib()\n  u = CreateObject("roUrlTransfer")\n  u.setUrl("http://127.0.0.1:1/c")\nend sub\n\'//# sourceMappingURL=a b\n',
+    )
     const plugin = createPlugin()
     const pb = new ProgramBuilder()
     pb.plugins.add(plugin)
     const dir = path.join(tmp, 'smu2-out')
     fs.mkdirSync(dir, { recursive: true })
     await pb.run({
-      cwd: dir, rootDir: root, stagingDir: path.join(dir, 'staging'), createPackage: false, files: ['manifest', 'source/**/*'], plugins: [],
-      logLevel: 'error', autoImportComponentScript: false, diagnosticFilters: [1107, 1140, 1009], instrument: { lineMap: true },
+      cwd: dir,
+      rootDir: root,
+      stagingDir: path.join(dir, 'staging'),
+      createPackage: false,
+      files: ['manifest', 'source/**/*'],
+      plugins: [],
+      logLevel: 'error',
+      autoImportComponentScript: false,
+      diagnosticFilters: [1107, 1140, 1009],
+      instrument: { lineMap: true },
     })
-    expect(pb.program.getDiagnostics().filter((d) => d.severity === 1).map((d) => d.message)).toEqual([])
+    expect(
+      pb.program
+        .getDiagnostics()
+        .filter((d) => d.severity === 1)
+        .map((d) => d.message),
+    ).toEqual([])
     expect(plugin.getResult().rewritten.map((x) => x.file)).toContain('source/lib.brs')
-    expect(JSON.parse(fs.readFileSync(plugin.getResult().lineMap, 'utf8')).files['source/lib.brs'].length).toBeGreaterThan(0)
+    expect(
+      JSON.parse(fs.readFileSync(plugin.getResult().lineMap, 'utf8')).files['source/lib.brs'].length,
+    ).toBeGreaterThan(0)
   })
 })

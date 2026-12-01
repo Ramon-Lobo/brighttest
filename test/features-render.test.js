@@ -20,7 +20,9 @@ const GOLDEN = path.join(ROOT, 'test', 'fixtures', 'features-render', 'report.go
 const CI_NONE = { systems: [], nodeVersions: [], nodeOk: null, selfHosted: false, runsBrighttest: false }
 const FIXED = { version: '0.0.0-test', ci: CI_NONE, assess: { path: 'brownfield', blockers: [] } }
 
-let graph; let skeleton; let golden
+let graph
+let skeleton
+let golden
 beforeAll(async () => {
   graph = await buildGraph(APP)
   skeleton = buildSkeleton(graph, suggest(graph))
@@ -31,13 +33,29 @@ beforeAll(async () => {
 function synth(spec, over = {}) {
   const g = mk(spec)
   const tree = {
-    schema: 'brighttest-feature-tree/v1', graph: { hash: g.hash, treeHash: 't' }, provenance: { author: 'agent', createdFrom: 'x' },
-    features: [{ id: 'f0', name: 'Feature zero', kind: 'screen', summary: 'summary', risk: 'low', members: g.nodes.filter((n) => n.kind !== 'builtin').map((n) => n.id), ...over }],
-    ignored: [], paths: { recommended: 'leaf-first', reason: 'because' },
+    schema: 'brighttest-feature-tree/v1',
+    graph: { hash: g.hash, treeHash: 't' },
+    provenance: { author: 'agent', createdFrom: 'x' },
+    features: [
+      {
+        id: 'f0',
+        name: 'Feature zero',
+        kind: 'screen',
+        summary: 'summary',
+        risk: 'low',
+        members: g.nodes.filter((n) => n.kind !== 'builtin').map((n) => n.id),
+        ...over,
+      },
+    ],
+    ignored: [],
+    paths: { recommended: 'leaf-first', reason: 'because' },
   }
   return { g, tree }
 }
-const between = (html, tag) => { const m = new RegExp(`<${tag}>([\\s\\S]*?)</${tag}>`).exec(html); return m && m[1] }
+const between = (html, tag) => {
+  const m = new RegExp(`<${tag}>([\\s\\S]*?)</${tag}>`).exec(html)
+  return m && m[1]
+}
 const sha = (s) => crypto.createHash('sha256').update(s, 'utf8').digest('base64')
 const count = (html, re) => (html.match(re) || []).length
 
@@ -55,13 +73,24 @@ describe('render golden', () => {
     expect(golden.html).toContain('id="path-base-first"')
   })
   it('golden: contains the nine sections with their headings', () => {
-    const head = ['<h1>Feature tree:', '>Summary</h2>', '>Feature tree</h2>', '>Feature details</h2>', '>Test paths</h2>', '>Headless versus device</h2>', '>CI checklist</h2>', 'What cannot be known without a device', '>Method and provenance</h2>']
+    const head = [
+      '<h1>Feature tree:',
+      '>Summary</h2>',
+      '>Feature tree</h2>',
+      '>Feature details</h2>',
+      '>Test paths</h2>',
+      '>Headless versus device</h2>',
+      '>CI checklist</h2>',
+      'What cannot be known without a device',
+      '>Method and provenance</h2>',
+    ]
     for (const h of head) expect(golden.html).toContain(h)
   })
   it('golden: shows a staleness banner only in the header when the project tree hash differs', () => {
     const stale = render.renderReport(skeleton, graph, { ...FIXED, currentTreeHash: 'other' }).html
     expect(stale).toContain('The code changed since the graph')
-    const a = golden.html.split('</header>'); const b = stale.split('</header>')
+    const a = golden.html.split('</header>')
+    const b = stale.split('</header>')
     expect(b[1]).toBe(a[1])
     expect(b[0]).not.toBe(a[0])
   })
@@ -69,14 +98,26 @@ describe('render golden', () => {
 
 describe('render with a node that is not classified', () => {
   it('shows the badge, its own last column, the summary line, the classify-first row and no total that counts it', () => {
-    const { g, tree } = synth({ files: ['lib/a.brs', 'lib/b.brs'], classes: { 'lib/a.brs': 'unknown', 'lib/b.brs': 'headless-unit', S: 'e2e' } })
+    const { g, tree } = synth({
+      files: ['lib/a.brs', 'lib/b.brs'],
+      classes: { 'lib/a.brs': 'unknown', 'lib/b.brs': 'headless-unit', S: 'e2e' },
+    })
     const html = render.renderReport(tree, g, { ...FIXED }).html
     expect(html).toContain('not classified')
     expect(html).toContain('1 nodes not classified: the agent or a human must classify them')
     expect(html).toContain('classify first')
     const th = [...html.matchAll(/<th scope="col"[^>]*>([^<]*)<\/th>/g)].map((m) => m[1])
     const cols = th.slice(th.indexOf('Headless total'))
-    expect(cols.slice(0, 8)).toEqual(['Headless total', 'Device total', 'headless-unit', 'headless-scene', 'headless-fixtures', 'device', 'e2e', 'Not classified'])
+    expect(cols.slice(0, 8)).toEqual([
+      'Headless total',
+      'Device total',
+      'headless-unit',
+      'headless-scene',
+      'headless-fixtures',
+      'device',
+      'e2e',
+      'Not classified',
+    ])
     expect(cols.indexOf('Not classified')).toBeGreaterThan(cols.indexOf('e2e'))
     // the matrix row of the feature: headless total counts b (and main.brs unit), never a
     const row = /<th scope="row"><a href="#f-f0">Feature zero<\/a><\/th>((?:<td class="n">\d+<\/td>)+)/.exec(html)
@@ -94,12 +135,25 @@ describe('render with a node that is not classified', () => {
 describe('render hostile strings', () => {
   const HOSTILE = '<img src=x onerror=alert(1)> & "q" \'a\' </script><script>alert(2)</script>'
   function hostile() {
-    const { g, tree } = synth({ comps: ['Evil'], files: ['lib/<b>x</b>.brs'] }, {
-      name: '<b>x</b>', summary: HOSTILE, notes: HOSTILE,
-      proposedTests: [{ target: 'comp:Evil', lane: 'headless-scene', title: HOSTILE, why: '[link](javascript:alert(3))' }],
-    })
+    const { g, tree } = synth(
+      { comps: ['Evil'], files: ['lib/<b>x</b>.brs'] },
+      {
+        name: '<b>x</b>',
+        summary: HOSTILE,
+        notes: HOSTILE,
+        proposedTests: [
+          { target: 'comp:Evil', lane: 'headless-scene', title: HOSTILE, why: '[link](javascript:alert(3))' },
+        ],
+      },
+    )
     g.nodes.find((n) => n.id === 'comp:Evil').id = 'comp:<img src=x onerror=alert(9)>'
-    g.edges.push({ from: 'comp:<img src=x onerror=alert(9)>', to: 'file:lib/<b>x</b>.brs', kind: 'calls', conf: 'name', at: 'x:"1"' })
+    g.edges.push({
+      from: 'comp:<img src=x onerror=alert(9)>',
+      to: 'file:lib/<b>x</b>.brs',
+      kind: 'calls',
+      conf: 'name',
+      at: 'x:"1"',
+    })
     tree.features[0].members = g.nodes.filter((n) => n.kind !== 'builtin').map((n) => n.id)
     tree.features[0].proposedTests[0].target = 'comp:<img src=x onerror=alert(9)>'
     tree.paths.reason = HOSTILE
@@ -109,7 +163,8 @@ describe('render hostile strings', () => {
   it('contains none of the raw strings and the escaped forms are present', () => {
     const html = hostile()
     expect(html).not.toMatch(/<[^>]*onerror/i)
-    for (const raw of ['<b>x</b>', '<img', '<script>alert', 'javascript:alert(3)</a>', '<i>ci</i>']) expect(html).not.toContain(raw)
+    for (const raw of ['<b>x</b>', '<img', '<script>alert', 'javascript:alert(3)</a>', '<i>ci</i>'])
+      expect(html).not.toContain(raw)
     for (const e of ['&lt;', '&gt;', '&amp;', '&quot;', '&#39;']) expect(html).toContain(e)
   })
   it('keeps exactly one script and one style element and quotes every attribute', () => {
@@ -121,7 +176,20 @@ describe('render hostile strings', () => {
   })
   it('only uses slug or hash anchors and the template ids', () => {
     const html = hostile()
-    const fixed = new Set(['main', 'summary', 'tree', 'panels', 'paths', 'matrix', 'ci', 'uncertainty', 'method', 'tools', 'path-leaf-first', 'path-base-first'])
+    const fixed = new Set([
+      'main',
+      'summary',
+      'tree',
+      'panels',
+      'paths',
+      'matrix',
+      'ci',
+      'uncertainty',
+      'method',
+      'tools',
+      'path-leaf-first',
+      'path-base-first',
+    ])
     for (const m of html.matchAll(/\sid="([^"]*)"/g)) {
       const v = m[1]
       expect(/^(f-[a-z0-9-]+|n-[0-9a-f]{10})$/.test(v) || fixed.has(v) || /^h-[a-z0-9-]+$/.test(v)).toBe(true)
@@ -137,7 +205,14 @@ describe('render CSP and resources', () => {
   it('has a CSP whose hashes equal the inline style and script', () => {
     const csp = /http-equiv="Content-Security-Policy" content="([^"]*)"/.exec(golden.html)[1].replace(/&#39;/g, "'")
     const dirs = csp.split('; ')
-    expect(dirs.map((d) => d.split(' ')[0])).toEqual(['default-src', 'style-src', 'script-src', 'img-src', 'base-uri', 'form-action'])
+    expect(dirs.map((d) => d.split(' ')[0])).toEqual([
+      'default-src',
+      'style-src',
+      'script-src',
+      'img-src',
+      'base-uri',
+      'form-action',
+    ])
     expect(dirs[0]).toBe("default-src 'none'")
     expect(dirs[1]).toBe(`style-src 'sha256-${sha(between(golden.html, 'style'))}'`)
     expect(dirs[2]).toBe(`script-src 'sha256-${sha(between(golden.html, 'script'))}'`)
@@ -146,12 +221,14 @@ describe('render CSP and resources', () => {
   it('loads nothing external', () => {
     const html = golden.html
     expect(html).not.toMatch(/\ssrc=/)
-    for (const bad of ['<link', '<iframe', '<object', '<embed', '@import', 'url(http', 'http://', 'https://']) expect(html).not.toContain(bad)
+    for (const bad of ['<link', '<iframe', '<object', '<embed', '@import', 'url(http', 'http://', 'https://'])
+      expect(html).not.toContain(bad)
     for (const m of html.matchAll(/\shref="([^"]*)"/g)) expect(m[1].startsWith('#')).toBe(true)
     expect(html).not.toContain('runs-on:')
   })
   it('has the same CSP for two different trees', () => {
-    const a = synth({ files: ['lib/a.brs'] }); const b = synth({ files: ['lib/z.brs', 'lib/y.brs'] })
+    const a = synth({ files: ['lib/a.brs'] })
+    const b = synth({ files: ['lib/z.brs', 'lib/y.brs'] })
     const get = (h) => /Content-Security-Policy" content="([^"]*)"/.exec(h)[1]
     expect(get(render.renderReport(a.tree, a.g, FIXED).html)).toBe(get(golden.html))
     expect(get(render.renderReport(b.tree, b.g, FIXED).html)).toBe(get(golden.html))
@@ -163,10 +240,15 @@ describe('render CSP and resources', () => {
 
 describe('render contrast in both themes', () => {
   const lum = (hex) => {
-    const c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4))
+    const c = [1, 3, 5]
+      .map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
+      .map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4))
     return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]
   }
-  const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05) }
+  const ratio = (a, b) => {
+    const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p)
+    return (x + 0.05) / (y + 0.05)
+  }
   const vars = (sel) => {
     const i = render.CSS.indexOf(`${sel}{`)
     expect(i).toBeGreaterThanOrEqual(0)
@@ -179,7 +261,17 @@ describe('render contrast in both themes', () => {
     expect(media).toEqual(themes.dark)
     expect(vars(':root')).toEqual(themes.light)
     const kinds = new Set(render.CONTRAST_PAIRS.map((p) => p[0]))
-    for (const k of ['--fg', '--muted', '--link', '--c-unknown-fg', '--c-e2e-fg', '--r-high-fg', '--rec-fg', '--warn-fg']) expect(kinds.has(k)).toBe(true)
+    for (const k of [
+      '--fg',
+      '--muted',
+      '--link',
+      '--c-unknown-fg',
+      '--c-e2e-fg',
+      '--r-high-fg',
+      '--rec-fg',
+      '--warn-fg',
+    ])
+      expect(kinds.has(k)).toBe(true)
     for (const [name, t] of Object.entries(themes)) {
       for (const [fg, bg] of render.CONTRAST_PAIRS) {
         expect(t[fg], `${name} ${fg}`).toMatch(/^#[0-9a-f]{6}$/)
@@ -223,7 +315,11 @@ describe('render accessibility structure and no-JS completeness', () => {
 })
 
 describe('render CI checklist', () => {
-  const ciText = (ci) => { const { g, tree } = synth({ files: ['lib/a.brs'], classes: { S: 'device' } }); const h = render.renderReport(tree, g, { ...FIXED, ci }).html; return /<section id="ci"[\s\S]*?<\/section>/.exec(h)[0] }
+  const ciText = (ci) => {
+    const { g, tree } = synth({ files: ['lib/a.brs'], classes: { S: 'device' } })
+    const h = render.renderReport(tree, g, { ...FIXED, ci }).html
+    return /<section id="ci"[\s\S]*?<\/section>/.exec(h)[0]
+  }
   it('CI: with no CI configuration points at the headless gate section', () => {
     const t = ciText(CI_NONE)
     expect(t).toContain('No CI configuration found')
@@ -231,13 +327,25 @@ describe('render CI checklist', () => {
     expect(t).toContain('add the nightly device job only when you have a self-hosted runner')
   })
   it('CI: GitHub Actions on Node 20 says to set node-version 22', () => {
-    const t = ciText({ systems: ['github-actions'], nodeVersions: ['20'], nodeOk: false, selfHosted: false, runsBrighttest: false })
+    const t = ciText({
+      systems: ['github-actions'],
+      nodeVersions: ['20'],
+      nodeOk: false,
+      selfHosted: false,
+      runsBrighttest: false,
+    })
     expect(t).toContain('github-actions found')
-    expect(t).toContain("set `node-version: &#39;22&#39;`")
+    expect(t).toContain('set `node-version: &#39;22&#39;`')
     expect(t).toContain('nothing runs brighttest')
   })
   it('CI: a self-hosted runner makes the device job a concrete step', () => {
-    const t = ciText({ systems: ['github-actions'], nodeVersions: ['22'], nodeOk: true, selfHosted: true, runsBrighttest: true })
+    const t = ciText({
+      systems: ['github-actions'],
+      nodeVersions: ['22'],
+      nodeOk: true,
+      selfHosted: true,
+      runsBrighttest: true,
+    })
     expect(t).toContain('a self-hosted runner is already configured')
     expect(t).toContain('already runs brighttest')
     expect(t).not.toContain('runs-on:')
@@ -253,13 +361,20 @@ describe('render size caps', () => {
   it('holds the member and edge tables at 500 rows with the exact remainder', () => {
     const files = Array.from({ length: 620 }, (_, i) => `lib/f${String(i).padStart(3, '0')}.brs`)
     const { g, tree } = synth({ files })
-    for (const f of files.slice(0, 560)) g.edges.push({ from: 'file:lib/f600.brs', to: `file:${f}`, kind: 'calls', conf: 'name', at: 'x:1' })
+    for (const f of files.slice(0, 560))
+      g.edges.push({ from: 'file:lib/f600.brs', to: `file:${f}`, kind: 'calls', conf: 'name', at: 'x:1' })
     tree.features.push({ id: 'f1', name: 'Other', kind: 'screen', summary: 's', risk: 'low', members: [] })
-    tree.features[0].members = g.nodes.filter((n) => n.kind === 'file' && n.id !== 'file:lib/f600.brs').map((n) => n.id).concat(['comp:S'])
+    tree.features[0].members = g.nodes
+      .filter((n) => n.kind === 'file' && n.id !== 'file:lib/f600.brs')
+      .map((n) => n.id)
+      .concat(['comp:S'])
     tree.features[1].members = ['file:lib/f600.brs']
     const h = render.renderReport(tree, g, FIXED).html
     const art = /<article id="f-f0"[\s\S]*?<\/article>/.exec(h)[0]
-    const rows = (cap) => { const t = new RegExp(`<caption>${cap}[^<]*</caption>[\\s\\S]*?</table>`).exec(art)[0]; return count(t, /<tr>/g) - 1 }
+    const rows = (cap) => {
+      const t = new RegExp(`<caption>${cap}[^<]*</caption>[\\s\\S]*?</table>`).exec(art)[0]
+      return count(t, /<tr>/g) - 1
+    }
     expect(rows('Members of')).toBe(500)
     const total = tree.features[0].members.length
     expect(art).toContain(`${total - 500} more in graph.json`)
@@ -282,9 +397,23 @@ describe('features render command', () => {
     return dir
   }
   async function run(argv, cwd) {
-    const prev = process.cwd(); process.chdir(cwd)
-    let out = ''; let err = ''
-    try { const code = await features.run(argv, { stdout: (s) => { out += s }, stderr: (s) => { err += s } }); return { code, out, err } } finally { process.chdir(prev) }
+    const prev = process.cwd()
+    process.chdir(cwd)
+    let out = ''
+    let err = ''
+    try {
+      const code = await features.run(argv, {
+        stdout: (s) => {
+          out += s
+        },
+        stderr: (s) => {
+          err += s
+        },
+      })
+      return { code, out, err }
+    } finally {
+      process.chdir(prev)
+    }
   }
   it('--auto writes report.html next to the graph and exits 0', async () => {
     const dir = project()
@@ -297,7 +426,9 @@ describe('features render command', () => {
       const again = fs.readFileSync(out, 'utf8')
       expect((await run(['render', '--auto'], dir)).code).toBe(0)
       expect(fs.readFileSync(out, 'utf8')).toBe(again)
-    } finally { fs.rmSync(dir, { recursive: true, force: true }) }
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true })
+    }
   })
   it('renders a tree.json and refuses an invalid one without touching an existing report', async () => {
     const dir = project()
@@ -316,7 +447,9 @@ describe('features render command', () => {
       expect(r.code).toBe(3)
       expect(r.err).toContain('stale-graph')
       expect(fs.readFileSync(out).equals(before)).toBe(true)
-    } finally { fs.rmSync(dir, { recursive: true, force: true }) }
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true })
+    }
   })
   it('exits 2 for a missing tree, --out inside source/ and --auto with a tree', async () => {
     const dir = project()
@@ -328,7 +461,9 @@ describe('features render command', () => {
       expect(fs.existsSync(path.join(dir, 'source', 'report.html'))).toBe(false)
       expect((await run(['render', '--auto', 'tree.json'], dir)).code).toBe(2)
       expect((await run(['check', '--auto'], dir)).code).toBe(2)
-    } finally { fs.rmSync(dir, { recursive: true, force: true }) }
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true })
+    }
   })
 
   it('creates no .gitignore in the folder of a tree outside the staging folder', async () => {
@@ -343,7 +478,9 @@ describe('features render command', () => {
       expect(r.code).toBe(0)
       expect(fs.existsSync(path.join(dir, 'mapping', 'report.html'))).toBe(true)
       expect(fs.existsSync(path.join(dir, 'mapping', '.gitignore'))).toBe(false)
-    } finally { fs.rmSync(dir, { recursive: true, force: true }) }
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true })
+    }
   })
   it('refuses a default output folder that holds source/, and a tree owned by another project', async () => {
     const dir = project()
@@ -356,11 +493,27 @@ describe('features render command', () => {
       expect((await run(['render', 'tree.json', '--graph', '.brighttest/features/graph.json'], dir)).code).toBe(2)
       expect(fs.existsSync(path.join(dir, 'report.html'))).toBe(false)
       fs.writeFileSync(path.join(dir, 'source', 'tree.json'), JSON.stringify(buildSkeleton(g, suggest(g))))
-      const r = await run(['render', path.join(dir, 'source', 'tree.json'), '--graph', path.join(fdir, 'graph.json'), '--out', path.join(dir, 'source', 'r.html')], other)
+      const r = await run(
+        [
+          'render',
+          path.join(dir, 'source', 'tree.json'),
+          '--graph',
+          path.join(fdir, 'graph.json'),
+          '--out',
+          path.join(dir, 'source', 'r.html'),
+        ],
+        other,
+      )
       expect(r.code).toBe(2)
       expect(fs.existsSync(path.join(dir, 'source', 'r.html'))).toBe(false)
-      expect((await run(['render', path.join(dir, 'source', 'tree.json'), '--graph', path.join(fdir, 'graph.json')], other)).code).toBe(2)
-    } finally { fs.rmSync(dir, { recursive: true, force: true }); fs.rmSync(other, { recursive: true, force: true }) }
+      expect(
+        (await run(['render', path.join(dir, 'source', 'tree.json'), '--graph', path.join(fdir, 'graph.json')], other))
+          .code,
+      ).toBe(2)
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true })
+      fs.rmSync(other, { recursive: true, force: true })
+    }
   })
   it('refuses --out that is an input, a symlink (also dangling) or a non-HTML file', async () => {
     const dir = project()
@@ -379,23 +532,44 @@ describe('features render command', () => {
       expect((await run(['render', '--auto', '--out', 'ok.html'], dir)).code).toBe(0)
       expect((await run(['render', '--auto', '--out', 'ok.html'], dir)).code).toBe(0) // an HTML report is replaced
       expect(fs.readdirSync(dir).filter((f) => f.endsWith('.tmp'))).toEqual([])
-    } finally { fs.rmSync(dir, { recursive: true, force: true }) }
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true })
+    }
   })
   it('warns about the size threshold given through the command context, with real sizes, and exits 0', async () => {
     const dir = project()
     try {
       await run(['graph'], dir)
-      const prev = process.cwd(); process.chdir(dir)
-      let err = ''; let code
+      const prev = process.cwd()
+      process.chdir(dir)
+      let err = ''
+      let code
       try {
         const { runRender } = require('../lib/features/render')
-        code = await runRender({ auto: true, out: 'big.html' }, { root: dir, stagingDir: path.join(dir, '.brighttest'), baseRel: '.', stdout: () => {}, stderr: (s) => { err += s }, maxBytes: 2048 }, require('../lib/assess').UsageError)
-      } finally { process.chdir(prev) }
+        code = await runRender(
+          { auto: true, out: 'big.html' },
+          {
+            root: dir,
+            stagingDir: path.join(dir, '.brighttest'),
+            baseRel: '.',
+            stdout: () => {},
+            stderr: (s) => {
+              err += s
+            },
+            maxBytes: 2048,
+          },
+          require('../lib/assess').UsageError,
+        )
+      } finally {
+        process.chdir(prev)
+      }
       expect(code).toBe(0)
       expect(err).toMatch(/warning: the report is [\d.]+ KB, over the 2\.0 KB limit/)
       expect(err).not.toContain('0 MB')
       expect(fs.existsSync(path.join(dir, 'big.html'))).toBe(true)
-    } finally { fs.rmSync(dir, { recursive: true, force: true }) }
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true })
+    }
   })
   it('rejects a hand-edited graph with a valid hash and malformed parts with exit 2, not 1', async () => {
     const dir = project()
@@ -405,23 +579,41 @@ describe('features render command', () => {
       const { hashGraph } = require('../lib/features/graph')
       const base = JSON.parse(fs.readFileSync(path.join(fdir, 'graph.json'), 'utf8'))
       const variants = {
-        uncNull: (x) => { x.uncertainty = { items: [null], counts: {} } },
-        alsoObj: (x) => { x.nodes.find((n) => n.testability).testability.alsoNeeds = {} },
-        nodeNull: (x) => { x.nodes.push(null) },
-        edgeStr: (x) => { x.edges.push('x') },
-        blind: (x) => { x.uncertainty.blindSpots = 5 },
-        bogus: (x) => { x.nodes.find((n) => n.testability).testability.primary.class = 'bogus' },
-        needsStr: (x) => { x.nodes.find((n) => n.testability).testability.primary.needs = 'net' },
+        uncNull: (x) => {
+          x.uncertainty = { items: [null], counts: {} }
+        },
+        alsoObj: (x) => {
+          x.nodes.find((n) => n.testability).testability.alsoNeeds = {}
+        },
+        nodeNull: (x) => {
+          x.nodes.push(null)
+        },
+        edgeStr: (x) => {
+          x.edges.push('x')
+        },
+        blind: (x) => {
+          x.uncertainty.blindSpots = 5
+        },
+        bogus: (x) => {
+          x.nodes.find((n) => n.testability).testability.primary.class = 'bogus'
+        },
+        needsStr: (x) => {
+          x.nodes.find((n) => n.testability).testability.primary.needs = 'net'
+        },
       }
       for (const [k, f] of Object.entries(variants)) {
-        const x = JSON.parse(JSON.stringify(base)); f(x); x.hash = hashGraph(x)
+        const x = JSON.parse(JSON.stringify(base))
+        f(x)
+        x.hash = hashGraph(x)
         fs.writeFileSync(path.join(dir, `g-${k}.json`), JSON.stringify(x))
         const r = await run(['render', '--auto', '--graph', `g-${k}.json`, '--out', `o-${k}.html`], dir)
         expect(r.code, k).toBe(2)
         expect(r.err, k).toContain('malformed graph')
         expect(fs.existsSync(path.join(dir, `o-${k}.html`))).toBe(false)
       }
-    } finally { fs.rmSync(dir, { recursive: true, force: true }) }
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true })
+    }
   })
   it('renderReport does not throw on odd uncertainty items or alsoNeeds', () => {
     const g = JSON.parse(JSON.stringify(graph))
@@ -437,14 +629,26 @@ describe('features render command', () => {
     try {
       await run(['graph'], a)
       const graphFile = path.join(a, '.brighttest', 'features', 'graph.json')
-      const nested = path.join(a, 'nested', 'B'); fs.mkdirSync(path.dirname(nested), { recursive: true }); fs.cpSync(APP, nested, { recursive: true })
-      for (const target of [path.join(nested, 'source', 'r.html'), path.join(nested, 'components', 'r.html'), path.join(c, 'source', 'r.html'), path.join(c, 'components', 'r.html')]) {
+      const nested = path.join(a, 'nested', 'B')
+      fs.mkdirSync(path.dirname(nested), { recursive: true })
+      fs.cpSync(APP, nested, { recursive: true })
+      for (const target of [
+        path.join(nested, 'source', 'r.html'),
+        path.join(nested, 'components', 'r.html'),
+        path.join(c, 'source', 'r.html'),
+        path.join(c, 'components', 'r.html'),
+      ]) {
         for (const cwd of [a, elsewhere, c]) {
-          expect((await run(['render', '--auto', '--graph', graphFile, '--out', target], cwd)).code, `${target} from ${cwd}`).toBe(2)
+          expect(
+            (await run(['render', '--auto', '--graph', graphFile, '--out', target], cwd)).code,
+            `${target} from ${cwd}`,
+          ).toBe(2)
           expect(fs.existsSync(target)).toBe(false)
         }
       }
-    } finally { for (const d of [a, c, elsewhere]) fs.rmSync(d, { recursive: true, force: true }) }
+    } finally {
+      for (const d of [a, c, elsewhere]) fs.rmSync(d, { recursive: true, force: true })
+    }
   })
   it('maps write failures (EACCES, EPERM, ENOSPC, EROFS, EDQUOT) to exit 2 with a clear message', async () => {
     const dir = project()
@@ -452,18 +656,59 @@ describe('features render command', () => {
       await run(['graph'], dir)
       const { runRender } = require('../lib/features/render')
       const Usage = require('../lib/assess').UsageError
-      const want = { EACCES: /permission denied \(EACCES\)/, EPERM: /permission denied \(EPERM\)/, ENOSPC: /no space left on the device \(ENOSPC\)/, EROFS: /read-only file system \(EROFS\)/, EDQUOT: /no space left on the device \(EDQUOT\)/ }
-      const prev = process.cwd(); process.chdir(dir)
+      const want = {
+        EACCES: /permission denied \(EACCES\)/,
+        EPERM: /permission denied \(EPERM\)/,
+        ENOSPC: /no space left on the device \(ENOSPC\)/,
+        EROFS: /read-only file system \(EROFS\)/,
+        EDQUOT: /no space left on the device \(EDQUOT\)/,
+      }
+      const prev = process.cwd()
+      process.chdir(dir)
       try {
         for (const [code, re] of Object.entries(want)) {
-          const writeReport = () => { throw Object.assign(new Error(code), { code }) }
-          await expect(runRender({ auto: true, out: 'r.html' }, { root: dir, stagingDir: path.join(dir, '.brighttest'), baseRel: '.', stdout: () => {}, stderr: () => {}, writeReport }, Usage)).rejects.toThrow(re)
+          const writeReport = () => {
+            throw Object.assign(new Error(code), { code })
+          }
+          await expect(
+            runRender(
+              { auto: true, out: 'r.html' },
+              {
+                root: dir,
+                stagingDir: path.join(dir, '.brighttest'),
+                baseRel: '.',
+                stdout: () => {},
+                stderr: () => {},
+                writeReport,
+              },
+              Usage,
+            ),
+          ).rejects.toThrow(re)
         }
-        const other = () => { throw Object.assign(new Error('boom'), { code: 'EIO' }) }
-        await expect(runRender({ auto: true, out: 'r.html' }, { root: dir, stagingDir: path.join(dir, '.brighttest'), baseRel: '.', stdout: () => {}, stderr: () => {}, writeReport: other }, Usage)).rejects.toThrow('boom')
-      } finally { process.chdir(prev) }
+        const other = () => {
+          throw Object.assign(new Error('boom'), { code: 'EIO' })
+        }
+        await expect(
+          runRender(
+            { auto: true, out: 'r.html' },
+            {
+              root: dir,
+              stagingDir: path.join(dir, '.brighttest'),
+              baseRel: '.',
+              stdout: () => {},
+              stderr: () => {},
+              writeReport: other,
+            },
+            Usage,
+          ),
+        ).rejects.toThrow('boom')
+      } finally {
+        process.chdir(prev)
+      }
       expect(fs.existsSync(path.join(dir, 'r.html'))).toBe(false)
-    } finally { fs.rmSync(dir, { recursive: true, force: true }) }
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true })
+    }
   })
   it('uses the default 8 MB threshold when none is given', () => {
     const t = JSON.parse(JSON.stringify(skeleton))
@@ -506,10 +751,14 @@ describe('render notes of every shape never print [object Object]', () => {
   })
   it('unclassified node (tool-written note object) renders', () => {
     const { g, tree } = synth({ files: ['lib/a.brs'], classes: { 'lib/a.brs': 'unknown' } })
-    for (const n of g.nodes) if (n.testability && n.testability.primary.class === 'unknown') n.testability.notes = [{ rule: null, text: 'not classified: no rule fired' }]
+    for (const n of g.nodes)
+      if (n.testability && n.testability.primary.class === 'unknown')
+        n.testability.notes = [{ rule: null, text: 'not classified: no rule fired' }]
     const { html } = render.renderReport(tree, g, FIXED)
     expect(html).not.toContain('[object Object]')
     expect(html).toContain('not classified: no rule fired')
   })
-  it('the golden report has none', () => { expect(golden.html).not.toContain('[object Object]') })
+  it('the golden report has none', () => {
+    expect(golden.html).not.toContain('[object Object]')
+  })
 })

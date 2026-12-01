@@ -13,7 +13,9 @@ describe('issue fingerprint', () => {
     expect(fingerprintOf(t)).toBe(fingerprintOf(t))
   })
   test('numbers, quoted strings and placeholders do not change it', () => {
-    expect(fingerprintOf(body('Device', 'Error: no device at <ip-1> after 30 s'))).toBe(fingerprintOf(body('Device', 'Error: no device at <ip-2> after 45 s')))
+    expect(fingerprintOf(body('Device', 'Error: no device at <ip-1> after 30 s'))).toBe(
+      fingerprintOf(body('Device', 'Error: no device at <ip-2> after 45 s')),
+    )
   })
   test('area and message do change it', () => {
     const a = fingerprintOf(body('Device', 'Error: lease busy'))

@@ -8,15 +8,23 @@ const C = require('../lib/engine-caps.js')
 const E = require('../lib/engines.js')
 
 let dir
-beforeEach(() => { dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-caps-')); E.resetEngines() })
-afterEach(() => { fs.rmSync(dir, { recursive: true, force: true }) })
+beforeEach(() => {
+  dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-caps-'))
+  E.resetEngines()
+})
+afterEach(() => {
+  fs.rmSync(dir, { recursive: true, force: true })
+})
 
 const eng = (over) => ({ flavor: 'patched', caps: [], nonDevice: [], stamp: { patches: {} }, ...over })
 const probe = (caps) => ({ ok: true, caps, ms: 1 })
 
 describe('compareCaps', () => {
   it('agrees when metadata and probe match; BRS-02 is flagged non-device', () => {
-    const r = C.compareCaps(eng({ caps: ['BRS-02', 'BRS-03'], nonDevice: ['BRS-02'] }), probe({ 'BRS-02': 1, 'BRS-03': 1, 'BRS-01': 0 }))
+    const r = C.compareCaps(
+      eng({ caps: ['BRS-02', 'BRS-03'], nonDevice: ['BRS-02'] }),
+      probe({ 'BRS-02': 1, 'BRS-03': 1, 'BRS-01': 0 }),
+    )
     expect(r.mismatches).toEqual([])
     expect(r.rows.find((x) => x.id === 'BRS-02')).toMatchObject({ metadata: true, probe: true, nonDevice: true })
   })
@@ -36,8 +44,16 @@ describe('compareCaps', () => {
       expect(r.mismatches).toEqual([])
     }
     const r = C.compareCaps(eng({ caps: ['BRS-09', 'BRS-10'] }), probe({}))
-    expect(r.rows.find((x) => x.id === 'BRS-09')).toMatchObject({ label: 'RoFont binary-search ellipsis', metadata: true, probe: null })
-    expect(r.rows.find((x) => x.id === 'BRS-10')).toMatchObject({ label: 'measuring canvas width 0 after EXIT', metadata: true, probe: null })
+    expect(r.rows.find((x) => x.id === 'BRS-09')).toMatchObject({
+      label: 'RoFont binary-search ellipsis',
+      metadata: true,
+      probe: null,
+    })
+    expect(r.rows.find((x) => x.id === 'BRS-10')).toMatchObject({
+      label: 'measuring canvas width 0 after EXIT',
+      metadata: true,
+      probe: null,
+    })
     expect(C.METADATA_ONLY.has('BRS-09') && C.METADATA_ONLY.has('BRS-10')).toBe(true)
   })
   it('mutation: an unknown claimed id (BRS-99) is still a mismatch', () => {
@@ -64,7 +80,7 @@ describe('findForceUpperCaseUse / warnNonDeviceUse', () => {
   function project() {
     fs.mkdirSync(path.join(dir, 'source', 'tests'), { recursive: true })
     fs.mkdirSync(path.join(dir, 'node_modules', 'x'), { recursive: true })
-    fs.writeFileSync(path.join(dir, 'source', 'tests', 'Title.spec.bs'), "a = 1\n\nl.forceUpperCase = true\n")
+    fs.writeFileSync(path.join(dir, 'source', 'tests', 'Title.spec.bs'), 'a = 1\n\nl.forceUpperCase = true\n')
     fs.writeFileSync(path.join(dir, 'node_modules', 'x', 'y.brs'), 'forceUpperCase\n')
     fs.writeFileSync(path.join(dir, 'source', 'other.brs'), 'print 1\n')
   }
@@ -79,11 +95,16 @@ describe('findForceUpperCaseUse / warnNonDeviceUse', () => {
   })
   it('warns on stderr for a patched engine with BRS-02', () => {
     project()
-    engine('@ramonlobo/brs-node', { version: '2.7.0-bt.1', brighttest: { patches: { 'BRS-02': 1 }, nonDevice: ['BRS-02'] } })
+    engine('@ramonlobo/brs-node', {
+      version: '2.7.0-bt.1',
+      brighttest: { patches: { 'BRS-02': 1 }, nonDevice: ['BRS-02'] },
+    })
     const out = []
     const lines = C.warnNonDeviceUse({ rootDir: dir }, { err: (s) => out.push(s), opts: { paths: [dir] } })
     expect(lines).toHaveLength(1)
-    expect(out.join('')).toMatch(/^nondevice-field: Label\.forceUpperCase used in source\/tests\/Title\.spec\.bs:3 \(non-device behavior/)
+    expect(out.join('')).toMatch(
+      /^nondevice-field: Label\.forceUpperCase used in source\/tests\/Title\.spec\.bs:3 \(non-device behavior/,
+    )
   })
   it('stays silent on stock and when the project does not use the field', () => {
     project()
@@ -91,6 +112,6 @@ describe('findForceUpperCaseUse / warnNonDeviceUse', () => {
     expect(C.warnNonDeviceUse({ rootDir: dir }, { err: () => {}, opts: { paths: [dir] } })).toEqual([])
     fs.rmSync(path.join(dir, 'source', 'tests'), { recursive: true })
     engine('@ramonlobo/brs-node', { version: '2.7.0-bt.1', brighttest: { patches: { 'BRS-02': 1 } } })
-    expect(C.warnNonDeviceUse({ rootDir: dir }, { err: () => {}, opts: { paths: [dir], } })).toEqual([])
+    expect(C.warnNonDeviceUse({ rootDir: dir }, { err: () => {}, opts: { paths: [dir] } })).toEqual([])
   })
 })

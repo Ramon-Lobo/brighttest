@@ -14,10 +14,16 @@ function installFake() {
     description: 'test only',
     inputSchema: { type: 'object', properties: {}, additionalProperties: false },
     lease: false,
-    handler: (_args, _s, call) => new Promise((resolve) => {
-      state.started()
-      call.signal.addEventListener('abort', () => { state.stops++; resolve({ stopped: true }) })
-    }).finally(() => { state.releases++ }),
+    handler: (_args, _s, call) =>
+      new Promise((resolve) => {
+        state.started()
+        call.signal.addEventListener('abort', () => {
+          state.stops++
+          resolve({ stopped: true })
+        })
+      }).finally(() => {
+        state.releases++
+      }),
   })
 }
 
@@ -26,24 +32,42 @@ function boot() {
   input = new PassThrough()
   const output = new PassThrough()
   const errput = new PassThrough()
-  lines = []; errs = ''
+  lines = []
+  errs = ''
   let buf = ''
-  output.on('data', (d) => { buf += d; let i; while ((i = buf.indexOf('\n')) >= 0) { lines.push(JSON.parse(buf.slice(0, i))); buf = buf.slice(i + 1) } })
-  errput.on('data', (d) => { errs += d })
+  output.on('data', (d) => {
+    buf += d
+    let i
+    while ((i = buf.indexOf('\n')) >= 0) {
+      lines.push(JSON.parse(buf.slice(0, i)))
+      buf = buf.slice(i + 1)
+    }
+  })
+  errput.on('data', (d) => {
+    errs += d
+  })
   server = createMcpServer({ input, output, errput, env: {}, cwd: process.cwd() })
 }
 const send = (m) => input.write(JSON.stringify({ jsonrpc: '2.0', ...m }) + '\n')
-const until = async (fn) => { for (let i = 0; i < 5000 && !fn(); i++) await new Promise((r) => setImmediate(r)); expect(fn()).toBeTruthy() }
+const until = async (fn) => {
+  for (let i = 0; i < 5000 && !fn(); i++) await new Promise((r) => setImmediate(r))
+  expect(fn()).toBeTruthy()
+}
 
 afterEach(async () => {
   const i = TOOLS.findIndex((t) => t.name === FAKE)
   if (i >= 0) TOOLS.splice(i, 1)
-  if (server) { input.end(); await server.done }
+  if (server) {
+    input.end()
+    await server.done
+  }
 })
 
 async function start() {
-  state.stops = 0; state.releases = 0
-  installFake(); boot()
+  state.stops = 0
+  state.releases = 0
+  installFake()
+  boot()
   send({ id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18' } })
   await until(() => lines.some((m) => m.id === 1))
 }
@@ -51,7 +75,9 @@ async function start() {
 describe('notifications/cancelled', () => {
   it('stops the live call, runs its cleanup once, and sends no response for it', async () => {
     await start()
-    const started = new Promise((r) => { state.started = r })
+    const started = new Promise((r) => {
+      state.started = r
+    })
     send({ id: 7, method: 'tools/call', params: { name: FAKE, arguments: {} } })
     await started
     send({ method: 'notifications/cancelled', params: { requestId: 7 } })
@@ -71,7 +97,9 @@ describe('notifications/cancelled', () => {
 
   it('ignores unknown ids, the initialize id and malformed params without any reply', async () => {
     await start()
-    const started = new Promise((r) => { state.started = r })
+    const started = new Promise((r) => {
+      state.started = r
+    })
     send({ id: 7, method: 'tools/call', params: { name: FAKE, arguments: {} } })
     await started
     const before = lines.length

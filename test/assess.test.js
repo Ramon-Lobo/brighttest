@@ -17,8 +17,16 @@ const PLUGIN = path.join(FIX, 'plugin-app')
 const PLAIN = path.join(FIX, 'plain-dir')
 
 async function run(args) {
-  let out = '', err = ''
-  const code = await assess.run(args, { stdout: (s) => { out += s }, stderr: (s) => { err += s } })
+  let out = '',
+    err = ''
+  const code = await assess.run(args, {
+    stdout: (s) => {
+      out += s
+    },
+    stderr: (s) => {
+      err += s
+    },
+  })
   return { code, out, err }
 }
 const json = async (dir, extra = []) => JSON.parse((await run([dir, '--json', ...extra])).out)
@@ -28,7 +36,10 @@ function hashTree(dir) {
   const walk = (d) => {
     for (const e of fs.readdirSync(d, { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : 1))) {
       const p = path.join(d, e.name)
-      if (e.isDirectory()) { h.update(`d:${path.relative(dir, p)}\n`); walk(p) } else h.update(`f:${path.relative(dir, p)}:${fs.readFileSync(p).toString('hex')}\n`)
+      if (e.isDirectory()) {
+        h.update(`d:${path.relative(dir, p)}\n`)
+        walk(p)
+      } else h.update(`f:${path.relative(dir, p)}:${fs.readFileSync(p).toString('hex')}\n`)
     }
   }
   walk(dir)
@@ -36,17 +47,27 @@ function hashTree(dir) {
 }
 
 let tmp
-beforeEach(() => { tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-assess-')) })
-afterEach(() => { vi.restoreAllMocks(); fs.rmSync(tmp, { recursive: true, force: true }) })
+beforeEach(() => {
+  tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-assess-'))
+})
+afterEach(() => {
+  vi.restoreAllMocks()
+  fs.rmSync(tmp, { recursive: true, force: true })
+})
 
 describe('assess: no side effects', () => {
   test('no network, dns, dgram or subprocess call, and the tree is unchanged without --out', async () => {
-    const boom = (name) => () => { throw new Error(`forbidden call: ${name}`) }
+    const boom = (name) => () => {
+      throw new Error(`forbidden call: ${name}`)
+    }
     const spies = []
     for (const [modName, fns] of Object.entries({
       child_process: ['spawn', 'spawnSync', 'exec', 'execSync', 'execFile', 'execFileSync', 'fork'],
-      net: ['connect', 'createConnection', 'createServer'], http: ['request', 'get'], https: ['request', 'get'],
-      dgram: ['createSocket'], dns: ['lookup', 'resolve', 'resolve4'],
+      net: ['connect', 'createConnection', 'createServer'],
+      http: ['request', 'get'],
+      https: ['request', 'get'],
+      dgram: ['createSocket'],
+      dns: ['lookup', 'resolve', 'resolve4'],
     })) {
       const m = require(`node:${modName}`)
       for (const f of fns) spies.push(vi.spyOn(m, f).mockImplementation(boom(`${modName}.${f}`)))
@@ -74,7 +95,10 @@ describe('assess: no side effects', () => {
     process.env.BRIGHTTEST_CACHE = cache
     const opened = []
     const real = fs.readFileSync
-    vi.spyOn(fs, 'readFileSync').mockImplementation((p, ...a) => { opened.push(String(p)); return real(p, ...a) })
+    vi.spyOn(fs, 'readFileSync').mockImplementation((p, ...a) => {
+      opened.push(String(p))
+      return real(p, ...a)
+    })
     vi.spyOn(fs, 'openSync')
     try {
       const r = await run([tmp, '--json'])
@@ -85,7 +109,10 @@ describe('assess: no side effects', () => {
       expect(rep.devices.deviceCacheExists).toBe(true)
       expect(Object.keys(rep.devices).sort()).toEqual(['deviceCacheExists', 'envHostSet'])
       expect(rep.scan.skippedSensitive).toBe(2)
-    } finally { if (old === undefined) delete process.env.BRIGHTTEST_CACHE; else process.env.BRIGHTTEST_CACHE = old }
+    } finally {
+      if (old === undefined) delete process.env.BRIGHTTEST_CACHE
+      else process.env.BRIGHTTEST_CACHE = old
+    }
   })
 
   test('over-cap files are counted and reported as truncated, not read', async () => {
@@ -119,7 +146,8 @@ describe('assess: no side effects', () => {
   test('task counts: direct and inherited are both reported and labelled', async () => {
     fs.cpSync(SKELETON, tmp, { recursive: true })
     fs.mkdirSync(path.join(tmp, 'components'), { recursive: true })
-    const comp = (n, ex) => `<?xml version="1.0" encoding="utf-8" ?>\n<component name="${n}" extends="${ex}"><script type="text/brightscript" uri="${n}.brs" /></component>\n`
+    const comp = (n, ex) =>
+      `<?xml version="1.0" encoding="utf-8" ?>\n<component name="${n}" extends="${ex}"><script type="text/brightscript" uri="${n}.brs" /></component>\n`
     fs.writeFileSync(path.join(tmp, 'components', 'BaseTask.xml'), comp('BaseTask', 'Task'))
     fs.writeFileSync(path.join(tmp, 'components', 'ChildTask.xml'), comp('ChildTask', 'BaseTask'))
     fs.writeFileSync(path.join(tmp, 'components', 'BaseTask.brs'), 'sub execute()\nend sub\n')
@@ -134,7 +162,7 @@ describe('assess: no side effects', () => {
     fs.cpSync(SKELETON, tmp, { recursive: true })
     for (const d of ['node_modules/x', '.git', 'out', 'dist', 'build', '.brighttest', 'coverage', 'reports']) {
       fs.mkdirSync(path.join(tmp, d), { recursive: true })
-      fs.writeFileSync(path.join(tmp, d, 'a.brs'), "sub A()\nend sub\n")
+      fs.writeFileSync(path.join(tmp, d, 'a.brs'), 'sub A()\nend sub\n')
     }
     expect((await json(tmp)).project.files.brs).toBe(1)
   })
@@ -171,16 +199,68 @@ describe('assess: --json shape (brighttest-assess/v1)', () => {
   test('required keys per section', async () => {
     const r = await json(LEGACY)
     expect(r.schema).toBe('brighttest-assess/v1')
-    for (const k of ['cliVersion', 'root', 'host', 'project', 'brighttest', 'census', 'secrets', 'risky', 'ci', 'gitignore', 'devices', 'recommendation']) expect(r).toHaveProperty(k)
+    for (const k of [
+      'cliVersion',
+      'root',
+      'host',
+      'project',
+      'brighttest',
+      'census',
+      'secrets',
+      'risky',
+      'ci',
+      'gitignore',
+      'devices',
+      'recommendation',
+    ])
+      expect(r).toHaveProperty(k)
     expect(keys(r.host)).toEqual(['node', 'nodeOk', 'nodeRequired', 'platform'])
-    expect(keys(r.project)).toEqual(['bsconfig', 'buildStep', 'dirs', 'files', 'isRokuApp', 'language', 'manifest', 'manifestKeys', 'packageManagerDeps', 'rooibos', 'ropm'])
-    expect(keys(r.project.bsconfig)).toEqual(['bsConstOverride', 'file', 'files', 'mapping', 'plugins', 'present', 'rootDir', 'unsupported'])
+    expect(keys(r.project)).toEqual([
+      'bsconfig',
+      'buildStep',
+      'dirs',
+      'files',
+      'isRokuApp',
+      'language',
+      'manifest',
+      'manifestKeys',
+      'packageManagerDeps',
+      'rooibos',
+      'ropm',
+    ])
+    expect(keys(r.project.bsconfig)).toEqual([
+      'bsConstOverride',
+      'file',
+      'files',
+      'mapping',
+      'plugins',
+      'present',
+      'rootDir',
+      'unsupported',
+    ])
     expect(keys(r.project.rooibos)).toEqual(['brsAnnotated', 'present', 'specFiles', 'specsOutsideSource'])
     expect(keys(r.project.files)).toEqual(['brs', 'bs', 'bytes', 'truncated', 'xml'])
     expect(keys(r.brighttest)).toEqual(['config', 'engines', 'installed'])
     expect(keys(r.brighttest.config)).toEqual(['deprecatedKeys', 'file', 'keys', 'present'])
     expect(r.brighttest.engines).toHaveProperty('warnings')
-    expect(keys(r.census)).toEqual(['components', 'couldNotInstrument', 'error', 'globalFields', 'inlineCdataScenes', 'notCovered', 'registrySections', 'scenes', 'setUrlCovered', 'setUrlSites', 'tasks'].sort().flatMap((k) => (k === 'tasks' ? ['directTasks', 'tasks'] : [k])).sort())
+    expect(keys(r.census)).toEqual(
+      [
+        'components',
+        'couldNotInstrument',
+        'error',
+        'globalFields',
+        'inlineCdataScenes',
+        'notCovered',
+        'registrySections',
+        'scenes',
+        'setUrlCovered',
+        'setUrlSites',
+        'tasks',
+      ]
+        .sort()
+        .flatMap((k) => (k === 'tasks' ? ['directTasks', 'tasks'] : [k]))
+        .sort(),
+    )
     expect(keys(r.ci)).toEqual(['nodeOk', 'nodeVersions', 'runsBrighttest', 'selfHosted', 'systems'])
     expect(keys(r.gitignore)).toEqual(['brighttest', 'coverage', 'env', 'instrumentedZip', 'present'])
     expect(keys(r.recommendation)).toEqual(['blockers', 'editPermission', 'nextSteps', 'path', 'unknowns'])
@@ -192,7 +272,18 @@ describe('assess: --json shape (brighttest-assess/v1)', () => {
   })
   test('human output lists the sections in order', async () => {
     const out = (await run([LEGACY])).out
-    const order = ['host:', 'project:', 'bsconfig:', 'manifest:', 'engines:', 'census:', 'ci:', 'gitignore:', 'devices:', 'recommend:']
+    const order = [
+      'host:',
+      'project:',
+      'bsconfig:',
+      'manifest:',
+      'engines:',
+      'census:',
+      'ci:',
+      'gitignore:',
+      'devices:',
+      'recommend:',
+    ]
     const idx = order.map((s) => out.indexOf(s))
     expect(idx.every((i) => i >= 0)).toBe(true)
     expect([...idx].sort((a, b) => a - b)).toEqual(idx)
@@ -226,7 +317,10 @@ describe('brownfield fixture', () => {
     fs.cpSync(SKELETON, tmp, { recursive: true })
     const d = path.join(tmp, 'node_modules', '@ramonlobo', 'brs-node')
     fs.mkdirSync(d, { recursive: true })
-    fs.writeFileSync(path.join(d, 'package.json'), JSON.stringify({ name: '@ramonlobo/brs-node', version: '2.2.0', brighttest: { patches: {} } }))
+    fs.writeFileSync(
+      path.join(d, 'package.json'),
+      JSON.stringify({ name: '@ramonlobo/brs-node', version: '2.2.0', brighttest: { patches: {} } }),
+    )
     const r = await json(tmp)
     expect(r.brighttest.engines.brsNode).toEqual({ name: '@ramonlobo/brs-node', version: '2.2.0', patched: true })
     expect(r.brighttest.engines.rooibos).toBeNull()
@@ -264,7 +358,9 @@ describe('greenfield, plugin app, non-Roku dir, bad input', () => {
       expect(JSON.parse(r.out).recommendation.path).toBe('not-a-roku-app')
     }
   })
-  test('missing path is exit 2', async () => { expect((await run([path.join(tmp, 'missing')])).code).toBe(2) })
+  test('missing path is exit 2', async () => {
+    expect((await run([path.join(tmp, 'missing')])).code).toBe(2)
+  })
   test('--out inside source/ or components/ is refused (exit 2) and nothing is written', async () => {
     fs.cpSync(PLUGIN, tmp, { recursive: true })
     const before = hashTree(tmp)
@@ -278,7 +374,11 @@ describe('greenfield, plugin app, non-Roku dir, bad input', () => {
     fs.cpSync(PLUGIN, tmp, { recursive: true })
     const cwd = process.cwd()
     process.chdir(tmp)
-    try { expect((await run(['.', '--out', 'source'])).code).toBe(2) } finally { process.chdir(cwd) }
+    try {
+      expect((await run(['.', '--out', 'source'])).code).toBe(2)
+    } finally {
+      process.chdir(cwd)
+    }
     expect(fs.existsSync(path.join(tmp, 'source', 'assess.json'))).toBe(false)
   })
 })
@@ -289,11 +389,19 @@ describe('review fixes', () => {
     const before = hashTree(tmp)
     const link = path.join(os.tmpdir(), `bt-assess-link-${process.pid}`)
     let linked = false
-    try { fs.symlinkSync(path.join(tmp, 'source'), link, 'dir'); linked = true } catch (e) { /* no symlink right (windows) */ }
+    try {
+      fs.symlinkSync(path.join(tmp, 'source'), link, 'dir')
+      linked = true
+    } catch (e) {
+      /* no symlink right (windows) */
+    }
     try {
       if (linked) expect((await run([tmp, '--out', path.join(link, 'x')])).code).toBe(2)
-    } finally { if (linked) fs.unlinkSync(link) }
-    if (process.platform === 'darwin' || process.platform === 'win32') expect((await run([tmp, '--out', path.join(tmp, 'Source', 'x')])).code).toBe(2)
+    } finally {
+      if (linked) fs.unlinkSync(link)
+    }
+    if (process.platform === 'darwin' || process.platform === 'win32')
+      expect((await run([tmp, '--out', path.join(tmp, 'Source', 'x')])).code).toBe(2)
     expect(hashTree(tmp)).toBe(before)
     const ok = await run([tmp, '--out', path.join(tmp, 'source..cache')])
     expect(ok.code).toBe(0)
@@ -302,10 +410,16 @@ describe('review fixes', () => {
     expect(fs.existsSync(path.join(tmp, '..cache', 'assess.json'))).toBe(true)
   })
   test('--out inside a source/ that is itself a symlink is refused', async () => {
-    const real = path.join(tmp, 'real-src'), app = path.join(tmp, 'app')
-    fs.mkdirSync(real); fs.mkdirSync(app)
+    const real = path.join(tmp, 'real-src'),
+      app = path.join(tmp, 'app')
+    fs.mkdirSync(real)
+    fs.mkdirSync(app)
     fs.writeFileSync(path.join(app, 'manifest'), 'title=x\n')
-    try { fs.symlinkSync(real, path.join(app, 'source'), 'dir') } catch (e) { return }
+    try {
+      fs.symlinkSync(real, path.join(app, 'source'), 'dir')
+    } catch (e) {
+      return
+    }
     expect((await run([app, '--out', path.join(app, 'source', 'out')])).code).toBe(2)
     expect(fs.readdirSync(real)).toEqual([])
   })
@@ -318,7 +432,10 @@ describe('review fixes', () => {
     }
     const opened = []
     const real = fs.readFileSync
-    vi.spyOn(fs, 'readFileSync').mockImplementation((p, ...a) => { opened.push(String(p)); return real(p, ...a) })
+    vi.spyOn(fs, 'readFileSync').mockImplementation((p, ...a) => {
+      opened.push(String(p))
+      return real(p, ...a)
+    })
     const r = await run([tmp, '--json'])
     expect(r.code).toBe(0)
     expect(opened.filter((p) => /certs/i.test(p))).toEqual([])
@@ -332,7 +449,10 @@ describe('review fixes', () => {
     fs.writeFileSync(path.join(tmp, 'source', 'id_rsa'), 'fake-probe-0007')
     const opened = []
     const real = fs.readFileSync
-    vi.spyOn(fs, 'readFileSync').mockImplementation((p, ...a) => { opened.push(String(p)); return real(p, ...a) })
+    vi.spyOn(fs, 'readFileSync').mockImplementation((p, ...a) => {
+      opened.push(String(p))
+      return real(p, ...a)
+    })
     const r = await run([tmp, '--json'])
     expect(r.code).toBe(0)
     expect(opened.filter((p) => /\.env|\.pem|id_rsa/.test(p))).toEqual([])
@@ -354,12 +474,18 @@ describe('review fixes', () => {
       const o = await json(tmp, ['-c', outside])
       expect(o.brighttest.config.keys).toEqual(['q'])
       expect(o.brighttest.config.file).toBeNull()
-    } finally { fs.rmSync(outside, { force: true }) }
+    } finally {
+      fs.rmSync(outside, { force: true })
+    }
   })
   test('greenfield boundary: 4 components is greenfield, 5 is brownfield', async () => {
     fs.cpSync(SKELETON, tmp, { recursive: true })
     fs.mkdirSync(path.join(tmp, 'components'))
-    const comp = (i) => fs.writeFileSync(path.join(tmp, 'components', `C${i}.xml`), `<?xml version="1.0" encoding="utf-8" ?>\n<component name="C${i}" extends="Group"></component>\n`)
+    const comp = (i) =>
+      fs.writeFileSync(
+        path.join(tmp, 'components', `C${i}.xml`),
+        `<?xml version="1.0" encoding="utf-8" ?>\n<component name="C${i}" extends="Group"></component>\n`,
+      )
     for (let i = 1; i < assess.GREENFIELD_MAX_COMPONENTS; i++) comp(i)
     expect((await json(tmp)).recommendation.path).toBe('greenfield')
     comp(99)
@@ -391,44 +517,103 @@ describe('secret scan', () => {
     const md = fs.readFileSync(path.join(out, 'assess.md'), 'utf8')
     expect(md).toContain('source/Config.brs:3 apiToken (assignment)')
     expect(h.out).toContain('source/Config.brs:3 apiToken')
-    const everything = [j.out, j.err, h.out, md, ...fs.readdirSync(out).map((f) => fs.readFileSync(path.join(out, f), 'utf8'))].join('\n')
+    const everything = [
+      j.out,
+      j.err,
+      h.out,
+      md,
+      ...fs.readdirSync(out).map((f) => fs.readFileSync(path.join(out, f), 'utf8')),
+    ].join('\n')
     for (const v of FAKE_VALUES) expect(everything).not.toContain(v)
   })
   test('placeholders and non-secret keys are not findings; a secret in a comment still is', async () => {
     fs.cpSync(SKELETON, tmp, { recursive: true })
-    fs.writeFileSync(path.join(tmp, 'source', 'ok.brs'), [
-      'a.password = "${PASSWORD}"', 'a.authType = "basic"', "' a.token = \"fake-commented-value\"x", 'a.token = ""', 'a.title = "Plain title"',
-    ].join('\n') + '\n')
+    fs.writeFileSync(
+      path.join(tmp, 'source', 'ok.brs'),
+      [
+        'a.password = "${PASSWORD}"',
+        'a.authType = "basic"',
+        '\' a.token = "fake-commented-value"x',
+        'a.token = ""',
+        'a.title = "Plain title"',
+      ].join('\n') + '\n',
+    )
     const r = await json(tmp)
-    expect(r.secrets.filter((x) => x.line !== 4)).toEqual([{ file: 'source/ok.brs', line: 3, key: 'token', kind: 'assignment' }])
+    expect(r.secrets.filter((x) => x.line !== 4)).toEqual([
+      { file: 'source/ok.brs', line: 3, key: 'token', kind: 'assignment' },
+    ])
     expect(r.secrets.length).toBe(1)
   })
   test('long values, values with spaces, XML id/value pairs and tighter key names', async () => {
     fs.cpSync(SKELETON, tmp, { recursive: true })
     const jwt = 'fakejwt' + 'a'.repeat(600)
-    fs.writeFileSync(path.join(tmp, 'source', 'k.brs'), [
-      `a.accessToken = "${jwt}"`, 'a.passphrase = "fake pass phrase here"', 'a.author = "Someone Else"', 'a.passThrough = "abcdefgh"', 'a.compass = "abcdefgh"', 'a.api_key = "fake-key-0009"',
-    ].join('\n') + '\n')
+    fs.writeFileSync(
+      path.join(tmp, 'source', 'k.brs'),
+      [
+        `a.accessToken = "${jwt}"`,
+        'a.passphrase = "fake pass phrase here"',
+        'a.author = "Someone Else"',
+        'a.passThrough = "abcdefgh"',
+        'a.compass = "abcdefgh"',
+        'a.api_key = "fake-key-0009"',
+      ].join('\n') + '\n',
+    )
     fs.mkdirSync(path.join(tmp, 'components'), { recursive: true })
-    fs.writeFileSync(path.join(tmp, 'components', 'F.xml'), '<component name="F" extends="Group">\n<interface><field id="apiKey" type="string" value="fake-xml-0011" /></interface>\n</component>\n')
+    fs.writeFileSync(
+      path.join(tmp, 'components', 'F.xml'),
+      '<component name="F" extends="Group">\n<interface><field id="apiKey" type="string" value="fake-xml-0011" /></interface>\n</component>\n',
+    )
     const r = await json(tmp)
-    expect(r.secrets.map((x) => `${x.file}:${x.line}:${x.key}`)).toEqual(['components/F.xml:2:apiKey', 'source/k.brs:1:accessToken', 'source/k.brs:2:passphrase', 'source/k.brs:6:api_key'])
+    expect(r.secrets.map((x) => `${x.file}:${x.line}:${x.key}`)).toEqual([
+      'components/F.xml:2:apiKey',
+      'source/k.brs:1:accessToken',
+      'source/k.brs:2:passphrase',
+      'source/k.brs:6:api_key',
+    ])
     expect(JSON.stringify(r)).not.toMatch(/fakejwt|fake pass|fake-xml|fake-key-0009/)
   })
   test('key name rule: compound one-word keys are flagged; author, compass, passThrough, authStatus are not', async () => {
     fs.cpSync(SKELETON, tmp, { recursive: true })
-    const yes = ['apitoken', 'authtoken', 'accesstoken', 'secretkey', 'clientsecret', 'devicepassword', 'APIToken', 'AUTHTOKEN', 'JWTToken', 'password', 'apiKey', 'api_key', 'secretToken', 'SECRET_KEY', 'ROKU_PASSWORD', 'privateKey']
+    const yes = [
+      'apitoken',
+      'authtoken',
+      'accesstoken',
+      'secretkey',
+      'clientsecret',
+      'devicepassword',
+      'APIToken',
+      'AUTHTOKEN',
+      'JWTToken',
+      'password',
+      'apiKey',
+      'api_key',
+      'secretToken',
+      'SECRET_KEY',
+      'ROKU_PASSWORD',
+      'privateKey',
+    ]
     const no = ['author', 'compass', 'passThrough', 'authStatus']
-    fs.writeFileSync(path.join(tmp, 'source', 'k.brs'), [...yes, ...no].map((k) => `a.${k} = "fake-value-0012"`).join('\n') + '\n')
+    fs.writeFileSync(
+      path.join(tmp, 'source', 'k.brs'),
+      [...yes, ...no].map((k) => `a.${k} = "fake-value-0012"`).join('\n') + '\n',
+    )
     fs.mkdirSync(path.join(tmp, 'components'), { recursive: true })
-    fs.writeFileSync(path.join(tmp, 'components', 'F.xml'), '<component name="F" extends="Group">\n<field value="fake-xml-0013" id="apiKey" type="string" />\n<field id="authStatus" value="pending" />\n</component>\n')
+    fs.writeFileSync(
+      path.join(tmp, 'components', 'F.xml'),
+      '<component name="F" extends="Group">\n<field value="fake-xml-0013" id="apiKey" type="string" />\n<field id="authStatus" value="pending" />\n</component>\n',
+    )
     const r = await json(tmp)
     expect(r.secrets.filter((x) => x.file === 'source/k.brs').map((x) => x.key)).toEqual(yes)
-    expect(r.secrets.filter((x) => x.file === 'components/F.xml').map((x) => `${x.line}:${x.key}`)).toEqual(['2:apiKey'])
+    expect(r.secrets.filter((x) => x.file === 'components/F.xml').map((x) => `${x.line}:${x.key}`)).toEqual([
+      '2:apiKey',
+    ])
   })
   test('lines over the limit are counted, and a long URL-like line is scanned fast', async () => {
     fs.cpSync(SKELETON, tmp, { recursive: true })
-    fs.writeFileSync(path.join(tmp, 'source', 'long.brs'), 'a = "' + 'http://a:'.repeat(700) + '"\nb = "' + 'x'.repeat(5000) + '"\n')
+    fs.writeFileSync(
+      path.join(tmp, 'source', 'long.brs'),
+      'a = "' + 'http://a:'.repeat(700) + '"\nb = "' + 'x'.repeat(5000) + '"\n',
+    )
     const t0 = Date.now()
     const r = await json(tmp)
     expect(Date.now() - t0).toBeLessThan(5000)
@@ -437,7 +622,10 @@ describe('secret scan', () => {
   })
   test('a private key block is reported without a key', async () => {
     fs.cpSync(SKELETON, tmp, { recursive: true })
-    fs.writeFileSync(path.join(tmp, 'manifest'), fs.readFileSync(path.join(tmp, 'manifest'), 'utf8') + '# -----BEGIN RSA PRIVATE KEY-----\n')
+    fs.writeFileSync(
+      path.join(tmp, 'manifest'),
+      fs.readFileSync(path.join(tmp, 'manifest'), 'utf8') + '# -----BEGIN RSA PRIVATE KEY-----\n',
+    )
     expect((await json(tmp)).secrets.map((x) => x.kind)).toEqual(['private-key'])
   })
 })
@@ -447,11 +635,14 @@ describe('risky-pattern scan', () => {
     const d = path.join(tmp, `p-${name}`)
     fs.cpSync(SKELETON, d, { recursive: true })
     fs.writeFileSync(path.join(d, 'source', 'probe.brs'), body + '\n')
-    for (const [f, c] of Object.entries(extra)) { fs.mkdirSync(path.dirname(path.join(d, f)), { recursive: true }); fs.writeFileSync(path.join(d, f), c) }
+    for (const [f, c] of Object.entries(extra)) {
+      fs.mkdirSync(path.dirname(path.join(d, f)), { recursive: true })
+      fs.writeFileSync(path.join(d, f), c)
+    }
     return (await json(d)).risky.filter((x) => x.file !== 'source/main.brs')
   }
   const cases = {
-    'eval': ['r = Eval("1+1")', 'r = evaluate(1)'],
+    eval: ['r = Eval("1+1")', 'r = evaluate(1)'],
     'roInput-unknown-keys': ['p = CreateObject("roInput")\ni = e.getInfo()', 'i = e.getInfo()'],
     'render-thread-sync-http': ['t = x.GetToString()', "' t = x.GetToString()"],
     'logs-deeplink-params': ['print args.contentId', 'print "contentId"'],
@@ -467,31 +658,47 @@ describe('risky-pattern scan', () => {
       expect((await kindsFor(`${tag}-neg`, neg)).filter((x) => x.kind === kind)).toEqual([])
     })
   }
-  const task = { 'components/T.xml': '<component name="T" extends="Task"><script uri="pkg:/source/probe.brs"/></component>\n' }
+  const task = {
+    'components/T.xml': '<component name="T" extends="Task"><script uri="pkg:/source/probe.brs"/></component>\n',
+  }
   test('a trailing `: rem` comment and BrighterScript backtick strings are not code', async () => {
     expect((await kindsFor('cm1', 'x = 1 : rem r = Eval("1")')).filter((x) => x.kind === 'eval')).toEqual([])
     expect((await kindsFor('cm2', 'x = `r = Eval(1)`')).filter((x) => x.kind === 'eval')).toEqual([])
     expect((await kindsFor('cm3', 'x = 1 : r = Eval("1")')).filter((x) => x.kind === 'eval').length).toBe(1)
   })
   test('task-infinite-loop: positive in a Task script, negative for a bounded loop or a non-Task script', async () => {
-    expect((await kindsFor('tl-pos', 'while true\nend while', task)).filter((x) => x.kind === 'task-infinite-loop')).toEqual([{ kind: 'task-infinite-loop', file: 'source/probe.brs', line: 1 }])
-    expect((await kindsFor('tl-neg', 'while i < 3\nend while', task)).filter((x) => x.kind === 'task-infinite-loop')).toEqual([])
+    expect(
+      (await kindsFor('tl-pos', 'while true\nend while', task)).filter((x) => x.kind === 'task-infinite-loop'),
+    ).toEqual([{ kind: 'task-infinite-loop', file: 'source/probe.brs', line: 1 }])
+    expect(
+      (await kindsFor('tl-neg', 'while i < 3\nend while', task)).filter((x) => x.kind === 'task-infinite-loop'),
+    ).toEqual([])
     const normal = 'while true\n  msg = wait(0, port)\n  if msg = invalid then exit while\nend while'
     expect((await kindsFor('tl-neg3', normal, task)).filter((x) => x.kind === 'task-infinite-loop')).toEqual([])
-    expect((await kindsFor('tl-neg2', 'while true\nend while')).filter((x) => x.kind === 'task-infinite-loop')).toEqual([])
+    expect((await kindsFor('tl-neg2', 'while true\nend while')).filter((x) => x.kind === 'task-infinite-loop')).toEqual(
+      [],
+    )
   })
   test('render-thread-sync-http is not reported inside a Task script', async () => {
-    expect((await kindsFor('rt-task', 'x.GetToString()', task)).filter((x) => x.kind === 'render-thread-sync-http')).toEqual([])
+    expect(
+      (await kindsFor('rt-task', 'x.GetToString()', task)).filter((x) => x.kind === 'render-thread-sync-http'),
+    ).toEqual([])
   })
   test(`large-global: more than ${assess.LARGE_GLOBAL_FIELDS} distinct fields is one finding at the first one`, async () => {
     const mk = (n) => Array.from({ length: n }, (_, i) => `m.global.f${i} = ${i}`).join('\n')
-    expect((await kindsFor('lg-pos', mk(assess.LARGE_GLOBAL_FIELDS + 1))).filter((x) => x.kind === 'large-global')).toEqual([{ kind: 'large-global', file: 'source/probe.brs', line: 1 }])
-    expect((await kindsFor('lg-neg', mk(assess.LARGE_GLOBAL_FIELDS))).filter((x) => x.kind === 'large-global')).toEqual([])
+    expect(
+      (await kindsFor('lg-pos', mk(assess.LARGE_GLOBAL_FIELDS + 1))).filter((x) => x.kind === 'large-global'),
+    ).toEqual([{ kind: 'large-global', file: 'source/probe.brs', line: 1 }])
+    expect((await kindsFor('lg-neg', mk(assess.LARGE_GLOBAL_FIELDS))).filter((x) => x.kind === 'large-global')).toEqual(
+      [],
+    )
   })
   test('fixture finds every kind once and the Markdown lists them with file:line', async () => {
     const out = path.join(tmp, 'o')
     const rep = JSON.parse((await run([SCANS, '--json', '--out', out])).out)
-    expect(rep.risky.map((x) => x.kind).sort()).toEqual(['eval', 'logs-deeplink-params', 'render-thread-sync-http', 'roInput-unknown-keys', 'task-infinite-loop'].sort())
+    expect(rep.risky.map((x) => x.kind).sort()).toEqual(
+      ['eval', 'logs-deeplink-params', 'render-thread-sync-http', 'roInput-unknown-keys', 'task-infinite-loop'].sort(),
+    )
     const md = fs.readFileSync(path.join(out, 'assess.md'), 'utf8')
     expect(md).toContain('## Risky patterns')
     expect(md).toContain('source/main.brs:3 eval')
@@ -503,7 +710,8 @@ describe('follow-ups', () => {
     fs.cpSync(SKELETON, tmp, { recursive: true })
     fs.mkdirSync(path.join(tmp, 'components', 'a'), { recursive: true })
     fs.mkdirSync(path.join(tmp, 'components', 'b'), { recursive: true })
-    for (let i = 0; i <= assess.MAX_FILES; i++) fs.writeFileSync(path.join(tmp, 'components', i % 2 ? 'a' : 'b', `f${i}.txt`), '')
+    for (let i = 0; i <= assess.MAX_FILES; i++)
+      fs.writeFileSync(path.join(tmp, 'components', i % 2 ? 'a' : 'b', `f${i}.txt`), '')
     const r = await json(tmp)
     expect(r.census.error.match(/20,000/g).length).toBe(1)
     expect(r.recommendation.blockers.filter((b) => /20,000/.test(b)).length).toBe(1)
@@ -566,42 +774,61 @@ describe('bsconfig rootDir and files are blockers', () => {
     return d
   }
   test('guard follows the census effective root (brighttest.json rootDir and bsconfig rootDir)', async () => {
-    const d = mkApp('g1-', 'app'); fs.writeFileSync(path.join(d, 'brighttest.json'), '{"rootDir":"app"}')
-    fs.writeFileSync(path.join(d, 'app', 'source', '.env'), 'K=v'); fs.writeFileSync(path.join(d, 'app', 'source', 'dev.key'), 'k')
+    const d = mkApp('g1-', 'app')
+    fs.writeFileSync(path.join(d, 'brighttest.json'), '{"rootDir":"app"}')
+    fs.writeFileSync(path.join(d, 'app', 'source', '.env'), 'K=v')
+    fs.writeFileSync(path.join(d, 'app', 'source', 'dev.key'), 'k')
     const r = await json(d)
     expect(r.census.error).toMatch(/census skipped: sensitive/)
     expect(r.recommendation.path).not.toBe('not-a-roku-app')
-    const e = mkApp('g2-', 'src'); fs.writeFileSync(path.join(e, 'bsconfig.json'), '{"rootDir":"src"}')
+    const e = mkApp('g2-', 'src')
+    fs.writeFileSync(path.join(e, 'bsconfig.json'), '{"rootDir":"src"}')
     fs.writeFileSync(path.join(e, 'src', 'source', '.env'), 'K=v')
     expect((await json(e)).census.error).toMatch(/census skipped: sensitive/)
   })
   test('extends never opens a non-json file', async () => {
-    const d = mkApp('x1-', 'src'); fs.writeFileSync(path.join(d, '.env'), '{"rootDir":"src"}'); fs.writeFileSync(path.join(d, 'bsconfig.json'), '{"extends":".env"}')
+    const d = mkApp('x1-', 'src')
+    fs.writeFileSync(path.join(d, '.env'), '{"rootDir":"src"}')
+    fs.writeFileSync(path.join(d, 'bsconfig.json'), '{"extends":".env"}')
     const r = await json(d)
     expect(r.recommendation.blockers.join('\n')).not.toMatch(/rootDir is read/)
   })
-  ;(process.platform === 'win32' ? test.skip : test)('a FIFO bsconfig.json or manifest does not hang assess', async () => {
-    const { execFileSync } = require('node:child_process')
-    const d = mkApp('fifo-'); fs.rmSync(path.join(d, 'manifest')); execFileSync('mkfifo', [path.join(d, 'manifest')]); execFileSync('mkfifo', [path.join(d, 'bsconfig.json')])
-    const r = await json(d)
-    expect(r.recommendation.path).toBe('not-a-roku-app')
-  }, 15000)
+  ;(process.platform === 'win32' ? test.skip : test)(
+    'a FIFO bsconfig.json or manifest does not hang assess',
+    async () => {
+      const { execFileSync } = require('node:child_process')
+      const d = mkApp('fifo-')
+      fs.rmSync(path.join(d, 'manifest'))
+      execFileSync('mkfifo', [path.join(d, 'manifest')])
+      execFileSync('mkfifo', [path.join(d, 'bsconfig.json')])
+      const r = await json(d)
+      expect(r.recommendation.path).toBe('not-a-roku-app')
+    },
+    15000,
+  )
   test('brighttest.json rootDir is resolved once (src and src/src)', async () => {
-    const d = mkApp('dbl-', 'src'); fs.writeFileSync(path.join(d, 'brighttest.json'), '{"rootDir":"src"}')
+    const d = mkApp('dbl-', 'src')
+    fs.writeFileSync(path.join(d, 'brighttest.json'), '{"rootDir":"src"}')
     const r = await json(d)
     expect(r.census.scenes).toBe(1)
   })
   test('brighttest.json-only and extends-only rootDir keep the recommendation and the hint', async () => {
-    const d = mkApp('bo-', 'app'); fs.writeFileSync(path.join(d, 'brighttest.json'), '{"rootDir":"app"}')
+    const d = mkApp('bo-', 'app')
+    fs.writeFileSync(path.join(d, 'brighttest.json'), '{"rootDir":"app"}')
     const r = await json(d)
-    expect(r.recommendation.path).not.toBe('not-a-roku-app'); expect(r.census.scenes).toBe(1)
-    const e = mkApp('eo-', 'src'); fs.writeFileSync(path.join(e, 'base.json'), '{"rootDir":"src"}'); fs.writeFileSync(path.join(e, 'bsconfig.json'), '{"extends":"./base.json"}')
+    expect(r.recommendation.path).not.toBe('not-a-roku-app')
+    expect(r.census.scenes).toBe(1)
+    const e = mkApp('eo-', 'src')
+    fs.writeFileSync(path.join(e, 'base.json'), '{"rootDir":"src"}')
+    fs.writeFileSync(path.join(e, 'bsconfig.json'), '{"extends":"./base.json"}')
     const r2 = await json(e)
-    expect(r2.recommendation.path).not.toBe('not-a-roku-app'); expect(r2.census.scenes).toBe(1)
+    expect(r2.recommendation.path).not.toBe('not-a-roku-app')
+    expect(r2.census.scenes).toBe(1)
     expect(r2.recommendation.blockers.join('\n')).toMatch(/rootDir is read by the census as a hint only.*: "src"/)
   })
   test('absolute brighttest.json rootDir at the same folder and src/./ raise no blocker', async () => {
-    const d = mkApp('abs-', 'src'); fs.writeFileSync(path.join(d, 'bsconfig.json'), '{"rootDir":"src/./"}')
+    const d = mkApp('abs-', 'src')
+    fs.writeFileSync(path.join(d, 'bsconfig.json'), '{"rootDir":"src/./"}')
     fs.writeFileSync(path.join(d, 'brighttest.json'), JSON.stringify({ rootDir: path.join(d, 'src') }))
     expect((await json(d)).recommendation.blockers.join('\n')).not.toMatch(/rootDir/)
   })
@@ -627,7 +854,7 @@ describe('bsconfig rootDir and files are blockers', () => {
   test('a rootDir of .. never reads or lists a marker file outside the root', async () => {
     const outer = fs.mkdtempSync(path.join(tmp, 'outer-'))
     fs.writeFileSync(path.join(outer, 'manifest'), 'title=OUTSIDE_MARKER\n')
-    fs.writeFileSync(path.join(outer, 'OUTSIDE_MARKER.brs'), "password = \"outsidemarkersecret\"\n")
+    fs.writeFileSync(path.join(outer, 'OUTSIDE_MARKER.brs'), 'password = "outsidemarkersecret"\n')
     const d = path.join(outer, 'app')
     fs.mkdirSync(d)
     fs.writeFileSync(path.join(d, 'bsconfig.json'), JSON.stringify({ rootDir: '..' }))
@@ -656,7 +883,14 @@ describe('bsconfig rootDir and files are blockers', () => {
     expect(r.recommendation.blockers.join('\n')).toMatch(/files list is not honored.*2 entries/)
   })
   test('files equal to the bsc defaults is not a blocker but a confirm', async () => {
-    const r = await withFiles(['manifest', 'source/**/*.*', 'components/**/*.*', 'images/**/*.*', 'locale/**/*', 'manifest'])
+    const r = await withFiles([
+      'manifest',
+      'source/**/*.*',
+      'components/**/*.*',
+      'images/**/*.*',
+      'locale/**/*',
+      'manifest',
+    ])
     expect(r.recommendation.blockers.join('\n')).not.toMatch(/files list/)
     expect(r.recommendation.unknowns.join('\n')).toMatch(/files list matches the bsc defaults: confirm/)
   })
@@ -678,12 +912,18 @@ describe('bsconfig rootDir and files are blockers', () => {
 describe('census error redaction', () => {
   const censusMod = require('../lib/instrument/census')
   const fail = (msg) => vi.spyOn(censusMod, 'census').mockRejectedValue(new Error(msg))
-  const mkApp = () => { const d = path.join(tmp, 'app'); fs.cpSync(SKELETON, d, { recursive: true }); return d }
+  const mkApp = () => {
+    const d = path.join(tmp, 'app')
+    fs.cpSync(SKELETON, d, { recursive: true })
+    return d
+  }
 
   test('absolute project path and home directory become <path> in blocker, markdown, text and json', async () => {
     const app = mkApp()
     const home = os.homedir()
-    fail(`Cannot find module 'x'\nRequire stack:\n- ${path.join(app, 'components', 'A.brs')}\n- ${home}/work/node_modules/y/index.js\n  at ${home}/z.js:12:3`)
+    fail(
+      `Cannot find module 'x'\nRequire stack:\n- ${path.join(app, 'components', 'A.brs')}\n- ${home}/work/node_modules/y/index.js\n  at ${home}/z.js:12:3`,
+    )
     const r = await json(app)
     const all = JSON.stringify(r)
     expect(all).not.toContain(app)
@@ -707,14 +947,16 @@ describe('census error redaction', () => {
   test('review: home folders, sibling roots, spaces, UNC, URLs and division', async () => {
     const app = mkApp()
     const home = os.homedir()
-    fail([
-      `a ${home}/clients/AcmeCo/tool/b.js`,
-      `b ${app}2/AcmeClient/a.js`,
-      'c /Volumes/Client Drive/AcmeCo App/c.js: boom',
-      'd \\\\fileserver\\share\\AcmeCo\\d.js',
-      'e https://example.com/x/y and 1 / 2 and and/or',
-      `f ${path.join(app, 'components', 'A.brs')}:3:1`,
-    ].join('\n'))
+    fail(
+      [
+        `a ${home}/clients/AcmeCo/tool/b.js`,
+        `b ${app}2/AcmeClient/a.js`,
+        'c /Volumes/Client Drive/AcmeCo App/c.js: boom',
+        'd \\\\fileserver\\share\\AcmeCo\\d.js',
+        'e https://example.com/x/y and 1 / 2 and and/or',
+        `f ${path.join(app, 'components', 'A.brs')}:3:1`,
+      ].join('\n'),
+    )
     const e = (await json(app)).census.error.split('\n')
     expect(e[0]).toBe('a <path>/b.js')
     expect(e[1]).toBe('b <path>/a.js')
@@ -752,15 +994,24 @@ describe('follow-ups: safe reads in assess', () => {
       expect(r.stdout).toContain('CODE2')
       expect(r.stdout).toContain('not a regular file')
       expect(r.stdout).not.toContain(d)
-    } finally { fs.rmSync(d, { recursive: true, force: true }) }
+    } finally {
+      fs.rmSync(d, { recursive: true, force: true })
+    }
   })
   test('-c <symlink> is still followed (explicit config path)', async () => {
     const d = mkTmp()
     try {
-      fs.mkdirSync(path.join(d, 'app')); fs.writeFileSync(path.join(d, 'real.json'), '{}')
-      try { fs.symlinkSync(path.join(d, 'real.json'), path.join(d, 'link.json')) } catch (e) { return }
+      fs.mkdirSync(path.join(d, 'app'))
+      fs.writeFileSync(path.join(d, 'real.json'), '{}')
+      try {
+        fs.symlinkSync(path.join(d, 'real.json'), path.join(d, 'link.json'))
+      } catch (e) {
+        return
+      }
       expect((await run([path.join(d, 'app'), '--json', '-c', path.join(d, 'link.json')])).code).toBe(0)
-    } finally { fs.rmSync(d, { recursive: true, force: true }) }
+    } finally {
+      fs.rmSync(d, { recursive: true, force: true })
+    }
   })
   test('the scan does not list or open files under a .env-named folder', async () => {
     const d = mkTmp()
@@ -775,7 +1026,9 @@ describe('follow-ups: safe reads in assess', () => {
       spy.mockRestore()
       expect(opened).toEqual([])
       expect(JSON.stringify(j)).not.toContain('hunter2')
-    } finally { fs.rmSync(d, { recursive: true, force: true }) }
+    } finally {
+      fs.rmSync(d, { recursive: true, force: true })
+    }
   })
   test('a FIFO at node_modules/brs-node/package.json does not hang assess', () => {
     if (process.platform === 'win32') return
@@ -787,38 +1040,55 @@ describe('follow-ups: safe reads in assess', () => {
       const r = spawnSync(process.execPath, ['-e', script], { encoding: 'utf8', timeout: 20000, killSignal: 'SIGKILL' })
       expect(r.error).toBeUndefined()
       expect(r.stdout).toContain('CODE0')
-    } finally { fs.rmSync(d, { recursive: true, force: true }) }
+    } finally {
+      fs.rmSync(d, { recursive: true, force: true })
+    }
   })
   test('a .env-named folder in source/ is a guard blocker; a build.pkg folder is not skipped', async () => {
     const d = mkTmp()
     try {
-      fs.mkdirSync(path.join(d, 'source', '.env'), { recursive: true }); fs.mkdirSync(path.join(d, 'source', 'build.pkg'), { recursive: true })
+      fs.mkdirSync(path.join(d, 'source', '.env'), { recursive: true })
+      fs.mkdirSync(path.join(d, 'source', 'build.pkg'), { recursive: true })
       fs.writeFileSync(path.join(d, 'manifest'), 'title=x\n')
       fs.writeFileSync(path.join(d, 'source', 'main.brs'), 'sub main()\nend sub\n')
       fs.writeFileSync(path.join(d, 'source', 'build.pkg', 'a.brs'), 'sub a()\nend sub\n')
       const j = await json(d)
       expect(String(j.census.error || '')).toContain('.env')
       expect(j.scans.risky.files).toBeGreaterThanOrEqual(2)
-    } finally { fs.rmSync(d, { recursive: true, force: true }) }
+    } finally {
+      fs.rmSync(d, { recursive: true, force: true })
+    }
   })
 })
 
 describe('FR-BUILD-FROM: build-step advisory', () => {
   const mk = (files) => {
-    for (const [rel, t] of Object.entries(files)) { fs.mkdirSync(path.dirname(path.join(tmp, rel)), { recursive: true }); fs.writeFileSync(path.join(tmp, rel), t) }
+    for (const [rel, t] of Object.entries(files)) {
+      fs.mkdirSync(path.dirname(path.join(tmp, rel)), { recursive: true })
+      fs.writeFileSync(path.join(tmp, rel), t)
+    }
     return tmp
   }
   const BASE = { manifest: 'title=t\nmajor_version=1\n', 'source/main.brs': 'sub main()\nend sub\n' }
   test('packaging scripts in package.json print a --from line and leave the exit code alone', async () => {
-    const dir = mk({ ...BASE, 'package.json': JSON.stringify({ scripts: { build: 'x', test: 'y', 'package:zip': 'z' } }) })
+    const dir = mk({
+      ...BASE,
+      'package.json': JSON.stringify({ scripts: { build: 'x', test: 'y', 'package:zip': 'z' } }),
+    })
     const r = await run([dir])
     expect(r.code).toBe(0)
-    expect(r.out).toMatch(/build:\s+this app may have its own build step.*instrument build --from.*scripts: build, package:zip/)
+    expect(r.out).toMatch(
+      /build:\s+this app may have its own build step.*instrument build --from.*scripts: build, package:zip/,
+    )
     const j = await json(dir)
     expect(j.project.buildStep).toEqual({ scripts: ['build', 'package:zip'], placeholders: [], advise: true })
   })
   test('placeholder tokens in the manifest or config are detected', async () => {
-    const dir = mk({ ...BASE, manifest: 'title={{APP_TITLE}}\nmajor_version=1\n', 'brighttest.json': '{"x":"__API_HOST__"}' })
+    const dir = mk({
+      ...BASE,
+      manifest: 'title={{APP_TITLE}}\nmajor_version=1\n',
+      'brighttest.json': '{"x":"__API_HOST__"}',
+    })
     const j = await json(dir)
     expect(j.project.buildStep.placeholders).toEqual(['brighttest.json', 'manifest'])
     expect((await run([dir])).out).toMatch(/placeholder tokens in: brighttest.json, manifest/)

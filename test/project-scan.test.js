@@ -5,15 +5,37 @@ import os from 'node:os'
 import path from 'node:path'
 
 const require = createRequire(import.meta.url)
-const { findNodeSpecs, findBareDeviceOnly, findNetSpecs, findMediaSpecs, invalidateSpecScan } = require('../lib/config.js')
+const {
+  findNodeSpecs,
+  findBareDeviceOnly,
+  findNetSpecs,
+  findMediaSpecs,
+  invalidateSpecScan,
+} = require('../lib/config.js')
 
 let tmp
-beforeEach(() => { tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-scan-')) })
-afterEach(() => { vi.restoreAllMocks(); fs.rmSync(tmp, { recursive: true, force: true }) })
+beforeEach(() => {
+  tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-scan-'))
+})
+afterEach(() => {
+  vi.restoreAllMocks()
+  fs.rmSync(tmp, { recursive: true, force: true })
+})
 
 const cfgAt = (root) => ({ rootDir: root })
-const put = (rel, text) => { const f = path.join(tmp, rel); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, text); return f }
-const runAll = (cfg) => [findNodeSpecs(cfg), findBareDeviceOnly(cfg), findNetSpecs(cfg), findNetSpecs(cfg, { runnable: true }), findMediaSpecs(cfg)]
+const put = (rel, text) => {
+  const f = path.join(tmp, rel)
+  fs.mkdirSync(path.dirname(f), { recursive: true })
+  fs.writeFileSync(f, text)
+  return f
+}
+const runAll = (cfg) => [
+  findNodeSpecs(cfg),
+  findBareDeviceOnly(cfg),
+  findNetSpecs(cfg),
+  findNetSpecs(cfg, { runnable: true }),
+  findMediaSpecs(cfg),
+]
 
 describe('project scan', () => {
   it('walks the tree once for every finder', () => {
@@ -51,7 +73,8 @@ describe('project scan', () => {
 
   it('ignores specs under build output and dependency directories', () => {
     const body = '@suite("s")\n@SGNode\n@deviceOnly\nBTNet_a()\nBTMedia_b()\n'
-    for (const d of ['build', 'dist', 'roku_modules', 'out', 'node_modules', '.brighttest', '.git']) put(`${d}/x/Z.spec.bs`, body)
+    for (const d of ['build', 'dist', 'roku_modules', 'out', 'node_modules', '.brighttest', '.git'])
+      put(`${d}/x/Z.spec.bs`, body)
     put('source/Real.spec.bs', '@suite("real")\n')
     const cfg = cfgAt(tmp)
     expect(runAll(cfg)).toEqual([[], [], [], [], []])

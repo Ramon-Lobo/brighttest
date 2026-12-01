@@ -17,9 +17,13 @@ const cleanup = []
 function req(port, method, p, body) {
   return new Promise((resolve, reject) => {
     const r = http.request({ host: '127.0.0.1', port, method, path: p }, (res) => {
-      const chunks = []; res.on('data', (c) => chunks.push(c)); res.on('end', () => resolve({ status: res.statusCode, text: Buffer.concat(chunks).toString() }))
+      const chunks = []
+      res.on('data', (c) => chunks.push(c))
+      res.on('end', () => resolve({ status: res.statusCode, text: Buffer.concat(chunks).toString() }))
     })
-    r.on('error', reject); if (body) r.write(body); r.end()
+    r.on('error', reject)
+    if (body) r.write(body)
+    r.end()
   })
 }
 const viaHub = (method, url, body) => req(hub.port, method, `/bt/${TOKEN}/net/;${url}`, body)
@@ -41,8 +45,12 @@ beforeEach(() => {
   fs.writeFileSync(path.join(dir, 'fixtures', 'home.json'), '{"title":"Mock Title"}')
 })
 afterEach(async () => {
-  if (hub) await hub.stop(); if (session) session.close(); hub = null; session = null
-  vi.restoreAllMocks(); fs.rmSync(dir, { recursive: true, force: true })
+  if (hub) await hub.stop()
+  if (session) session.close()
+  hub = null
+  session = null
+  vi.restoreAllMocks()
+  fs.rmSync(dir, { recursive: true, force: true })
   cleanup.length = 0
 })
 
@@ -50,8 +58,18 @@ const BASE = 'appId: dev\nsteps:\n'
 
 describe('parsing', () => {
   it('parses all five steps and a bare clearHttp', () => {
-    const steps = run(BASE + '  - mockHttp: { method: GET, url: "**/v1/home", status: 200, file: fixtures/home.json }\n  - waitForRequest: { url: "**/v1/home", timeout: 5 }\n  - assertRequest: { method: post, url: "**/track", count: 1, bodyContains: play }\n  - recordHttp: { file: out.har }\n  - recordHttp: stop\n  - clearHttp\n')
-    expect(steps.map((s) => s.op)).toEqual(['mockHttp', 'waitForRequest', 'assertRequest', 'recordHttp', 'recordHttp', 'clearHttp'])
+    const steps = run(
+      BASE +
+        '  - mockHttp: { method: GET, url: "**/v1/home", status: 200, file: fixtures/home.json }\n  - waitForRequest: { url: "**/v1/home", timeout: 5 }\n  - assertRequest: { method: post, url: "**/track", count: 1, bodyContains: play }\n  - recordHttp: { file: out.har }\n  - recordHttp: stop\n  - clearHttp\n',
+    )
+    expect(steps.map((s) => s.op)).toEqual([
+      'mockHttp',
+      'waitForRequest',
+      'assertRequest',
+      'recordHttp',
+      'recordHttp',
+      'clearHttp',
+    ])
     expect(steps[2]).toMatchObject({ count: 1, match: { method: 'POST', url: '**/track', bodyContains: 'play' } })
     expect(steps[4].stop).toBe(true)
   })
@@ -64,7 +82,10 @@ describe('parsing', () => {
   })
   it('validates config.net', () => {
     const cfgOf = (net) => `appId: dev\nconfig: { net: ${net} }\nsteps:\n  - launch\n`
-    expect(parseFlow(cfgOf('{ fixtures: [a.json], unmatched: fail }')).config.net).toEqual({ fixtures: ['a.json'], unmatched: 'fail' })
+    expect(parseFlow(cfgOf('{ fixtures: [a.json], unmatched: fail }')).config.net).toEqual({
+      fixtures: ['a.json'],
+      unmatched: 'fail',
+    })
     expect(() => parseFlow(cfgOf('{ unmatched: maybe }'))).toThrow(/unmatched must be/)
     expect(() => parseFlow(cfgOf('{ bogus: 1 }'))).toThrow(/unknown key "bogus"/)
     expect(() => parseFlow(cfgOf('{ fixtures: a.json }'))).toThrow(/fixtures must be a list/)
@@ -74,7 +95,9 @@ describe('parsing', () => {
 
 describe('steps against the hub', () => {
   it('mockHttp answers the app, waitForRequest and assertRequest see it', async () => {
-    const flow = flowOf(BASE + '  - mockHttp: { url: "**/v1/home", status: 200, file: fixtures/home.json }\n  - launch\n')
+    const flow = flowOf(
+      BASE + '  - mockHttp: { url: "**/v1/home", status: 200, file: fixtures/home.json }\n  - launch\n',
+    )
     await setup(flow)
     await ns.execStep(flow.steps[0], ctx)
     expect((await viaHub('GET', 'http://example.test/v1/home')).text).toBe('{"title":"Mock Title"}')
@@ -93,7 +116,9 @@ describe('steps against the hub', () => {
     await setup(flow)
     await viaHub('GET', 'http://example.test/other')
     const [w] = run(BASE + '  - waitForRequest: { method: GET, url: "**/v1/home", timeout: 0.2 }\n')
-    await expect(ns.execStep(w, ctx)).rejects.toThrow(/waitForRequest: no request matching GET \*\*\/v1\/home within 0.2s \(1 request\(s\) in the log: GET \/other\)/)
+    await expect(ns.execStep(w, ctx)).rejects.toThrow(
+      /waitForRequest: no request matching GET \*\*\/v1\/home within 0.2s \(1 request\(s\) in the log: GET \/other\)/,
+    )
   })
 
   it('assertRequest mismatch names expected, seen and the log', async () => {
@@ -102,7 +127,9 @@ describe('steps against the hub', () => {
     await ns.execStep(flow.steps[0], ctx)
     await viaHub('POST', 'http://example.test/track', 'pause')
     const [a] = run(BASE + '  - assertRequest: { method: POST, url: "**/track", count: 1, bodyContains: play }\n')
-    await expect(ns.execStep(a, ctx)).rejects.toThrow(/assertRequest: expected 1 request\(s\) matching POST \*\*\/track with body containing "play", saw 0 \(1 request\(s\) in the log: POST \/track\)/)
+    await expect(ns.execStep(a, ctx)).rejects.toThrow(
+      /assertRequest: expected 1 request\(s\) matching POST \*\*\/track with body containing "play", saw 0 \(1 request\(s\) in the log: POST \/track\)/,
+    )
     await viaHub('POST', 'http://example.test/track', 'x')
     const [two] = run(BASE + '  - assertRequest: { url: "**/track", count: 1 }\n')
     await expect(ns.execStep(two, ctx)).rejects.toThrow(/expected 1 request\(s\).*saw 2/)
@@ -132,7 +159,10 @@ describe('steps against the hub', () => {
   })
 
   it('config.net.fixtures load flow-scoped and make unmatched fail', async () => {
-    fs.writeFileSync(path.join(dir, 'fixtures', 'rules.json'), JSON.stringify([{ url: '**/fx', status: 201, body: 'fx' }]))
+    fs.writeFileSync(
+      path.join(dir, 'fixtures', 'rules.json'),
+      JSON.stringify([{ url: '**/fx', status: 201, body: 'fx' }]),
+    )
     const flow = flowOf(BASE + '  - launch\n')
     flow.config.net = { fixtures: ['fixtures/rules.json'] }
     await setup(flow)
@@ -165,7 +195,9 @@ describe('fail fast', () => {
     const flow = flowOf(BASE + '  - mockHttp: { url: "**/a", status: 200 }\n  - launch\n')
     await setup(flow)
     const t0 = Date.now()
-    await expect(ns.awaitHandshake(ctx)).rejects.toThrow('no agent.hello/BT_url handshake seen: build with `brighttest instrument build --net`')
+    await expect(ns.awaitHandshake(ctx)).rejects.toThrow(
+      'no agent.hello/BT_url handshake seen: build with `brighttest instrument build --net`',
+    )
     expect(Date.now() - t0).toBeLessThan(1000)
   })
   it('passes once the app has said hello', async () => {
@@ -186,14 +218,28 @@ describe('fail fast', () => {
   })
   it('a flow with net steps and no hub fails before the device is touched (e2e.run)', async () => {
     const calls = []
-    const createDevice = () => ({ deviceInfo: async () => { calls.push('info'); return { model: 'Stub', developerEnabled: true } }, launch: async () => calls.push('launch'), keypress: async () => calls.push('key') })
+    const createDevice = () => ({
+      deviceInfo: async () => {
+        calls.push('info')
+        return { model: 'Stub', developerEnabled: true }
+      },
+      launch: async () => calls.push('launch'),
+      keypress: async () => calls.push('key'),
+    })
     const flowFile = path.join(dir, 'n.e2e.yaml')
     fs.writeFileSync(flowFile, BASE + '  - mockHttp: { url: "**/a", status: 200 }\n  - launch\n')
     vi.spyOn(process.stdout, 'write').mockImplementation(() => true)
     vi.spyOn(process.stderr, 'write').mockImplementation(() => true)
     const out = []
-    process.stdout.write.mockImplementation((s) => { out.push(String(s)); return true })
-    const code = await e2e.run(cfg, { e2eAction: 'run', flows: [flowFile], host: '10.0.0.1', logs: false }, { createDevice, acquireForLane: async () => ({ lease: null }) })
+    process.stdout.write.mockImplementation((s) => {
+      out.push(String(s))
+      return true
+    })
+    const code = await e2e.run(
+      cfg,
+      { e2eAction: 'run', flows: [flowFile], host: '10.0.0.1', logs: false },
+      { createDevice, acquireForLane: async () => ({ lease: null }) },
+    )
     expect(code).toBe(1)
     expect(calls).toEqual(['info'])
     expect(out.join('')).toMatch(/network steps need the instrument hub/)

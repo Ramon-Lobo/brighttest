@@ -43,7 +43,13 @@ describe('computeBadges', () => {
   })
 
   it('latest: previous entry is the baseline, the build version section drives Updated', () => {
-    const r = b.computeBadges({ pages: PAGES, releasePages: RP, changelogText: LOG, channel: 'latest', version: '0.8.0' })
+    const r = b.computeBadges({
+      pages: PAGES,
+      releasePages: RP,
+      changelogText: LOG,
+      channel: 'latest',
+      version: '0.8.0',
+    })
     expect(r['guide/mcp']).toBe('new') // absent from 0.7.0
     expect(r['guide/index']).toBe('new')
     expect(r['guide/cli']).toBeUndefined() // only linked from Unreleased, not from v0.8.0
@@ -51,22 +57,42 @@ describe('computeBadges', () => {
 
   it('latest: Updated for a page linked from the version section when it existed before', () => {
     const log = LOG.replace('guide/mcp.md', 'guide/cli.md')
-    const r = b.computeBadges({ pages: PAGES, releasePages: RP, changelogText: log, channel: 'latest', version: '0.8.0' })
+    const r = b.computeBadges({
+      pages: PAGES,
+      releasePages: RP,
+      changelogText: log,
+      channel: 'latest',
+      version: '0.8.0',
+    })
     expect(r['guide/cli']).toBe('updated')
   })
 
   it('latest with no previous entry gives none', () => {
     const one = { schema: 1, releases: [RP.releases[1]] }
-    expect(b.computeBadges({ pages: PAGES, releasePages: one, changelogText: LOG, channel: 'latest', version: '0.7.0' })).toEqual({})
-    expect(b.computeBadges({ pages: PAGES, releasePages: RP, changelogText: LOG, channel: 'latest', version: '0.9.0' })).toEqual({})
+    expect(
+      b.computeBadges({ pages: PAGES, releasePages: one, changelogText: LOG, channel: 'latest', version: '0.7.0' }),
+    ).toEqual({})
+    expect(
+      b.computeBadges({ pages: PAGES, releasePages: RP, changelogText: LOG, channel: 'latest', version: '0.9.0' }),
+    ).toEqual({})
   })
 
   it('old gives none', () => {
-    expect(b.computeBadges({ pages: PAGES, releasePages: RP, changelogText: LOG, channel: 'old', version: '0.7.0' })).toEqual({})
+    expect(
+      b.computeBadges({ pages: PAGES, releasePages: RP, changelogText: LOG, channel: 'old', version: '0.7.0' }),
+    ).toEqual({})
   })
 
   it('missing, empty or unknown-schema data gives none and never throws', () => {
-    for (const rp of [undefined, null, {}, { schema: 1, releases: [] }, { schema: 2, releases: RP.releases }, { schema: 1, releases: 'x' }, { schema: 1, releases: [{ version: 'bad', pages: [] }] }]) {
+    for (const rp of [
+      undefined,
+      null,
+      {},
+      { schema: 1, releases: [] },
+      { schema: 2, releases: RP.releases },
+      { schema: 1, releases: 'x' },
+      { schema: 1, releases: [{ version: 'bad', pages: [] }] },
+    ]) {
       expect(b.computeBadges({ pages: PAGES, releasePages: rp, changelogText: LOG, channel: 'next' })).toEqual({})
     }
     expect(b.badgeInfo({ pages: PAGES, channel: 'next' }).reason).toMatch(/no usable/)
@@ -102,14 +128,32 @@ describe('listPages', () => {
     expect(b.listPages(dir, { srcExclude: ['guide/**'] })).toEqual(['index'])
   })
   it('pagesFromFiles applies the same rules to a path list', () => {
-    expect(b.pagesFromFiles(['index.md', 'guide/mcp.md', 'guide/_p.md', '.vitepress/n.md', 'public/r.md', 'img/a.png', 'index.md']))
-      .toEqual(['guide/mcp', 'index'])
+    expect(
+      b.pagesFromFiles([
+        'index.md',
+        'guide/mcp.md',
+        'guide/_p.md',
+        '.vitepress/n.md',
+        'public/r.md',
+        'img/a.png',
+        'index.md',
+      ]),
+    ).toEqual(['guide/mcp', 'index'])
   })
 })
 
 describe('labelSidebar', () => {
   it('appends a text label to badged items, nested too, without mutating the input', () => {
-    const side = [{ text: 'G', items: [{ text: 'MCP', link: '/guide/mcp' }, { text: 'CLI', link: '/guide/cli' }, { text: 'Home', link: '/' }] }]
+    const side = [
+      {
+        text: 'G',
+        items: [
+          { text: 'MCP', link: '/guide/mcp' },
+          { text: 'CLI', link: '/guide/cli' },
+          { text: 'Home', link: '/' },
+        ],
+      },
+    ]
     const out = b.labelSidebar(side, { 'guide/mcp': 'new', index: 'updated' })
     expect(out[0].items[0].text).toBe('MCP <span class="bt-badge bt-badge--new">New</span>')
     expect(out[0].items[1].text).toBe('CLI')

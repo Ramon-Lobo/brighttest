@@ -9,7 +9,8 @@ import { matchOne } from '../lib/e2e/select.js'
 const here = path.dirname(fileURLToPath(import.meta.url))
 const appUiXml = fs.readFileSync(path.join(here, 'fixtures/app-ui/q-app-ui.xml'), 'utf8')
 
-const sgOk = '<sgnodes><All_Nodes node-count="2"><Default/><Scene name="s"><Label name="title" text="Hi"/></Scene></All_Nodes><status>OK</status></sgnodes>'
+const sgOk =
+  '<sgnodes><All_Nodes node-count="2"><Default/><Scene name="s"><Label name="title" text="Hi"/></Scene></All_Nodes><status>OK</status></sgnodes>'
 const sgFailed = '<sgnodes><status>FAILED</status><error>Something odd</error></sgnodes>'
 const sgTimeout = '<sgnodes><status>FAILED</status><error>Plugin RPC event timed out</error></sgnodes>'
 
@@ -50,7 +51,8 @@ describe('app-ui parser (ROB-10)', () => {
   })
 
   it('tolerates a raw > inside attribute values', () => {
-    const xml = '<app-ui><status>OK</status><topscreen><plugin id="dev" name="X" /><screen type="SGScreen">' +
+    const xml =
+      '<app-ui><status>OK</status><topscreen><plugin id="dev" name="X" /><screen type="SGScreen">' +
       '<Scene><Label name="a" text="Home > Settings" /><Label name="b" text="after" /></Scene></screen></topscreen></app-ui>'
     const t = sg.parseAppUi(xml)
     expect(matchOne(t.roots, { id: 'a' }).text).toBe('Home > Settings')

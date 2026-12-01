@@ -11,11 +11,19 @@ const VERSION = require('../package.json').version
 // Test-only agent source: a temp skills root with _agents/<name>.md (the bundled skills/ has no agents in this change).
 let cwd, root, out
 const p = (...r) => path.join(cwd, ...r)
-const AGENT = '---\nname: fixture-helper\ndescription: Fixture agent for the installer tests\ntools: Read, Grep\nskills: [adopting-brighttest]\nhosts: [claude]\n---\n\n# Fixture helper\n\nDoes nothing.\n'
+const AGENT =
+  '---\nname: fixture-helper\ndescription: Fixture agent for the installer tests\ntools: Read, Grep\nskills: [adopting-brighttest]\nhosts: [claude]\n---\n\n# Fixture helper\n\nDoes nothing.\n'
 const go = async (action, extra = {}) => {
   out = ''
-  const spy = vi.spyOn(process.stdout, 'write').mockImplementation((s) => { out += s; return true })
-  try { return await run(null, { skillsAction: action, cwd, agent: 'claude', agentsRoot: root, ...extra }) } finally { spy.mockRestore() }
+  const spy = vi.spyOn(process.stdout, 'write').mockImplementation((s) => {
+    out += s
+    return true
+  })
+  try {
+    return await run(null, { skillsAction: action, cwd, agent: 'claude', agentsRoot: root, ...extra })
+  } finally {
+    spy.mockRestore()
+  }
 }
 
 beforeEach(() => {
@@ -24,7 +32,10 @@ beforeEach(() => {
   fs.mkdirSync(path.join(root, '_agents'))
   fs.writeFileSync(path.join(root, '_agents', 'fixture-helper.md'), AGENT)
 })
-afterEach(() => { fs.rmSync(cwd, { recursive: true, force: true }); fs.rmSync(root, { recursive: true, force: true }) })
+afterEach(() => {
+  fs.rmSync(cwd, { recursive: true, force: true })
+  fs.rmSync(root, { recursive: true, force: true })
+})
 
 describe('agents target', () => {
   test('install renders .claude/agents/<name>.md with marker, without hosts', async () => {
@@ -99,7 +110,10 @@ describe('bundled agent definitions', () => {
     expect(manifest.agents.map((a) => a.name).sort()).toEqual(NAMES)
     for (const n of NAMES) {
       const t = fs.readFileSync(path.join(dir, `${n}.md`), 'utf8')
-      const tools = /^tools:\s*(.*)$/m.exec(t)[1].split(',').map((x) => x.trim())
+      const tools = /^tools:\s*(.*)$/m
+        .exec(t)[1]
+        .split(',')
+        .map((x) => x.trim())
       expect(tools).not.toContain('Agent')
       expect(t).toMatch(/^hosts: \[claude\]$/m)
       expect(t).toMatch(/## Must not/)
@@ -109,26 +123,47 @@ describe('bundled agent definitions', () => {
 
   test('install from the bundled skills renders all four agents', async () => {
     out = ''
-    const spy = vi.spyOn(process.stdout, 'write').mockImplementation((s) => { out += s; return true })
-    try { expect(await run(null, { skillsAction: 'install', cwd, agent: 'claude' })).toBe(0) } finally { spy.mockRestore() }
+    const spy = vi.spyOn(process.stdout, 'write').mockImplementation((s) => {
+      out += s
+      return true
+    })
+    try {
+      expect(await run(null, { skillsAction: 'install', cwd, agent: 'claude' })).toBe(0)
+    } finally {
+      spy.mockRestore()
+    }
     for (const n of NAMES) expect(fs.existsSync(p('.claude', 'agents', `${n}.md`))).toBe(true)
   })
 })
 
 describe('copilot agents target', () => {
-  const BOTH = AGENT.replace('hosts: [claude]', 'hosts: [claude, copilot]').replace('tools: Read, Grep', 'tools: Read, Grep, Bash')
+  const BOTH = AGENT.replace('hosts: [claude]', 'hosts: [claude, copilot]').replace(
+    'tools: Read, Grep',
+    'tools: Read, Grep, Bash',
+  )
   const bodyOf = (t) => t.replace(/\r\n/g, '\n').match(/^---\n[\s\S]*?\n---\n([\s\S]*)$/)[1]
-  beforeEach(() => { fs.writeFileSync(path.join(root, '_agents', 'fixture-helper.md'), BOTH) })
+  beforeEach(() => {
+    fs.writeFileSync(path.join(root, '_agents', 'fixture-helper.md'), BOTH)
+  })
 
   test('renders .github/agents/<name>.agent.md: name, description, mapped tools, marker, unchanged body', async () => {
     expect(await go('install', { agent: 'all' })).toBe(0)
     const t = fs.readFileSync(p('.github', 'agents', 'fixture-helper.agent.md'), 'utf8')
-    const keys = t.match(/^---\n([\s\S]*?)\n---/)[1].split('\n').map((l) => l.split(':')[0])
+    const keys = t
+      .match(/^---\n([\s\S]*?)\n---/)[1]
+      .split('\n')
+      .map((l) => l.split(':')[0])
     expect(keys).toEqual(['name', 'description', 'tools'])
     expect(t).toContain('tools: [read, search, execute]')
     expect(t).toContain(`<!-- brighttest agent:fixture-helper v${VERSION} `)
     const neutralBody = BOTH.match(/^---\n[\s\S]*?\n---\n([\s\S]*)$/)[1].trim()
-    expect(bodyOf(t).replace(/^<!--.*-->\n/, '').trim().replace(/^Before anything else.*\n\n/, '').trim()).toBe(neutralBody)
+    expect(
+      bodyOf(t)
+        .replace(/^<!--.*-->\n/, '')
+        .trim()
+        .replace(/^Before anything else.*\n\n/, '')
+        .trim(),
+    ).toBe(neutralBody)
     expect(fs.existsSync(p('.claude', 'agents', 'fixture-helper.md'))).toBe(true)
   })
 
@@ -137,9 +172,14 @@ describe('copilot agents target', () => {
     const t = fs.readFileSync(p('.github', 'agents', 'fixture-helper.agent.md'), 'utf8')
     expect(t.match(/^---\n([\s\S]*?)\n---/)[1]).not.toContain('skills')
     expect(bodyOf(t)).toContain('load these skills (Copilot does not preload them): adopting-brighttest.')
-    fs.writeFileSync(path.join(root, '_agents', 'fixture-helper.md'), BOTH.replace('skills: [adopting-brighttest]\n', ''))
+    fs.writeFileSync(
+      path.join(root, '_agents', 'fixture-helper.md'),
+      BOTH.replace('skills: [adopting-brighttest]\n', ''),
+    )
     await go('install', { agent: 'copilot' })
-    expect(bodyOf(fs.readFileSync(p('.github', 'agents', 'fixture-helper.agent.md'), 'utf8'))).not.toContain('load these skills')
+    expect(bodyOf(fs.readFileSync(p('.github', 'agents', 'fixture-helper.agent.md'), 'utf8'))).not.toContain(
+      'load these skills',
+    )
   })
 
   test('only agents that list copilot render for it; claude-only stays out', async () => {
@@ -178,7 +218,10 @@ describe('copilot agents target', () => {
   })
 
   test('a block-scalar description is rejected rather than cut to its first line', async () => {
-    const multi = BOTH.replace('description: Fixture agent for the installer tests', 'description: >\n  Fixture agent\n  for the tests')
+    const multi = BOTH.replace(
+      'description: Fixture agent for the installer tests',
+      'description: >\n  Fixture agent\n  for the tests',
+    )
     fs.writeFileSync(path.join(root, '_agents', 'fixture-helper.md'), multi)
     expect(await go('install', { agent: 'copilot' })).not.toBe(0)
     expect(out + '').toMatch(/single-line/)

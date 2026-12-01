@@ -8,12 +8,21 @@ const { acquire, createStore } = lease
 const KEY = '10.9.9.7'
 let dir
 const seams = (extra = {}) => ({
-  dir, env: {}, timers: false, identity: { worktree: '/tmp/wt', branch: 'b' },
-  isAlive: () => true, random: () => 0.5, ...extra,
+  dir,
+  env: {},
+  timers: false,
+  identity: { worktree: '/tmp/wt', branch: 'b' },
+  isAlive: () => true,
+  random: () => 0.5,
+  ...extra,
 })
 
-beforeEach(() => { dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-mid-')) })
-afterEach(() => { fs.rmSync(dir, { recursive: true, force: true }) })
+beforeEach(() => {
+  dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-mid-'))
+})
+afterEach(() => {
+  fs.rmSync(dir, { recursive: true, force: true })
+})
 
 describe('stable machine id for lease liveness', () => {
   it('is the same across two process starts on one host, even with a different pid and hostname', async () => {

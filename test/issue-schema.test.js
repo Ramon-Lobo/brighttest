@@ -17,7 +17,9 @@ describe('issue schema', () => {
   })
   test('REQUIRED_SECTIONS equals the required fields of the form', () => {
     const blocks = form.split(/\n {2}- type: /).slice(1)
-    const required = blocks.filter((b) => /required: true/.test(b) && /^ {6}label: /m.test(b)).map((b) => formLabels(b)[0])
+    const required = blocks
+      .filter((b) => /required: true/.test(b) && /^ {6}label: /m.test(b))
+      .map((b) => formLabels(b)[0])
     expect(REQUIRED_SECTIONS).toEqual(required.filter((l) => ISSUE_SECTIONS.includes(l)))
   })
   test('the skill issue-format.md headings equal ISSUE_SECTIONS (once the skill exists)', () => {
@@ -27,7 +29,9 @@ describe('issue schema', () => {
     expect(heads).toEqual(ISSUE_SECTIONS)
   })
   test('a complete body lints clean', () => {
-    const body = ISSUE_SECTIONS.map((s) => `### ${s}\n${s === 'Severity' ? 'medium' : s === 'Environment' ? 'brighttest 0.8.0, Node 22' : 'text'}\n`).join('\n')
+    const body = ISSUE_SECTIONS.map(
+      (s) => `### ${s}\n${s === 'Severity' ? 'medium' : s === 'Environment' ? 'brighttest 0.8.0, Node 22' : 'text'}\n`,
+    ).join('\n')
     expect(lint(body).warnings).toEqual([])
     expect(lint(body).sections).toEqual(ISSUE_SECTIONS)
   })

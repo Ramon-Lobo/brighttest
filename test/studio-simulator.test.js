@@ -11,27 +11,61 @@ const { startSimulator, createTail, WATCHDOG } = require('../lib/studio/simulato
 const engines = require('../lib/engines.js')
 
 let dir, calls, hub, child, spawnArgs, buildArgs, killed
-const stockEng = { kind: 'brsNode', name: 'brs-node', dir: path.resolve(__dirname, '..'), version: '2.7.1', flavor: 'stock', bin: 'brs-cli' }
+const stockEng = {
+  kind: 'brsNode',
+  name: 'brs-node',
+  dir: path.resolve(__dirname, '..'),
+  version: '2.7.1',
+  flavor: 'stock',
+  bin: 'brs-cli',
+}
 const patchedEng = { ...stockEng, name: '@ramonlobo/brs-node', version: '2.2.0', flavor: 'patched' }
 
 function fakeChild() {
   const c = new EventEmitter()
   c.pid = 424242
-  c.stdout = new PassThrough(); c.stderr = new PassThrough()
+  c.stdout = new PassThrough()
+  c.stderr = new PassThrough()
   c.signals = []
-  c.kill = (sig) => { c.signals.push(sig); if (!c.stubborn || sig === 'SIGKILL') setImmediate(() => c.emit('exit', null, sig)); return true }
+  c.kill = (sig) => {
+    c.signals.push(sig)
+    if (!c.stubborn || sig === 'SIGKILL') setImmediate(() => c.emit('exit', null, sig))
+    return true
+  }
   return c
 }
 function seam(over = {}) {
   return {
-    resolveEngine: (kind, mode) => { calls.push(`engine:${mode}`); return mode === 'patched' || mode === '@ramonlobo/brs-node' ? patchedEng : stockEng },
+    resolveEngine: (kind, mode) => {
+      calls.push(`engine:${mode}`)
+      return mode === 'patched' || mode === '@ramonlobo/brs-node' ? patchedEng : stockEng
+    },
     env: {},
-    startHub: async (o) => { calls.push('hub'); hub.opts = o; return hub },
-    build: async (cfg, o) => { calls.push('build'); buildArgs = o; return { exitCode: 0, out: o.out, lines: [] } },
-    spawn: (cmd, args, o) => { calls.push('spawn'); spawnArgs = { cmd, args, o }; child = fakeChild(); return child },
-    isAlive: () => true, commandOf: () => `node /x/node_modules/brs-node/bin/brs.cli.js ${path.join(dir, 'simulator', 'app.zip')}`,
-    kill: (pid, sig) => { killed.push([pid, sig]) },
-    settleMs: 40, helloTimeoutMs: 400, pollMs: 5, killGraceMs: 60,
+    startHub: async (o) => {
+      calls.push('hub')
+      hub.opts = o
+      return hub
+    },
+    build: async (cfg, o) => {
+      calls.push('build')
+      buildArgs = o
+      return { exitCode: 0, out: o.out, lines: [] }
+    },
+    spawn: (cmd, args, o) => {
+      calls.push('spawn')
+      spawnArgs = { cmd, args, o }
+      child = fakeChild()
+      return child
+    },
+    isAlive: () => true,
+    commandOf: () => `node /x/node_modules/brs-node/bin/brs.cli.js ${path.join(dir, 'simulator', 'app.zip')}`,
+    kill: (pid, sig) => {
+      killed.push([pid, sig])
+    },
+    settleMs: 40,
+    helloTimeoutMs: 400,
+    pollMs: 5,
+    killGraceMs: 60,
     ...over,
   }
 }
@@ -39,12 +73,25 @@ const cfgOf = (extra = {}) => ({ stagingDir: dir, instrument: {}, ...extra })
 
 beforeEach(() => {
   dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-sim-'))
-  calls = []; killed = []
-  hub = { port: 4321, hellos: 0, lastHelloAt: null, events: new EventEmitter(), log: {}, stop: async () => { calls.push('hub.stop') } }
+  calls = []
+  killed = []
+  hub = {
+    port: 4321,
+    hellos: 0,
+    lastHelloAt: null,
+    events: new EventEmitter(),
+    log: {},
+    stop: async () => {
+      calls.push('hub.stop')
+    },
+  }
 })
 afterEach(() => fs.rmSync(dir, { recursive: true, force: true }))
 
-const hello = () => { hub.hellos++; hub.lastHelloAt = Date.now() }
+const hello = () => {
+  hub.hellos++
+  hub.lastHelloAt = Date.now()
+}
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
 describe('startSimulator', () => {
@@ -91,7 +138,11 @@ describe('startSimulator', () => {
     })
     it('explicit cfg wins and logs no hang warning', async () => {
       const logs = []
-      const sim = await startSimulator({ cfg: cfgOf({ engines: { brsNode: 'patched' } }), log: (l) => logs.push(l), seam: seam() })
+      const sim = await startSimulator({
+        cfg: cfgOf({ engines: { brsNode: 'patched' } }),
+        log: (l) => logs.push(l),
+        seam: seam(),
+      })
       expect(calls[0]).toBe('engine:patched')
       expect(logs.join('\n')).not.toMatch(/hang on Tasks/)
       expect(sim.info().engine.source).toBe('config')
@@ -104,7 +155,11 @@ describe('startSimulator', () => {
       await sim.stop()
     })
     it('a missing engine throws the resolver error before anything starts', async () => {
-      const s = seam({ resolveEngine: () => { throw new engines.EngineError('brs-node engine not found. Install it with: npm i brs-node', 'ENGINE_MISSING') } })
+      const s = seam({
+        resolveEngine: () => {
+          throw new engines.EngineError('brs-node engine not found. Install it with: npm i brs-node', 'ENGINE_MISSING')
+        },
+      })
       await expect(startSimulator({ cfg: cfgOf(), seam: s })).rejects.toMatchObject({ code: 'ENGINE_MISSING' })
       expect(calls).toEqual([])
     })
@@ -116,7 +171,8 @@ describe('startSimulator', () => {
       hello()
       await sleep(30)
       expect(sim.info().state).toBe('settling')
-      await sleep(60); hello() // inside the window: restarts it
+      await sleep(60)
+      hello() // inside the window: restarts it
       await sleep(80)
       expect(sim.info().state).toBe('settling')
       await sim.ready()
@@ -126,7 +182,11 @@ describe('startSimulator', () => {
     })
     it('no hello: no-hello state and ready() rejects SIM_NO_HELLO; the child keeps running until stop', async () => {
       const logs = []
-      const sim = await startSimulator({ cfg: cfgOf({ engines: { brsNode: 'patched' } }), log: (l) => logs.push(l), seam: seam({ helloTimeoutMs: 50 }) })
+      const sim = await startSimulator({
+        cfg: cfgOf({ engines: { brsNode: 'patched' } }),
+        log: (l) => logs.push(l),
+        seam: seam({ helloTimeoutMs: 50 }),
+      })
       child.stdout.write('engine said hi\n')
       await expect(sim.ready()).rejects.toMatchObject({ code: 'SIM_NO_HELLO' })
       expect(sim.info().state).toBe('no-hello')
@@ -150,20 +210,29 @@ describe('startSimulator', () => {
 
   describe('stale child.pid', () => {
     const pidFile = () => path.join(dir, 'simulator', 'child.pid')
-    beforeEach(() => { fs.mkdirSync(path.join(dir, 'simulator'), { recursive: true }); fs.writeFileSync(pidFile(), '999999') })
-    it.skipIf(process.platform === 'win32')('is killed when the command line matches brs.cli.js, then the file is replaced', async () => {
-      const sim = await startSimulator({ cfg: cfgOf(), seam: seam() })
-      expect(killed).toEqual([[999999, 'SIGKILL']])
-      expect(fs.readFileSync(pidFile(), 'utf8')).toBe('424242')
-      await sim.stop()
+    beforeEach(() => {
+      fs.mkdirSync(path.join(dir, 'simulator'), { recursive: true })
+      fs.writeFileSync(pidFile(), '999999')
     })
+    it.skipIf(process.platform === 'win32')(
+      'is killed when the command line matches brs.cli.js, then the file is replaced',
+      async () => {
+        const sim = await startSimulator({ cfg: cfgOf(), seam: seam() })
+        expect(killed).toEqual([[999999, 'SIGKILL']])
+        expect(fs.readFileSync(pidFile(), 'utf8')).toBe('424242')
+        await sim.stop()
+      },
+    )
     it('is not killed when the command line does not match; the file is still deleted', async () => {
       const sim = await startSimulator({ cfg: cfgOf(), seam: seam({ commandOf: () => 'node some-other.js' }) })
       expect(killed).toEqual([])
       await sim.stop()
     })
     it('is not killed when it runs brs.cli.js on a different app.zip (reused pid)', async () => {
-      const sim = await startSimulator({ cfg: cfgOf(), seam: seam({ commandOf: () => 'node /x/node_modules/brs-node/bin/brs.cli.js /elsewhere/other/app.zip' }) })
+      const sim = await startSimulator({
+        cfg: cfgOf(),
+        seam: seam({ commandOf: () => 'node /x/node_modules/brs-node/bin/brs.cli.js /elsewhere/other/app.zip' }),
+      })
       expect(killed).toEqual([])
       expect(fs.readFileSync(pidFile(), 'utf8')).toBe('424242')
       await sim.stop()
@@ -178,7 +247,8 @@ describe('startSimulator', () => {
   describe('stop', () => {
     it('is idempotent, kills the child, removes the pid file and stops the hub once', async () => {
       const sim = await startSimulator({ cfg: cfgOf(), seam: seam() })
-      const a = sim.stop(); const b = sim.stop()
+      const a = sim.stop()
+      const b = sim.stop()
       expect(a).toBe(b)
       await a
       await sim.stop()
@@ -198,7 +268,11 @@ describe('startSimulator', () => {
       const sim = await startSimulator({ cfg: cfgOf(), seam: seam() })
       expect(process.listenerCount('exit')).toBe(before[0] + 1)
       await sim.stop()
-      expect([process.listenerCount('exit'), process.listenerCount('SIGINT'), process.listenerCount('SIGTERM')]).toEqual(before)
+      expect([
+        process.listenerCount('exit'),
+        process.listenerCount('SIGINT'),
+        process.listenerCount('SIGTERM'),
+      ]).toEqual(before)
     })
   })
 })
@@ -206,7 +280,8 @@ describe('startSimulator', () => {
 describe('output ring', () => {
   it('keeps at most the last N lines and joins split chunks', () => {
     const t = createTail(3)
-    t.push('ab'); t.push('c\nd\n')
+    t.push('ab')
+    t.push('c\nd\n')
     expect(t.lines()).toEqual(['abc', 'd'])
     const t2 = createTail(3)
     for (let i = 0; i < 10; i++) t2.push(`l${i}\n`)

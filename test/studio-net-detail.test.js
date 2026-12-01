@@ -20,14 +20,51 @@ const { createFakeRoku } = require('./fixtures/fake-roku/server.js')
 // body encoder, and the Studio body spill dir. Fake hub and fake roku on loopback; hosts are example.test.
 let dir, fake, server, port, prevPort, harness, log, bus
 const key = () => `127.0.0.1_p${process.env.ROKU_ECP_PORT}`
-const other = () => lease.acquire({ dir, key: key(), agent: 'device-qa#1', purpose: 'e2e run', pid: process.ppid, waitMs: 0, exitOnLost: false, timers: false, identity: {} })
+const other = () =>
+  lease.acquire({
+    dir,
+    key: key(),
+    agent: 'device-qa#1',
+    purpose: 'e2e run',
+    pid: process.ppid,
+    waitMs: 0,
+    exitOnLost: false,
+    timers: false,
+    identity: {},
+  })
 
 function req(method, p, body, p2 = port) {
   return new Promise((resolve, reject) => {
-    const r = http.request({ host: '127.0.0.1', port: p2, method, path: p, headers: method !== 'GET' ? { 'Content-Type': 'application/json' } : {} }, (res) => {
-      const chunks = []; res.on('data', (c) => chunks.push(c))
-      res.on('end', () => { const buf = Buffer.concat(chunks); const text = buf.toString('utf8'); resolve({ status: res.statusCode, headers: res.headers, buf, text, json: (() => { try { return JSON.parse(text) } catch { return null } })() }) })
-    })
+    const r = http.request(
+      {
+        host: '127.0.0.1',
+        port: p2,
+        method,
+        path: p,
+        headers: method !== 'GET' ? { 'Content-Type': 'application/json' } : {},
+      },
+      (res) => {
+        const chunks = []
+        res.on('data', (c) => chunks.push(c))
+        res.on('end', () => {
+          const buf = Buffer.concat(chunks)
+          const text = buf.toString('utf8')
+          resolve({
+            status: res.statusCode,
+            headers: res.headers,
+            buf,
+            text,
+            json: (() => {
+              try {
+                return JSON.parse(text)
+              } catch {
+                return null
+              }
+            })(),
+          })
+        })
+      },
+    )
     r.on('error', reject)
     if (body !== undefined) r.write(body)
     r.end()
@@ -45,22 +82,45 @@ beforeEach(async () => {
   process.env.BRIGHTTEST_CACHE = path.join(dir, 'devices.json')
   log = createEventLog({ sessionId: 'sess1' })
   bus = new EventEmitter()
-  harness = await startHarness({ redact: REDACT, emit: (kind, data) => bus.emit('event', log.push({ src: 'hub', kind, data })) })
-  server = await studio.start({ host: '127.0.0.1', password: 'rokudev-test', port: 0, rootDir: dir, net: { proxy: harness.proxy, events: bus, log, redact: REDACT },
-    leaseOpts: { acquireOpts: { dir, timers: false, identity: {} }, tickMs: 20 } })
+  harness = await startHarness({
+    redact: REDACT,
+    emit: (kind, data) => bus.emit('event', log.push({ src: 'hub', kind, data })),
+  })
+  server = await studio.start({
+    host: '127.0.0.1',
+    password: 'rokudev-test',
+    port: 0,
+    rootDir: dir,
+    net: { proxy: harness.proxy, events: bus, log, redact: REDACT },
+    leaseOpts: { acquireOpts: { dir, timers: false, identity: {} }, tickMs: 20 },
+  })
   port = server.address().port
 })
 afterEach(async () => {
-  server.close(); await harness.stop(); await fake.stop()
-  if (prevPort === undefined) delete process.env.ROKU_ECP_PORT; else process.env.ROKU_ECP_PORT = prevPort
-  delete process.env.BRIGHTTEST_LEASE_DIR; delete process.env.BRIGHTTEST_CACHE
+  server.close()
+  await harness.stop()
+  await fake.stop()
+  if (prevPort === undefined) delete process.env.ROKU_ECP_PORT
+  else process.env.ROKU_ECP_PORT = prevPort
+  delete process.env.BRIGHTTEST_LEASE_DIR
+  delete process.env.BRIGHTTEST_CACHE
   fs.rmSync(dir, { recursive: true, force: true })
 })
 
 const URL1 = 'https://api.example.test/v1/home?page=1&access_token=abc123secret'
 async function seed() {
-  harness.proxy.ruleSet.add({ id: 'home', url: 'https://api.example.test/v1/home*', status: 200, headers: { 'content-type': 'application/json', 'set-cookie': 'sid=cookie-secret' }, json: { title: 'Hero', token: 'resp-secret-1' } })
-  const r = await request(harness.base + URL1, { method: 'POST', headers: { authorization: 'Bearer auth-secret-1', 'content-type': 'application/json' }, body: JSON.stringify({ q: 'x', token: 'req-secret-1' }) })
+  harness.proxy.ruleSet.add({
+    id: 'home',
+    url: 'https://api.example.test/v1/home*',
+    status: 200,
+    headers: { 'content-type': 'application/json', 'set-cookie': 'sid=cookie-secret' },
+    json: { title: 'Hero', token: 'resp-secret-1' },
+  })
+  const r = await request(harness.base + URL1, {
+    method: 'POST',
+    headers: { authorization: 'Bearer auth-secret-1', 'content-type': 'application/json' },
+    body: JSON.stringify({ q: 'x', token: 'req-secret-1' }),
+  })
   expect(r.status).toBe(200)
 }
 
@@ -69,10 +129,25 @@ describe('/api/net/entry', () => {
     await seed()
     const r = await req('GET', '/api/net/entry?id=r-1')
     expect(r.status).toBe(200)
-    expect(r.json).toMatchObject({ id: 'r-1', method: 'POST', raw: false, redacted: true, inHar: true, synthetic: false, status: 200, source: 'mock', rule: 'home' })
+    expect(r.json).toMatchObject({
+      id: 'r-1',
+      method: 'POST',
+      raw: false,
+      redacted: true,
+      inHar: true,
+      synthetic: false,
+      status: 200,
+      source: 'mock',
+      rule: 'home',
+    })
     expect(r.json.url).not.toContain('abc123secret')
     expect(r.json.request.headers.authorization).toBe('<redacted:authorization>')
-    expect(r.json.request.body).toMatchObject({ kind: 'json', truncated: false, captureTruncated: false, decodedFrom: null })
+    expect(r.json.request.body).toMatchObject({
+      kind: 'json',
+      truncated: false,
+      captureTruncated: false,
+      decodedFrom: null,
+    })
     expect(r.json.response.contentType).toBe('application/json')
     expect(r.json.response.body.kind).toBe('json')
     expect(r.json.timings).toEqual({ wait: 0, receive: 0, total: expect.any(Number) })
@@ -98,14 +173,21 @@ describe('/api/net/entry', () => {
     expect(JSON.parse(har.text).log.entries).toHaveLength(0)
   })
   it('over-limit request: kind none / too-large; no response yet: none / no-response', async () => {
-    const big = await request(harness.base + 'https://h.example.test/up', { method: 'POST', body: Buffer.alloc(17 * 1024 * 1024, 0x61) })
+    const big = await request(harness.base + 'https://h.example.test/up', {
+      method: 'POST',
+      body: Buffer.alloc(17 * 1024 * 1024, 0x61),
+    })
     expect([413, 'ECONNRESET', 'EPIPE']).toContain(big.status ?? big.error)
     const r = await req('GET', '/api/net/entry?id=r-1')
     expect(r.json).toMatchObject({ status: 413, source: 'refused', synthetic: true })
     expect(r.json.request.body).toEqual({ kind: 'none', reason: 'too-large' })
   })
   it('cuts a body at 1 MB on a character boundary and reports truncation', async () => {
-    harness.proxy.ruleSet.add({ url: 'https://h.example.test/big', headers: { 'content-type': 'text/plain' }, body: 'é'.repeat(700 * 1024) }) // 1.4 MB
+    harness.proxy.ruleSet.add({
+      url: 'https://h.example.test/big',
+      headers: { 'content-type': 'text/plain' },
+      body: 'é'.repeat(700 * 1024),
+    }) // 1.4 MB
     await request(harness.base + 'https://h.example.test/big')
     const b = (await req('GET', '/api/net/entry?id=r-1')).json.response.body
     expect(b).toMatchObject({ kind: 'text', bytes: 1400 * 1024, truncated: true })
@@ -115,7 +197,11 @@ describe('/api/net/entry', () => {
   })
   it('decodes a gzip body for display (cap 8 MB) and marks decodedFrom', async () => {
     const gz = zlib.gzipSync(Buffer.from(JSON.stringify({ hello: 'world' })))
-    harness.proxy.ruleSet.add({ url: 'https://h.example.test/gz', headers: { 'content-type': 'application/json', 'content-encoding': 'gzip' }, bodyBase64: gz.toString('base64') })
+    harness.proxy.ruleSet.add({
+      url: 'https://h.example.test/gz',
+      headers: { 'content-type': 'application/json', 'content-encoding': 'gzip' },
+      bodyBase64: gz.toString('base64'),
+    })
     await request(harness.base + 'https://h.example.test/gz')
     const b = (await req('GET', '/api/net/entry?id=r-1')).json.response.body
     expect(b).toMatchObject({ kind: 'json', decodedFrom: 'gzip', bytes: gz.length })
@@ -153,7 +239,11 @@ describe('/api/net/body', () => {
   })
   it('binary bodies download as the original bytes; empty body 404; bad side 400', async () => {
     const bytes = Buffer.from([0, 1, 2, 255, 254, 0])
-    harness.proxy.ruleSet.add({ url: 'https://h.example.test/bin', headers: { 'content-type': 'application/octet-stream' }, bodyBase64: bytes.toString('base64') })
+    harness.proxy.ruleSet.add({
+      url: 'https://h.example.test/bin',
+      headers: { 'content-type': 'application/octet-stream' },
+      bodyBase64: bytes.toString('base64'),
+    })
     await request(harness.base + 'https://h.example.test/bin')
     const r = await req('GET', '/api/net/body?id=r-1&side=res')
     expect(r.buf.equals(bytes)).toBe(true)
@@ -186,14 +276,42 @@ describe('/api/net/requests?lite=1', () => {
 describe('HAR consistency (ADR 0051)', () => {
   it('redacted detail text, encoding, headers and url equal the HAR entry for json, text, form and binary', async () => {
     const cases = [
-      ['json', { headers: { 'content-type': 'application/json', 'set-cookie': 'sid=c1' }, json: { a: 1, token: 'zz' } }, 'application/json', JSON.stringify({ token: 'rq', n: 1 })],
+      [
+        'json',
+        { headers: { 'content-type': 'application/json', 'set-cookie': 'sid=c1' }, json: { a: 1, token: 'zz' } },
+        'application/json',
+        JSON.stringify({ token: 'rq', n: 1 }),
+      ],
       ['text', { headers: { 'content-type': 'text/plain' }, body: 'hello é' }, 'text/plain', 'plain request'],
-      ['form', { headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: 'a=1&b=2' }, 'application/x-www-form-urlencoded', 'x=1&token=s'],
-      ['bin', { headers: { 'content-type': 'application/octet-stream' }, bodyBase64: Buffer.from([0, 9, 200]).toString('base64') }, 'application/octet-stream', 'bin'],
-      ['jsonbin', { headers: { 'content-type': 'application/octet-stream' }, body: JSON.stringify({ token: 'hidden' }) }, 'application/octet-stream', ''],
+      [
+        'form',
+        { headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: 'a=1&b=2' },
+        'application/x-www-form-urlencoded',
+        'x=1&token=s',
+      ],
+      [
+        'bin',
+        {
+          headers: { 'content-type': 'application/octet-stream' },
+          bodyBase64: Buffer.from([0, 9, 200]).toString('base64'),
+        },
+        'application/octet-stream',
+        'bin',
+      ],
+      [
+        'jsonbin',
+        { headers: { 'content-type': 'application/octet-stream' }, body: JSON.stringify({ token: 'hidden' }) },
+        'application/octet-stream',
+        '',
+      ],
     ]
     for (const [n, rule] of cases) harness.proxy.ruleSet.add({ url: `https://h.example.test/${n}*`, ...rule })
-    for (const [n, , ct, body] of cases) await request(`${harness.base}https://h.example.test/${n}?access_token=qq`, { method: body ? 'POST' : 'GET', headers: { 'content-type': ct, authorization: 'Bearer zzz' }, body: body || undefined })
+    for (const [n, , ct, body] of cases)
+      await request(`${harness.base}https://h.example.test/${n}?access_token=qq`, {
+        method: body ? 'POST' : 'GET',
+        headers: { 'content-type': ct, authorization: 'Bearer zzz' },
+        body: body || undefined,
+      })
     const har = JSON.parse((await req('GET', '/api/net/har')).text).log.entries
     expect(har).toHaveLength(cases.length)
     for (let i = 0; i < cases.length; i++) {
@@ -211,25 +329,57 @@ describe('HAR consistency (ADR 0051)', () => {
   it('harBody matches what buildHar writes, and raw mode skips redaction with the same text/base64 rule', () => {
     const red = netRules.makeRedactor({ bodyKeys: ['token'] })
     const buf = Buffer.from(JSON.stringify({ token: 'zz', ok: 1 }))
-    const har = netRules.buildHar([{ startedDateTime: 1, method: 'GET', url: 'https://h.test/x', reqHeaders: {}, reqBody: buf, status: 200, resHeaders: { 'content-type': 'application/json' }, resBody: buf }], { redact: { bodyKeys: ['token'] } })
+    const har = netRules.buildHar(
+      [
+        {
+          startedDateTime: 1,
+          method: 'GET',
+          url: 'https://h.test/x',
+          reqHeaders: {},
+          reqBody: buf,
+          status: 200,
+          resHeaders: { 'content-type': 'application/json' },
+          resBody: buf,
+        },
+      ],
+      { redact: { bodyKeys: ['token'] } },
+    )
     const e = har.log.entries[0]
     expect(netRules.harBody(buf, 'application/json', red, 'res')).toEqual({ text: e.response.content.text })
     expect(netRules.harBody(buf, 'application/json', red, 'req')).toEqual({ text: e.request.postData.text })
     expect(netRules.harBody(buf, 'application/json', null, 'res')).toEqual({ text: buf.toString() })
-    expect(netRules.harBody(Buffer.from([0, 1]), 'image/png', null, 'res')).toEqual({ text: 'AAE=', encoding: 'base64' })
+    expect(netRules.harBody(Buffer.from([0, 1]), 'image/png', null, 'res')).toEqual({
+      text: 'AAE=',
+      encoding: 'base64',
+    })
   })
 })
 
 describe('body spill dir', () => {
   it('is created by the Studio hub proxy and removed when the hub stops', async () => {
     const spill = path.join(dir, 'spill', 'net-bodies')
-    fs.mkdirSync(spill, { recursive: true }); fs.writeFileSync(path.join(spill, 'marker'), 'x')
+    fs.mkdirSync(spill, { recursive: true })
+    fs.writeFileSync(path.join(spill, 'marker'), 'x')
     const TOKEN = '0123456789abcdef0123456789abcdef'
     let proxy = null
-    const hub = { host: '0.0.0.0', port: 8790, events: new EventEmitter(), log: createEventLog({ sessionId: 'f' }), stop: async () => {}, emitLocal() {} }
-    const startLanHub = async (o) => { proxy = o.netProxy; return hub }
+    const hub = {
+      host: '0.0.0.0',
+      port: 8790,
+      events: new EventEmitter(),
+      log: createEventLog({ sessionId: 'f' }),
+      stop: async () => {},
+      emitLocal() {},
+    }
+    const startLanHub = async (o) => {
+      proxy = o.netProxy
+      return hub
+    }
     const s2 = await studio.start({
-      host: '127.0.0.1', password: 'rokudev-test', port: 0, rootDir: dir, cfg: { instrument: { hub: { host: '10.0.0.5', port: 8791 } }, rootDir: dir },
+      host: '127.0.0.1',
+      password: 'rokudev-test',
+      port: 0,
+      rootDir: dir,
+      cfg: { instrument: { hub: { host: '10.0.0.5', port: 8791 } }, rootDir: dir },
       hubOpts: { startLanHub, env: { BRIGHTTEST_HUB_TOKEN: TOKEN }, bodyDir: spill },
       leaseOpts: { acquireOpts: { dir, timers: false, identity: {} }, tickMs: 20 },
     })
@@ -237,7 +387,9 @@ describe('body spill dir', () => {
     expect((await req('GET', '/api/net/requests', undefined, p2)).status).toBe(200) // takes the lease, starts the hub
     expect(proxy).not.toBeNull()
     proxy.ruleSet.add({ url: 'https://h.example.test/big', body: 'x'.repeat(1024 * 1024 + 10) })
-    const ph = http.createServer((q, r) => { proxy.handle(q, r, 'https://h.example.test/big').catch(() => r.destroy()) })
+    const ph = http.createServer((q, r) => {
+      proxy.handle(q, r, 'https://h.example.test/big').catch(() => r.destroy())
+    })
     await new Promise((r) => ph.listen(0, '127.0.0.1', r))
     await req('GET', '/', undefined, ph.address().port)
     await proxy.settled()

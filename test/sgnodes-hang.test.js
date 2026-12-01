@@ -8,7 +8,8 @@ const sg = require('../lib/e2e/sgnodes.js')
 const { waitForReady } = require('../lib/e2e/ready.js')
 const { createDevice } = require('../lib/e2e/ecp.js')
 
-const APP_UI = '<app-ui><status>OK</status><topscreen><screen type="SGScreen"><Scene><Label name="t" text="x" focused="true" /></Scene></screen></topscreen></app-ui>'
+const APP_UI =
+  '<app-ui><status>OK</status><topscreen><screen type="SGScreen"><Scene><Label name="t" text="x" focused="true" /></Scene></screen></topscreen></app-ui>'
 const FAILED = (err) => `<sgnodes><status>FAILED</status><error>${err}</error></sgnodes>`
 const timeoutErr = () => Object.assign(new Error('The operation was aborted due to timeout'), { name: 'TimeoutError' })
 
@@ -45,13 +46,19 @@ describe('fetchTree counts client timeouts as failures', () => {
     let n = 0
     const d = hangDevice()
     const base = d.ecpGet
-    d.ecpGet = async (p) => (p === '/query/sgnodes/all' && ++n === 2 ? { text: FAILED('Plugin RPC event timed out') } : base(p))
+    d.ecpGet = async (p) =>
+      p === '/query/sgnodes/all' && ++n === 2 ? { text: FAILED('Plugin RPC event timed out') } : base(p)
     const t = await sg.fetchTree(d, quickOpts)
     expect(t.source).toBe('app-ui')
     expect(n).toBe(sg.APP_UI_FALLBACK_AFTER)
   })
   it('non-timeout transport errors are not counted and propagate at once', async () => {
-    const d = { ecpGet: async (p) => { if (p === '/query/app-ui') return { text: APP_UI }; throw new Error('fetch failed') } }
+    const d = {
+      ecpGet: async (p) => {
+        if (p === '/query/app-ui') return { text: APP_UI }
+        throw new Error('fetch failed')
+      },
+    }
     await expect(sg.fetchTree(d, quickOpts)).rejects.toThrow('fetch failed')
   })
   it('excluded errors do not fall back: LIMITED_MODE and CHANNEL_NOT_RUNNING', async () => {
@@ -63,7 +70,9 @@ describe('fetchTree counts client timeouts as failures', () => {
     expect(nr.calls).not.toContain('/query/app-ui')
   })
   it('success path is unchanged', async () => {
-    const d = hangDevice({ sgText: '<sgnodes><All_Nodes node-count="1"><Scene name="s"/></All_Nodes><status>OK</status></sgnodes>' })
+    const d = hangDevice({
+      sgText: '<sgnodes><All_Nodes node-count="1"><Scene name="s"/></All_Nodes><status>OK</status></sgnodes>',
+    })
     const t = await sg.fetchTree(d, quickOpts)
     expect(t).toMatchObject({ source: 'sgnodes', parentLinks: true })
   })
@@ -78,22 +87,31 @@ describe('waitForReady with hanging sgnodes', () => {
   })
   it('does not fall back on LIMITED_MODE or CHANNEL_NOT_RUNNING', async () => {
     const lim = hangDevice({ sgText: 'not allowed in Limited mode' })
-    await expect(waitForReady(lim, { constants: { intervalMs: 1, timeoutMs: 500 } })).rejects.toMatchObject({ code: 'LIMITED_MODE' })
+    await expect(waitForReady(lim, { constants: { intervalMs: 1, timeoutMs: 500 } })).rejects.toMatchObject({
+      code: 'LIMITED_MODE',
+    })
     const nr = hangDevice({ sgText: FAILED('Channel not running') })
-    await expect(waitForReady(nr, { constants: { intervalMs: 1, timeoutMs: 100 } })).rejects.toMatchObject({ code: 'READY_TIMEOUT' })
+    await expect(waitForReady(nr, { constants: { intervalMs: 1, timeoutMs: 100 } })).rejects.toMatchObject({
+      code: 'READY_TIMEOUT',
+    })
     expect(nr.calls).not.toContain('/query/app-ui')
   })
 })
 
 describe('fake sgnodes-hangs scenario (TP-ROB-19 hang row)', () => {
   const stubs = []
-  afterEach(async () => { await Promise.all(stubs.splice(0).map((s) => s.stop())) })
+  afterEach(async () => {
+    await Promise.all(stubs.splice(0).map((s) => s.stop()))
+  })
   it('waitForReady takes the app-ui tree when sgnodes never answers', async () => {
     const stub = createFakeRoku({ scenario: 'sgnodes-hangs' })
     const a = await stub.start()
     stubs.push(stub)
     const dev = createDevice({ host: '127.0.0.1', ecpPort: a.ecpPort })
-    const r = await waitForReady(dev, { appId: 'dev', constants: { intervalMs: 10, timeoutMs: 30000, sgnodesTimeoutMs: 150, homeGraceMs: 5000 } })
+    const r = await waitForReady(dev, {
+      appId: 'dev',
+      constants: { intervalMs: 10, timeoutMs: 30000, sgnodesTimeoutMs: 150, homeGraceMs: 5000 },
+    })
     expect(r.tree).toMatchObject({ source: 'app-ui', parentLinks: false })
     expect(stub.log.map((l) => l.endpoint)).toContain('/query/app-ui')
   }, 40000)

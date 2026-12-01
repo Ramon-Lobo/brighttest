@@ -8,23 +8,49 @@ const { acquire, createStore, forceRelease } = lease
 const KEY = '10.9.9.8'
 let dir
 const seams = (extra = {}) => ({
-  dir, env: {}, timers: false, identity: { worktree: '/tmp/wt', branch: 'b' }, hostname: 'fake-host',
-  isAlive: () => true, random: () => 0.5, ...extra,
+  dir,
+  env: {},
+  timers: false,
+  identity: { worktree: '/tmp/wt', branch: 'b' },
+  hostname: 'fake-host',
+  isAlive: () => true,
+  random: () => 0.5,
+  ...extra,
 })
 
-beforeEach(() => { dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-reuse-')) })
-afterEach(() => { fs.rmSync(dir, { recursive: true, force: true }) })
+beforeEach(() => {
+  dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-reuse-'))
+})
+afterEach(() => {
+  fs.rmSync(dir, { recursive: true, force: true })
+})
 
 async function holdAs(pidStart, extra = {}) {
-  const l = await acquire({ key: KEY, pid: 4242, pidStartValue: pidStart, waitMs: 0, exitOnLost: false, ...seams(), ...extra })
+  const l = await acquire({
+    key: KEY,
+    pid: 4242,
+    pidStartValue: pidStart,
+    waitMs: 0,
+    exitOnLost: false,
+    ...seams(),
+    ...extra,
+  })
   return l
 }
 
 describe('forceRelease signals only a process whose start time matches', () => {
   it('sends no signal when the live start time differs from the record', async () => {
     await holdAs('Mon Jan  1 00:00:00 2024')
-    const sig = vi.fn(), kids = vi.fn()
-    const r = forceRelease({ ...seams({ pidStart: () => 'Tue Feb  2 00:00:00 2025' }), key: KEY, reason: 'test', kill: true, killGroup: sig, killChildren: kids })
+    const sig = vi.fn(),
+      kids = vi.fn()
+    const r = forceRelease({
+      ...seams({ pidStart: () => 'Tue Feb  2 00:00:00 2025' }),
+      key: KEY,
+      reason: 'test',
+      kill: true,
+      killGroup: sig,
+      killChildren: kids,
+    })
     expect(sig).not.toHaveBeenCalled()
     expect(kids).toHaveBeenCalledWith([], 2000)
     expect(r.released).toBe(true)
@@ -35,15 +61,30 @@ describe('forceRelease signals only a process whose start time matches', () => {
     const l = await holdAs('S1', { pidStart: () => 'S1' })
     l.addChild(7001)
     const kids = vi.fn()
-    forceRelease({ ...seams({ pidStart: () => 'other' }), key: KEY, reason: 'test', kill: true, killGroup: vi.fn(), killChildren: kids })
+    forceRelease({
+      ...seams({ pidStart: () => 'other' }),
+      key: KEY,
+      reason: 'test',
+      kill: true,
+      killGroup: vi.fn(),
+      killChildren: kids,
+    })
     expect(kids).toHaveBeenCalledWith([], 2000)
   })
 
   it('still kills when the start time matches (positive control)', async () => {
     const l = await holdAs('S1', { pidStart: () => 'S1' })
     l.addChild(7001)
-    const sig = vi.fn(), kids = vi.fn()
-    const r = forceRelease({ ...seams({ pidStart: () => 'S1' }), key: KEY, reason: 'test', kill: true, killGroup: sig, killChildren: kids })
+    const sig = vi.fn(),
+      kids = vi.fn()
+    const r = forceRelease({
+      ...seams({ pidStart: () => 'S1' }),
+      key: KEY,
+      reason: 'test',
+      kill: true,
+      killGroup: sig,
+      killChildren: kids,
+    })
     expect(sig).toHaveBeenCalledWith(4242, 'SIGTERM')
     expect(kids).toHaveBeenCalledWith([7001], 2000)
     expect(r.notes).toBeUndefined()
@@ -52,7 +93,14 @@ describe('forceRelease signals only a process whose start time matches', () => {
   it('sends no signal when the record has no start time to compare', async () => {
     await holdAs(null)
     const sig = vi.fn()
-    forceRelease({ ...seams({ pidStart: () => 'S1' }), key: KEY, reason: 'test', kill: true, killGroup: sig, killChildren: vi.fn() })
+    forceRelease({
+      ...seams({ pidStart: () => 'S1' }),
+      key: KEY,
+      reason: 'test',
+      kill: true,
+      killGroup: sig,
+      killChildren: vi.fn(),
+    })
     expect(sig).not.toHaveBeenCalled()
   })
 })
@@ -62,7 +110,8 @@ describe('child PIDs leave the record when they exit', () => {
 
   it('removeChild drops the pid and its start time', async () => {
     const l = await holdAs('S1', { pidStart: (p) => `start-${p}` })
-    l.addChild(7001); l.addChild(7002)
+    l.addChild(7001)
+    l.addChild(7002)
     expect(rec().childPids).toEqual([7001, 7002])
     l.removeChild(7001)
     expect(rec().childPids).toEqual([7002])

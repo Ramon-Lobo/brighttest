@@ -15,16 +15,41 @@ const { loadConfig } = require('../../lib/config.js')
 const engines = require('../../lib/engines.js')
 
 let stock = null
-try { stock = engines.resolveEngine('brsNode', 'stock') } catch (e) { if (!e || e.code !== 'ENGINE_MISSING') throw e /* only a missing engine skips */ }
-if (!stock) console.log('studio-simulator integration skipped: stock brs-node is not resolvable (install it with: npm i --no-save brs-node@~2.7.1)')
+try {
+  stock = engines.resolveEngine('brsNode', 'stock')
+} catch (e) {
+  if (!e || e.code !== 'ENGINE_MISSING') throw e /* only a missing engine skips */
+}
+if (!stock)
+  console.log(
+    'studio-simulator integration skipped: stock brs-node is not resolvable (install it with: npm i --no-save brs-node@~2.7.1)',
+  )
 const d = stock ? describe : describe.skip
 
-const alive = (pid) => { try { process.kill(pid, 0); return true } catch (e) { return e.code === 'EPERM' } }
-const portOpen = (port) => new Promise((resolve) => {
-  const s = net.connect({ host: '127.0.0.1', port }, () => { s.destroy(); resolve(true) })
-  s.on('error', () => resolve(false))
-})
-const until = async (fn, ms) => { const end = Date.now() + ms; while (Date.now() < end) { if (await fn()) return true; await new Promise((r) => setTimeout(r, 25)) } return false }
+const alive = (pid) => {
+  try {
+    process.kill(pid, 0)
+    return true
+  } catch (e) {
+    return e.code === 'EPERM'
+  }
+}
+const portOpen = (port) =>
+  new Promise((resolve) => {
+    const s = net.connect({ host: '127.0.0.1', port }, () => {
+      s.destroy()
+      resolve(true)
+    })
+    s.on('error', () => resolve(false))
+  })
+const until = async (fn, ms) => {
+  const end = Date.now() + ms
+  while (Date.now() < end) {
+    if (await fn()) return true
+    await new Promise((r) => setTimeout(r, 25))
+  }
+  return false
+}
 
 let tmp, app
 beforeAll(() => {
@@ -37,7 +62,10 @@ afterAll(() => fs.rmSync(tmp, { recursive: true, force: true }))
 async function send(hub, op, args, ack) {
   const full = hub.push({ op, args, ack }, { ack })
   let c
-  const ok = await until(() => { c = hub.stateOps.get(full.id); return c && c.status !== 'pending' }, 15000)
+  const ok = await until(() => {
+    c = hub.stateOps.get(full.id)
+    return c && c.status !== 'pending'
+  }, 15000)
   expect(ok, `${op} did not settle`).toBe(true)
   return c
 }
@@ -52,7 +80,12 @@ d('studio simulator on stock brs-node', () => {
       console.log(`engine ${stock.name}@${stock.version} (${stock.flavor}), child pid ${pid}`)
       await sim.ready()
       expect(sim.info().state).toBe('running')
-      const set = await send(sim.net.hub, 'set', { layer: 'global', path: 'btstate_user.tier', value: 'premium' }, 'reflected')
+      const set = await send(
+        sim.net.hub,
+        'set',
+        { layer: 'global', path: 'btstate_user.tier', value: 'premium' },
+        'reflected',
+      )
       expect(set).toMatchObject({ status: 'done', phase: 'reflected' })
       const got = await send(sim.net.hub, 'get', { layer: 'global', path: 'btstate_user.tier' }, 'applied')
       expect(JSON.stringify(got.result)).toContain('premium')
@@ -76,8 +109,14 @@ d('studio simulator on stock brs-node', () => {
       })().catch((e) => { process.stderr.write(String(e.stack || e) + '\\n'); process.exit(1) });
     `
     const parent = spawn(process.execPath, ['-e', script], { stdio: ['ignore', 'pipe', 'pipe'] })
-    let out = ''; let err = ''
-    parent.stdout.on('data', (b) => { out += b }); parent.stderr.on('data', (b) => { err += b })
+    let out = ''
+    let err = ''
+    parent.stdout.on('data', (b) => {
+      out += b
+    })
+    parent.stderr.on('data', (b) => {
+      err += b
+    })
     let childPid = null
     try {
       const ready = await until(() => /READY \d+/.test(out) || parent.exitCode !== null, 60000)
@@ -90,8 +129,18 @@ d('studio simulator on stock brs-node', () => {
       console.log(`child gone ${Date.now() - t0} ms after kill -9 of the parent`)
       expect(gone).toBe(true)
     } finally {
-      try { parent.kill('SIGKILL') } catch { /* gone */ }
-      if (childPid && alive(childPid)) { try { process.kill(childPid, 'SIGKILL') } catch { /* gone */ } }
+      try {
+        parent.kill('SIGKILL')
+      } catch {
+        /* gone */
+      }
+      if (childPid && alive(childPid)) {
+        try {
+          process.kill(childPid, 'SIGKILL')
+        } catch {
+          /* gone */
+        }
+      }
     }
   }, 90000)
 })

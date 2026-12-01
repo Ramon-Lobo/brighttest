@@ -4,27 +4,51 @@
 // onKeyEvent(key, press) payloads + bubbling order, and native-component events (itemFocused/itemSelected/focusedChild). Keys are injected through a
 // pty (python3 stdlib) because brs-node's CLI only reads the keyboard when stdin is a TTY. No device, no ECP, no network. Skipped with a note if python3 is missing.
 // usage: node probe-behavior.js --install <dir containing node_modules/brs-node> [--work <empty dir>] [--out behavior-raw.json]
-'use strict';
+'use strict'
 // Results must not depend on the machine: the engine reads the time zone and locale (dates, device info).
-const PIN_ENV = { TZ: 'UTC', LC_ALL: 'C.UTF-8' };
-const fs = require('fs'), path = require('path'), os = require('os');
-const { spawn, execFileSync } = require('child_process');
-const argv = process.argv.slice(2); const A = {}; for (let i = 0; i < argv.length; i += 2) A[argv[i].replace(/^--/, '')] = argv[i + 1];
-if (!A.install) { console.error('need --install'); process.exit(2); }
-A.install = path.resolve(A.install);
-const WORK = A.work || fs.mkdtempSync(path.join(os.tmpdir(), 'rsg-beh-')); fs.mkdirSync(WORK, { recursive: true });
-const OUT = A.out || path.join(__dirname, 'behavior-raw.json');
-const CLI = [path.join(A.install, 'node_modules/@ramonlobo/brs-node/bin/brs.cli.js'), path.join(A.install, 'node_modules/brs-node/bin/brs.cli.js'), path.join(A.install, 'bin/brs.cli.js')].find(fs.existsSync);
-if (!CLI) { console.error('brs.cli.js not found'); process.exit(2); }
-const ENGINE = JSON.parse(fs.readFileSync(path.join(path.dirname(CLI), '..', 'package.json'), 'utf8'));
-const run = (file) => new Promise((resolve) => {
-  const p = spawn(process.execPath, [CLI, file], { cwd: WORK, env: { ...process.env, FORCE_COLOR: '0', ...PIN_ENV } });
-  let buf = ''; const k = setTimeout(() => { buf += '\n@@TIMEOUT'; p.kill('SIGKILL'); }, 120000);
-  p.stdout.on('data', (d) => (buf += d)); p.stderr.on('data', (d) => (buf += d));
-  p.on('close', () => { clearTimeout(k); resolve(buf); });
-});
+const PIN_ENV = { TZ: 'UTC', LC_ALL: 'C.UTF-8' }
+const fs = require('fs'),
+  path = require('path'),
+  os = require('os')
+const { spawn, execFileSync } = require('child_process')
+const argv = process.argv.slice(2)
+const A = {}
+for (let i = 0; i < argv.length; i += 2) A[argv[i].replace(/^--/, '')] = argv[i + 1]
+if (!A.install) {
+  console.error('need --install')
+  process.exit(2)
+}
+A.install = path.resolve(A.install)
+const WORK = A.work || fs.mkdtempSync(path.join(os.tmpdir(), 'rsg-beh-'))
+fs.mkdirSync(WORK, { recursive: true })
+const OUT = A.out || path.join(__dirname, 'behavior-raw.json')
+const CLI = [
+  path.join(A.install, 'node_modules/@ramonlobo/brs-node/bin/brs.cli.js'),
+  path.join(A.install, 'node_modules/brs-node/bin/brs.cli.js'),
+  path.join(A.install, 'bin/brs.cli.js'),
+].find(fs.existsSync)
+if (!CLI) {
+  console.error('brs.cli.js not found')
+  process.exit(2)
+}
+const ENGINE = JSON.parse(fs.readFileSync(path.join(path.dirname(CLI), '..', 'package.json'), 'utf8'))
+const run = (file) =>
+  new Promise((resolve) => {
+    const p = spawn(process.execPath, [CLI, file], { cwd: WORK, env: { ...process.env, FORCE_COLOR: '0', ...PIN_ENV } })
+    let buf = ''
+    const k = setTimeout(() => {
+      buf += '\n@@TIMEOUT'
+      p.kill('SIGKILL')
+    }, 120000)
+    p.stdout.on('data', (d) => (buf += d))
+    p.stderr.on('data', (d) => (buf += d))
+    p.on('close', () => {
+      clearTimeout(k)
+      resolve(buf)
+    })
+  })
 const EVENTS_APP = {
-  'manifest': String.raw`title=ev
+  manifest: String.raw`title=ev
 major_version=1
 minor_version=0
 build_version=0
@@ -217,7 +241,7 @@ end function
   return false
 end function
 `,
-};
+}
 const EVENTS_DRIVER = String.raw`import os, pty, sys, time, select, signal
 # usage: drive.py <node> <cli> <zip> <cwd> <out> ; sends key sequences at markers
 node, cli, zp, cwd, out = sys.argv[1:6]
@@ -266,50 +290,148 @@ try: os.waitpid(pid, 0)
 except OSError: pass
 open(out, 'wb').write(buf)
 open(out + '.sends', 'w').write('\n'.join(log))
-`;
-(async () => {
-  const lang = require('./language-cases.js'); const results = { engine: { name: ENGINE.name, version: ENGINE.version }, ranAt: new Date().toISOString(), language: [], behavior: {} };
+`
+;(async () => {
+  const lang = require('./language-cases.js')
+  const results = {
+    engine: { name: ENGINE.name, version: ENGINE.version },
+    ranAt: new Date().toISOString(),
+    language: [],
+    behavior: {},
+  }
   const jobs = lang.map((c) => async () => {
-    const f = path.join(WORK, `lang-${c.id}.brs`);
-    fs.writeFileSync(f, `sub main()\n  r = invalid\n${c.code}\n  print "@@L|${c.id}|" + tos(r)\nend sub\nfunction tos(v as dynamic) as string\n  if v = invalid then return "invalid"\n  t = type(v)\n  if t = "roString" or t = "String" then return v\n  return v.ToStr()\nend function\n`);
-    const out = await run(f);
-    const m = out.match(new RegExp(`@@L\\|${c.id}\\|(.*)`));
-    const status = m ? 'ran' : /Syntax Error|compile error/i.test(out) ? 'syntax-error' : 'crash';
-    const actual = m ? m[1].trim() : null;
-    results.language.push({ id: c.id, feature: c.feature, expect: c.expect, expectSrc: c.src, status, actual, match: c.expect === null ? null : actual === c.expect, diag: m ? undefined : out.split('\n').filter((l) => /error|Error|Mismatch/.test(l)).slice(0, 2).join(' / ') });
-  });
-  let next = 0; await Promise.all(Array.from({ length: 6 }, async () => { while (next < jobs.length) await jobs[next++](); }));
-  results.language.sort((a, b) => a.id.localeCompare(b.id));
-  const bdir = path.join(__dirname, 'behavior');
+    const f = path.join(WORK, `lang-${c.id}.brs`)
+    fs.writeFileSync(
+      f,
+      `sub main()\n  r = invalid\n${c.code}\n  print "@@L|${c.id}|" + tos(r)\nend sub\nfunction tos(v as dynamic) as string\n  if v = invalid then return "invalid"\n  t = type(v)\n  if t = "roString" or t = "String" then return v\n  return v.ToStr()\nend function\n`,
+    )
+    const out = await run(f)
+    const m = out.match(new RegExp(`@@L\\|${c.id}\\|(.*)`))
+    const status = m ? 'ran' : /Syntax Error|compile error/i.test(out) ? 'syntax-error' : 'crash'
+    const actual = m ? m[1].trim() : null
+    results.language.push({
+      id: c.id,
+      feature: c.feature,
+      expect: c.expect,
+      expectSrc: c.src,
+      status,
+      actual,
+      match: c.expect === null ? null : actual === c.expect,
+      diag: m
+        ? undefined
+        : out
+            .split('\n')
+            .filter((l) => /error|Error|Mismatch/.test(l))
+            .slice(0, 2)
+            .join(' / '),
+    })
+  })
+  let next = 0
+  await Promise.all(
+    Array.from({ length: 6 }, async () => {
+      while (next < jobs.length) await jobs[next++]()
+    }),
+  )
+  results.language.sort((a, b) => a.id.localeCompare(b.id))
+  const bdir = path.join(__dirname, 'behavior')
   for (const app of fs.readdirSync(bdir)) {
-    const zip = path.join(WORK, app + '.zip'); try { fs.rmSync(zip); } catch (e) {}
-    execFileSync('zip', ['-qr', zip, '.'], { cwd: path.join(bdir, app) });
-    const out = await run(zip); fs.writeFileSync(path.join(WORK, app + ".out.txt"), out);
-    const recs = {}; const diag = [];
-    for (const l of out.replace(/\r/g, '').split('\n')) { const m = l.match(/^@@B\|[^|]*\|([^|]*)\|(.*)$/); if (m) recs[m[1]] = m[2]; else if (/ERROR|WARNING|Warning|Error/.test(l)) diag.push(l.trim()); }
-    results.behavior[app] = { complete: 'done' in recs, count: Object.keys(recs).length, values: recs, diag: diag.slice(0, 60) };
+    const zip = path.join(WORK, app + '.zip')
+    try {
+      fs.rmSync(zip)
+    } catch (e) {}
+    execFileSync('zip', ['-qr', zip, '.'], { cwd: path.join(bdir, app) })
+    const out = await run(zip)
+    fs.writeFileSync(path.join(WORK, app + '.out.txt'), out)
+    const recs = {}
+    const diag = []
+    for (const l of out.replace(/\r/g, '').split('\n')) {
+      const m = l.match(/^@@B\|[^|]*\|([^|]*)\|(.*)$/)
+      if (m) recs[m[1]] = m[2]
+      else if (/ERROR|WARNING|Warning|Error/.test(l)) diag.push(l.trim())
+    }
+    results.behavior[app] = {
+      complete: 'done' in recs,
+      count: Object.keys(recs).length,
+      values: recs,
+      diag: diag.slice(0, 60),
+    }
   }
   // ---- 3. event-object shapes (key injection via pty) ----
-  results.events = { skipped: 'python3 not found' };
+  results.events = { skipped: 'python3 not found' }
   try {
-    execFileSync('python3', ['-I', '-c', 'import pty'], { stdio: 'ignore' });
-    const eroot = path.join(WORK, 'events-app'); fs.rmSync(eroot, { recursive: true, force: true });
-    for (const [rel, body] of Object.entries(EVENTS_APP)) { const f = path.join(eroot, rel); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, body); }
-    const ezip = path.join(WORK, 'events.zip'); try { fs.rmSync(ezip); } catch (e) {}
-    execFileSync('zip', ['-qr', ezip, '.'], { cwd: eroot });
-    const drv = path.join(WORK, 'drive-keys.py'); fs.writeFileSync(drv, EVENTS_DRIVER);
-    const eout = path.join(WORK, 'events.out.txt');
-    try { execFileSync('python3', ['-I', drv, process.execPath, CLI, ezip, WORK, eout], { timeout: 90000, stdio: 'ignore', env: { ...process.env, ...PIN_ENV } }); } catch (e) { /* driver kills the child; partial output is still parsed */ }
-    const raw = fs.existsSync(eout) ? fs.readFileSync(eout, 'utf8') : '';
-    const recs = {}; const keys = []; const diag = [];
-    for (const l of raw.replace(/\r/g, '').split('\n')) {
-      const m = l.match(/^@@B\|events\|([^|]*)\|(.*)$/);
-      if (m) { recs[m[1]] = m[2]; const k = m[1].match(/^key\.(\d+)\.(\w+)$/); if (k) { const f = Object.fromEntries(m[2].split('|').map((p) => p.split('=')).filter((p) => p.length === 2)); keys.push({ seq: +k[1], node: k[2], ...f }); } }
-      else if (/ERROR|WARNING|Warning|Error|pkg:\//.test(l)) diag.push(l.trim());
+    execFileSync('python3', ['-I', '-c', 'import pty'], { stdio: 'ignore' })
+    const eroot = path.join(WORK, 'events-app')
+    fs.rmSync(eroot, { recursive: true, force: true })
+    for (const [rel, body] of Object.entries(EVENTS_APP)) {
+      const f = path.join(eroot, rel)
+      fs.mkdirSync(path.dirname(f), { recursive: true })
+      fs.writeFileSync(f, body)
     }
-    const sends = fs.existsSync(eout + '.sends') ? fs.readFileSync(eout + '.sends', 'utf8').split('\n').filter(Boolean) : [];
-    results.events = { sends, complete: 'done' in recs, count: Object.keys(recs).length, keyEventsSeen: keys.length, keyEvents: keys, values: recs, diag: diag.slice(0, 40), note: 'keys sent: up down left select back replay play options lit_a fwd (phase 1, bubbling leaf>mid>scene); down select select options (phase 2, LabelList/Button)' };
-  } catch (e) { results.events = { skipped: String(e.message).split('\n')[0] }; }
-  fs.writeFileSync(OUT, JSON.stringify(results, null, 1));
-  const l = results.language; console.log(`language: ${l.length} cases, ${l.filter((x) => x.status !== 'ran').length} did not run, ${l.filter((x) => x.match === false).length} mismatch vs expected; behavior apps: ${Object.entries(results.behavior).map(([k, v]) => k + ':' + v.count + (v.complete ? '' : ' INCOMPLETE')).join(', ')} -> ${OUT}; events: ${results.events.skipped ? 'skipped (' + results.events.skipped + ')' : results.events.count + ' records, ' + results.events.keyEventsSeen + ' key events' + (results.events.complete ? '' : ' INCOMPLETE')}`);
-})();
+    const ezip = path.join(WORK, 'events.zip')
+    try {
+      fs.rmSync(ezip)
+    } catch (e) {}
+    execFileSync('zip', ['-qr', ezip, '.'], { cwd: eroot })
+    const drv = path.join(WORK, 'drive-keys.py')
+    fs.writeFileSync(drv, EVENTS_DRIVER)
+    const eout = path.join(WORK, 'events.out.txt')
+    try {
+      execFileSync('python3', ['-I', drv, process.execPath, CLI, ezip, WORK, eout], {
+        timeout: 90000,
+        stdio: 'ignore',
+        env: { ...process.env, ...PIN_ENV },
+      })
+    } catch (e) {
+      /* driver kills the child; partial output is still parsed */
+    }
+    const raw = fs.existsSync(eout) ? fs.readFileSync(eout, 'utf8') : ''
+    const recs = {}
+    const keys = []
+    const diag = []
+    for (const l of raw.replace(/\r/g, '').split('\n')) {
+      const m = l.match(/^@@B\|events\|([^|]*)\|(.*)$/)
+      if (m) {
+        recs[m[1]] = m[2]
+        const k = m[1].match(/^key\.(\d+)\.(\w+)$/)
+        if (k) {
+          const f = Object.fromEntries(
+            m[2]
+              .split('|')
+              .map((p) => p.split('='))
+              .filter((p) => p.length === 2),
+          )
+          keys.push({ seq: +k[1], node: k[2], ...f })
+        }
+      } else if (/ERROR|WARNING|Warning|Error|pkg:\//.test(l)) diag.push(l.trim())
+    }
+    const sends = fs.existsSync(eout + '.sends')
+      ? fs
+          .readFileSync(eout + '.sends', 'utf8')
+          .split('\n')
+          .filter(Boolean)
+      : []
+    results.events = {
+      sends,
+      complete: 'done' in recs,
+      count: Object.keys(recs).length,
+      keyEventsSeen: keys.length,
+      keyEvents: keys,
+      values: recs,
+      diag: diag.slice(0, 40),
+      note: 'keys sent: up down left select back replay play options lit_a fwd (phase 1, bubbling leaf>mid>scene); down select select options (phase 2, LabelList/Button)',
+    }
+  } catch (e) {
+    results.events = { skipped: String(e.message).split('\n')[0] }
+  }
+  fs.writeFileSync(OUT, JSON.stringify(results, null, 1))
+  const l = results.language
+  console.log(
+    `language: ${l.length} cases, ${l.filter((x) => x.status !== 'ran').length} did not run, ${l.filter((x) => x.match === false).length} mismatch vs expected; behavior apps: ${Object.entries(
+      results.behavior,
+    )
+      .map(([k, v]) => k + ':' + v.count + (v.complete ? '' : ' INCOMPLETE'))
+      .join(
+        ', ',
+      )} -> ${OUT}; events: ${results.events.skipped ? 'skipped (' + results.events.skipped + ')' : results.events.count + ' records, ' + results.events.keyEventsSeen + ' key events' + (results.events.complete ? '' : ' INCOMPLETE')}`,
+  )
+})()

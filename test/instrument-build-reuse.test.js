@@ -13,8 +13,11 @@ const { openStore } = require('../lib/builds/store')
 
 const TOKEN_A = 'a'.repeat(32)
 const TOKEN_B = 'b'.repeat(32)
-let tmp, n = 0
-beforeAll(() => { tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-reuse-')) })
+let tmp,
+  n = 0
+beforeAll(() => {
+  tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-reuse-'))
+})
 afterAll(() => fs.rmSync(tmp, { recursive: true, force: true }))
 
 function mkapp() {
@@ -119,7 +122,12 @@ describe('tryReuse', () => {
     const before = fs.statSync(a.out).mtimeMs
     const calls = []
     const lines = []
-    const res = await tryReuse(a.cfg, { out: a.out, store: a.store, env: a.env, log: (l) => lines.push(l) }, target, { install: async (argv, d) => { calls.push({ argv, pw: d.resolvePassword(), implicit: d.tokenAllowImplicit }); return 0 } })
+    const res = await tryReuse(a.cfg, { out: a.out, store: a.store, env: a.env, log: (l) => lines.push(l) }, target, {
+      install: async (argv, d) => {
+        calls.push({ argv, pw: d.resolvePassword(), implicit: d.tokenAllowImplicit })
+        return 0
+      },
+    })
     expect(res).toEqual({ reused: true, exitCode: 0 })
     expect(calls).toHaveLength(1)
     expect(calls[0].argv.slice(0, 4)).toEqual(['install', r.record.id, '--host', '192.0.2.5'])
@@ -135,7 +143,12 @@ describe('tryReuse', () => {
     a.env = { BRIGHTTEST_HUB_TOKEN: TOKEN_A }
     await doBuild(a, { net: true })
     const calls = []
-    const res = await tryReuse(a.cfg, { out: a.out, store: a.store, env: a.env, net: true, log: () => {} }, target, { install: async (argv) => { calls.push(argv); return 0 } })
+    const res = await tryReuse(a.cfg, { out: a.out, store: a.store, env: a.env, net: true, log: () => {} }, target, {
+      install: async (argv) => {
+        calls.push(argv)
+        return 0
+      },
+    })
     expect(res.reused).toBe(true)
     expect(calls[0]).not.toContain('--allow-token-mismatch')
   })
@@ -145,7 +158,12 @@ describe('tryReuse', () => {
     await doBuild(a)
     fs.writeFileSync(path.join(a.dir, 'manifest'), 'title=sample\nmajor_version=2\nminor_version=0\nbuild_version=1\n')
     let called = false
-    const res = await tryReuse(a.cfg, { out: a.out, store: a.store, env: a.env, log: () => {} }, target, { install: async () => { called = true; return 0 } })
+    const res = await tryReuse(a.cfg, { out: a.out, store: a.store, env: a.env, log: () => {} }, target, {
+      install: async () => {
+        called = true
+        return 0
+      },
+    })
     expect(res).toEqual({ reused: false })
     expect(called).toBe(false)
   })

@@ -1,6 +1,10 @@
 import { describe, it, expect } from 'vitest'
 
-const load = async () => ({ ...(await import('../lib/studio/web/src/lib/drag.js')), ...(await import('../lib/studio/web/src/lib/layout.js')), ...(await import('../lib/studio/web/src/lib/tiles.js')) })
+const load = async () => ({
+  ...(await import('../lib/studio/web/src/lib/drag.js')),
+  ...(await import('../lib/studio/web/src/lib/layout.js')),
+  ...(await import('../lib/studio/web/src/lib/tiles.js')),
+})
 
 describe('studio tile drag maths', () => {
   it('maps grid width to cell pitch and pointer travel to whole cells', async () => {
@@ -29,9 +33,27 @@ describe('studio tile drag maths', () => {
     const m = metrics(1188)
     const mon = L.find((t) => t.id === 'monitor')
     const start = { x: mon.x, y: mon.y, w: mon.w, h: mon.h }
-    const right = dragPreview({ layout: L, id: 'monitor', start, mode: 'move', m, dx: 1000, dy: 0, registry: inspectRegistry })
+    const right = dragPreview({
+      layout: L,
+      id: 'monitor',
+      start,
+      mode: 'move',
+      m,
+      dx: 1000,
+      dy: 0,
+      registry: inspectRegistry,
+    })
     expect(right.find((t) => t.id === 'monitor').x).toBe(12 - mon.w)
-    const left = dragPreview({ layout: L, id: 'monitor', start, mode: 'move', m, dx: -1000, dy: 0, registry: inspectRegistry })
+    const left = dragPreview({
+      layout: L,
+      id: 'monitor',
+      start,
+      mode: 'move',
+      m,
+      dx: -1000,
+      dy: 0,
+      registry: inspectRegistry,
+    })
     expect(left.find((t) => t.id === 'monitor').x).toBe(0)
     expect(L.find((t) => t.id === 'monitor').x).toBe(mon.x) // input untouched
   })
@@ -42,9 +64,27 @@ describe('studio tile drag maths', () => {
     const m = metrics(1188)
     const mon = L.find((t) => t.id === 'monitor')
     const start = { x: mon.x, y: mon.y, w: mon.w, h: mon.h }
-    const small = dragPreview({ layout: L, id: 'monitor', start, mode: 'resize', m, dx: -5000, dy: -5000, registry: inspectRegistry }).find((t) => t.id === 'monitor')
+    const small = dragPreview({
+      layout: L,
+      id: 'monitor',
+      start,
+      mode: 'resize',
+      m,
+      dx: -5000,
+      dy: -5000,
+      registry: inspectRegistry,
+    }).find((t) => t.id === 'monitor')
     expect([small.w, small.h]).toEqual([3, 5])
-    const big = dragPreview({ layout: L, id: 'monitor', start, mode: 'resize', m, dx: 200, dy: 88, registry: inspectRegistry }).find((t) => t.id === 'monitor')
+    const big = dragPreview({
+      layout: L,
+      id: 'monitor',
+      start,
+      mode: 'resize',
+      m,
+      dx: 200,
+      dy: 88,
+      registry: inspectRegistry,
+    }).find((t) => t.id === 'monitor')
     expect([big.w, big.h]).toEqual([mon.w + 2, mon.h + 2])
   })
 
@@ -65,10 +105,25 @@ describe('studio tile drag maths', () => {
 
   it('the registry gives every inspector panel its own tile and keeps the flow mounted', async () => {
     const { inspectRegistry, defaultLayout, preset } = await load()
-    expect(Object.keys(inspectRegistry.tiles)).toEqual(['monitor', 'flow', 'remote', 'node', 'tree', 'selector', 'state', 'actions', 'network'])
+    expect(Object.keys(inspectRegistry.tiles)).toEqual([
+      'monitor',
+      'flow',
+      'remote',
+      'node',
+      'tree',
+      'selector',
+      'state',
+      'actions',
+      'network',
+    ])
     expect(inspectRegistry.tiles.flow.keepMounted).toBe(true)
     expect(defaultLayout(inspectRegistry).every((t) => t.state === 'open')).toBe(true)
     const p = preset('monitor-info', inspectRegistry)
-    expect(p.filter((t) => t.state === 'open').map((t) => t.id).sort()).toEqual(['monitor', 'node', 'state'])
+    expect(
+      p
+        .filter((t) => t.state === 'open')
+        .map((t) => t.id)
+        .sort(),
+    ).toEqual(['monitor', 'node', 'state'])
   })
 })

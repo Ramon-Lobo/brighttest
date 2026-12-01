@@ -16,49 +16,102 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
 beforeEach(() => {
   dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-pool-int-'))
-  proj = path.join(dir, 'proj'); fs.mkdirSync(proj)
+  proj = path.join(dir, 'proj')
+  fs.mkdirSync(proj)
   fs.writeFileSync(path.join(proj, 'brighttest.json'), JSON.stringify({ deviceLease: { pool: [A, B] } }))
-  fs.writeFileSync(path.join(dir, 'worker.js'), `const fs=require('fs');const [id,log,ms='120']=process.argv.slice(2);
+  fs.writeFileSync(
+    path.join(dir, 'worker.js'),
+    `const fs=require('fs');const [id,log,ms='120']=process.argv.slice(2);
 const t=()=>process.hrtime.bigint()+' '+Date.now();
 fs.appendFileSync(log,'enter '+id+' '+t()+' '+(process.env.BRIGHTTEST_LEASE?'tok':'notok')+' '+(process.env.ROKU_HOST||'-')+'\\n');
-setTimeout(()=>{fs.appendFileSync(log,'exit '+id+' '+t()+'\\n');process.exit(0)},Number(ms));`)
-  logFile = path.join(dir, 'log'); children = []
+setTimeout(()=>{fs.appendFileSync(log,'exit '+id+' '+t()+'\\n');process.exit(0)},Number(ms));`,
+  )
+  logFile = path.join(dir, 'log')
+  children = []
 })
-afterEach(() => { for (const c of children) try { c.kill('SIGKILL') } catch {} fs.rmSync(dir, { recursive: true, force: true }) })
+afterEach(() => {
+  for (const c of children)
+    try {
+      c.kill('SIGKILL')
+    } catch {}
+  fs.rmSync(dir, { recursive: true, force: true })
+})
 
 function bt(args, ms, id) {
-  const c = spawn(process.execPath, [CLI, 'device', 'with', '--no-hygiene', '--as', id, ...args, '--', process.execPath, path.join(dir, 'worker.js'), id, logFile, String(ms)], {
-    cwd: proj, stdio: ['ignore', 'pipe', 'pipe'],
-    env: { ...process.env, BRIGHTTEST_LEASE_DIR: path.join(dir, 'leases'), BRIGHTTEST_CACHE: path.join(dir, 'cache.json'), BRIGHTTEST_LEASE: '', ROKU_HOST: '', ROKU_PASSWORD: '' },
+  const c = spawn(
+    process.execPath,
+    [
+      CLI,
+      'device',
+      'with',
+      '--no-hygiene',
+      '--as',
+      id,
+      ...args,
+      '--',
+      process.execPath,
+      path.join(dir, 'worker.js'),
+      id,
+      logFile,
+      String(ms),
+    ],
+    {
+      cwd: proj,
+      stdio: ['ignore', 'pipe', 'pipe'],
+      env: {
+        ...process.env,
+        BRIGHTTEST_LEASE_DIR: path.join(dir, 'leases'),
+        BRIGHTTEST_CACHE: path.join(dir, 'cache.json'),
+        BRIGHTTEST_LEASE: '',
+        ROKU_HOST: '',
+        ROKU_PASSWORD: '',
+      },
+    },
+  )
+  c.err = ''
+  c.stderr.on('data', (d) => {
+    c.err += d
   })
-  c.err = ''; c.stderr.on('data', (d) => { c.err += d })
   c.done = new Promise((r) => c.on('close', (code) => r(code)))
   children.push(c)
   return c
 }
 const any = (id, ms, extra = []) => bt(['--device', 'any', ...extra], ms, id)
 const lines = () => (fs.existsSync(logFile) ? fs.readFileSync(logFile, 'utf8').split('\n').filter(Boolean) : [])
-const rec = (kind, id) => { const l = lines().find((x) => x.startsWith(`${kind} ${id} `)); return l ? l.split(' ') : null }
+const rec = (kind, id) => {
+  const l = lines().find((x) => x.startsWith(`${kind} ${id} `))
+  return l ? l.split(' ') : null
+}
 const hostOf = (id) => (rec('enter', id) || [])[5]
 const tokOf = (id) => (rec('enter', id) || [])[4]
 const enterMs = (id) => Number(rec('enter', id)[3])
 const exitMs = (id) => Number(rec('exit', id)[3])
 async function waitFor(pred, ms = 15000) {
   const until = Date.now() + ms
-  while (Date.now() < until) { if (pred()) return true; await sleep(25) }
+  while (Date.now() < until) {
+    if (pred()) return true
+    await sleep(25)
+  }
   return false
 }
 const entered = (id) => () => !!rec('enter', id)
-function gateAcquired() { // the pool gate's events.log: how many 'acquired' so far
+function gateAcquired() {
+  // the pool gate's events.log: how many 'acquired' so far
   const d = path.join(dir, 'leases')
   const g = fs.existsSync(d) ? fs.readdirSync(d).find((n) => n.startsWith('pool-')) : null
   const f = g && path.join(d, g, 'events.log')
-  return f && fs.existsSync(f) ? fs.readFileSync(f, 'utf8').split('\n').filter((l) => l.includes('"acquired"')).length : 0
+  return f && fs.existsSync(f)
+    ? fs
+        .readFileSync(f, 'utf8')
+        .split('\n')
+        .filter((l) => l.includes('"acquired"')).length
+    : 0
 }
 
 describe('TP-LSE-27 device pool of two (headless)', () => {
   it('(a) both free: two parallel runs land on different keys and overlap in time', async () => {
-    const p1 = any('p1', 1500); const p2 = any('p2', 1500)
+    const p1 = any('p1', 1500)
+    const p2 = any('p2', 1500)
     expect(await waitFor(() => rec('enter', 'p1') && rec('enter', 'p2'))).toBe(true)
     expect(new Set([hostOf('p1'), hostOf('p2')])).toEqual(new Set([A, B]))
     expect(tokOf('p1')).toBe('tok')
@@ -67,7 +120,8 @@ describe('TP-LSE-27 device pool of two (headless)', () => {
   }, 30000)
 
   it('(a) --wait 0 with free devices does not fail on the pool gate (two concurrent runs)', async () => {
-    const p1 = any('p1', 3000, ['--wait', '0']); const p2 = any('p2', 3000, ['--wait', '0'])
+    const p1 = any('p1', 3000, ['--wait', '0'])
+    const p2 = any('p2', 3000, ['--wait', '0'])
     expect(await Promise.all([p1.done, p2.done])).toEqual([0, 0])
     expect(new Set([hostOf('p1'), hostOf('p2')])).toEqual(new Set([A, B]))
   }, 30000)
@@ -143,9 +197,11 @@ describe('TP-LSE-27 device pool of two (headless)', () => {
   }, 60000)
 
   it('hides the internal pool key from the waiting line', async () => {
-    bt(['--host', A], 4000, 'h1'); bt(['--host', B], 4000, 'h2')
+    bt(['--host', A], 4000, 'h1')
+    bt(['--host', B], 4000, 'h2')
     expect(await waitFor(() => rec('enter', 'h1') && rec('enter', 'h2'))).toBe(true)
-    const w1 = any('w1', 100, ['--wait', '30s']); await waitFor(() => gateAcquired() >= 1)
+    const w1 = any('w1', 100, ['--wait', '30s'])
+    await waitFor(() => gateAcquired() >= 1)
     const w2 = any('w2', 100, ['--wait', '30s'])
     await Promise.all([w1.done, w2.done])
     expect(w2.err).toMatch(/waiting for a free device in the pool/)
@@ -156,25 +212,59 @@ describe('TP-LSE-27 device pool of two (headless)', () => {
     // A fake rooibos engine that records its pid and sleeps; the lane must record it in the lease (childPids).
     const eng = path.join(proj, 'node_modules', '@ramonlobo', 'rooibos-roku')
     fs.mkdirSync(eng, { recursive: true })
-    fs.writeFileSync(path.join(eng, 'package.json'), JSON.stringify({ name: '@ramonlobo/rooibos-roku', version: '9.9.9', bin: { rooibos: 'cli.js' } }))
+    fs.writeFileSync(
+      path.join(eng, 'package.json'),
+      JSON.stringify({ name: '@ramonlobo/rooibos-roku', version: '9.9.9', bin: { rooibos: 'cli.js' } }),
+    )
     const pidFile = path.join(dir, 'rooibos.pid')
-    fs.writeFileSync(path.join(eng, 'cli.js'), `require('fs').writeFileSync(${JSON.stringify(pidFile)}, String(process.pid)); setInterval(() => {}, 1000)\n`)
+    fs.writeFileSync(
+      path.join(eng, 'cli.js'),
+      `require('fs').writeFileSync(${JSON.stringify(pidFile)}, String(process.pid)); setInterval(() => {}, 1000)\n`,
+    )
     fs.cpSync(path.join(here, '..', 'fixtures', 'sample-project'), proj, { recursive: true, force: true })
-    fs.writeFileSync(path.join(proj, 'brighttest.json'), JSON.stringify({ ...JSON.parse(fs.readFileSync(path.join(here, '..', 'fixtures', 'sample-project', 'brighttest.json'), 'utf8')), deviceLease: { pool: [A, B] } }))
+    fs.writeFileSync(
+      path.join(proj, 'brighttest.json'),
+      JSON.stringify({
+        ...JSON.parse(fs.readFileSync(path.join(here, '..', 'fixtures', 'sample-project', 'brighttest.json'), 'utf8')),
+        deviceLease: { pool: [A, B] },
+      }),
+    )
     const c = spawn(process.execPath, [CLI, '--device', 'any', '--as', 'sig'], {
-      cwd: proj, stdio: ['ignore', 'pipe', 'pipe'],
-      env: { ...process.env, BRIGHTTEST_LEASE_DIR: path.join(dir, 'leases'), BRIGHTTEST_CACHE: path.join(dir, 'cache.json'), BRIGHTTEST_LEASE: '', ROKU_HOST: '', ROKU_PASSWORD: 'pw', BRIGHTTEST_ENGINES: '' }, // the fake @ramonlobo rooibos below must be the one resolved
+      cwd: proj,
+      stdio: ['ignore', 'pipe', 'pipe'],
+      env: {
+        ...process.env,
+        BRIGHTTEST_LEASE_DIR: path.join(dir, 'leases'),
+        BRIGHTTEST_CACHE: path.join(dir, 'cache.json'),
+        BRIGHTTEST_LEASE: '',
+        ROKU_HOST: '',
+        ROKU_PASSWORD: 'pw',
+        BRIGHTTEST_ENGINES: '',
+      }, // the fake @ramonlobo rooibos below must be the one resolved
     })
     children.push(c)
     const exited = new Promise((r) => c.on('close', (code, sig) => r({ code, sig })))
     expect(await waitFor(() => fs.existsSync(pidFile), 30000)).toBe(true)
     const childPid = Number(fs.readFileSync(pidFile, 'utf8'))
     const holder = path.join(dir, 'leases', A, 'holder.json')
-    const recorded = () => { try { return JSON.parse(fs.readFileSync(holder, 'utf8')).holder.childPids || [] } catch { return [] } }
+    const recorded = () => {
+      try {
+        return JSON.parse(fs.readFileSync(holder, 'utf8')).holder.childPids || []
+      } catch {
+        return []
+      }
+    }
     expect(await waitFor(() => recorded().includes(childPid), 10000)).toBe(true) // recorded right after spawn, not before the child runs
     c.kill('SIGTERM')
     await exited
-    const alive = (pid) => { try { process.kill(pid, 0); return true } catch { return false } }
+    const alive = (pid) => {
+      try {
+        process.kill(pid, 0)
+        return true
+      } catch {
+        return false
+      }
+    }
     expect(await waitFor(() => !alive(childPid), 10000)).toBe(true)
     expect(fs.existsSync(holder)).toBe(false)
   }, 60000)

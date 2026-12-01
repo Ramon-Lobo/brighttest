@@ -17,7 +17,10 @@ beforeEach(() => {
   vi.spyOn(process.stdout, 'write').mockImplementation(() => true)
   vi.spyOn(process.stderr, 'write').mockImplementation(() => true)
 })
-afterEach(() => { vi.restoreAllMocks(); fs.rmSync(dir, { recursive: true, force: true }) })
+afterEach(() => {
+  vi.restoreAllMocks()
+  fs.rmSync(dir, { recursive: true, force: true })
+})
 
 const acquire = async () => ({ lease: { release() {} } })
 const flowFile = (name, head, steps) => {
@@ -30,18 +33,35 @@ async function runWith(flows, extra = {}) {
   const a = await stub.start()
   const junit = path.join(dir, 'out', 'junit.xml')
   try {
-    const code = await e2e.run(cfg, { e2eAction: 'run', flows, host: a.host, ecpPort: a.ecpPort, logPort: a.debugPort,
-      screenshots: path.join(dir, 'shots'), screenshotsMode: 'off', junit, ...extra }, { acquireForLane: acquire })
+    const code = await e2e.run(
+      cfg,
+      {
+        e2eAction: 'run',
+        flows,
+        host: a.host,
+        ecpPort: a.ecpPort,
+        logPort: a.debugPort,
+        screenshots: path.join(dir, 'shots'),
+        screenshotsMode: 'off',
+        junit,
+        ...extra,
+      },
+      { acquireForLane: acquire },
+    )
     return { code, xml: fs.readFileSync(junit, 'utf8') }
-  } finally { await stub.stop() }
+  } finally {
+    await stub.stop()
+  }
 }
 // Minimal well-formedness check: tags nest, attributes are quoted, no raw < or & inside values.
 function assertWellFormed(xml) {
   expect(xml.startsWith('<?xml version="1.0" encoding="UTF-8"?>\n')).toBe(true)
   xml = xml.slice(xml.indexOf('\n') + 1)
   const stack = []
-  const tagRe = /<(\/?)([A-Za-z?][\w:.-]*)((?:\s+[\w:.-]+="[^"<&]*(?:&(?:amp|lt|gt|quot|apos|#\d+);[^"<&]*)*")*)\s*(\/?)>/g
-  let last = 0, m
+  const tagRe =
+    /<(\/?)([A-Za-z?][\w:.-]*)((?:\s+[\w:.-]+="[^"<&]*(?:&(?:amp|lt|gt|quot|apos|#\d+);[^"<&]*)*")*)\s*(\/?)>/g
+  let last = 0,
+    m
   while ((m = tagRe.exec(xml))) {
     const between = xml.slice(last, m.index)
     expect(between).not.toMatch(/<|&(?!(amp|lt|gt|quot|apos|#\d+);)/)
@@ -90,7 +110,10 @@ describe('e2e run --junit', () => {
   }, 20000)
 
   it('--fail-on-skip keeps its exit 1 and the skip stays a skip in the file', async () => {
-    const { code, xml } = await runWith([flowFile('g-pass', '', ['launch']), flowFile('h-skip', 'requires: { firmware: ">=999" }\n', ['launch'])], { failOnSkip: true })
+    const { code, xml } = await runWith(
+      [flowFile('g-pass', '', ['launch']), flowFile('h-skip', 'requires: { firmware: ">=999" }\n', ['launch'])],
+      { failOnSkip: true },
+    )
     expect(code).toBe(1)
     expect(xml).toMatch(/<testsuites [^>]*tests="2" failures="0" skipped="1"/)
   }, 20000)
@@ -100,7 +123,14 @@ describe('junit builder', () => {
   it('escapes special characters in names and messages', () => {
     expect(esc('a<b>&"c\'')).toBe('a&lt;b&gt;&amp;&quot;c&apos;')
     const xml = buildJunit([
-      { suite: 'x<y.e2e.yaml', name: 'n&"', status: 'failed', step: '1 (press)', code: 'KEY_NOT_ALLOWED', message: 'bad <key> & "more"' },
+      {
+        suite: 'x<y.e2e.yaml',
+        name: 'n&"',
+        status: 'failed',
+        step: '1 (press)',
+        code: 'KEY_NOT_ALLOWED',
+        message: 'bad <key> & "more"',
+      },
       { suite: 'x<y.e2e.yaml', name: 'z', status: 'skipped', message: 'needs <12 & "up"' },
     ])
     assertWellFormed(xml)

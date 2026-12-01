@@ -13,9 +13,15 @@ function run(out, exit, state = { cases: [], passed: 0, failed: 0 }) {
   const werr = process.stderr.write.bind(process.stderr)
   let err = ''
   process.stdout.write = () => true
-  process.stderr.write = (s) => { err += s; return true }
+  process.stderr.write = (s) => {
+    err += s
+    return true
+  }
   try {
-    return { code: report({ out, cfg: {}, opts: {}, killReason: null, coverage: false, state, color: false, exit }), err }
+    return {
+      code: report({ out, cfg: {}, opts: {}, killReason: null, coverage: false, state, color: false, exit }),
+      err,
+    }
   } finally {
     process.stdout.write = write
     process.stderr.write = werr
@@ -58,21 +64,45 @@ describe('exit status and declared-vs-run count', () => {
 describe('coverage handover crash', () => {
   const ok = summary(3, 3)
   const saving = 'Saving unprocessed code cov events...\nFound 0 unprocessed events...\n'
-  const crash = '[task:1] Rendezvous timeout: render thread blocked while serving set task.coverageresults (thread 1)\npkg:/components/rooibos/CodeCoverage.brs(114,18-33): Rendezvous timeout: render thread blocked while serving set task.coverageresults (thread 1)\n------ Finished \'pkg.zip\' execution [EXIT_BRIGHTSCRIPT_CRASH] ------\n'
+  const crash =
+    "[task:1] Rendezvous timeout: render thread blocked while serving set task.coverageresults (thread 1)\npkg:/components/rooibos/CodeCoverage.brs(114,18-33): Rendezvous timeout: render thread blocked while serving set task.coverageresults (thread 1)\n------ Finished 'pkg.zip' execution [EXIT_BRIGHTSCRIPT_CRASH] ------\n"
   const cov = { cases: [], passed: 3, failed: 0 }
   function runCov(out, exit, logPath) {
     const werr = process.stderr.write.bind(process.stderr)
     const wout = process.stdout.write.bind(process.stdout)
     let err = ''
     process.stdout.write = () => true
-    process.stderr.write = (s) => { err += s; return true }
+    process.stderr.write = (s) => {
+      err += s
+      return true
+    }
     try {
-      return { code: report({ out, cfg: {}, opts: {}, killReason: null, coverage: true, state: cov, color: false, exit, logPath }), err }
-    } finally { process.stdout.write = wout; process.stderr.write = werr }
+      return {
+        code: report({
+          out,
+          cfg: {},
+          opts: {},
+          killReason: null,
+          coverage: true,
+          state: cov,
+          color: false,
+          exit,
+          logPath,
+        }),
+        err,
+      }
+    } finally {
+      process.stdout.write = wout
+      process.stderr.write = werr
+    }
   }
 
   it('names the coverage step, keeps the passed count and shows the crash line and log path', () => {
-    const r = runCov(ok + saving + crash, { code: 1, signal: null }, '/work/.brighttest/headless-coverage/run-output.log')
+    const r = runCov(
+      ok + saving + crash,
+      { code: 1, signal: null },
+      '/work/.brighttest/headless-coverage/run-output.log',
+    )
     expect(r.code).toBe(1)
     expect(r.err).toMatch(/COVERAGE STEP FAILED: all 3 test\(s\) passed/)
     expect(r.err).toMatch(/Rendezvous timeout: render thread blocked while serving set task\.coverageresults/)

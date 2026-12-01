@@ -15,7 +15,9 @@ const { parseInstrumentArgs } = require('../bin/cli')
 
 const TOKEN = 'a1b2c3d4e5f60718293a4b5c6d7e8f90'
 let tmp
-beforeAll(() => { tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-netwire-')) })
+beforeAll(() => {
+  tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-netwire-'))
+})
 afterAll(() => fs.rmSync(tmp, { recursive: true, force: true }))
 
 function mkapp(name) {
@@ -26,13 +28,23 @@ function mkapp(name) {
   return dir
 }
 const runBuild = (name, opts) => {
-  const dir = mkapp(name); const lines = []
+  const dir = mkapp(name)
+  const lines = []
   const out = path.join(tmp, name + '.zip')
-  return build({ ...loadConfig(dir), stagingDir: path.join(tmp, 'stage-' + name) }, { log: (l) => lines.push(l), out, ...opts }).then((r) => ({ ...r, lines, zip: out }))
+  return build(
+    { ...loadConfig(dir), stagingDir: path.join(tmp, 'stage-' + name) },
+    { log: (l) => lines.push(l), out, ...opts },
+  ).then((r) => ({ ...r, lines, zip: out }))
 }
-const get = (port, p) => new Promise((resolve, reject) => {
-  http.get({ host: '127.0.0.1', port, path: p }, (res) => { res.resume(); res.on('end', () => resolve(res.statusCode)) }).on('error', reject)
-})
+const get = (port, p) =>
+  new Promise((resolve, reject) => {
+    http
+      .get({ host: '127.0.0.1', port, path: p }, (res) => {
+        res.resume()
+        res.on('end', () => resolve(res.statusCode))
+      })
+      .on('error', reject)
+  })
 
 describe('NET-WIRE token', () => {
   it('parses --net', () => {
@@ -50,23 +62,32 @@ describe('NET-WIRE token', () => {
 
     const lease = { leaseId: 'l1', lost: false, expired: false, onLost: null, onExpire: null }
     const hub = await hubMod.startLanHub({
-      deviceHost: '192.168.1.50', lease, tokens: ['run-own-token'], bindHost: '127.0.0.1',
-      peerOf: () => '192.168.1.50', env: { [hubMod.HUB_TOKEN_ENV]: TOKEN },
+      deviceHost: '192.168.1.50',
+      lease,
+      tokens: ['run-own-token'],
+      bindHost: '127.0.0.1',
+      peerOf: () => '192.168.1.50',
+      env: { [hubMod.HUB_TOKEN_ENV]: TOKEN },
     })
     try {
       expect(await get(hub.port, `/bt/${baked}/hello`)).not.toBe(404)
       expect(await get(hub.port, '/bt/ffffffffffffffffffffffffffffffff/hello')).toBe(404)
-    } finally { await hub.stop() }
+    } finally {
+      await hub.stop()
+    }
   })
 
-  it.each([[undefined], [''], ['short'], ['A1B2C3D4E5F60718293A4B5C6D7E8F90']])('fails fast with no usable token (%s)', async (v) => {
-    const env = v === undefined ? {} : { [hubMod.HUB_TOKEN_ENV]: v }
-    const r = await runBuild('bad' + String(v).length, { net: true, env })
-    expect(r.exitCode).toBe(1)
-    expect(r.out).toBeNull()
-    expect(r.lines.join('\n')).toContain('BRIGHTTEST_HUB_TOKEN')
-    expect(fs.existsSync(r.zip)).toBe(false)
-  })
+  it.each([[undefined], [''], ['short'], ['A1B2C3D4E5F60718293A4B5C6D7E8F90']])(
+    'fails fast with no usable token (%s)',
+    async (v) => {
+      const env = v === undefined ? {} : { [hubMod.HUB_TOKEN_ENV]: v }
+      const r = await runBuild('bad' + String(v).length, { net: true, env })
+      expect(r.exitCode).toBe(1)
+      expect(r.out).toBeNull()
+      expect(r.lines.join('\n')).toContain('BRIGHTTEST_HUB_TOKEN')
+      expect(fs.existsSync(r.zip)).toBe(false)
+    },
+  )
 
   it('without --net the token stays random and the env is ignored', async () => {
     const r = await runBuild('plain', { env: { [hubMod.HUB_TOKEN_ENV]: TOKEN } })

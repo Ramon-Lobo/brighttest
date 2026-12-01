@@ -27,7 +27,9 @@ describe('brighttest studio banner with several cached devices', () => {
 
 describe('brighttest studio --as', () => {
   it('becomes the lease holder label; absent leaves leaseOpts unset', () => {
-    expect(studioStartOptions(parseStudioArgs(['--as', 'dev#2']), {}).leaseOpts).toEqual({ acquireOpts: { agent: 'dev#2' } })
+    expect(studioStartOptions(parseStudioArgs(['--as', 'dev#2']), {}).leaseOpts).toEqual({
+      acquireOpts: { agent: 'dev#2' },
+    })
     expect(studioStartOptions(parseStudioArgs(['--as=qa:1']), {}).leaseOpts.acquireOpts.agent).toBe('qa:1')
     expect(studioStartOptions(parseStudioArgs([]), {}).leaseOpts).toBeUndefined()
   })
@@ -35,7 +37,11 @@ describe('brighttest studio --as', () => {
 
 describe('brighttest studio --simulator', () => {
   it('--help describes the auto engine, not the stock one', () => {
-    const r = require('node:child_process').spawnSync('node', [require('node:path').resolve(__dirname, '..', 'bin', 'cli.js'), 'studio', '--help'], { encoding: 'utf8', timeout: 20000 })
+    const r = require('node:child_process').spawnSync(
+      'node',
+      [require('node:path').resolve(__dirname, '..', 'bin', 'cli.js'), 'studio', '--help'],
+      { encoding: 'utf8', timeout: 20000 },
+    )
     expect(r.status).toBe(0)
     expect(r.stdout).toContain('Uses the auto')
     expect(r.stdout).toContain('else the stock brs-node that ships with brighttest')
@@ -48,10 +54,17 @@ describe('brighttest studio --simulator', () => {
   const path = require('node:path')
   const { spawnSync } = require('node:child_process')
   const made = []
-  afterEach(() => { for (const d of made.splice(0)) fs.rmSync(d, { recursive: true, force: true }) })
+  afterEach(() => {
+    for (const d of made.splice(0)) fs.rmSync(d, { recursive: true, force: true })
+  })
   const runStudio = (args) => {
-    const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-sim-cli-')); made.push(cwd)
-    return spawnSync(process.execPath, [path.join(__dirname, '..', 'bin', 'cli.js'), 'studio', ...args], { cwd, encoding: 'utf8', timeout: 30000 })
+    const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-sim-cli-'))
+    made.push(cwd)
+    return spawnSync(process.execPath, [path.join(__dirname, '..', 'bin', 'cli.js'), 'studio', ...args], {
+      cwd,
+      encoding: 'utf8',
+      timeout: 30000,
+    })
   }
 
   it('parses the flag and passes it to the server', () => {
@@ -86,14 +99,22 @@ describe('brighttest studio --simulator', () => {
   it('a missing stock engine exits 1 with the npm i brs-node hint', () => {
     const empty = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-sim-noeng-'))
     let err
-    try { engines.resolveEngine('brsNode', 'stock', { paths: [empty] }) } catch (e) { err = e }
+    try {
+      engines.resolveEngine('brsNode', 'stock', { paths: [empty] })
+    } catch (e) {
+      err = e
+    }
     expect(err.code).toBe('ENGINE_MISSING')
     expect(err.message).toContain('npm i brs-node')
     expect(studioExitCode(err)).toBe(1)
   })
   it('the banner names the resolved simulator engine and flavor, or the device', () => {
     const sim = { info: () => ({ engine: { name: 'brs-node', version: '2.7.0', flavor: 'stock', source: 'default' } }) }
-    expect(studioTargetLabel({}, sim, () => { throw new Error('no device lookup') })).toBe('simulator brs-node@2.7.0 (stock)')
+    expect(
+      studioTargetLabel({}, sim, () => {
+        throw new Error('no device lookup')
+      }),
+    ).toBe('simulator brs-node@2.7.0 (stock)')
     expect(studioTargetLabel({ host: '192.0.2.9' }, null, () => ({}))).toBe('device 192.0.2.9')
   })
 })

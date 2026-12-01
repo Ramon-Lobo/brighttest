@@ -14,8 +14,12 @@ const HERE = path.dirname(fileURLToPath(import.meta.url))
 const HAR = path.join(HERE, 'fixtures', 'net-convert', 'sample.har')
 
 let tmp
-beforeEach(() => { tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-netconv-')) })
-afterEach(() => { fs.rmSync(tmp, { recursive: true, force: true }) })
+beforeEach(() => {
+  tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-netconv-'))
+})
+afterEach(() => {
+  fs.rmSync(tmp, { recursive: true, force: true })
+})
 
 describe('convertHar', () => {
   const res = C.convertFile(HAR)
@@ -53,18 +57,30 @@ describe('convertHar', () => {
 })
 
 describe('net convert CLI body', () => {
-  const sink = () => { const o = { out: [], err: [] }; o.log = (m) => o.out.push(m); o.errf = (m) => o.err.push(m); return o }
+  const sink = () => {
+    const o = { out: [], err: [] }
+    o.log = (m) => o.out.push(m)
+    o.errf = (m) => o.err.push(m)
+    return o
+  }
   it('parses args', () => {
-    expect(parseNetArgs(['convert', 'a.har', '-o', 'r.json'])).toMatchObject({ action: 'convert', file: 'a.har', out: 'r.json' })
+    expect(parseNetArgs(['convert', 'a.har', '-o', 'r.json'])).toMatchObject({
+      action: 'convert',
+      file: 'a.har',
+      out: 'r.json',
+    })
   })
   it('writes the rules file with -o', () => {
-    const s = sink(); const out = path.join(tmp, 'r', 'x.rules.json')
+    const s = sink()
+    const out = path.join(tmp, 'r', 'x.rules.json')
     expect(C.run({ file: HAR, out }, { log: s.log, err: s.errf })).toBe(0)
     expect(JSON.parse(fs.readFileSync(out, 'utf8')).rules).toHaveLength(5)
   })
   it('exits non-zero for a missing, unparseable or non-HAR input', () => {
-    const bad = path.join(tmp, 'bad.json'); fs.writeFileSync(bad, '{"a":1}')
-    const junk = path.join(tmp, 'junk.har'); fs.writeFileSync(junk, 'nope')
+    const bad = path.join(tmp, 'bad.json')
+    fs.writeFileSync(bad, '{"a":1}')
+    const junk = path.join(tmp, 'junk.har')
+    fs.writeFileSync(junk, 'nope')
     for (const f of [path.join(tmp, 'missing.har'), bad, junk]) {
       const s = sink()
       expect(C.run({ file: f }, { log: s.log, err: s.errf })).toBe(1)
@@ -79,8 +95,18 @@ describe('unmatched summary', () => {
     const cfg = { rootDir: tmp, sourceGlobs: [], stagingDir: path.join(tmp, '.brighttest'), instrument: { net: true } }
     const lines = []
     const s = nh.prepare(cfg, {}, { log: (m) => lines.push(m), warn: () => {} })
-    s.events.push({ v: 1, ts: 't', kind: 'net.error', data: { kind: 'unmatched', detail: 'GET https://h.example.test/a/b?secret=1' } })
-    s.events.push({ v: 1, ts: 't', kind: 'net.error', data: { kind: 'unmatched', detail: 'POST https://h.example.test/c' } })
+    s.events.push({
+      v: 1,
+      ts: 't',
+      kind: 'net.error',
+      data: { kind: 'unmatched', detail: 'GET https://h.example.test/a/b?secret=1' },
+    })
+    s.events.push({
+      v: 1,
+      ts: 't',
+      kind: 'net.error',
+      data: { kind: 'unmatched', detail: 'POST https://h.example.test/c' },
+    })
     const r = s.finish()
     const text = lines.join('\n')
     expect(text).toContain('Unmatched requests (2)')

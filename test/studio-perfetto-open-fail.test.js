@@ -11,7 +11,10 @@ const { PerfettoCapture } = require('../lib/studio/perfetto.js')
 class FailWS {
   constructor() {
     this.readyState = 0
-    setTimeout(() => { this.readyState = 3; this.onerror && this.onerror() }, 1)
+    setTimeout(() => {
+      this.readyState = 3
+      this.onerror && this.onerror()
+    }, 1)
   }
   close() {}
 }
@@ -23,7 +26,11 @@ describe('Perfetto failed websocket open (PRF-01c)', () => {
     dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-pf-openfail-'))
     streams = []
     realCreate = fs.createWriteStream
-    fs.createWriteStream = (...a) => { const s = realCreate.apply(fs, a); streams.push(s); return s }
+    fs.createWriteStream = (...a) => {
+      const s = realCreate.apply(fs, a)
+      streams.push(s)
+      return s
+    }
     savedWS = globalThis.WebSocket
     globalThis.WebSocket = FailWS
   })
@@ -38,7 +45,14 @@ describe('Perfetto failed websocket open (PRF-01c)', () => {
     await expect(pf.start()).rejects.toThrow(/could not open perfetto-session/)
     expect(streams).toHaveLength(1)
     const s = streams[0]
-    if (!s.closed) await new Promise((r) => { const t = setTimeout(r, 2000); s.once('close', () => { clearTimeout(t); r() }) })
+    if (!s.closed)
+      await new Promise((r) => {
+        const t = setTimeout(r, 2000)
+        s.once('close', () => {
+          clearTimeout(t)
+          r()
+        })
+      })
     expect(s.destroyed).toBe(true)
     expect(s.closed).toBe(true)
     expect(pf.tracing).toBe(false)

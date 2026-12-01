@@ -13,7 +13,9 @@ const { parseBacktrace, writeFailureBundle } = require(path.resolve(__dirname, '
 const lineshift = path.resolve(__dirname, '../fixtures/instrument-plugin/lineshift')
 
 let tmp
-beforeAll(() => { tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-crashlines-')) })
+beforeAll(() => {
+  tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-crashlines-'))
+})
 afterAll(() => fs.rmSync(tmp, { recursive: true, force: true }))
 const lineOf = (text, needle) => text.split('\n').findIndex((l) => l.includes(needle)) + 1
 
@@ -25,9 +27,17 @@ describe('crash lines through the line map', () => {
     const dir = path.join(tmp, 'build')
     fs.mkdirSync(dir, { recursive: true })
     await pb.run({
-      cwd: dir, rootDir: lineshift, stagingDir: path.join(dir, 'staging'), createPackage: false, copyToStaging: true,
-      files: ['manifest', 'source/**/*'], plugins: [], logLevel: 'error', autoImportComponentScript: false,
-      diagnosticFilters: [1107, 1140, 1009], instrument: { lineMap: true },
+      cwd: dir,
+      rootDir: lineshift,
+      stagingDir: path.join(dir, 'staging'),
+      createPackage: false,
+      copyToStaging: true,
+      files: ['manifest', 'source/**/*'],
+      plugins: [],
+      logLevel: 'error',
+      autoImportComponentScript: false,
+      diagnosticFilters: [1107, 1140, 1009],
+      instrument: { lineMap: true },
     })
     const staged = fs.readFileSync(path.join(dir, 'staging/source/net.brs'), 'utf8')
     const stagedLine = lineOf(staged, 'a.nope.deep')
@@ -42,7 +52,11 @@ describe('crash lines through the line map', () => {
     ])
     const out = path.join(tmp, 'bundle')
     await writeFailureBundle(out, {
-      flow: 'f', step: null, error: new Error('boom'), shot: null, device: null,
+      flow: 'f',
+      step: null,
+      error: new Error('boom'),
+      shot: null,
+      device: null,
       logs: { crash: () => ({ summary: bt.summary, backtrace: bt }), tail: () => [], error: null },
       // the lane build wrote bt-linemap.json to <dir>/out
       cfg: { rootDir: dir, instrument: { lineMap: path.join(dir, 'out', 'bt-linemap.json') } },

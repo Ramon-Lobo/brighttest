@@ -16,10 +16,16 @@ beforeEach(() => {
   dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-e2e-stale-'))
   cfg = loadConfig(dir, null)
   out = ''
-  vi.spyOn(process.stdout, 'write').mockImplementation((s) => { out += s; return true })
+  vi.spyOn(process.stdout, 'write').mockImplementation((s) => {
+    out += s
+    return true
+  })
   vi.spyOn(process.stderr, 'write').mockImplementation(() => true)
 })
-afterEach(() => { vi.restoreAllMocks(); fs.rmSync(dir, { recursive: true, force: true }) })
+afterEach(() => {
+  vi.restoreAllMocks()
+  fs.rmSync(dir, { recursive: true, force: true })
+})
 
 const acquire = async () => ({ lease: { release() {} } })
 async function runFlow(scenario, steps) {
@@ -28,12 +34,23 @@ async function runFlow(scenario, steps) {
   const flow = path.join(dir, 'stale.e2e.yaml')
   fs.writeFileSync(flow, `appId: dev\nconfig: { timeout: 3 }\nsteps:\n${steps.map((s) => '  - ' + s).join('\n')}\n`)
   try {
-    const code = await e2e.run(cfg, {
-      e2eAction: 'run', flows: [flow], host: a.host, ecpPort: a.ecpPort, logPort: a.debugPort,
-      screenshots: path.join(dir, 'shots'), screenshotsMode: 'off',
-    }, { acquireForLane: acquire })
+    const code = await e2e.run(
+      cfg,
+      {
+        e2eAction: 'run',
+        flows: [flow],
+        host: a.host,
+        ecpPort: a.ecpPort,
+        logPort: a.debugPort,
+        screenshots: path.join(dir, 'shots'),
+        screenshotsMode: 'off',
+      },
+      { acquireForLane: acquire },
+    )
     return { code, stub }
-  } finally { await stub.stop() }
+  } finally {
+    await stub.stop()
+  }
 }
 
 describe('stale crash state', () => {

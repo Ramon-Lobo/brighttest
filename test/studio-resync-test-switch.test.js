@@ -7,18 +7,33 @@ const { startHub, startLanHub, localLease } = require('../lib/instrument/hub.js'
 
 const TOKEN = 'tok-abcdef0123456789'
 const hubs = []
-afterEach(async () => { await Promise.all(hubs.splice(0).map((h) => h.stop())) })
+afterEach(async () => {
+  await Promise.all(hubs.splice(0).map((h) => h.stop()))
+})
 
 async function start(o = {}) {
-  const hub = await startHub({ host: '127.0.0.1', port: 0, mode: 'headless', lease: localLease(), tokens: [TOKEN], ...o })
+  const hub = await startHub({
+    host: '127.0.0.1',
+    port: 0,
+    mode: 'headless',
+    lease: localLease(),
+    tokens: [TOKEN],
+    ...o,
+  })
   hubs.push(hub)
   return hub
 }
 function get(hub, path) {
   return new Promise((resolve, reject) => {
-    http.get({ host: '127.0.0.1', port: hub.port, path, agent: false }, (res) => {
-      let b = ''; res.on('data', (c) => { b += c }); res.on('end', () => resolve({ status: res.statusCode, body: b }))
-    }).on('error', reject)
+    http
+      .get({ host: '127.0.0.1', port: hub.port, path, agent: false }, (res) => {
+        let b = ''
+        res.on('data', (c) => {
+          b += c
+        })
+        res.on('end', () => resolve({ status: res.statusCode, body: b }))
+      })
+      .on('error', reject)
   })
 }
 const netHello = (hub) => get(hub, `/bt/${TOKEN}/hello?role=net`)
@@ -47,7 +62,8 @@ describe('test-only resync switch', () => {
 
   it('net-hello-log: records each net hello so the 3 s retry gate can be read across threads', async () => {
     const hub = await start({ testSwitch: ['net-hello-log'] })
-    await netHello(hub); await netHello(hub)
+    await netHello(hub)
+    await netHello(hub)
     const log = hub.testLog
     expect(log).toHaveLength(2)
     expect(log[1].at).toBeGreaterThanOrEqual(log[0].at)
@@ -67,7 +83,14 @@ describe('test-only resync switch', () => {
 
   it('startLanHub reads BRIGHTTEST_TEST_SWITCH from the env it is given', async () => {
     const lease = { leaseId: 'l1', lost: false, onLost: null, onExpire: null }
-    const hub = await startLanHub({ deviceHost: '192.168.1.77', lease, tokens: [TOKEN], bindHost: '127.0.0.1', peerOf: () => '192.168.1.77', env: { BRIGHTTEST_TEST_SWITCH: 'net-hello-log' } })
+    const hub = await startLanHub({
+      deviceHost: '192.168.1.77',
+      lease,
+      tokens: [TOKEN],
+      bindHost: '127.0.0.1',
+      peerOf: () => '192.168.1.77',
+      env: { BRIGHTTEST_TEST_SWITCH: 'net-hello-log' },
+    })
     hubs.push(hub)
     await netHello(hub)
     expect(hub.testLog).toHaveLength(1)
@@ -75,7 +98,14 @@ describe('test-only resync switch', () => {
 
   it('startLanHub with no env switch records nothing', async () => {
     const lease = { leaseId: 'l2', lost: false, onLost: null, onExpire: null }
-    const hub = await startLanHub({ deviceHost: '192.168.1.78', lease, tokens: [TOKEN], bindHost: '127.0.0.1', peerOf: () => '192.168.1.78', env: {} })
+    const hub = await startLanHub({
+      deviceHost: '192.168.1.78',
+      lease,
+      tokens: [TOKEN],
+      bindHost: '127.0.0.1',
+      peerOf: () => '192.168.1.78',
+      env: {},
+    })
     hubs.push(hub)
     await netHello(hub)
     expect(hub.testLog).toEqual([])

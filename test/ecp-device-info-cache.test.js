@@ -6,8 +6,15 @@ const { createFakeRoku } = require('./fixtures/fake-roku/server.js')
 const { createDevice, deviceInfoCache, DEVICE_INFO_TTL_MS } = require('../lib/e2e/ecp.js')
 
 let fake, addr
-beforeEach(async () => { deviceInfoCache.clear(); fake = createFakeRoku({ scenario: 'healthy' }); addr = await fake.start() })
-afterEach(async () => { await fake.stop(); deviceInfoCache.clear() })
+beforeEach(async () => {
+  deviceInfoCache.clear()
+  fake = createFakeRoku({ scenario: 'healthy' })
+  addr = await fake.start()
+})
+afterEach(async () => {
+  await fake.stop()
+  deviceInfoCache.clear()
+})
 
 const dev = (now) => createDevice({ host: '127.0.0.1', ecpPort: addr.ecpPort, now })
 const infoGets = () => fake.log.filter((r) => r.endpoint === '/query/device-info').length
@@ -15,8 +22,11 @@ const infoGets = () => fake.log.filter((r) => r.endpoint === '/query/device-info
 describe('device-info cache', () => {
   it('serves repeated reads from one GET and shares it across handles', async () => {
     let t = 1000
-    const a = dev(() => t), b = dev(() => t)
-    await a.deviceInfo(); await a.deviceCapabilities(); await b.deviceInfo()
+    const a = dev(() => t),
+      b = dev(() => t)
+    await a.deviceInfo()
+    await a.deviceCapabilities()
+    await b.deviceInfo()
     expect(infoGets()).toBe(1)
   })
 

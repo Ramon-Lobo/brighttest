@@ -14,7 +14,8 @@ const path = require('node:path')
 const VER_RE = /^v?(\d+)\.(\d+)\.(\d+)$/
 
 function cmpVer(a, b) {
-  const pa = VER_RE.exec(a), pb = VER_RE.exec(b)
+  const pa = VER_RE.exec(a),
+    pb = VER_RE.exec(b)
   for (let i = 1; i <= 3; i++) {
     const d = Number(pa[i]) - Number(pb[i])
     if (d) return d
@@ -33,7 +34,11 @@ function globToRe(glob) {
   for (let i = 0; i < g.length; i++) {
     const c = g[i]
     if (c === '*') {
-      if (g[i + 1] === '*') { re += '.*'; i++; if (g[i + 1] === '/') i++ } else re += '[^/]*'
+      if (g[i + 1] === '*') {
+        re += '.*'
+        i++
+        if (g[i + 1] === '/') i++
+      } else re += '[^/]*'
     } else re += c.replace(/[.+?^${}()|[\]\\]/g, '\\$&')
   }
   return new RegExp('^' + re + '$')
@@ -94,11 +99,18 @@ function normalizeTarget(target, fromDir, pages) {
 // The body of the changelog section for `heading` ("Unreleased" or a version), or ''.
 function changelogSection(text, version) {
   const lines = String(text || '').split('\n')
-  const want = version === null ? /^## Unreleased\b/ : new RegExp('^## v' + String(version).replace(/^v/, '').replace(/\./g, '\\.') + '\\b')
+  const want =
+    version === null
+      ? /^## Unreleased\b/
+      : new RegExp('^## v' + String(version).replace(/^v/, '').replace(/\./g, '\\.') + '\\b')
   const start = lines.findIndex((l) => want.test(l))
   if (start < 0) return ''
   let end = lines.length
-  for (let i = start + 1; i < lines.length; i++) if (/^## /.test(lines[i])) { end = i; break }
+  for (let i = start + 1; i < lines.length; i++)
+    if (/^## /.test(lines[i])) {
+      end = i
+      break
+    }
   return lines.slice(start + 1, end).join('\n')
 }
 
@@ -119,7 +131,8 @@ function linkedPages(sectionText, pages, changelogPage = 'changelog') {
 function badgeInfo({ pages = [], releasePages, changelogText = '', channel = 'dev', version } = {}) {
   const none = (reason) => ({ baseline: null, badges: {}, reason })
   if (channel === 'old') return none('old minor')
-  if (!releasePages || releasePages.schema !== 1 || !Array.isArray(releasePages.releases)) return none('no usable release-pages data')
+  if (!releasePages || releasePages.schema !== 1 || !Array.isArray(releasePages.releases))
+    return none('no usable release-pages data')
   const entries = releasePages.releases
     .filter((r) => r && VER_RE.test(r.version) && Array.isArray(r.pages))
     .sort((a, b) => cmpVer(a.version, b.version))
@@ -165,4 +178,15 @@ function labelSidebar(items, badges, labels = { new: 'New', updated: 'Updated' }
   })
 }
 
-module.exports = { pagesFromFiles, computeBadges, badgeInfo, listPages, linkedPages, changelogSection, normalizeTarget, labelSidebar, pageOfFile, cmpVer }
+module.exports = {
+  pagesFromFiles,
+  computeBadges,
+  badgeInfo,
+  listPages,
+  linkedPages,
+  changelogSection,
+  normalizeTarget,
+  labelSidebar,
+  pageOfFile,
+  cmpVer,
+}

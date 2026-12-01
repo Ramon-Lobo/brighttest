@@ -25,13 +25,22 @@ function parseArgs(argv) {
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i]
     if (a === '--staged') o.mode = 'staged'
-    else if (a === '--range') { o.mode = 'range'; o.range = argv[++i] }
-    else if (a.startsWith('--range=')) { o.mode = 'range'; o.range = a.slice(8) }
-    else if (a === '--path') { o.mode = 'path'; o.paths.push(argv[++i]) }
-    else if (a === '--json') o.json = true
+    else if (a === '--range') {
+      o.mode = 'range'
+      o.range = argv[++i]
+    } else if (a.startsWith('--range=')) {
+      o.mode = 'range'
+      o.range = a.slice(8)
+    } else if (a === '--path') {
+      o.mode = 'path'
+      o.paths.push(argv[++i])
+    } else if (a === '--json') o.json = true
     else if (a === '--allow-missing') o.allowMissing = true
     else if (a.startsWith('-')) throw new Error(`unknown option: ${a}`)
-    else { o.mode = 'path'; o.paths.push(a) }
+    else {
+      o.mode = 'path'
+      o.paths.push(a)
+    }
   }
   if (o.mode === 'range' && !o.range) throw new Error('--range needs a git range, e.g. origin/main..HEAD')
   if (o.mode === 'path' && o.paths.some((p) => !p)) throw new Error('--path needs a path')
@@ -46,7 +55,8 @@ function git(args, cwd) {
 
 function isTrackedByGit(file) {
   const r = spawnSync('git', ['ls-files', '--error-unmatch', '--', path.basename(file)], {
-    cwd: path.dirname(file), encoding: 'utf8',
+    cwd: path.dirname(file),
+    encoding: 'utf8',
   })
   return r.status === 0
 }
@@ -56,12 +66,23 @@ function locateList(env, allowMissing) {
   const file = env.BRIGHTTEST_DENYLIST || path.join(os.homedir(), '.brighttest', 'denylist.txt')
   if (!fs.existsSync(file)) {
     if (allowMissing) return null
-    throw Object.assign(new Error('deny-list not configured: set BRIGHTTEST_DENYLIST to a file outside the repository (or create ~/.brighttest/denylist.txt)'), { exit: 2 })
+    throw Object.assign(
+      new Error(
+        'deny-list not configured: set BRIGHTTEST_DENYLIST to a file outside the repository (or create ~/.brighttest/denylist.txt)',
+      ),
+      { exit: 2 },
+    )
   }
   if (isTrackedByGit(path.resolve(file))) {
-    throw Object.assign(new Error('deny-list must live outside the repository (the given file is tracked by git)'), { exit: 2 })
+    throw Object.assign(new Error('deny-list must live outside the repository (the given file is tracked by git)'), {
+      exit: 2,
+    })
   }
-  const terms = fs.readFileSync(file, 'utf8').split(/\r?\n/).map((l) => l.trim()).filter((l) => l && !l.startsWith('#'))
+  const terms = fs
+    .readFileSync(file, 'utf8')
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter((l) => l && !l.startsWith('#'))
   if (!terms.length) throw Object.assign(new Error('deny-list is empty'), { exit: 2 })
   return terms
 }
@@ -113,7 +134,11 @@ function isBinary(buf) {
 }
 
 class Result {
-  constructor() { this.hits = []; this.ignored = []; this.skipped = [] }
+  constructor() {
+    this.hits = []
+    this.ignored = []
+    this.skipped = []
+  }
   line(kind, file, line, commit, text, matchers) {
     const r = scanLine(text, matchers)
     for (const masked of r.hits) this.hits.push({ kind, file, line, commit, masked })
@@ -127,8 +152,16 @@ function scanText(res, kind, file, text, matchers, commit = null) {
 
 function scanFile(res, abs, label, matchers) {
   let buf
-  try { buf = fs.readFileSync(abs) } catch { res.skipped.push(label); return }
-  if (isBinary(buf)) { res.skipped.push(label); return }
+  try {
+    buf = fs.readFileSync(abs)
+  } catch {
+    res.skipped.push(label)
+    return
+  }
+  if (isBinary(buf)) {
+    res.skipped.push(label)
+    return
+  }
   scanText(res, 'file', label, buf.toString('utf8'), matchers)
 }
 
@@ -146,15 +179,28 @@ function scanDiff(res, diff, matchers, commit) {
   let n = 0
   let cur = commit
   for (const raw of diff.split('\n')) {
-    if (raw.startsWith('\x01')) { cur = raw.slice(1).trim(); file = null; continue }
-    if (raw.startsWith('diff --git')) { file = null; continue }
-    if (raw.startsWith('+++ ')) { file = raw.startsWith('+++ b/') ? raw.slice(6) : null; continue }
+    if (raw.startsWith('\x01')) {
+      cur = raw.slice(1).trim()
+      file = null
+      continue
+    }
+    if (raw.startsWith('diff --git')) {
+      file = null
+      continue
+    }
+    if (raw.startsWith('+++ ')) {
+      file = raw.startsWith('+++ b/') ? raw.slice(6) : null
+      continue
+    }
     if (raw.startsWith('Binary files') || raw.startsWith('GIT binary patch')) {
       if (file) res.skipped.push(file)
       continue
     }
     const h = /^@@ -\S+ \+(\d+)/.exec(raw)
-    if (h) { n = Number(h[1]); continue }
+    if (h) {
+      n = Number(h[1])
+      continue
+    }
     if (file && raw.startsWith('+') && !raw.startsWith('+++')) {
       res.line('diff', file, n, cur ? cur.slice(0, 10) : null, raw.slice(1), matchers)
       n++
@@ -165,7 +211,18 @@ function scanDiff(res, diff, matchers, commit) {
 function run(opts, env = process.env, cwd = process.cwd()) {
   const terms = locateList(env, opts.allowMissing)
   if (terms === null) {
-    return { exit: 0, result: { ok: true, mode: opts.mode, termsLoaded: 0, hits: [], ignored: [], skipped: [], warning: 'deny-list not configured (--allow-missing): nothing scanned' } }
+    return {
+      exit: 0,
+      result: {
+        ok: true,
+        mode: opts.mode,
+        termsLoaded: 0,
+        hits: [],
+        ignored: [],
+        skipped: [],
+        warning: 'deny-list not configured (--allow-missing): nothing scanned',
+      },
+    }
   }
   const matchers = buildMatchers(terms)
   const res = new Result()
@@ -183,9 +240,17 @@ function run(opts, env = process.env, cwd = process.cwd()) {
       const i = rec.indexOf('\0')
       if (i < 0) continue
       const hash = rec.slice(0, i).trim().slice(0, 10)
-      rec.slice(i + 1).split(/\r?\n/).forEach((l, k) => res.line('message', null, k + 1, hash, l, matchers))
+      rec
+        .slice(i + 1)
+        .split(/\r?\n/)
+        .forEach((l, k) => res.line('message', null, k + 1, hash, l, matchers))
     }
-    scanDiff(res, git(['log', '-p', '-U0', '--no-color', '--no-ext-diff', '--format=%x01%H', opts.range], cwd), matchers, null)
+    scanDiff(
+      res,
+      git(['log', '-p', '-U0', '--no-color', '--no-ext-diff', '--format=%x01%H', opts.range], cwd),
+      matchers,
+      null,
+    )
   } else {
     for (const p of opts.paths) {
       const abs = path.resolve(cwd, p)
@@ -198,28 +263,43 @@ function run(opts, env = process.env, cwd = process.cwd()) {
   res.skipped = [...new Set(res.skipped)]
   return {
     exit: res.hits.length ? 1 : 0,
-    result: { ok: !res.hits.length, mode: opts.mode, termsLoaded: terms.length, hits: res.hits, ignored: res.ignored, skipped: res.skipped },
+    result: {
+      ok: !res.hits.length,
+      mode: opts.mode,
+      termsLoaded: terms.length,
+      hits: res.hits,
+      ignored: res.ignored,
+      skipped: res.skipped,
+    },
   }
 }
 
 function format(result) {
   const lines = []
   for (const h of result.hits) {
-    const where = h.kind === 'message' ? `${h.commit}:message:${h.line}` : `${h.commit ? h.commit + ':' : ''}${h.file}:${h.line}`
+    const where =
+      h.kind === 'message' ? `${h.commit}:message:${h.line}` : `${h.commit ? h.commit + ':' : ''}${h.file}:${h.line}`
     lines.push(`${where}  ${h.kind}  ${h.masked}`)
   }
   if (result.warning) lines.push(`warning: ${result.warning}`)
   if (result.skipped.length) lines.push(`skipped (binary/unreadable): ${result.skipped.length}`)
   if (result.ignored.length) lines.push(`ignored (hash-like): ${result.ignored.length}`)
-  lines.push(result.ok
-    ? `deny-list check (${result.mode}): clean (${result.termsLoaded} terms)`
-    : `deny-list check (${result.mode}): ${result.hits.length} hit(s) (${result.termsLoaded} terms)`)
+  lines.push(
+    result.ok
+      ? `deny-list check (${result.mode}): clean (${result.termsLoaded} terms)`
+      : `deny-list check (${result.mode}): ${result.hits.length} hit(s) (${result.termsLoaded} terms)`,
+  )
   return lines.join('\n')
 }
 
 function main(argv) {
   let opts
-  try { opts = parseArgs(argv) } catch (e) { console.error(`check-denylist: ${e.message}`); return 2 }
+  try {
+    opts = parseArgs(argv)
+  } catch (e) {
+    console.error(`check-denylist: ${e.message}`)
+    return 2
+  }
   try {
     const { exit, result } = run(opts)
     if (opts.json) console.log(JSON.stringify(result, null, 2))

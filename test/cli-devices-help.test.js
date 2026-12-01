@@ -12,8 +12,11 @@ function runWithMock(args) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-devhelp-'))
   const marker = path.join(dir, 'discover-called')
   const preload = path.join(dir, 'mock.js')
-  fs.writeFileSync(preload, `const d = require(${JSON.stringify(path.resolve(__dirname, '..', 'lib', 'devices.js'))});
-d.discover = async () => { require('fs').writeFileSync(${JSON.stringify(marker)}, '1'); return [] };`)
+  fs.writeFileSync(
+    preload,
+    `const d = require(${JSON.stringify(path.resolve(__dirname, '..', 'lib', 'devices.js'))});
+d.discover = async () => { require('fs').writeFileSync(${JSON.stringify(marker)}, '1'); return [] };`,
+  )
   const env = { PATH: process.env.PATH, HOME: dir, USERPROFILE: dir, NODE_OPTIONS: `--require ${preload}` }
   const r = spawnSync(process.execPath, [CLI, ...args], { cwd: dir, env, encoding: 'utf8', timeout: 30000 })
   const called = fs.existsSync(marker)

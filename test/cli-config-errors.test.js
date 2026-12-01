@@ -16,7 +16,9 @@ function cli(cwd, args) {
   const r = spawnSync(process.execPath, [CLI, ...args], { cwd, encoding: 'utf8', timeout: 30000 })
   return { code: r.status, out: `${r.stdout}${r.stderr}` }
 }
-afterAll(() => { for (const d of dirs) fs.rmSync(d, { recursive: true, force: true }) })
+afterAll(() => {
+  for (const d of dirs) fs.rmSync(d, { recursive: true, force: true })
+})
 
 const bad = project({ 'brighttest.json': '{ not json' })
 const good = project({ 'brighttest.json': '{}', 'x.flow': 'x' })

@@ -16,7 +16,9 @@ const fx = (n) => path.resolve(__dirname, 'fixtures/instrument-plugin', n)
 const breakRewrite = fx('break-rewrite.js')
 
 let tmp
-beforeAll(() => { tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-ibuild-')) })
+beforeAll(() => {
+  tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-ibuild-'))
+})
 afterAll(() => fs.rmSync(tmp, { recursive: true, force: true }))
 
 function copyTree(from, to) {
@@ -25,7 +27,11 @@ function copyTree(from, to) {
 }
 function mkapp(name, files, config) {
   const dir = path.join(tmp, 'app-' + name)
-  const all = { manifest: 'title=t\nmajor_version=1\nminor_version=0\nbuild_version=1\n', 'source/main.brs': 'sub main()\nend sub\n', ...files }
+  const all = {
+    manifest: 'title=t\nmajor_version=1\nminor_version=0\nbuild_version=1\n',
+    'source/main.brs': 'sub main()\nend sub\n',
+    ...files,
+  }
   if (config) all['brighttest.json'] = JSON.stringify(config)
   for (const [rel, text] of Object.entries(all)) {
     fs.mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true })
@@ -33,19 +39,30 @@ function mkapp(name, files, config) {
   }
   return dir
 }
-const cfgFor = (dir, name, extra = {}) => ({ ...loadConfig(dir), stagingDir: path.join(tmp, 'stage-' + name), ...extra })
+const cfgFor = (dir, name, extra = {}) => ({
+  ...loadConfig(dir),
+  stagingDir: path.join(tmp, 'stage-' + name),
+  ...extra,
+})
 const run = (dir, name, opts = {}, cfgExtra = {}) => {
   const lines = []
-  return build(cfgFor(dir, name, { builds: { record: false }, ...cfgExtra }), { log: (l) => lines.push(l), out: path.join(tmp, 'out-' + name + '.zip'), ...opts })
-    .then((r) => ({ ...r, log: lines, out: opts.out || path.join(tmp, 'out-' + name + '.zip') }))
+  return build(cfgFor(dir, name, { builds: { record: false }, ...cfgExtra }), {
+    log: (l) => lines.push(l),
+    out: path.join(tmp, 'out-' + name + '.zip'),
+    ...opts,
+  }).then((r) => ({ ...r, log: lines, out: opts.out || path.join(tmp, 'out-' + name + '.zip') }))
 }
 const hashTree = (dir) => {
   const h = crypto.createHash('sha1')
-  const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name)).forEach((e) => {
-    const p = path.join(d, e.name)
-    if (e.isDirectory()) walk(p)
-    else h.update(path.relative(dir, p)).update(fs.readFileSync(p))
-  })
+  const walk = (d) =>
+    fs
+      .readdirSync(d, { withFileTypes: true })
+      .sort((a, b) => a.name.localeCompare(b.name))
+      .forEach((e) => {
+        const p = path.join(d, e.name)
+        if (e.isDirectory()) walk(p)
+        else h.update(path.relative(dir, p)).update(fs.readFileSync(p))
+      })
   walk(dir)
   return h.digest('hex')
 }
@@ -54,19 +71,40 @@ const zipText = async (zipPath, entry) => {
   const f = z.file(entry)
   return f ? f.async('string') : null
 }
-const tmpLeft = (dir) => fs.existsSync(dir) ? fs.readdirSync(dir).filter((n) => /\.tmp\.zip$/.test(n)) : []
+const tmpLeft = (dir) => (fs.existsSync(dir) ? fs.readdirSync(dir).filter((n) => /\.tmp\.zip$/.test(n)) : [])
 
 describe('instrument build: app functions named like runtime locals', () => {
   it('builds when the app defines clamp/min/max/filter/first/last/now/route/query (no BS1104 from source/bt)', async () => {
-    const names = ['clamp', 'min', 'max', 'filter', 'first', 'last', 'now', 'route', 'query', 'diff', 'info', 'data', 'text', 'keys', 'clock', 'snap']
-    const src = 'sub main()\n    print clamp(5)\nend sub\n' + names.map((n) => `function ${n}(a as dynamic) as dynamic\n    return a\nend function\n`).join('\n')
+    const names = [
+      'clamp',
+      'min',
+      'max',
+      'filter',
+      'first',
+      'last',
+      'now',
+      'route',
+      'query',
+      'diff',
+      'info',
+      'data',
+      'text',
+      'keys',
+      'clock',
+      'snap',
+    ]
+    const src =
+      'sub main()\n    print clamp(5)\nend sub\n' +
+      names.map((n) => `function ${n}(a as dynamic) as dynamic\n    return a\nend function\n`).join('\n')
     const dir = mkapp('shadow', { 'source/main.brs': src })
     const r = await run(dir, 'shadow')
     expect(r.log.filter((l) => /^1104 /.test(l))).toEqual([])
     expect(r.exitCode).toBe(0)
   })
-  it('still reports BS1104 for the app\'s own local named like an app function', async () => {
-    const dir = mkapp('shadow2', { 'source/main.brs': 'sub main()\n    clamp = 1\nend sub\nfunction clamp(a)\n    return a\nend function\n' })
+  it("still reports BS1104 for the app's own local named like an app function", async () => {
+    const dir = mkapp('shadow2', {
+      'source/main.brs': 'sub main()\n    clamp = 1\nend sub\nfunction clamp(a)\n    return a\nend function\n',
+    })
     const r = await run(dir, 'shadow2', { failOnBscErrors: true })
     expect(r.log.some((l) => /^1104 source[\\/]main\.brs/.test(l))).toBe(true)
     expect(r.exitCode).not.toBe(0)
@@ -75,7 +113,7 @@ describe('instrument build: app functions named like runtime locals', () => {
 
 describe('instrument build: main kept, specs dropped', () => {
   it('keeps source/main.brs even when sourceGlobs negate it, and excludes source/tests/**', async () => {
-    const dir = mkapp('mainkept', { 'source/tests/A.spec.brs': "sub spec()\nend sub\n" })
+    const dir = mkapp('mainkept', { 'source/tests/A.spec.brs': 'sub spec()\nend sub\n' })
     const r = await run(dir, 'mainkept', {}, { sourceGlobs: ['manifest', 'source/**/*', '!source/main.brs'] })
     expect(r.exitCode).toBe(0)
     const z = await JSZip.loadAsync(fs.readFileSync(r.out))
@@ -92,7 +130,9 @@ describe('instrument build: main kept, specs dropped', () => {
 
 describe('instrument build: success path', () => {
   const src = () => path.join(tmp, 'good')
-  beforeAll(() => { copyTree(fx('extends-group'), src()) })
+  beforeAll(() => {
+    copyTree(fx('extends-group'), src())
+  })
 
   it('writes the package to --out, leaves the user tree untouched and verify flags it', async () => {
     const before = hashTree(src())
@@ -114,7 +154,8 @@ describe('instrument build: success path', () => {
     const a = await run(src(), 'tok-a')
     const b = await run(src(), 'tok-b')
     const pick = async (z) => /token:\s*"([0-9a-f]{32})"/.exec(await zipText(z, 'source/bt/BT_config.brs'))
-    const ta = await pick(a.out); const tb = await pick(b.out)
+    const ta = await pick(a.out)
+    const tb = await pick(b.out)
     expect(ta && tb).toBeTruthy()
     expect(ta[1]).not.toBe(tb[1])
     for (const r of [a, b]) for (const t of [ta[1], tb[1]]) expect(r.log.join('\n')).not.toContain(t)
@@ -145,7 +186,8 @@ describe('instrument build: success path', () => {
   })
 
   it('with net, the env token wins over opts.token; without it the build still needs a hub token (STA-S-T14a)', async () => {
-    const T = 'ab'.repeat(16); const E = 'cd'.repeat(16)
+    const T = 'ab'.repeat(16)
+    const E = 'cd'.repeat(16)
     const hub = { host: '127.0.0.1', port: 45123 }
     const ok = await run(src(), 'sim-net', { net: true, token: T, hub, env: { BRIGHTTEST_HUB_TOKEN: E } })
     expect(ok.exitCode).toBe(0)
@@ -159,7 +201,14 @@ describe('instrument build: success path', () => {
   })
 
   it('fails the build on a bad opts.hub and names the key (STA-S-T14a)', async () => {
-    for (const hub of [{ host: '127.0.0.1', port: 0 }, { host: '127.0.0.1', port: 70000 }, { host: '  ', port: 8790 }, { host: '', port: 8790 }, { host: ' Auto ', port: 8790 }, { port: 8790 }]) {
+    for (const hub of [
+      { host: '127.0.0.1', port: 0 },
+      { host: '127.0.0.1', port: 70000 },
+      { host: '  ', port: 8790 },
+      { host: '', port: 8790 },
+      { host: ' Auto ', port: 8790 },
+      { port: 8790 },
+    ]) {
       const r = await run(src(), 'sim-bad-hub', { hub })
       expect(r.exitCode).toBe(1)
       expect(fs.existsSync(r.out)).toBe(false)
@@ -168,7 +217,11 @@ describe('instrument build: success path', () => {
   })
 
   it('renders BT_config with hub, features and caps from the instrument block', () => {
-    const t = renderBtConfig('0'.repeat(32), { hub: { host: '10.0.0.2', port: 9000 }, net: false, state: { caps: { depth: 3 } } })
+    const t = renderBtConfig('0'.repeat(32), {
+      hub: { host: '10.0.0.2', port: 9000 },
+      net: false,
+      state: { caps: { depth: 3 } },
+    })
     expect(t).toContain('hub: { host: "10.0.0.2", port: 9000 }')
     expect(t).toContain('features: { net: false, state: true, op: true }')
     expect(t).toContain('depth: 3, arrayItems: 50, stringBytes: 2048')
@@ -177,15 +230,24 @@ describe('instrument build: success path', () => {
 
   it('emits redact.paths, publish.maxBytes and publish.intervalMs when set, nothing when unset (BT-CFG-EMIT)', () => {
     const z = '0'.repeat(32)
-    const t = renderBtConfig(z, { state: { redact: { paths: ['global.user.x', 'registry.dummy.*'] }, publish: { maxBytes: 4096, intervalMs: 250 } } })
+    const t = renderBtConfig(z, {
+      state: { redact: { paths: ['global.user.x', 'registry.dummy.*'] }, publish: { maxBytes: 4096, intervalMs: 250 } },
+    })
     expect(t).toContain('redact: { paths: ["global.user.x", "registry.dummy.*"] }')
     expect(t).toContain('publish: { maxBytes: 4096, intervalMs: 250 }')
     expect(renderBtConfig(z, { state: { publish: { intervalMs: 300 } } })).toContain('publish: { intervalMs: 300 }')
     expect(renderBtConfig(z, { state: { redact: { paths: [] } } })).toContain('redact: { paths: [] }')
     const base = renderBtConfig(z, { state: { caps: { depth: 3 } } })
-    for (const inst of [undefined, {}, { state: {} }, { state: { redact: {}, publish: {} } }, { state: { publish: { label: true } } }]) {
+    for (const inst of [
+      undefined,
+      {},
+      { state: {} },
+      { state: { redact: {}, publish: {} } },
+      { state: { publish: { label: true } } },
+    ]) {
       const o = renderBtConfig(z, inst)
-      expect(o).not.toContain('redact'); expect(o).not.toContain('publish')
+      expect(o).not.toContain('redact')
+      expect(o).not.toContain('publish')
     }
     expect(renderBtConfig(z, { state: { caps: { depth: 3 }, redact: {}, publish: {} } })).toBe(base)
   })
@@ -202,23 +264,28 @@ describe('instrument build: success path', () => {
   })
 
   it('snapshots the BT_config fragment with callFuncAllow', () => {
-    const t = renderBtConfig('0'.repeat(32), { hub: { host: '10.0.0.2', port: 9000 }, state: { registrySections: ['prefs'], callable: ['resetHome'] } })
-    expect(t).toBe([
-      '#if BT_AGENT',
-      "' brighttest instrument config. Generated for this build only; not part of the source tree.",
-      'function BT_config() as object',
-      '    return {',
-      `        token: "${'0'.repeat(32)}"`,
-      '        hub: { host: "10.0.0.2", port: 9000 }',
-      '        features: { net: true, state: true, op: true }',
-      '        registrySections: ["prefs"]',
-      '        callFuncAllow: ["resetHome"]',
-      '        caps: { depth: 6, arrayItems: 50, stringBytes: 2048 }',
-      '    }',
-      'end function',
-      '#end if',
-      '',
-    ].join('\n'))
+    const t = renderBtConfig('0'.repeat(32), {
+      hub: { host: '10.0.0.2', port: 9000 },
+      state: { registrySections: ['prefs'], callable: ['resetHome'] },
+    })
+    expect(t).toBe(
+      [
+        '#if BT_AGENT',
+        "' brighttest instrument config. Generated for this build only; not part of the source tree.",
+        'function BT_config() as object',
+        '    return {',
+        `        token: "${'0'.repeat(32)}"`,
+        '        hub: { host: "10.0.0.2", port: 9000 }',
+        '        features: { net: true, state: true, op: true }',
+        '        registrySections: ["prefs"]',
+        '        callFuncAllow: ["resetHome"]',
+        '        caps: { depth: 6, arrayItems: 50, stringBytes: 2048 }',
+        '    }',
+        'end function',
+        '#end if',
+        '',
+      ].join('\n'),
+    )
   })
 
   it.each([
@@ -250,8 +317,14 @@ describe('instrument build: success path', () => {
   })
 
   it.each([
-    ['maxBytes', 1024, true], ['maxBytes', 1048576, true], ['maxBytes', 1023, false], ['maxBytes', 1048577, false],
-    ['intervalMs', 100, true], ['intervalMs', 60000, true], ['intervalMs', 99, false], ['intervalMs', 60001, false],
+    ['maxBytes', 1024, true],
+    ['maxBytes', 1048576, true],
+    ['maxBytes', 1023, false],
+    ['maxBytes', 1048577, false],
+    ['intervalMs', 100, true],
+    ['intervalMs', 60000, true],
+    ['intervalMs', 99, false],
+    ['intervalMs', 60001, false],
   ])('publish.%s=%s range check (accepted: %s)', (k, v, ok) => {
     const call = () => validateStateConfig({ state: { publish: { [k]: v } } })
     if (ok) return expect(call).not.toThrow()
@@ -260,12 +333,20 @@ describe('instrument build: success path', () => {
   })
 
   it('names the full key for string and non-integer publish values', () => {
-    expect(() => validateStateConfig({ state: { publish: { maxBytes: '4096' } } })).toThrow('instrument.state.publish.maxBytes')
-    expect(() => validateStateConfig({ state: { publish: { intervalMs: 2.5 } } })).toThrow('instrument.state.publish.intervalMs')
+    expect(() => validateStateConfig({ state: { publish: { maxBytes: '4096' } } })).toThrow(
+      'instrument.state.publish.maxBytes',
+    )
+    expect(() => validateStateConfig({ state: { publish: { intervalMs: 2.5 } } })).toThrow(
+      'instrument.state.publish.intervalMs',
+    )
   })
 
   it('bakes the four settings into the built package', async () => {
-    const dir = mkapp('cfgok', {}, { instrument: { state: { redact: { paths: ['global.dummy'] }, publish: { maxBytes: 2048, intervalMs: 200 } } } })
+    const dir = mkapp(
+      'cfgok',
+      {},
+      { instrument: { state: { redact: { paths: ['global.dummy'] }, publish: { maxBytes: 2048, intervalMs: 200 } } } },
+    )
     const r = await run(dir, 'cfgok')
     expect(r.exitCode).toBe(0)
     const t = await zipText(r.out, 'source/bt/BT_config.brs')
@@ -276,11 +357,19 @@ describe('instrument build: success path', () => {
   it('emits registrySections into BT_config, and nothing when none are configured (STA-S-T1b)', () => {
     const t = renderBtConfig('0'.repeat(32), { state: { registrySections: ['prefs', ' auth ', '', 7] } })
     expect(t).toContain('registrySections: ["prefs", "auth"]')
-    for (const inst of [undefined, {}, { state: {} }, { state: { registrySections: [] } }, { state: { registrySections: 'x' } }]) {
+    for (const inst of [
+      undefined,
+      {},
+      { state: {} },
+      { state: { registrySections: [] } },
+      { state: { registrySections: 'x' } },
+    ]) {
       expect(renderBtConfig('0'.repeat(32), inst)).not.toContain('registrySections')
     }
     // byte-identical to the pre-registry output when no sections are set
-    expect(renderBtConfig('0'.repeat(32), { state: { caps: { depth: 3 } } })).toBe(renderBtConfig('0'.repeat(32), { state: { caps: { depth: 3 }, registrySections: [] } }))
+    expect(renderBtConfig('0'.repeat(32), { state: { caps: { depth: 3 } } })).toBe(
+      renderBtConfig('0'.repeat(32), { state: { caps: { depth: 3 }, registrySections: [] } }),
+    )
   })
 
   it('never passes deploy to bsc and keeps the instrument lane config clean', () => {
@@ -289,7 +378,12 @@ describe('instrument build: success path', () => {
     const { bsconfig, bsconfigPath } = writeBsConfig(cfg, 'instrument', { outFile: '/o/p.zip' })
     expect(bsconfig.deploy).toBeUndefined()
     expect(JSON.parse(fs.readFileSync(bsconfigPath, 'utf8')).deploy).toBeUndefined()
-    expect(bsconfig).toMatchObject({ createPackage: true, outFile: '/o/p.zip', plugins: [], instrument: { exclude: ['x/**'] } })
+    expect(bsconfig).toMatchObject({
+      createPackage: true,
+      outFile: '/o/p.zip',
+      plugins: [],
+      instrument: { exclude: ['x/**'] },
+    })
     expect(bsconfig.instrument.strict).toBeUndefined()
     expect(bsconfig.rooibos).toBeUndefined()
   })
@@ -376,16 +470,28 @@ describe('instrument build: strict (R5 table)', () => {
     expect(tripsStrict({ kind: 'excluded-candidate', excludedBy: 'user', file: 'source/s.brs' }, acc)).toBe(true)
   })
   it('instrument.strictAccept of the wrong type is a clear config error', async () => {
-    const app = mkapp('accept-bad', { 'source/a.brs': 'sub f()\nend sub\n' }, { instrument: { strictAccept: 'source/**' } })
+    const app = mkapp(
+      'accept-bad',
+      { 'source/a.brs': 'sub f()\nend sub\n' },
+      { instrument: { strictAccept: 'source/**' } },
+    )
     const r = await run(app, 'accept-bad', { strict: true })
     expect(r.exitCode).toBe(1)
-    expect(r.log.join('\n')).toMatch(/instrument\.strictAccept must be an array of non-empty glob strings \(got "source\/\*\*"\)/)
+    expect(r.log.join('\n')).toMatch(
+      /instrument\.strictAccept must be an array of non-empty glob strings \(got "source\/\*\*"\)/,
+    )
     expect(fs.existsSync(r.out)).toBe(false)
     const { resolveHeadlessInstrument } = require('../lib/config')
-    expect(() => resolveHeadlessInstrument({ instrument: { enabled: true, strictAccept: [1] } })).toThrow(/strictAccept must be an array/)
+    expect(() => resolveHeadlessInstrument({ instrument: { enabled: true, strictAccept: [1] } })).toThrow(
+      /strictAccept must be an array/,
+    )
   })
   it('strict comes from instrument.strict in brighttest.json; the default is off', async () => {
-    const files = { 'components/S.xml': '<?xml version="1.0" encoding="utf-8" ?>\n<component name="S" extends="Scene">\n  <script type="text/brightscript" uri="pkg:/components/s.brs" />\n</component>\n', 'components/s.brs': 'sub init()\nend sub\n' }
+    const files = {
+      'components/S.xml':
+        '<?xml version="1.0" encoding="utf-8" ?>\n<component name="S" extends="Scene">\n  <script type="text/brightscript" uri="pkg:/components/s.brs" />\n</component>\n',
+      'components/s.brs': 'sub init()\nend sub\n',
+    }
     const off = mkapp('empty-off', files)
     expect(loadConfig(off).instrument.strict).toBe(false)
     expect((await run(off, 'empty-off')).exitCode).toBe(0)
@@ -397,7 +503,11 @@ describe('instrument build: strict (R5 table)', () => {
     expect((await run(on, 'empty-on-flag', { strict: false })).exitCode).toBe(0)
   })
   it('errors win over strict: exit 1', async () => {
-    const app = mkapp('both', { 'source/vendor2/x.brs': setUrl, 'source/bad.brs': 'sub f()\n    x = = 1\nend sub\n' }, { instrument: { exclude: ['source/vendor2/**'] } })
+    const app = mkapp(
+      'both',
+      { 'source/vendor2/x.brs': setUrl, 'source/bad.brs': 'sub f()\n    x = = 1\nend sub\n' },
+      { instrument: { exclude: ['source/vendor2/**'] } },
+    )
     expect((await run(app, 'both', { strict: true })).exitCode).toBe(1)
   })
 })
@@ -410,9 +520,22 @@ describe('strict table', () => {
     const t = (kind, extra) => tripsStrict({ kind, ...extra })
     expect(t('excluded-candidate', { excludedBy: 'user' })).toBe(true)
     expect(t('excluded-candidate', { excludedBy: 'default' })).toBe(false)
-    for (const k of ['empty-init', 'inline-cdata-scene', 'unknown-scene-subtype', 'init-in-excluded-file', 'init-shared-with-excluded-scene', 'indexed-seturl', 'bare-geturl', 'net-receiver-unknown', 'xml-parse-failed', 'parse-threw']) expect(t(k), k).toBe(true)
+    for (const k of [
+      'empty-init',
+      'inline-cdata-scene',
+      'unknown-scene-subtype',
+      'init-in-excluded-file',
+      'init-shared-with-excluded-scene',
+      'indexed-seturl',
+      'bare-geturl',
+      'net-receiver-unknown',
+      'xml-parse-failed',
+      'parse-threw',
+    ])
+      expect(t(k), k).toBe(true)
     expect(t('init-shared-with-excluded-scene', { via: 'extends' })).toBe(true)
-    for (const k of ['rewritten-shared-with-excluded', 'net-receiver-excluded', 'callfunc-seturl', 'net-render-thread']) expect(t(k), k).toBe(false)
+    for (const k of ['rewritten-shared-with-excluded', 'net-receiver-excluded', 'callfunc-seturl', 'net-render-thread'])
+      expect(t(k), k).toBe(false)
     expect(t('some-future-kind')).toBe(true) // fail closed
   })
   it('informational kinds of the plugin never trip', () => {
@@ -434,9 +557,16 @@ describe('instrument build: manifest flag', () => {
     // hide the staged manifest while the instrument plugin runs, then put it back so bsc can still zip the package
     const stagedManifest = (arg) => path.join(((arg && arg.program) || arg).options.stagingDir, 'manifest')
     let held = null
-    const hideManifest = { name: 'hide-manifest',
-      beforeProgramTranspile: (arg) => { held = fs.readFileSync(stagedManifest(arg)); fs.rmSync(stagedManifest(arg)) },
-      afterProgramTranspile: (arg) => { fs.writeFileSync(stagedManifest(arg), held) } }
+    const hideManifest = {
+      name: 'hide-manifest',
+      beforeProgramTranspile: (arg) => {
+        held = fs.readFileSync(stagedManifest(arg))
+        fs.rmSync(stagedManifest(arg))
+      },
+      afterProgramTranspile: (arg) => {
+        fs.writeFileSync(stagedManifest(arg), held)
+      },
+    }
     const out = path.join(tmp, 'out-no-manifest-flag.zip')
     const r = await run(app, 'no-manifest-flag', { out, plugins: [hideManifest] })
     expect(r.exitCode).not.toBe(0)

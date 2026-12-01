@@ -17,25 +17,36 @@ beforeEach(() => {
   prevCwd = process.cwd()
   process.chdir(dir) // no project .env here
   process.env.BRIGHTTEST_CACHE = path.join(dir, 'devices.json')
-  delete process.env.ROKU_HOST; delete process.env.ROKU_PASSWORD
+  delete process.env.ROKU_HOST
+  delete process.env.ROKU_PASSWORD
   cfg = loadConfig(dir, null)
   errors = []
   vi.spyOn(process.stdout, 'write').mockImplementation(() => true)
   vi.spyOn(process.stderr, 'write').mockImplementation(() => true)
   vi.spyOn(console, 'log').mockImplementation(() => {})
-  vi.spyOn(console, 'error').mockImplementation((...a) => { errors.push(a.join(' ')) })
+  vi.spyOn(console, 'error').mockImplementation((...a) => {
+    errors.push(a.join(' '))
+  })
 })
 afterEach(() => {
   process.chdir(prevCwd)
   vi.restoreAllMocks()
-  delete process.env.BRIGHTTEST_CACHE; delete process.env.ROKU_HOST; delete process.env.ROKU_PASSWORD
+  delete process.env.BRIGHTTEST_CACHE
+  delete process.env.ROKU_HOST
+  delete process.env.ROKU_PASSWORD
   fs.rmSync(dir, { recursive: true, force: true })
 })
 
 function fakeChild() {
   const c = new EventEmitter()
-  c.pid = 1; c.stdout = new EventEmitter(); c.stderr = new EventEmitter(); c.kill = () => {}
-  setTimeout(() => { c.stdout.emit('data', Buffer.from('[Rooibos Result]\n')); c.emit('close', 0) }, 5)
+  c.pid = 1
+  c.stdout = new EventEmitter()
+  c.stderr = new EventEmitter()
+  c.kill = () => {}
+  setTimeout(() => {
+    c.stdout.emit('data', Buffer.from('[Rooibos Result]\n'))
+    c.emit('close', 0)
+  }, 5)
   return c
 }
 // Runs the device lane and returns the host/password the lease and the Rooibos CLI were given.
@@ -43,8 +54,15 @@ async function runDevice(opts) {
   const seen = {}
   const code = await device.run(cfg, opts, {
     homeBeforeDeploy: async () => null,
-    acquireForLane: async (o) => { seen.leaseHost = o.host; seen.leasePw = o.password; return { lease: null } },
-    spawn: (_node, args) => { seen.args = args; return fakeChild() },
+    acquireForLane: async (o) => {
+      seen.leaseHost = o.host
+      seen.leasePw = o.password
+      return { lease: null }
+    },
+    spawn: (_node, args) => {
+      seen.args = args
+      return fakeChild()
+    },
   })
   return { code, seen }
 }
@@ -52,7 +70,8 @@ const argOf = (args, name) => (args.find((a) => a.startsWith(`--${name}=`)) || '
 
 describe('--device host/password resolution', () => {
   it('flag wins over ROKU_HOST / ROKU_PASSWORD', async () => {
-    process.env.ROKU_HOST = '10.0.0.9'; process.env.ROKU_PASSWORD = 'envpw'
+    process.env.ROKU_HOST = '10.0.0.9'
+    process.env.ROKU_PASSWORD = 'envpw'
     const { code, seen } = await runDevice({ host: '10.0.0.1', password: 'flagpw' })
     expect(code).toBe(0)
     expect(seen.leaseHost).toBe('10.0.0.1')
@@ -61,7 +80,8 @@ describe('--device host/password resolution', () => {
   })
 
   it('falls back to ROKU_HOST and ROKU_PASSWORD when no flags are given', async () => {
-    process.env.ROKU_HOST = '10.0.0.9'; process.env.ROKU_PASSWORD = 'envpw'
+    process.env.ROKU_HOST = '10.0.0.9'
+    process.env.ROKU_PASSWORD = 'envpw'
     const { code, seen } = await runDevice({})
     expect(code).toBe(0)
     expect(seen.leaseHost).toBe('10.0.0.9')
@@ -71,7 +91,8 @@ describe('--device host/password resolution', () => {
   })
 
   it('an explicit --host with the password from the environment', async () => {
-    process.env.ROKU_HOST = '10.0.0.9'; process.env.ROKU_PASSWORD = 'envpw'
+    process.env.ROKU_HOST = '10.0.0.9'
+    process.env.ROKU_PASSWORD = 'envpw'
     const { seen } = await runDevice({ host: '10.0.0.1' })
     expect(argOf(seen.args, 'host')).toBe('10.0.0.1')
     expect(argOf(seen.args, 'password')).toBe('envpw')
@@ -79,7 +100,8 @@ describe('--device host/password resolution', () => {
 
   it('ROKU_HOST is not overridden by a cached device', async () => {
     rememberDevice('10.0.0.5', 'cachepw')
-    process.env.ROKU_HOST = '10.0.0.9'; process.env.ROKU_PASSWORD = 'envpw'
+    process.env.ROKU_HOST = '10.0.0.9'
+    process.env.ROKU_PASSWORD = 'envpw'
     const { seen } = await runDevice({})
     expect(argOf(seen.args, 'host')).toBe('10.0.0.9')
   })
@@ -124,8 +146,16 @@ describe('--cross-check host/password resolution', () => {
     const seen = {}
     const code = await crossCheck.run(cfg, opts, {
       headless: async () => ({ built: true, output: PASS }),
-      acquireForLane: async (o) => { seen.leaseHost = o.host; seen.leasePw = o.password; return { lease: null } },
-      buildAndRun: async (c, o) => { seen.host = o.host; seen.password = o.password; return { output: PASS, status: 0, timedOut: false } },
+      acquireForLane: async (o) => {
+        seen.leaseHost = o.host
+        seen.leasePw = o.password
+        return { lease: null }
+      },
+      buildAndRun: async (c, o) => {
+        seen.host = o.host
+        seen.password = o.password
+        return { output: PASS, status: 0, timedOut: false }
+      },
     })
     return { code, seen }
   }
@@ -133,12 +163,19 @@ describe('--cross-check host/password resolution', () => {
   it('a crash on the device only is a divergence', async () => {
     const CRASH = PASS + '  Total: 2\n  Passed: 1\n  Crashed: 1\n  Failed: 0\n  Ignored: 0\n  RESULT: Fail\n'
     const logs = []
-    console.log.mockImplementation((...a) => { logs.push(a.join(' ')) })
-    const run = (hlOut, devOut) => crossCheck.run(cfg, { host: '10.0.0.1', password: 'pw' }, {
-      headless: async () => ({ built: true, output: hlOut }),
-      acquireForLane: async () => ({ lease: null }),
-      buildAndRun: async () => ({ output: devOut, status: 0, timedOut: false }),
+    console.log.mockImplementation((...a) => {
+      logs.push(a.join(' '))
     })
+    const run = (hlOut, devOut) =>
+      crossCheck.run(
+        cfg,
+        { host: '10.0.0.1', password: 'pw' },
+        {
+          headless: async () => ({ built: true, output: hlOut }),
+          acquireForLane: async () => ({ lease: null }),
+          buildAndRun: async () => ({ output: devOut, status: 0, timedOut: false }),
+        },
+      )
     expect(await run(PASS, CRASH)).toBe(1)
     expect(logs.join('\n')).toMatch(/DIVERGENT\s+: 1/)
     expect(await run(CRASH, PASS)).toBe(1)
@@ -147,14 +184,16 @@ describe('--cross-check host/password resolution', () => {
   })
 
   it('flag wins over the environment', async () => {
-    process.env.ROKU_HOST = '10.0.0.9'; process.env.ROKU_PASSWORD = 'envpw'
+    process.env.ROKU_HOST = '10.0.0.9'
+    process.env.ROKU_PASSWORD = 'envpw'
     const { code, seen } = await runCross({ host: '10.0.0.1', password: 'flagpw' })
     expect(code).toBe(0)
     expect(seen).toMatchObject({ leaseHost: '10.0.0.1', host: '10.0.0.1', password: 'flagpw' })
   })
 
   it('falls back to ROKU_HOST / ROKU_PASSWORD', async () => {
-    process.env.ROKU_HOST = '10.0.0.9'; process.env.ROKU_PASSWORD = 'envpw'
+    process.env.ROKU_HOST = '10.0.0.9'
+    process.env.ROKU_PASSWORD = 'envpw'
     const { code, seen } = await runCross({})
     expect(code).toBe(0)
     expect(seen).toMatchObject({ leaseHost: '10.0.0.9', host: '10.0.0.9', password: 'envpw' })
@@ -184,10 +223,14 @@ describe('resolveLaneOpts', () => {
 })
 
 describe('no silent cached-device fallback with several known devices', () => {
-  beforeEach(() => { rememberDevice('10.0.0.5', 'pw1'); rememberDevice('10.0.0.6', 'pw2') })
+  beforeEach(() => {
+    rememberDevice('10.0.0.5', 'pw1')
+    rememberDevice('10.0.0.6', 'pw2')
+  })
 
   it('--device fails naming --host, and never spawns or prints a password', async () => {
-    const spawn = vi.fn(), acquire = vi.fn()
+    const spawn = vi.fn(),
+      acquire = vi.fn()
     const code = await device.run(cfg, {}, { acquireForLane: acquire, spawn })
     expect(code).toBe(2)
     expect(spawn).not.toHaveBeenCalled()

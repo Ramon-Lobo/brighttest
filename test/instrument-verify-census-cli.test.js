@@ -10,7 +10,9 @@ const { parseInstrumentArgs, parseInitArgs } = require('../bin/cli')
 const cli = path.resolve(__dirname, '../bin/cli.js')
 const legacy = path.resolve(__dirname, '../examples/legacy-app')
 let tmp
-beforeAll(() => { tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-vc-')) })
+beforeAll(() => {
+  tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-vc-'))
+})
 afterAll(() => fs.rmSync(tmp, { recursive: true, force: true }))
 
 const bt = (cwd, args) => spawnSync(process.execPath, [cli, ...args], { cwd, encoding: 'utf8' })
@@ -26,8 +28,16 @@ const MANIFEST = 'title=t\nmajor_version=1\n'
 
 describe('arg parsing', () => {
   it('verify takes a positional target; census takes --json/--out', () => {
-    expect(parseInstrumentArgs(['verify', 'a.zip'])).toMatchObject({ instrumentAction: 'verify', target: 'a.zip', unknown: [] })
-    expect(parseInstrumentArgs(['census', '--json', '--out', 'd'])).toMatchObject({ instrumentAction: 'census', json: true, out: 'd' })
+    expect(parseInstrumentArgs(['verify', 'a.zip'])).toMatchObject({
+      instrumentAction: 'verify',
+      target: 'a.zip',
+      unknown: [],
+    })
+    expect(parseInstrumentArgs(['census', '--json', '--out', 'd'])).toMatchObject({
+      instrumentAction: 'census',
+      json: true,
+      out: 'd',
+    })
     expect(parseInstrumentArgs(['init']).target).toBe(null)
     expect(parseInitArgs(['--brownfield'])).toMatchObject({ brownfield: true, force: false })
   })
@@ -41,7 +51,10 @@ describe('instrument verify (CLI)', () => {
     expect(r.stdout).toMatch(/clean/)
   })
   it('exit 3 on an instrumented directory, naming markers and paths', () => {
-    const d = mkdir('instr', { manifest: MANIFEST + 'bt_instrumented=1\nbs_const=BT_AGENT=true\n', 'source/bt/agent.brs': 'sub x()\nend sub\n' })
+    const d = mkdir('instr', {
+      manifest: MANIFEST + 'bt_instrumented=1\nbs_const=BT_AGENT=true\n',
+      'source/bt/agent.brs': 'sub x()\nend sub\n',
+    })
     const r = bt(tmp, ['instrument', 'verify', d])
     expect(r.status).toBe(3)
     expect(r.stderr).toMatch(/INSTRUMENTED/)
@@ -50,8 +63,12 @@ describe('instrument verify (CLI)', () => {
     expect(r.stderr).toMatch(/runtime-file: source\/bt\/agent\.brs/)
   })
   it('exit 0 for BT_AGENT=false, exit 3 for a __bt_boot string alone', () => {
-    expect(bt(tmp, ['instrument', 'verify', mkdir('flag', { manifest: MANIFEST + 'bs_const=BT_AGENT=false\n' })]).status).toBe(0)
-    expect(bt(tmp, ['instrument', 'verify', mkdir('boot', { manifest: MANIFEST, 'source/x.brs': "' __bt_boot\n" })]).status).toBe(3)
+    expect(
+      bt(tmp, ['instrument', 'verify', mkdir('flag', { manifest: MANIFEST + 'bs_const=BT_AGENT=false\n' })]).status,
+    ).toBe(0)
+    expect(
+      bt(tmp, ['instrument', 'verify', mkdir('boot', { manifest: MANIFEST, 'source/x.brs': "' __bt_boot\n" })]).status,
+    ).toBe(3)
   })
   it('exit 2 on a missing path or no target', () => {
     expect(bt(tmp, ['instrument', 'verify', path.join(tmp, 'nope')]).status).toBe(2)
@@ -121,7 +138,13 @@ describe('init --brownfield', () => {
 })
 
 describe('census config handling', () => {
-  const app = (name, cfgText) => mkdir(name, { manifest: MANIFEST, 'source/main.brs': 'sub main()\n  x = CreateObject("roUrlTransfer")\nend sub\n', 'source/vendor/V.brs': 'sub v()\n  x = CreateObject("roUrlTransfer")\nend sub\n', ...(cfgText == null ? {} : { 'brighttest.json': cfgText }) })
+  const app = (name, cfgText) =>
+    mkdir(name, {
+      manifest: MANIFEST,
+      'source/main.brs': 'sub main()\n  x = CreateObject("roUrlTransfer")\nend sub\n',
+      'source/vendor/V.brs': 'sub v()\n  x = CreateObject("roUrlTransfer")\nend sub\n',
+      ...(cfgText == null ? {} : { 'brighttest.json': cfgText }),
+    })
 
   it('--config <path> is honoured (a non-default exclude changes the output)', () => {
     const dir = app('cfg-honoured', null)

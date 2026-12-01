@@ -14,11 +14,39 @@ const run = (args, cwd) => spawnSync(process.execPath, [CLI, ...args], { cwd, en
 describe('validateMainArgs', () => {
   it('accepts every known flag form', () => {
     const ok = [
-      [], ['--coverage'], ['--device'], ['--device', 'any'], ['--device=any'], ['-d'], ['--host', '1.2.3.4'], ['--host=1.2.3.4'],
-      ['--password', 'x'], ['--pass', 'x'], ['--junit', 'o.xml'], ['--config', 'c.json'], ['-c', 'c.json'], ['--lcov'], ['--lcov', 'l.info'],
-      ['--lcov=l.info'], ['--no-sgnode'], ['--skip-sgnode'], ['--cross-check'], ['--timeout', '30'], ['--timeout=30'],
-      ['--idle-timeout', '5'], ['--wait', '1m'], ['--as', 'a#1'], ['--purpose', 'x'], ['--no-lease'], ['--net-record'],
-      ['--net-record', 'x.har', '--no-sgnode'], ['--net-record=x.har'], ['--net-unmatched', 'fail'], ['--instrument'], ['--help'], ['-v'],
+      [],
+      ['--coverage'],
+      ['--device'],
+      ['--device', 'any'],
+      ['--device=any'],
+      ['-d'],
+      ['--host', '1.2.3.4'],
+      ['--host=1.2.3.4'],
+      ['--password', 'x'],
+      ['--pass', 'x'],
+      ['--junit', 'o.xml'],
+      ['--config', 'c.json'],
+      ['-c', 'c.json'],
+      ['--lcov'],
+      ['--lcov', 'l.info'],
+      ['--lcov=l.info'],
+      ['--no-sgnode'],
+      ['--skip-sgnode'],
+      ['--cross-check'],
+      ['--timeout', '30'],
+      ['--timeout=30'],
+      ['--idle-timeout', '5'],
+      ['--wait', '1m'],
+      ['--as', 'a#1'],
+      ['--purpose', 'x'],
+      ['--no-lease'],
+      ['--net-record'],
+      ['--net-record', 'x.har', '--no-sgnode'],
+      ['--net-record=x.har'],
+      ['--net-unmatched', 'fail'],
+      ['--instrument'],
+      ['--help'],
+      ['-v'],
     ]
     for (const a of ok) expect(validateMainArgs(a), a.join(' ')).toEqual([])
   })
@@ -75,8 +103,15 @@ describe('loadConfig typed error', () => {
     expect(() => loadConfig(dir, path.join(dir, 'nope.json'))).toThrow(ConfigError)
   })
   it('throws ConfigError for invalid JSON', () => {
-    const f = path.join(dir, 'b.json'); fs.writeFileSync(f, '{')
-    try { loadConfig(dir, f); throw new Error('no throw') } catch (e) { expect(e).toBeInstanceOf(ConfigError); expect(e.message).toContain(f) }
+    const f = path.join(dir, 'b.json')
+    fs.writeFileSync(f, '{')
+    try {
+      loadConfig(dir, f)
+      throw new Error('no throw')
+    } catch (e) {
+      expect(e).toBeInstanceOf(ConfigError)
+      expect(e.message).toContain(f)
+    }
   })
   it('a missing default config keeps defaults', () => {
     expect(loadConfig(dir, null).testsFilePattern).toBe('**/*.spec.bs')

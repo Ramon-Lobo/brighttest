@@ -10,7 +10,9 @@ describe('engine-run exit path', () => {
     const child = spawn(process.execPath, [RUN, ENGINE, '-', 'a.brs'], { stdio: ['ignore', 'pipe', 'pipe'] })
     const guard = setTimeout(() => child.kill('SIGKILL'), 60000)
     let bytes = 0
-    child.stdout.on('data', (d) => { bytes += d.length })
+    child.stdout.on('data', (d) => {
+      bytes += d.length
+    })
     const code = await new Promise((resolve) => child.on('close', resolve))
     clearTimeout(guard)
     expect(code).toBe(0)

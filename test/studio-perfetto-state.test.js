@@ -20,19 +20,33 @@ class FakeWS {
     this.readyState = 0
     FakeWS.instances.push(this)
     setTimeout(() => {
-      if (FakeWS.failOpen > 0) { FakeWS.failOpen--; this.readyState = 3; this.onerror && this.onerror(); return }
+      if (FakeWS.failOpen > 0) {
+        FakeWS.failOpen--
+        this.readyState = 3
+        this.onerror && this.onerror()
+        return
+      }
       this.readyState = 1
       this.onopen && this.onopen()
     }, 1)
   }
-  close() { this.readyState = 3; setTimeout(() => this.onclose && this.onclose(), 1) }
-  drop() { this.readyState = 3; this.onclose && this.onclose() }
+  close() {
+    this.readyState = 3
+    setTimeout(() => this.onclose && this.onclose(), 1)
+  }
+  drop() {
+    this.readyState = 3
+    this.onclose && this.onclose()
+  }
 }
 FakeWS.OPEN = 1
 
 const until = async (cond, ms = 3000) => {
   const end = Date.now() + ms
-  while (!cond()) { if (Date.now() > end) throw new Error('timeout'); await new Promise((r) => setTimeout(r, 5)) }
+  while (!cond()) {
+    if (Date.now() > end) throw new Error('timeout')
+    await new Promise((r) => setTimeout(r, 5))
+  }
 }
 
 describe('Perfetto per-ESN state and auto-restart (PRF-01)', () => {
@@ -56,7 +70,8 @@ describe('Perfetto per-ESN state and auto-restart (PRF-01)', () => {
     })
     await new Promise((r) => srv.listen(0, '127.0.0.1', r))
     port = srv.address().port
-    FakeWS.instances = []; FakeWS.failOpen = 0
+    FakeWS.instances = []
+    FakeWS.failOpen = 0
     savedWS = globalThis.WebSocket
     globalThis.WebSocket = FakeWS
   })
@@ -66,13 +81,27 @@ describe('Perfetto per-ESN state and auto-restart (PRF-01)', () => {
     for (const pf of captures) pf.stopping = true
     const deadline = Date.now() + 3000
     while (captures.some((pf) => pf.restarting) && Date.now() < deadline) await new Promise((r) => setTimeout(r, 5))
-    for (const pf of captures) { try { pf.socket && pf.socket.close() } catch { /* already closed */ } }
-    await Promise.all(streams.map((s) => new Promise((resolve) => {
-      if (s.closed || s.destroyed) return resolve()
-      const t = setTimeout(resolve, 3000)
-      s.once('close', () => { clearTimeout(t); resolve() })
-      s.end()
-    })))
+    for (const pf of captures) {
+      try {
+        pf.socket && pf.socket.close()
+      } catch {
+        /* already closed */
+      }
+    }
+    await Promise.all(
+      streams.map(
+        (s) =>
+          new Promise((resolve) => {
+            if (s.closed || s.destroyed) return resolve()
+            const t = setTimeout(resolve, 3000)
+            s.once('close', () => {
+              clearTimeout(t)
+              resolve()
+            })
+            s.end()
+          }),
+      ),
+    )
     fs.createWriteStream = realCreateWriteStream
     globalThis.WebSocket = savedWS
     await new Promise((r) => srv.close(r))
@@ -80,7 +109,15 @@ describe('Perfetto per-ESN state and auto-restart (PRF-01)', () => {
     fs.rmSync(dir, { recursive: true, force: true })
   })
   const make = (extra = {}) => {
-    const pf = new PerfettoCapture({ host: '127.0.0.1', ecpPort: port, channelId: 'dev', dir, esn: ESN, stateDir: home, ...extra })
+    const pf = new PerfettoCapture({
+      host: '127.0.0.1',
+      ecpPort: port,
+      channelId: 'dev',
+      dir,
+      esn: ESN,
+      stateDir: home,
+      ...extra,
+    })
     captures.push(pf)
     return pf
   }
@@ -158,8 +195,14 @@ describe('describeState', () => {
   const NONE = 'no brighttest record; device state not queryable'
   const H = 3600 * 1000
   const p2 = (n) => String(n).padStart(2, '0')
-  const hhmm = (t) => { const d = new Date(t); return `${p2(d.getHours())}:${p2(d.getMinutes())}` }
-  const full = (t) => { const d = new Date(t); return `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())} ${hhmm(t)}` }
+  const hhmm = (t) => {
+    const d = new Date(t)
+    return `${p2(d.getHours())}:${p2(d.getMinutes())}`
+  }
+  const full = (t) => {
+    const d = new Date(t)
+    return `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())} ${hhmm(t)}`
+  }
   const rec = (enabledAt) => ({ channels: ['dev'], enabledAt })
   it('no record: says so, never off/disabled', () => {
     for (const r of [null, undefined, {}]) expect(describeState(r)).toBe(NONE)
@@ -175,11 +218,17 @@ describe('describeState', () => {
   })
   it('24 h boundary: exactly 24 h has no date, one ms more has', () => {
     const now = new Date(2026, 10, 22, 12, 0).getTime()
-    expect(describeState(rec(now - 24 * H), { now })).toBe(`enabled by brighttest at ${hhmm(now - 24 * H)}, device state not queryable`)
-    expect(describeState(rec(now - 24 * H - 1), { now })).toBe(`enabled by brighttest at ${full(now - 24 * H - 1)}, device state not queryable`)
+    expect(describeState(rec(now - 24 * H), { now })).toBe(
+      `enabled by brighttest at ${hhmm(now - 24 * H)}, device state not queryable`,
+    )
+    expect(describeState(rec(now - 24 * H - 1), { now })).toBe(
+      `enabled by brighttest at ${full(now - 24 * H - 1)}, device state not queryable`,
+    )
   })
   it('a future timestamp (clock skew) always shows the date', () => {
     const now = new Date(2026, 10, 22, 12, 0).getTime()
-    expect(describeState(rec(now + 60000), { now })).toBe(`enabled by brighttest at ${full(now + 60000)}, device state not queryable`)
+    expect(describeState(rec(now + 60000), { now })).toBe(
+      `enabled by brighttest at ${full(now + 60000)}, device state not queryable`,
+    )
   })
 })

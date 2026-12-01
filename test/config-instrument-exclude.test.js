@@ -8,8 +8,12 @@ const { loadConfig, writeBsConfig } = require('../lib/config')
 const { census } = require('../lib/instrument/census')
 
 let tmp
-beforeAll(() => { tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-excl-')) })
-afterAll(() => { fs.rmSync(tmp, { recursive: true, force: true }) })
+beforeAll(() => {
+  tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-excl-'))
+})
+afterAll(() => {
+  fs.rmSync(tmp, { recursive: true, force: true })
+})
 
 const mk = (name, cfg) => {
   const d = path.join(tmp, name)

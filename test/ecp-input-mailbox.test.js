@@ -14,11 +14,17 @@ const { createDevice, buildInputChunks, INPUT_CHUNK_MAX } = require('../lib/e2e/
 const { endpointKind, DEFAULT_GAPS } = require('../lib/e2e/ecpq.js')
 const brsCli = path.resolve(__dirname, '../node_modules/@ramonlobo/brs-node/bin/brs.cli.js')
 const SRC = path.resolve(__dirname, '../lib/instrument/runtime/source/bt')
-const strip = (f) => fs.readFileSync(path.join(SRC, f), 'utf8').split('\n').filter((l) => !l.startsWith('#')).join('\n')
+const strip = (f) =>
+  fs
+    .readFileSync(path.join(SRC, f), 'utf8')
+    .split('\n')
+    .filter((l) => !l.startsWith('#'))
+    .join('\n')
 const RUNTIME = `${strip('BT_core.brs')}\n${strip('BT_write.brs')}`
 const TOKEN = 'a1'.repeat(16)
 const parse = (q) => Object.fromEntries(new URLSearchParams(q))
-const COMMAND = (n) => JSON.stringify({ op: 'set', id: 'c1', args: { layer: 'global', path: 'a:b/c', value: 'x:/'.repeat(n) } })
+const COMMAND = (n) =>
+  JSON.stringify({ op: 'set', id: 'c1', args: { layer: 'global', path: 'a:b/c', value: 'x:/'.repeat(n) } })
 const OVERHEAD = `bt=abc&tk=${TOKEN}&s=9999&n=9999&d=`.length
 
 describe('buildInputChunks', () => {
@@ -40,7 +46,9 @@ describe('buildInputChunks', () => {
     const fits = buildInputChunks('a'.repeat(INPUT_CHUNK_MAX - OVERHEAD), { id: 'abc', token: TOKEN })
     expect(fits.chunks).toHaveLength(1)
     expect(fits.chunks[0].length).toBeLessThanOrEqual(3500)
-    expect(buildInputChunks('a'.repeat(INPUT_CHUNK_MAX - OVERHEAD + 1), { id: 'abc', token: TOKEN }).chunks).toHaveLength(2)
+    expect(
+      buildInputChunks('a'.repeat(INPUT_CHUNK_MAX - OVERHEAD + 1), { id: 'abc', token: TOKEN }).chunks,
+    ).toHaveLength(2)
   })
   it('no chunk exceeds the cap with multibyte text, and the text round-trips', () => {
     const t = 'é/:日本語😀'.repeat(900)
@@ -68,8 +76,14 @@ describe('device.input (loopback fake)', () => {
   beforeAll(async () => {
     srv = http.createServer((req, res) => {
       let body = ''
-      req.on('data', (d) => { body += d })
-      req.on('end', () => { seen.push({ method: req.method, url: req.url, body, at: Date.now() }); res.statusCode = status; res.end() })
+      req.on('data', (d) => {
+        body += d
+      })
+      req.on('end', () => {
+        seen.push({ method: req.method, url: req.url, body, at: Date.now() })
+        res.statusCode = status
+        res.end()
+      })
     })
     await new Promise((r) => srv.listen(0, '127.0.0.1', r))
     port = srv.address().port
@@ -101,7 +115,9 @@ describe('device.input (loopback fake)', () => {
 })
 
 let tmp
-beforeAll(() => { tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-input-')) })
+beforeAll(() => {
+  tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-input-'))
+})
 afterAll(() => fs.rmSync(tmp, { recursive: true, force: true }))
 
 const PRELUDE = [
@@ -130,12 +146,22 @@ function runBrs(name, main) {
     const child = spawn(process.execPath, [brsCli, file], { stdio: ['ignore', 'pipe', 'pipe'] })
     let out = ''
     const timer = setTimeout(() => child.kill('SIGKILL'), 30000)
-    child.stdout.on('data', (d) => { out += d })
-    child.stderr.on('data', (d) => { out += d })
-    child.on('close', () => { clearTimeout(timer); resolve(out) })
+    child.stdout.on('data', (d) => {
+      out += d
+    })
+    child.stderr.on('data', (d) => {
+      out += d
+    })
+    child.on('close', () => {
+      clearTimeout(timer)
+      resolve(out)
+    })
   })
 }
-const val = (out, tag) => { const l = out.split(/\r?\n/).find((x) => x.startsWith(tag + ':')); return l ? l.slice(tag.length + 1) : null }
+const val = (out, tag) => {
+  const l = out.split(/\r?\n/).find((x) => x.startsWith(tag + ':'))
+  return l ? l.slice(tag.length + 1) : null
+}
 const T = `"${TOKEN}"`
 
 describe('agent /input receiver (headless, fork engine)', () => {
@@ -143,7 +169,10 @@ describe('agent /input receiver (headless, fork engine)', () => {
   const text = COMMAND(1500)
   const { chunks } = buildInputChunks(text, { id: 'k1', token: TOKEN, max: 1200 })
   const N = chunks.length
-  const br = (c) => { const p = parse(c); return `EV("${p.bt}", ${p.s}, ${p.n}, "${p.d.replace(/"/g, '""')}")` }
+  const br = (c) => {
+    const p = parse(c)
+    return `EV("${p.bt}", ${p.s}, ${p.n}, "${p.d.replace(/"/g, '""')}")`
+  }
   beforeAll(async () => {
     const main = [
       `    tk = ${T}`,
@@ -379,7 +408,9 @@ describe('agent wiring (template check; the thread hand-over needs a device)', (
     expect(xml).toMatch(/id="acks"[^>]*alwaysNotify="true"/)
     const task = rd('BT_AgentTask.brs')
     expect(task).toContain('CreateObject("roInput")')
-    expect(task).toMatch(/if session = "" then\s+active = clock\.TotalMilliseconds\(\)\s+done = BT_inputFeed\(inbox, msg\.GetInfo\(\), clock\.TotalMilliseconds\(\), cfg\.token\)/)
+    expect(task).toMatch(
+      /if session = "" then\s+active = clock\.TotalMilliseconds\(\)\s+done = BT_inputFeed\(inbox, msg\.GetInfo\(\), clock\.TotalMilliseconds\(\), cfg\.token\)/,
+    )
     expect(task).toContain('msg.getData()')
     expect(rd('BT_Agent.brs')).toContain('BT_inputRun(ev.getData()')
   })

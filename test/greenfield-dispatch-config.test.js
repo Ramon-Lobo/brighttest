@@ -14,7 +14,9 @@ const { loadConfig } = require(path.resolve(__dirname, '../lib/config.js'))
 const APP = path.resolve(__dirname, '../examples/greenfield-app')
 
 let tmp
-beforeAll(() => { tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-greenfield-dispatch-')) })
+beforeAll(() => {
+  tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-greenfield-dispatch-'))
+})
 afterAll(() => fs.rmSync(tmp, { recursive: true, force: true }))
 
 describe('greenfield example: action log config', () => {

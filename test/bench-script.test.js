@@ -31,7 +31,9 @@ describe('bench script', () => {
       const p = writeOutputs(path.join(dir, 'nested'), fixture)
       expect(JSON.parse(fs.readFileSync(p.jsonPath, 'utf8'))).toEqual(fixture)
       expect(fs.readFileSync(p.mdPath, 'utf8')).toBe(renderTable(fixture))
-    } finally { fs.rmSync(dir, { recursive: true, force: true }) }
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true })
+    }
   })
 
   it('computes medians and parses flags', () => {

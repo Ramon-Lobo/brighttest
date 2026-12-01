@@ -17,9 +17,11 @@ function makeGridDevice(startRow = 1, startCol = 1) {
         cells += `<Button name="cell${r}${c}" bounds="{${b.x}, ${b.y}, ${b.w}, ${b.h}}"${foc} />`
       }
     }
-    return `<sgnodes><All_Nodes node-count="10"><Default name="" />` +
+    return (
+      `<sgnodes><All_Nodes node-count="10"><Default name="" />` +
       `<NavScene name="root" bounds="{0, 0, 1920, 1080}">${cells}</NavScene>` +
       `</All_Nodes><status>OK</status></sgnodes>`
+    )
   }
   return {
     state,
@@ -31,7 +33,9 @@ function makeGridDevice(startRow = 1, startCol = 1) {
       else if (key === 'Up') state.row = Math.max(state.row - 1, 0)
       return 200
     },
-    async ecpGet() { return { status: 200, text: treeXml() } },
+    async ecpGet() {
+      return { status: 200, text: treeXml() }
+    },
   }
 }
 
@@ -98,16 +102,23 @@ function makeStaticDevice({ subtype, still, mid = false }) {
     else if (mid && state.presses === still) f = `<Button name="mid" ${box(midB)} focused="true" />`
     else f = ''
     const hit = !(state.presses < still) && !(mid && state.presses === still)
-    return `<sgnodes><All_Nodes node-count="4"><Default name="" />` +
+    return (
+      `<sgnodes><All_Nodes node-count="4"><Default name="" />` +
       `<Scene name="root" bounds="{0, 0, 1920, 1080}">${f}` +
       `<Button name="mid" ${box(midB)}${mid && state.presses === still ? ' focused="true"' : ''} />` +
       `<Button name="runSearch" ${box(tgt)}${hit && !(mid && state.presses === still) ? ' focused="true"' : ''} />` +
       `</Scene></All_Nodes><status>OK</status></sgnodes>`
+    )
   }
   return {
     state,
-    async keypress() { state.presses++; return 200 },
-    async ecpGet() { return { status: 200, text: treeXml() } },
+    async keypress() {
+      state.presses++
+      return 200
+    },
+    async ecpGet() {
+      return { status: 200, text: treeXml() }
+    },
   }
 }
 
@@ -123,7 +134,8 @@ describe('focusTo composite focus', () => {
   it('gives up past the cap with an edge error and bounded presses', async () => {
     const d = makeStaticDevice({ subtype: 'Keyboard', still: 13 }) // cap is per axis (6 v + 6 h = 12), so 13 static presses can never get through
     await expect(focusTo(d, { id: 'runSearch' }, FAST)).rejects.toMatchObject({
-      code: 'FOCUS_FAILED', message: expect.stringMatching(/reached an edge/),
+      code: 'FOCUS_FAILED',
+      message: expect.stringMatching(/reached an edge/),
     })
     expect(d.state.presses).toBeLessThanOrEqual(12)
   })

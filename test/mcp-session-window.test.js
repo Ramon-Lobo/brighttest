@@ -17,7 +17,16 @@ function hubStub() {
   const mounts = []
   const fn = async (o) => {
     starts.push(o)
-    const h = { netMounted: !!o.netProxy, mountNet: (p) => { mounts.push(p); h.netMounted = true }, stop: async () => { stops.push(1) } }
+    const h = {
+      netMounted: !!o.netProxy,
+      mountNet: (p) => {
+        mounts.push(p)
+        h.netMounted = true
+      },
+      stop: async () => {
+        stops.push(1)
+      },
+    }
     return h
   }
   return { fn, starts, stops, mounts }
@@ -32,12 +41,17 @@ async function boot({ cwd, env } = {}) {
   await c.initialize()
   return { c, hub, s: c.server.session }
 }
-afterEach(async () => { await cleanupMcp() })
+afterEach(async () => {
+  await cleanupMcp()
+})
 
 describe('session window opened by a state tool', () => {
   it('starts the hub without the net proxy, with the state redact paths and one session lease', async () => {
     const cwd = tmpdir()
-    fs.writeFileSync(path.join(cwd, 'brighttest.json'), JSON.stringify({ instrument: { state: { redact: { paths: ['user.token'] } } } }))
+    fs.writeFileSync(
+      path.join(cwd, 'brighttest.json'),
+      JSON.stringify({ instrument: { state: { redact: { paths: ['user.token'] } } } }),
+    )
     const { c, hub, s } = await boot({ cwd })
     await s.withDevice(fakeCall(), async () => {}, { window: 'state' })
     expect(hub.starts).toHaveLength(1)
@@ -96,8 +110,21 @@ describe('session window opened by a state tool', () => {
   it('lease loss mid-call ends the window and stops the call with LEASE_LOST', async () => {
     const { c, hub, s } = await boot()
     let lost = null
-    const call = { signal: new AbortController().signal, lose: (why) => { lost = why }, begin() {}, releaseNow: null }
-    await s.withDevice(call, async () => { s.win.release('lease lost', { fire: true }) }, { window: 'state' })
+    const call = {
+      signal: new AbortController().signal,
+      lose: (why) => {
+        lost = why
+      },
+      begin() {},
+      releaseNow: null,
+    }
+    await s.withDevice(
+      call,
+      async () => {
+        s.win.release('lease lost', { fire: true })
+      },
+      { window: 'state' },
+    )
     expect(lost).toMatch(/lease lost/)
     expect(holders(c.lease)).toEqual([])
     expect(hub.stops).toHaveLength(1)
@@ -132,5 +159,7 @@ describe('state-steps beginFlow helloBase', () => {
 })
 
 describe('limits', () => {
-  it('has a state tool budget of 45 s', () => { expect(LIMITS.stateToolTimeoutMs).toBe(45000) })
+  it('has a state tool budget of 45 s', () => {
+    expect(LIMITS.stateToolTimeoutMs).toBe(45000)
+  })
 })

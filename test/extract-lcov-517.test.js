@@ -45,7 +45,9 @@ describe('extractLcov on a rooibos 5.17 console capture', () => {
 describe('extractLcov without an lcov block', () => {
   it('returns empty text and zero count', () => {
     expect(extractLcov('')).toEqual({ text: '', count: 0 })
-    expect(extractLcov('[Rooibos Info]: done\n+-=-coverage-counts:start\n{"v":1}\n+-=-coverage-counts:end\n'))
-      .toEqual({ text: '', count: 0 })
+    expect(extractLcov('[Rooibos Info]: done\n+-=-coverage-counts:start\n{"v":1}\n+-=-coverage-counts:end\n')).toEqual({
+      text: '',
+      count: 0,
+    })
   })
 })

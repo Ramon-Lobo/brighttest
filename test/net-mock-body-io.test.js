@@ -9,8 +9,15 @@ const rules = require('../lib/instrument/net-rules.js')
 const { startHarness, request } = require('./fixtures/net/harness.js')
 
 const cleanups = []
-afterEach(async () => { vi.restoreAllMocks(); while (cleanups.length) await cleanups.pop()() })
-function tmp() { const d = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-bodyio-')); cleanups.push(() => fs.rmSync(d, { recursive: true, force: true })); return d }
+afterEach(async () => {
+  vi.restoreAllMocks()
+  while (cleanups.length) await cleanups.pop()()
+})
+function tmp() {
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-bodyio-'))
+  cleanups.push(() => fs.rmSync(d, { recursive: true, force: true }))
+  return d
+}
 
 describe('file mock body cache', () => {
   it('reads an unchanged file once and re-reads after its mtime changes', () => {
@@ -59,7 +66,8 @@ describe('spill and eviction I/O', () => {
     h.proxy.ruleSet.addConfig([{ url: 'https://h.test/**', status: 200, body: 'r'.repeat(5 * 1024) }])
     const names = ['writeFileSync', 'mkdirSync', 'unlinkSync', 'readFileSync', 'appendFileSync']
     const spies = names.map((n) => vi.spyOn(fs, n))
-    for (let i = 0; i < 4; i++) await request(`${h.base}https://h.test/n${i}`, { method: 'POST', body: 'q'.repeat(2048) })
+    for (let i = 0; i < 4; i++)
+      await request(`${h.base}https://h.test/n${i}`, { method: 'POST', body: 'q'.repeat(2048) })
     const sync = spies.flatMap((s) => s.mock.calls.map((c) => String(c[0]))).filter((p) => p.startsWith(bodyDir))
     expect(sync).toEqual([])
     await h.proxy.settled()

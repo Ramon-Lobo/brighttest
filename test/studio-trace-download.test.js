@@ -13,21 +13,35 @@ const studio = require('../lib/studio/server.js')
 
 describe('trace download', () => {
   let server, port, root, prof
-  const get = (p) => new Promise((resolve, reject) => {
-    http.get({ host: '127.0.0.1', port, path: p, timeout: 5000 }, (res) => {
-      const bufs = []; res.on('data', (c) => bufs.push(c)); res.on('end', () => resolve({ status: res.statusCode, body: Buffer.concat(bufs) }))
-    }).on('error', reject)
-  })
+  const get = (p) =>
+    new Promise((resolve, reject) => {
+      http
+        .get({ host: '127.0.0.1', port, path: p, timeout: 5000 }, (res) => {
+          const bufs = []
+          res.on('data', (c) => bufs.push(c))
+          res.on('end', () => resolve({ status: res.statusCode, body: Buffer.concat(bufs) }))
+        })
+        .on('error', reject)
+    })
   beforeEach(async () => {
     root = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-trd-root-'))
-    prof = path.join(root, '.brighttest', 'studio', 'profiling'); fs.mkdirSync(prof, { recursive: true })
+    prof = path.join(root, '.brighttest', 'studio', 'profiling')
+    fs.mkdirSync(prof, { recursive: true })
     server = await studio.start({
-      host: '127.0.0.1', password: 'rokudev-test', port: 0, rootDir: root,
-      leaseOpts: { acquireOpts: { dir: path.join(root, 'lease'), timers: false, identity: {}, foregroundCheck: false } },
+      host: '127.0.0.1',
+      password: 'rokudev-test',
+      port: 0,
+      rootDir: root,
+      leaseOpts: {
+        acquireOpts: { dir: path.join(root, 'lease'), timers: false, identity: {}, foregroundCheck: false },
+      },
     })
     port = server.address().port
   })
-  afterEach(async () => { await new Promise((r) => server.close(r)); fs.rmSync(root, { recursive: true, force: true }) })
+  afterEach(async () => {
+    await new Promise((r) => server.close(r))
+    fs.rmSync(root, { recursive: true, force: true })
+  })
 
   it('missing file: 404 JSON error and the server keeps answering', async () => {
     const r = await get('/api/perf/perfetto/download?file=nope.perfetto-trace')
@@ -51,12 +65,31 @@ describe('trace download', () => {
 describe('serveTraceDownload unit', () => {
   const { serveTraceDownload } = studio._test
   let dir
-  beforeEach(() => { dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-trd-u-')); fs.writeFileSync(path.join(dir, 'a.perfetto-trace'), 'abc') })
+  beforeEach(() => {
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-trd-u-'))
+    fs.writeFileSync(path.join(dir, 'a.perfetto-trace'), 'abc')
+  })
   afterEach(() => fs.rmSync(dir, { recursive: true, force: true }))
   const fakeRes = () => {
     const calls = []
     const res = new EventEmitter()
-    Object.assign(res, { headersSent: false, calls, writeHead(c) { calls.push(['head', c]); this.headersSent = true }, end(b) { calls.push(['end', b]) }, destroy() { calls.push(['destroy']) }, write() { return true } })
+    Object.assign(res, {
+      headersSent: false,
+      calls,
+      writeHead(c) {
+        calls.push(['head', c])
+        this.headersSent = true
+      },
+      end(b) {
+        calls.push(['end', b])
+      },
+      destroy() {
+        calls.push(['destroy'])
+      },
+      write() {
+        return true
+      },
+    })
     return res
   }
   it('stream error mid-read ends the response without throwing', () => {
@@ -69,8 +102,16 @@ describe('serveTraceDownload unit', () => {
   it('stat failure never sends a 200 header', () => {
     const res = fakeRes()
     const orig = fs.statSync
-    fs.statSync = () => { throw Object.assign(new Error('x'), { code: 'EIO' }) }
-    try { serveTraceDownload(res, dir, 'a.perfetto-trace', () => { throw new Error('should not open') }) } finally { fs.statSync = orig }
+    fs.statSync = () => {
+      throw Object.assign(new Error('x'), { code: 'EIO' })
+    }
+    try {
+      serveTraceDownload(res, dir, 'a.perfetto-trace', () => {
+        throw new Error('should not open')
+      })
+    } finally {
+      fs.statSync = orig
+    }
     expect(res.calls[0]).toEqual(['head', 404])
     expect(res.calls.some((c) => c[0] === 'head' && c[1] === 200)).toBe(false)
   })

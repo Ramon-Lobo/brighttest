@@ -13,7 +13,12 @@ const require = createRequire(import.meta.url)
 const { startHub } = require('../lib/instrument/hub.js')
 const brsCli = path.resolve(__dirname, '../node_modules/@ramonlobo/brs-node/bin/brs.cli.js')
 const SRC = path.resolve(__dirname, '../lib/instrument/runtime/source/bt')
-const strip = (f) => fs.readFileSync(path.join(SRC, f), 'utf8').split('\n').filter((l) => !l.startsWith('#')).join('\n')
+const strip = (f) =>
+  fs
+    .readFileSync(path.join(SRC, f), 'utf8')
+    .split('\n')
+    .filter((l) => !l.startsWith('#'))
+    .join('\n')
 const RUNTIME = `${strip('BT_core.brs')}\n${strip('BT_write.brs')}`
 const TOKEN = 'a'.repeat(32)
 const SECTION = 'bt_wt_prefs'
@@ -24,7 +29,10 @@ let tmp
 const writeHostPkg = (dir) => {
   fs.mkdirSync(path.join(dir, 'components'), { recursive: true })
   fs.writeFileSync(path.join(dir, 'manifest'), 'title=bt-host\nmajor_version=1\nminor_version=0\nbuild_version=0\n')
-  fs.writeFileSync(path.join(dir, 'components', 'BtHost.xml'), '<?xml version="1.0" encoding="utf-8" ?>\n<component name="BtHost" extends="Node"></component>\n')
+  fs.writeFileSync(
+    path.join(dir, 'components', 'BtHost.xml'),
+    '<?xml version="1.0" encoding="utf-8" ?>\n<component name="BtHost" extends="Node"></component>\n',
+  )
 }
 beforeAll(() => {
   tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-write-'))
@@ -45,22 +53,41 @@ const SETUP = [
 
 function runBrs(name, { port = 0, extraCfg = '', main }) {
   const file = path.join(tmp, name + '.brs')
-  fs.writeFileSync(file, [
-    'function BT_config() as object',
-    `    return { token: "${TOKEN}", hub: { host: "127.0.0.1", port: ${port} }, registrySections: ["${SECTION}"], callFuncAllow: ["resetCounter"], caps: {}, publish: {}${extraCfg} }`,
-    'end function',
-    RUNTIME,
-    `sub main()\n${SETUP}\n${main}\nend sub`,
-  ].join('\n'))
-  const child = spawn(process.execPath, [brsCli, '-r', '.', path.basename(file)], { cwd: tmp, stdio: ['ignore', 'pipe', 'pipe'] })
+  fs.writeFileSync(
+    file,
+    [
+      'function BT_config() as object',
+      `    return { token: "${TOKEN}", hub: { host: "127.0.0.1", port: ${port} }, registrySections: ["${SECTION}"], callFuncAllow: ["resetCounter"], caps: {}, publish: {}${extraCfg} }`,
+      'end function',
+      RUNTIME,
+      `sub main()\n${SETUP}\n${main}\nend sub`,
+    ].join('\n'),
+  )
+  const child = spawn(process.execPath, [brsCli, '-r', '.', path.basename(file)], {
+    cwd: tmp,
+    stdio: ['ignore', 'pipe', 'pipe'],
+  })
   let out = ''
   const timer = setTimeout(() => child.kill('SIGKILL'), 60000)
-  child.stdout.on('data', (d) => { out += d })
-  child.stderr.on('data', (d) => { out += d })
-  const done = new Promise((resolve) => child.on('close', () => { clearTimeout(timer); resolve(out) }))
+  child.stdout.on('data', (d) => {
+    out += d
+  })
+  child.stderr.on('data', (d) => {
+    out += d
+  })
+  const done = new Promise((resolve) =>
+    child.on('close', () => {
+      clearTimeout(timer)
+      resolve(out)
+    }),
+  )
   return { done, kill: () => child.kill('SIGKILL') }
 }
-const tagged = (out, tag) => out.split(/\r?\n/).filter((l) => l.startsWith(tag)).map((l) => JSON.parse(l.slice(tag.length)))
+const tagged = (out, tag) =>
+  out
+    .split(/\r?\n/)
+    .filter((l) => l.startsWith(tag))
+    .map((l) => JSON.parse(l.slice(tag.length)))
 
 describe('BT_wApply (headless, fork engine)', () => {
   let out
@@ -147,7 +174,12 @@ describe('BT_wApply (headless, fork engine)', () => {
   })
   it('get with depth cuts shallower with $truncated:depth markers; invalid or missing depth is a full read', () => {
     const d = (n) => tagged(out, `D${n}:`)[0].result
-    expect(d(1)).toEqual({ found: true, value: { a: '$truncated:depth' }, truncated: ['global.deep.a:depth'], depth: 1 })
+    expect(d(1)).toEqual({
+      found: true,
+      value: { a: '$truncated:depth' },
+      truncated: ['global.deep.a:depth'],
+      depth: 1,
+    })
     expect(d(2).value).toEqual({ a: { b: '$truncated:depth' } })
     expect(d(2).depth).toBe(2)
     expect(d(3).value).toEqual({ a: { b: { c: 1 } } })
@@ -187,7 +219,9 @@ describe('BT_wApply (headless, fork engine)', () => {
     expect(tagged(out, 'B7G:')[0]).toEqual([4])
   })
   it('a failing op in a batch applies nothing and names its index', () => {
-    expect(tagged(out, 'B2:')[0].error).toMatch(/^TYPE_MISMATCH: field b2 holds a string; got a number \(ops\[1\]; nothing was applied\)$/)
+    expect(tagged(out, 'B2:')[0].error).toMatch(
+      /^TYPE_MISMATCH: field b2 holds a string; got a number \(ops\[1\]; nothing was applied\)$/,
+    )
     expect(tagged(out, 'B2G:')[0]).toEqual([5, 'y', { k: 7, new: true }])
     expect(tagged(out, 'B3:')[0].error).toMatch(/^PATH_UNDER_NODE.*\(ops\[1\]; nothing was applied\)$/)
     expect(tagged(out, 'B3G:')[0]).toEqual([5])
@@ -222,7 +256,10 @@ describe('BT_wApply (headless, fork engine)', () => {
     expect(l2.global.user.n).toBe(1)
     // an object field is restored whole: keys added inside it after S1 are gone again (only new top-level fields stay)
     expect(l2.global.user).toEqual(l1.global.user)
-    const keys = (o) => Object.keys(o).filter((k) => k !== 'user').sort()
+    const keys = (o) =>
+      Object.keys(o)
+        .filter((k) => k !== 'user')
+        .sort()
     expect(keys(l2.global)).toEqual(keys(l1.global))
   })
   it('restore skips cut, redacted and node-reference values and says so', async () => {
@@ -247,7 +284,9 @@ function httpReq(hub, method, p, body) {
   return new Promise((resolve, reject) => {
     const r = http.request({ host: '127.0.0.1', port: hub.port, method, path: p }, (res) => {
       let b = ''
-      res.on('data', (d) => { b += d })
+      res.on('data', (d) => {
+        b += d
+      })
       res.on('end', () => resolve({ status: res.statusCode, body: b }))
     })
     r.on('error', reject)
@@ -265,7 +304,20 @@ describe('write path over a loopback hub (headless pump, fork engine)', () => {
   let hub, lost, proc
   async function setup(extraMain = '', before = null) {
     lost = null
-    hub = await startHub({ host: '127.0.0.1', port: 0, mode: 'headless', tokens: [TOKEN], longPollMs: 250, lease: { held: () => true, onLost(cb) { lost = cb }, leaseId: 'lease-t6' } })
+    hub = await startHub({
+      host: '127.0.0.1',
+      port: 0,
+      mode: 'headless',
+      tokens: [TOKEN],
+      longPollMs: 250,
+      lease: {
+        held: () => true,
+        onLost(cb) {
+          lost = cb
+        },
+        leaseId: 'lease-t6',
+      },
+    })
     if (before) before()
     proc = runBrs('pump-' + Math.random().toString(36).slice(2, 8), {
       port: hub.port,
@@ -282,15 +334,28 @@ describe('write path over a loopback hub (headless pump, fork engine)', () => {
     })
     expect(await until(() => hub.hellos > 0, 20000)).toBe(true)
   }
-  async function finish() { lost(); const out = await proc.done; await hub.stop(); return out }
+  async function finish() {
+    lost()
+    const out = await proc.done
+    await hub.stop()
+    return out
+  }
   const send = async (body) => JSON.parse((await httpReq(hub, 'POST', `/bt/${TOKEN}/state`, JSON.stringify(body))).body)
-  const phases = () => hub.log.since(0).filter((e) => e.kind === 'cmd.ack').map((e) => e.data)
+  const phases = () =>
+    hub.log
+      .since(0)
+      .filter((e) => e.kind === 'cmd.ack')
+      .map((e) => e.data)
   const q = (xs, p) => xs.slice().sort((a, b) => a - b)[Math.min(xs.length - 1, Math.ceil(p * xs.length) - 1)]
 
   it('TP-STA-11: set then get round-trips, then 50 pipelined sets ack in seq order with received < applied < reflected', async () => {
     await setup()
     try {
-      const first = await send({ op: 'set', args: { layer: 'global', path: 'user.tier', value: 'premium' }, ack: 'reflected' })
+      const first = await send({
+        op: 'set',
+        args: { layer: 'global', path: 'user.tier', value: 'premium' },
+        ack: 'reflected',
+      })
       expect(await until(() => hub.stateOps.get(first.id).status === 'done', 15000)).toBe(true)
       const got = await send({ op: 'get', args: { layer: 'global', path: 'user.tier' } })
       expect(await until(() => hub.stateOps.get(got.id).status === 'done', 15000)).toBe(true)
@@ -299,8 +364,13 @@ describe('write path over a loopback hub (headless pump, fork engine)', () => {
       const ids = []
       const sentAt = {}
       for (let i = 1; i <= 50; i++) {
-        const c = await send({ op: 'set', args: { layer: 'global', path: 'user.tier', value: `v${i}` }, ack: 'reflected' })
-        sentAt[c.id] = Date.now(); ids.push(c)
+        const c = await send({
+          op: 'set',
+          args: { layer: 'global', path: 'user.tier', value: `v${i}` },
+          ack: 'reflected',
+        })
+        sentAt[c.id] = Date.now()
+        ids.push(c)
       }
       expect(await until(() => ids.every((c) => hub.stateOps.get(c.id).status === 'done'), 30000)).toBe(true)
       const acks = phases().filter((a) => ids.some((c) => c.id === a.id))
@@ -315,8 +385,13 @@ describe('write path over a loopback hub (headless pump, fork engine)', () => {
       expect(acks.every((a, i) => i === 0 || rank[a.phase] >= 0)).toBe(true)
       expect(hub.stateOps.gaps).toEqual([])
       expect(hub.stateOps.counters).toMatchObject({ duplicates: 0, unknown: 0, outOfOrder: 0 })
-      const lat = hub.log.since(0).filter((e) => e.kind === 'cmd.ack' && e.data.phase === 'applied' && sentAt[e.data.id]).map((e) => e.ts - sentAt[e.data.id])
-      console.info(`TP-STA-11 headless applied latency ms (this lane, not a device budget): p50=${q(lat, 0.5)} p95=${q(lat, 0.95)}`)
+      const lat = hub.log
+        .since(0)
+        .filter((e) => e.kind === 'cmd.ack' && e.data.phase === 'applied' && sentAt[e.data.id])
+        .map((e) => e.ts - sentAt[e.data.id])
+      console.info(
+        `TP-STA-11 headless applied latency ms (this lane, not a device budget): p50=${q(lat, 0.5)} p95=${q(lat, 0.95)}`,
+      )
     } finally {
       const out = await finish()
       expect(tagged(out, 'FINAL:')[0].result.value).toBe('v50')
@@ -326,7 +401,10 @@ describe('write path over a loopback hub (headless pump, fork engine)', () => {
   it('TP-STA-13 over the hub: snapshot stored host-side, mutate, restore {name}, identical read', async () => {
     await setup()
     try {
-      const done = async (c) => { expect(await until(() => ['done', 'failed'].includes(hub.stateOps.get(c.id).status), 15000)).toBe(true); return hub.stateOps.get(c.id) }
+      const done = async (c) => {
+        expect(await until(() => ['done', 'failed'].includes(hub.stateOps.get(c.id).status), 15000)).toBe(true)
+        return hub.stateOps.get(c.id)
+      }
       await done(await send({ op: 'set', args: { layer: 'global', path: 'user.tier', value: 'base' } }))
       await done(await send({ op: 'snapshot', args: { name: 'S1' } }))
       expect(hub.stateOps.getSnapshot('S1').global.user.tier).toBe('base')
@@ -341,7 +419,9 @@ describe('write path over a loopback hub (headless pump, fork engine)', () => {
       expect(bad.error).toMatch(/^TYPE_MISMATCH/)
       const again = await done(await send({ op: 'get', args: { layer: 'global', path: 'count' } }))
       expect(again.result.value).toBe(3) // the app keeps running
-    } finally { await finish() }
+    } finally {
+      await finish()
+    }
   }, 120000)
 
   it('TP-STA-28 (headless): idle agent keeps at most one long-poll outstanding and posts no events', async () => {
@@ -352,12 +432,16 @@ describe('write path over a loopback hub (headless pump, fork engine)', () => {
       expect(s.peakWaiters).toBeLessThanOrEqual(1)
       expect(s.cmdPolls).toBeGreaterThanOrEqual(3)
       expect(s.eventPosts).toBe(0)
-    } finally { await finish() }
+    } finally {
+      await finish()
+    }
   }, 60000)
 
   it('a relaunched agent does not replay commands queued before its hello; later ones apply', async () => {
     let old
-    await setup('', () => { old = hub.push({ op: 'set', args: { layer: 'global', path: 'user.tier', value: 'old' } }, { ack: 'applied' }) })
+    await setup('', () => {
+      old = hub.push({ op: 'set', args: { layer: 'global', path: 'user.tier', value: 'old' } }, { ack: 'applied' })
+    })
     try {
       const fresh = await send({ op: 'set', args: { layer: 'global', path: 'user.tier', value: 'fresh' } })
       expect(await until(() => hub.stateOps.get(fresh.id).status === 'done', 15000)).toBe(true)
@@ -382,8 +466,15 @@ describe('registry reads honour redact.paths (INS-REDACT-REGISTRY, headless, for
   let out
   const P = 'registry.' + SECTION
   const pats = {
-    none: [], exact: [`${P}.theme`], section: [P], star: [`${P}.*`], upper: [`REGISTRY.${SECTION.toUpperCase()}.THEME`],
-    idx: [`${P}[0]`], dot: [`${P}.0`], other: [`${P}.other`], deeper: [`${P}.theme.x`],
+    none: [],
+    exact: [`${P}.theme`],
+    section: [P],
+    star: [`${P}.*`],
+    upper: [`REGISTRY.${SECTION.toUpperCase()}.THEME`],
+    idx: [`${P}[0]`],
+    dot: [`${P}.0`],
+    other: [`${P}.other`],
+    deeper: [`${P}.theme.x`],
   }
   beforeAll(async () => {
     const main = [
@@ -404,7 +495,10 @@ describe('registry reads honour redact.paths (INS-REDACT-REGISTRY, headless, for
     ].join('\n')
     out = await runBrs('redact-registry', { main }).done
   }, 90000)
-  const val = (tag) => { const r = tagged(out, tag + ':')[0]; return r.result.value }
+  const val = (tag) => {
+    const r = tagged(out, tag + ':')[0]
+    return r.result.value
+  }
   const masked = (v, k) => v === `<redacted:${k}>`
 
   it('no patterns: a read returns the value; a secret key is still masked', () => {
@@ -414,23 +508,26 @@ describe('registry reads honour redact.paths (INS-REDACT-REGISTRY, headless, for
     expect(masked(val('O_none_authtoken'), 'authtoken')).toBe(true)
   })
   it('exact path: section.key read is masked on both the get and registry.read ops, case-insensitively', () => {
-    for (const n of ['exact', 'upper']) for (const p of ['G', 'O']) {
-      expect(masked(val(`${p}_${n}_theme`), 'theme'), `${p} ${n}`).toBe(true)
-      expect(val(`${p}_${n}_other`)).toBe('o')
-    }
+    for (const n of ['exact', 'upper'])
+      for (const p of ['G', 'O']) {
+        expect(masked(val(`${p}_${n}_theme`), 'theme'), `${p} ${n}`).toBe(true)
+        expect(val(`${p}_${n}_other`)).toBe('o')
+      }
     expect(JSON.stringify(tagged(out, 'G_exact_theme:')[0])).not.toContain('dark')
   })
   it('intermediate key: a pattern on the section or section.* masks every key under it', () => {
-    for (const n of ['section', 'star']) for (const p of ['G', 'O']) {
-      expect(masked(val(`${p}_${n}_theme`), n === 'section' ? SECTION : 'theme'), `${p} ${n}`).toBe(true)
-      expect(JSON.stringify(tagged(out, `${p}_${n}_other:`)[0])).toMatch(/redacted/)
-    }
+    for (const n of ['section', 'star'])
+      for (const p of ['G', 'O']) {
+        expect(masked(val(`${p}_${n}_theme`), n === 'section' ? SECTION : 'theme'), `${p} ${n}`).toBe(true)
+        expect(JSON.stringify(tagged(out, `${p}_${n}_other:`)[0])).toMatch(/redacted/)
+      }
   })
   it('[i] form: a numeric key matches the bracket and the dotted pattern, other keys are untouched', () => {
-    for (const n of ['idx', 'dot']) for (const p of ['G', 'O']) {
-      expect(masked(val(`${p}_${n}_0`), '0'), `${p} ${n}`).toBe(true)
-      expect(val(`${p}_${n}_theme`)).toBe('dark')
-    }
+    for (const n of ['idx', 'dot'])
+      for (const p of ['G', 'O']) {
+        expect(masked(val(`${p}_${n}_0`), '0'), `${p} ${n}`).toBe(true)
+        expect(val(`${p}_${n}_theme`)).toBe('dark')
+      }
   })
   it('a pattern on another key or below the read leaves the value readable', () => {
     expect(val('G_other_theme')).toBe('dark')
@@ -457,7 +554,14 @@ describe('registry JSON values and section reads mask like the published doc (IN
   let out
   const P = 'registry.' + SECTION
   const JV = '{"user":{"accessToken":"AT1","name":"nm","deep":{"pin":"1234","ok":"fine"}},"list":[{"pin":"9"},"x"]}'
-  const pats = { none: [], below: [`${P}.cfg.user.deep.pin`, `${P}.cfg.list[0].pin`], star: [`${P}.cfg.user.deep.*`], arr: [`${P}.cfg.list[1]`], arrstar: [`${P}.cfg.list.*`], exactsec: [P] }
+  const pats = {
+    none: [],
+    below: [`${P}.cfg.user.deep.pin`, `${P}.cfg.list[0].pin`],
+    star: [`${P}.cfg.user.deep.*`],
+    arr: [`${P}.cfg.list[1]`],
+    arrstar: [`${P}.cfg.list.*`],
+    exactsec: [P],
+  }
   beforeAll(async () => {
     const q = (s) => s.replace(/"/g, '""')
     const main = [
@@ -478,7 +582,10 @@ describe('registry JSON values and section reads mask like the published doc (IN
   }, 90000)
   const raw = (tag) => JSON.stringify(tagged(out, tag + ':')[0])
   const val = (tag) => tagged(out, tag + ':')[0].result.value
-  const parsed = (tag) => { const v = val(tag); return typeof v === 'string' ? JSON.parse(v) : v }
+  const parsed = (tag) => {
+    const v = val(tag)
+    return typeof v === 'string' ? JSON.parse(v) : v
+  }
 
   it('a JSON value with a nested secret key and no patterns: the nested secret is masked on both reads', () => {
     for (const p of ['G', 'O']) {
@@ -516,9 +623,15 @@ describe('registry JSON values and section reads mask like the published doc (IN
 
 describe('BT_serialize masks array elements under redact.paths (ARR-MASK, headless, fork engine)', () => {
   let out
-  const DOC = '{ items: [{ pin: "1", ok: "a" }, "s1", "s2"], other: ["o0", "o1"], user: { list: [{ authToken: "tk", n: 1 }] } }'
+  const DOC =
+    '{ items: [{ pin: "1", ok: "a" }, "s1", "s2"], other: ["o0", "o1"], user: { list: [{ authToken: "tk", n: 1 }] } }'
   const pats = {
-    none: [], star: ['g.items.*'], idx: ['g.items[1]'], dotidx: ['G.ITEMS.2'], unmatched: ['g.items[7]', 'g.items.x', 'g.nope[0]'], deepidx: ['g.items[0].pin'],
+    none: [],
+    star: ['g.items.*'],
+    idx: ['g.items[1]'],
+    dotidx: ['G.ITEMS.2'],
+    unmatched: ['g.items[7]', 'g.items.x', 'g.nope[0]'],
+    deepidx: ['g.items[0].pin'],
   }
   beforeAll(async () => {
     const main = [

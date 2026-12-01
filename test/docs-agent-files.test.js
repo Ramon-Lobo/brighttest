@@ -15,13 +15,37 @@ const ORIGIN = 'https://docs.example.test'
 
 describe('cleanBody', () => {
   test('containers become blockquotes, code-group labels survive, badges and toc go', () => {
-    const out = af.cleanBody([
-      '# T', '', '[[toc]]', '', '::: warning Careful', 'Do not.', ':::', '',
-      '::: code-group', '```sh [npm]', 'npm i', '```', '```sh [pnpm]', 'pnpm i', '```', ':::', '',
-      'Item <Badge type="tip" text="New" />', '<!-- hidden -->',
-      '```js{1,2}', '::: not-a-container', '```', '',
-      '<script setup>', 'const a = 1', '</script>', 'end',
-    ].join('\n'))
+    const out = af.cleanBody(
+      [
+        '# T',
+        '',
+        '[[toc]]',
+        '',
+        '::: warning Careful',
+        'Do not.',
+        ':::',
+        '',
+        '::: code-group',
+        '```sh [npm]',
+        'npm i',
+        '```',
+        '```sh [pnpm]',
+        'pnpm i',
+        '```',
+        ':::',
+        '',
+        'Item <Badge type="tip" text="New" />',
+        '<!-- hidden -->',
+        '```js{1,2}',
+        '::: not-a-container',
+        '```',
+        '',
+        '<script setup>',
+        'const a = 1',
+        '</script>',
+        'end',
+      ].join('\n'),
+    )
     expect(out).toContain('> **Warning: Careful**')
     expect(out).toContain('> Do not.')
     expect(out).toContain('**npm**')
@@ -43,22 +67,29 @@ describe('cleanBody', () => {
 describe('built agent-readable docs', () => {
   let out
   let sources
-  const walk = (d, rel = '') => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => {
-    if (['node_modules', '.vitepress', 'public'].includes(e.name) || (!rel && e.name === 'lite')) return []
-    const r = rel ? `${rel}/${e.name}` : e.name
-    return e.isDirectory() ? walk(path.join(d, e.name), r) : e.name.endsWith('.md') ? [r] : []
-  })
+  const walk = (d, rel = '') =>
+    fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => {
+      if (['node_modules', '.vitepress', 'public'].includes(e.name) || (!rel && e.name === 'lite')) return []
+      const r = rel ? `${rel}/${e.name}` : e.name
+      return e.isDirectory() ? walk(path.join(d, e.name), r) : e.name.endsWith('.md') ? [r] : []
+    })
 
   beforeAll(() => {
     out = fs.mkdtempSync(path.join(os.tmpdir(), 'docs-agent-'))
     sources = walk(DOCS).sort()
     const bin = path.join(ROOT, 'node_modules', 'vitepress', 'bin', 'vitepress.js')
     const r = spawnDocsBuild(process.execPath, [bin, 'build', DOCS, '--base', BASE, '--outDir', out], {
-      cwd: ROOT, encoding: 'utf8', env: { ...process.env, BRIGHTTEST_DOCS_CHANNEL: 'release', BRIGHTTEST_DOCS_ORIGIN: ORIGIN }, maxBuffer: 64 * 1024 * 1024,
+      cwd: ROOT,
+      encoding: 'utf8',
+      env: { ...process.env, BRIGHTTEST_DOCS_CHANNEL: 'release', BRIGHTTEST_DOCS_ORIGIN: ORIGIN },
+      maxBuffer: 64 * 1024 * 1024,
     })
-    if (r.status !== 0) throw new Error('docs build failed: ' + (r.stderr || r.stdout).split('\n').slice(-12).join('\n'))
+    if (r.status !== 0)
+      throw new Error('docs build failed: ' + (r.stderr || r.stdout).split('\n').slice(-12).join('\n'))
   }, 180000)
-  afterAll(() => { if (out) fs.rmSync(out, { recursive: true, force: true }) })
+  afterAll(() => {
+    if (out) fs.rmSync(out, { recursive: true, force: true })
+  })
 
   const read = (...p) => fs.readFileSync(path.join(out, ...p), 'utf8')
 
@@ -130,7 +161,11 @@ describe('built agent-readable docs', () => {
   })
 
   test('deny-list check is clean over the generated output', () => {
-    const r = spawnSync(process.execPath, [path.join(ROOT, 'scripts', 'check-denylist.js'), '--allow-missing', '--path', out, '--json'], { cwd: ROOT, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })
+    const r = spawnSync(
+      process.execPath,
+      [path.join(ROOT, 'scripts', 'check-denylist.js'), '--allow-missing', '--path', out, '--json'],
+      { cwd: ROOT, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 },
+    )
     expect(r.status, r.stdout.slice(0, 500) + r.stderr.slice(0, 500)).toBe(0)
   })
 })
@@ -141,13 +176,18 @@ describe('next channel', () => {
     try {
       const bin = path.join(ROOT, 'node_modules', 'vitepress', 'bin', 'vitepress.js')
       const r = spawnDocsBuild(process.execPath, [bin, 'build', DOCS, '--base', '/brighttest/next/', '--outDir', out], {
-        cwd: ROOT, encoding: 'utf8', env: { ...process.env, BRIGHTTEST_DOCS_CHANNEL: 'next' }, maxBuffer: 64 * 1024 * 1024,
+        cwd: ROOT,
+        encoding: 'utf8',
+        env: { ...process.env, BRIGHTTEST_DOCS_CHANNEL: 'next' },
+        maxBuffer: 64 * 1024 * 1024,
       })
       expect(r.status).toBe(0)
       expect(fs.existsSync(path.join(out, 'llms.txt'))).toBe(false)
       expect(fs.existsSync(path.join(out, 'guide', 'studio.md'))).toBe(false)
       expect(fs.readFileSync(path.join(out, 'guide', 'studio.html'), 'utf8')).not.toContain('text/markdown')
-    } finally { fs.rmSync(out, { recursive: true, force: true }) }
+    } finally {
+      fs.rmSync(out, { recursive: true, force: true })
+    }
   }, 180000)
 })
 
@@ -165,23 +205,42 @@ describe('built two-tier docs (fixture)', () => {
     fs.symlinkSync(path.join(ROOT, 'scripts'), path.join(root, 'scripts'))
     fs.symlinkSync(path.join(ROOT, 'node_modules'), path.join(root, 'node_modules'))
     fs.copyFileSync(path.join(ROOT, 'package.json'), path.join(root, 'package.json'))
-    fs.cpSync(DOCS, path.join(root, 'docs'), { recursive: true, filter: (s) => !/\.vitepress[\\/](\.temp|cache|dist)/.test(s) })
+    fs.cpSync(DOCS, path.join(root, 'docs'), {
+      recursive: true,
+      filter: (s) => !/\.vitepress[\\/](\.temp|cache|dist)/.test(s),
+    })
     const lite = (rel, body) => {
       const f = path.join(root, 'docs', 'lite', ...rel.split('/'))
       fs.mkdirSync(path.dirname(f), { recursive: true })
       fs.writeFileSync(f, body)
     }
-    lite('guide/instrument.md', '# Instrumented builds (short)\n\nLITE-ONLY-MARKER paragraph for the fixture tier page.\n\n[Lease](./device-lease) and [adopting](/guide/adopting).\n\n**Full guide:** [Instrumented builds](full:/guide/instrument)\n')
-    lite('guide/device-lease.md', '# Device lease (short)\n\nLite page.\n\n**Full guide:** [Device lease](full:/guide/device-lease)\n')
+    lite(
+      'guide/instrument.md',
+      '# Instrumented builds (short)\n\nLITE-ONLY-MARKER paragraph for the fixture tier page.\n\n[Lease](./device-lease) and [adopting](/guide/adopting).\n\n**Full guide:** [Instrumented builds](full:/guide/instrument)\n',
+    )
+    lite(
+      'guide/device-lease.md',
+      '# Device lease (short)\n\nLite page.\n\n**Full guide:** [Device lease](full:/guide/device-lease)\n',
+    )
     lite('guide/assess.md', '# Assess (short)\n\nLite.\n\n**Full guide:** [Assess](full:/guide/assess)\n')
     lite('cheat-sheet.md', '# Cheat sheet\n\nA lite-only page.\n')
     const bin = path.join(ROOT, 'node_modules', 'vitepress', 'bin', 'vitepress.js')
-    const r = spawnDocsBuild(process.execPath, [bin, 'build', path.join(root, 'docs'), '--base', BASE, '--outDir', out], {
-      cwd: root, encoding: 'utf8', env: { ...process.env, BRIGHTTEST_DOCS_CHANNEL: 'release', BRIGHTTEST_DOCS_ORIGIN: ORIGIN }, maxBuffer: 64 * 1024 * 1024,
-    })
-    if (r.status !== 0) throw new Error('fixture docs build failed: ' + (r.stderr || r.stdout).split('\n').slice(-12).join('\n'))
+    const r = spawnDocsBuild(
+      process.execPath,
+      [bin, 'build', path.join(root, 'docs'), '--base', BASE, '--outDir', out],
+      {
+        cwd: root,
+        encoding: 'utf8',
+        env: { ...process.env, BRIGHTTEST_DOCS_CHANNEL: 'release', BRIGHTTEST_DOCS_ORIGIN: ORIGIN },
+        maxBuffer: 64 * 1024 * 1024,
+      },
+    )
+    if (r.status !== 0)
+      throw new Error('fixture docs build failed: ' + (r.stderr || r.stdout).split('\n').slice(-12).join('\n'))
   }, 600000)
-  afterAll(() => { if (root) fs.rmSync(root, { recursive: true, force: true }) })
+  afterAll(() => {
+    if (root) fs.rmSync(root, { recursive: true, force: true })
+  })
 
   test('lite pages at the usual URL, full pages under full/, untiered pages unchanged', () => {
     expect(read('guide', 'instrument.html')).toContain('LITE-ONLY-MARKER')
@@ -196,7 +255,13 @@ describe('built two-tier docs (fixture)', () => {
   test('twins are the full text at the usual path; none under full/, none for lite-only pages', () => {
     const twin = read('guide', 'instrument.md')
     expect(twin).not.toContain('LITE-ONLY-MARKER')
-    expect(twin).toContain(af.splitFrontmatter(fs.readFileSync(path.join(DOCS, 'guide', 'instrument.md'), 'utf8')).body.split(/\r?\n/).find((l) => /^[A-Za-z`*].{40,}/.test(l.trim()) && !/[[\](){}<>:]/.test(l)).trim())
+    expect(twin).toContain(
+      af
+        .splitFrontmatter(fs.readFileSync(path.join(DOCS, 'guide', 'instrument.md'), 'utf8'))
+        .body.split(/\r?\n/)
+        .find((l) => /^[A-Za-z`*].{40,}/.test(l.trim()) && !/[[\](){}<>:]/.test(l))
+        .trim(),
+    )
     expect(exists('full', 'guide', 'instrument.md')).toBe(false)
     expect(exists('cheat-sheet.md')).toBe(false)
     expect(exists('lite')).toBe(false)
@@ -218,7 +283,9 @@ describe('built two-tier docs (fixture)', () => {
 
   test('canonical is the routed URL of each tier', () => {
     expect(read('guide', 'instrument.html')).toContain(`<link rel="canonical" href="${ORIGIN}${BASE}guide/instrument"`)
-    expect(read('full', 'guide', 'instrument.html')).toContain(`<link rel="canonical" href="${ORIGIN}${BASE}full/guide/instrument"`)
+    expect(read('full', 'guide', 'instrument.html')).toContain(
+      `<link rel="canonical" href="${ORIGIN}${BASE}full/guide/instrument"`,
+    )
   })
 
   test('the full: scheme resolves to /full/, same tab', () => {

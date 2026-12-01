@@ -6,12 +6,17 @@ const e2e = require('../lib/e2e/run.js')
 const sg = require('../lib/e2e/sgnodes.js')
 
 const device = {
-  keypress: async () => {}, keypressSeq: async () => {}, holdKey: async () => {}, text: async () => {},
+  keypress: async () => {},
+  keypressSeq: async () => {},
+  holdKey: async () => {},
+  text: async () => {},
 }
 const ctx = { device, stepTimeoutMs: 1000 }
 afterEach(() => vi.restoreAllMocks())
 
-function spyReads() { return vi.spyOn(sg, 'fetchTree').mockResolvedValue({ roots: [] }) }
+function spyReads() {
+  return vi.spyOn(sg, 'fetchTree').mockResolvedValue({ roots: [] })
+}
 
 describe('settle read before an id assertion', () => {
   const actions = [
@@ -40,7 +45,9 @@ describe('settle read before an id assertion', () => {
 
   it('keeps the best-effort behaviour when the settle read times out', async () => {
     const spy = vi.spyOn(sg, 'fetchTree').mockRejectedValue(new Error('timeout'))
-    await expect(e2e.execStep({ op: 'back' }, ctx, { op: 'press', key: 'Up', count: 1 })).resolves.toEqual({ detail: 'Back' })
+    await expect(e2e.execStep({ op: 'back' }, ctx, { op: 'press', key: 'Up', count: 1 })).resolves.toEqual({
+      detail: 'Back',
+    })
     expect(spy).toHaveBeenCalledTimes(1)
   })
 })

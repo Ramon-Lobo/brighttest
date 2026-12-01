@@ -7,7 +7,11 @@ const { PROBE_DIR } = require('../lib/engine-caps.js')
 
 const src = fs.readFileSync(path.join(PROBE_DIR, 'source', 'main.brs'), 'utf8')
 const mainBody = src.match(/^sub Main\(\)([\s\S]*?)^end sub/m)[1]
-const code = (s) => s.split('\n').filter((l) => !/^\s*'/.test(l)).join('\n')
+const code = (s) =>
+  s
+    .split('\n')
+    .filter((l) => !/^\s*'/.test(l))
+    .join('\n')
 
 describe('engine-caps probe is host-only (a real Roku crashes on scene-less node creation)', () => {
   it('manifest carries the host-only marker', () => {

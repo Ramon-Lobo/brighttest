@@ -19,8 +19,15 @@ beforeAll(async () => {
   const staging = path.join(tmp, 'staging')
   const pb = new ProgramBuilder()
   await pb.run({
-    cwd: fixture, rootDir: fixture, stagingDir: staging, createPackage: false, copyToStaging: true,
-    files: ['manifest', 'source/**/*', 'components/**/*'], plugins: [pluginPath], logLevel: 'error', autoImportComponentScript: false,
+    cwd: fixture,
+    rootDir: fixture,
+    stagingDir: staging,
+    createPackage: false,
+    copyToStaging: true,
+    files: ['manifest', 'source/**/*', 'components/**/*'],
+    plugins: [pluginPath],
+    logLevel: 'error',
+    autoImportComponentScript: false,
     diagnosticFilters: [1107, 1140, 1009],
   })
   out = {

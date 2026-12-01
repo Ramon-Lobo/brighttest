@@ -13,15 +13,38 @@ const red = (text, o) => R.redact(text, ctx(o))
 
 describe('detectors: positive cases', () => {
   const table = [
-    ['known-secret', 'pw is SEEDED-PASSWORD-0001 ok', 'pw is <secret:ROKU_PASSWORD> ok', { knownSecrets: [{ name: 'ROKU_PASSWORD', value: 'SEEDED-PASSWORD-0001' }] }],
-    ['known-secret url-encoded', 'q=SEEDED%20PASS%20WORD', 'q=<secret:X>', { knownSecrets: [{ name: 'X', value: 'SEEDED PASS WORD' }] }],
-    ['known-secret base64', 'b=' + Buffer.from('SEEDED-PASSWORD-0001').toString('base64'), 'b=<secret:X>', { knownSecrets: [{ name: 'X', value: 'SEEDED-PASSWORD-0001' }] }],
+    [
+      'known-secret',
+      'pw is SEEDED-PASSWORD-0001 ok',
+      'pw is <secret:ROKU_PASSWORD> ok',
+      { knownSecrets: [{ name: 'ROKU_PASSWORD', value: 'SEEDED-PASSWORD-0001' }] },
+    ],
+    [
+      'known-secret url-encoded',
+      'q=SEEDED%20PASS%20WORD',
+      'q=<secret:X>',
+      { knownSecrets: [{ name: 'X', value: 'SEEDED PASS WORD' }] },
+    ],
+    [
+      'known-secret base64',
+      'b=' + Buffer.from('SEEDED-PASSWORD-0001').toString('base64'),
+      'b=<secret:X>',
+      { knownSecrets: [{ name: 'X', value: 'SEEDED-PASSWORD-0001' }] },
+    ],
     ['auth-header', 'Authorization: Basic SEEDED0001', 'Authorization: <redacted:header>'],
     ['auth-header cookie', 'Cookie: a=SEEDED0001; b=2', 'Cookie: <redacted:header>'],
     ['auth-header x-roku-reserved', 'x-roku-reserved-dev-id: SEEDED0001', 'x-roku-reserved-dev-id: <redacted:header>'],
-    ['auth-header HAR', '{"name":"Set-Cookie","value":"sid=SEEDED0001"}', '{"name":"Set-Cookie","value":"<redacted:header>"}'],
+    [
+      'auth-header HAR',
+      '{"name":"Set-Cookie","value":"sid=SEEDED0001"}',
+      '{"name":"Set-Cookie","value":"<redacted:header>"}',
+    ],
     ['auth-header json', '"authorization": "Bearer SEEDED0001"', '"authorization": "<redacted:header>"'],
-    ['cli-secret', 'brighttest run --password SEEDED0001 --host 192.0.2.7:SEEDED0002', 'brighttest run --password *** --host <ip-1>'],
+    [
+      'cli-secret',
+      'brighttest run --password SEEDED0001 --host 192.0.2.7:SEEDED0002',
+      'brighttest run --password *** --host <ip-1>',
+    ],
     ['cli-secret equals', '--pass=SEEDED0001 BRIGHTTEST_LEASE=SEEDED0002', '--pass=*** BRIGHTTEST_LEASE=***'],
     ['kv-secret env', 'API_TOKEN=SEEDED0001', 'API_TOKEN=<redacted:API_TOKEN>'],
     ['kv-secret json', '{"password": "SEEDED0001", "n": 1}', '{"password": "<redacted:password>", "n": 1}'],
@@ -32,7 +55,11 @@ describe('detectors: positive cases', () => {
     ['hex32', 'hub 0123456789abcdef0123456789abcdef up', 'hub <hex32> up'],
     ['high-entropy', 'blob aB3dE5gH7jK9mN1pQ3sT5vW7yZ9bD1fG3hJ5kL7nP9rS end', 'blob <token> end'],
     ['url-userinfo', 'https://bob:SEEDED0001@files.example.net/x', 'https://<user>@<host-1>/x'],
-    ['url-query', 'GET https://files.example.net/x?sig=SEEDED0001&page=2', 'GET https://<host-1>/x?sig=<redacted>&page=2'],
+    [
+      'url-query',
+      'GET https://files.example.net/x?sig=SEEDED0001&page=2',
+      'GET https://<host-1>/x?sig=<redacted>&page=2',
+    ],
     ['email', 'mail a.b+c@mail.example.org now', 'mail <email> now'],
     ['device-id xml', '<serial-number>SEEDEDSERIAL0001</serial-number>', '<serial-number><serial></serial-number>'],
     ['device-id kv', 'serial-number: SEEDEDSERIAL0001', 'serial-number: <serial>'],
@@ -44,25 +71,50 @@ describe('detectors: positive cases', () => {
     ['host port', 'sideload roku-box.example.net:8060', 'sideload <host-1>:8060'],
     ['host .local', 'found roku-box.local', 'found <host-1>'],
     ['bundle-id', 'id com.examplecorp.sample.tv here', 'id <bundle-id> here'],
-    ['deny-term variants', 'Sample Channel sample_channel SAMPLE-CHANNEL SampleChannel', '<name-1> <name-1> <name-1> <name-1>', { denyTerms: ['Sample Channel'] }],
+    [
+      'deny-term variants',
+      'Sample Channel sample_channel SAMPLE-CHANNEL SampleChannel',
+      '<name-1> <name-1> <name-1> <name-1>',
+      { denyTerms: ['Sample Channel'] },
+    ],
     ['deny-term long substring', 'ExamplecorpTV', '<name-1>TV', { denyTerms: ['Examplecorp'] }],
   ]
   for (const [name, input, expected, o] of table) {
-    test(name, () => { expect(red(input, o)).toBe(expected) })
+    test(name, () => {
+      expect(red(input, o)).toBe(expected)
+    })
   }
 })
 
 describe('detectors: kept text', () => {
   const kept = [
-    'version 0.8.0-rc.0', 'engine 2.7.1-bt.1', 'firmware 16.0.4.4116', 'v1.2.3.4', 'pkg@1.2.3.4', 'version: 1.2.3.4',
-    'loopback 127.0.0.1 and 0.0.0.0 and 255.255.255.255', 'ip ::1',
-    'sha a1b2c3d4e5f60718293a4b5c6d7e8f9012345678', 'short 3f2a9c1', 'hash ' + 'ab'.repeat(32),
-    'BrightScript literal &hFF', 'see source/main.brs:12', 'at 12:34:56 done',
-    'https://github.com/example/repo/issues/1', 'https://registry.npmjs.org/pkg', 'http://localhost:8060/query', 'pkg@1.2.3',
-    'a normal sentence with the word token inside', 'CamelCaseIdentifierThatIsVeryLongButLowEntropyAAAAAAAA',
-    'key: ' + '<redacted:key>', 'file.json:12',
+    'version 0.8.0-rc.0',
+    'engine 2.7.1-bt.1',
+    'firmware 16.0.4.4116',
+    'v1.2.3.4',
+    'pkg@1.2.3.4',
+    'version: 1.2.3.4',
+    'loopback 127.0.0.1 and 0.0.0.0 and 255.255.255.255',
+    'ip ::1',
+    'sha a1b2c3d4e5f60718293a4b5c6d7e8f9012345678',
+    'short 3f2a9c1',
+    'hash ' + 'ab'.repeat(32),
+    'BrightScript literal &hFF',
+    'see source/main.brs:12',
+    'at 12:34:56 done',
+    'https://github.com/example/repo/issues/1',
+    'https://registry.npmjs.org/pkg',
+    'http://localhost:8060/query',
+    'pkg@1.2.3',
+    'a normal sentence with the word token inside',
+    'CamelCaseIdentifierThatIsVeryLongButLowEntropyAAAAAAAA',
+    'key: ' + '<redacted:key>',
+    'file.json:12',
   ]
-  for (const k of kept) test(`keeps: ${k}`, () => { expect(red(k)).toBe(k) })
+  for (const k of kept)
+    test(`keeps: ${k}`, () => {
+      expect(red(k)).toBe(k)
+    })
 })
 
 describe('paths', () => {
@@ -104,11 +156,21 @@ describe('allocator, idempotence, lines', () => {
     expect(JSON.stringify([out, c])).not.toContain('192.0.2.1')
   })
   const sample = [
-    'Authorization: Bearer abcdefgh123456', 'ROKU_PASSWORD=SEEDED-PASSWORD-0001', 'https://u:p@host.example.net:8060/a?token=zzz', '/Users/bob/x/y.js',
-    '-----BEGIN PRIVATE KEY-----\nAAAA\nBBBB\n-----END PRIVATE KEY-----', 'Sample Channel on 192.0.2.5 com.sample.channel.tv',
-    '<serial-number>S1</serial-number> b8:3e:59:00:00:01', 'x eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ4In0.c2lnbmF0dXJl',
+    'Authorization: Bearer abcdefgh123456',
+    'ROKU_PASSWORD=SEEDED-PASSWORD-0001',
+    'https://u:p@host.example.net:8060/a?token=zzz',
+    '/Users/bob/x/y.js',
+    '-----BEGIN PRIVATE KEY-----\nAAAA\nBBBB\n-----END PRIVATE KEY-----',
+    'Sample Channel on 192.0.2.5 com.sample.channel.tv',
+    '<serial-number>S1</serial-number> b8:3e:59:00:00:01',
+    'x eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ4In0.c2lnbmF0dXJl',
   ].join('\n')
-  const o = { denyTerms: ['Sample Channel'], knownSecrets: [{ name: 'ROKU_PASSWORD', value: 'SEEDED-PASSWORD-0001' }], projectRoots: ['/work/p'], homeDirs: ['/home/x'] }
+  const o = {
+    denyTerms: ['Sample Channel'],
+    knownSecrets: [{ name: 'ROKU_PASSWORD', value: 'SEEDED-PASSWORD-0001' }],
+    projectRoots: ['/work/p'],
+    homeDirs: ['/home/x'],
+  }
   test('idempotent', () => {
     const once = red(sample, o)
     expect(red(once, o)).toBe(once)
@@ -147,7 +209,8 @@ describe('npm package scope', () => {
 
 describe('Roku model name', () => {
   // A device-cache name can equal the model; the deny-term pass must keep the model and still mask names.
-  const c = () => ctx({ denyTerms: ['3960X', 'C020X', 'Examplecorp'], knownSecrets: [{ name: 'T', value: 'sekrit-value-1' }] })
+  const c = () =>
+    ctx({ denyTerms: ['3960X', 'C020X', 'Examplecorp'], knownSecrets: [{ name: 'T', value: 'sekrit-value-1' }] })
   test('a model line in a collect-style block survives unchanged', () => {
     const block = '- device: 3960X, stb, firmware 12.5.0 (build 4210)\nmodel: 4210X\n"model": "C020X"\nmodel=3960X'
     expect(R.redact(block, c())).toBe(block)
@@ -200,28 +263,68 @@ describe('fingerprint', () => {
     expect(a).toMatch(/^bt-[0-9a-f]{8}$/)
     expect(a).toBe(b)
     expect(R.fingerprint('e2e', 'Different failure entirely')).not.toBe(a)
-    expect(R.fingerprint('net', 'Timeout 30000ms waiting for "Home"')).not.toBe(R.fingerprint('e2e', 'Timeout 30000ms waiting for "Home"'))
+    expect(R.fingerprint('net', 'Timeout 30000ms waiting for "Home"')).not.toBe(
+      R.fingerprint('e2e', 'Timeout 30000ms waiting for "Home"'),
+    )
   })
 })
 
 describe('sources', () => {
   const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'bt-redact-'))
   test('known secrets from env and .env, deny terms from manifest, package.json, git config, deny file', () => {
-    const dir = tmp(); const home = tmp()
+    const dir = tmp()
+    const home = tmp()
     try {
-      fs.writeFileSync(path.join(dir, '.env'), 'ROKU_PASSWORD=SEEDED-PASSWORD-0001\nOTHER_API_KEY="SEEDED-KEY-00000001"\nPLAIN=value-not-secret\n')
+      fs.writeFileSync(
+        path.join(dir, '.env'),
+        'ROKU_PASSWORD=SEEDED-PASSWORD-0001\nOTHER_API_KEY="SEEDED-KEY-00000001"\nPLAIN=value-not-secret\n',
+      )
       fs.writeFileSync(path.join(dir, 'manifest'), 'title=Seeded Sample Title\nsubtitle=Seeded Subtitle\n')
       fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify({ name: '@seededorg/seeded-package' }))
-      fs.mkdirSync(path.join(dir, '.git')); fs.writeFileSync(path.join(dir, '.git', 'config'), '[remote "origin"]\n\turl = git@example.test:seededowner/seededrepo.git\n[user]\n\tname = Seeded Person\n')
-      fs.mkdirSync(path.join(dir, '.brighttest')); fs.writeFileSync(path.join(dir, '.brighttest', 'issue-deny.txt'), '# names\nSeededClient\n\napp\n')
+      fs.mkdirSync(path.join(dir, '.git'))
+      fs.writeFileSync(
+        path.join(dir, '.git', 'config'),
+        '[remote "origin"]\n\turl = git@example.test:seededowner/seededrepo.git\n[user]\n\tname = Seeded Person\n',
+      )
+      fs.mkdirSync(path.join(dir, '.brighttest'))
+      fs.writeFileSync(path.join(dir, '.brighttest', 'issue-deny.txt'), '# names\nSeededClient\n\napp\n')
       fs.mkdirSync(path.join(home, '.brighttest'))
-      fs.writeFileSync(path.join(home, '.brighttest', 'devices.json'), JSON.stringify({ lastHost: '192.0.2.77', devices: { '192.0.2.77': { name: 'Seeded Lounge Box', password: 'SEEDED-DEVPW-0001' } } }))
-      const { ctx: c, notes } = S.buildContext({ dir, home, env: { BRIGHTTEST_HUB_TOKEN: 'SEEDED-HUB-0001', MY_SECRET_THING: 'short' } })
+      fs.writeFileSync(
+        path.join(home, '.brighttest', 'devices.json'),
+        JSON.stringify({
+          lastHost: '192.0.2.77',
+          devices: { '192.0.2.77': { name: 'Seeded Lounge Box', password: 'SEEDED-DEVPW-0001' } },
+        }),
+      )
+      const { ctx: c, notes } = S.buildContext({
+        dir,
+        home,
+        env: { BRIGHTTEST_HUB_TOKEN: 'SEEDED-HUB-0001', MY_SECRET_THING: 'short' },
+      })
       const names = c.knownSecrets.map((k) => k.name)
-      expect(names).toEqual(expect.arrayContaining(['ROKU_PASSWORD', 'OTHER_API_KEY', 'BRIGHTTEST_HUB_TOKEN', 'DEVICE_PASSWORD', 'DEVICE_HOST']))
+      expect(names).toEqual(
+        expect.arrayContaining([
+          'ROKU_PASSWORD',
+          'OTHER_API_KEY',
+          'BRIGHTTEST_HUB_TOKEN',
+          'DEVICE_PASSWORD',
+          'DEVICE_HOST',
+        ]),
+      )
       expect(names).not.toContain('PLAIN')
       expect(names).not.toContain('MY_SECRET_THING')
-      for (const t of ['Seeded Sample Title', 'Seeded Subtitle', 'seeded-package', 'seededorg', 'seededowner', 'seededrepo', 'Seeded Person', 'SeededClient', 'Seeded Lounge Box']) expect(c.denyTerms).toContain(t)
+      for (const t of [
+        'Seeded Sample Title',
+        'Seeded Subtitle',
+        'seeded-package',
+        'seededorg',
+        'seededowner',
+        'seededrepo',
+        'Seeded Person',
+        'SeededClient',
+        'Seeded Lounge Box',
+      ])
+        expect(c.denyTerms).toContain(t)
       expect(c.denyTerms).not.toContain('app')
       expect(notes.skippedTerms).toBeGreaterThanOrEqual(1)
       expect(JSON.stringify(notes)).not.toContain('SEEDED')
@@ -229,14 +332,23 @@ describe('sources', () => {
       expect(out).toBe('pw <secret:DEVICE_PASSWORD> host <ip-1> <name-1>')
       // nothing is written next to the project
       expect(fs.readdirSync(dir).sort()).toEqual(['.brighttest', '.env', '.git', 'manifest', 'package.json'])
-    } finally { fs.rmSync(dir, { recursive: true, force: true }); fs.rmSync(home, { recursive: true, force: true }) }
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true })
+      fs.rmSync(home, { recursive: true, force: true })
+    }
   })
 })
 
 describe('serial forms', () => {
   const cases = [
-    'serial: ZZ00AB123456', 'Serial Number: ZZ00AB123456', 'SERIAL NO: ZZ00AB123456', 'serial_number=ZZ00AB123456',
-    'serialnumber ZZ00AB123456', 'serial "ZZ00AB123456"', 'Serial Number: "ZZ00AB-123456"', 'serial=ZZ00AB123456',
+    'serial: ZZ00AB123456',
+    'Serial Number: ZZ00AB123456',
+    'SERIAL NO: ZZ00AB123456',
+    'serial_number=ZZ00AB123456',
+    'serialnumber ZZ00AB123456',
+    'serial "ZZ00AB123456"',
+    'Serial Number: "ZZ00AB-123456"',
+    'serial=ZZ00AB123456',
   ]
   test.each(cases)('masks and flags %s', (line) => {
     const out = red(line)
@@ -250,7 +362,8 @@ describe('serial forms', () => {
     expect(red('a\nserial: ZZ00AB123456\nb\n')).toBe('a\nserial: <serial>\nb\n')
   })
   test('prose with the word serial stays', () => {
-    const prose = 'The serial number is printed on the box. Serial: unknown. serial port 80 opened; serial numbers differ.'
+    const prose =
+      'The serial number is printed on the box. Serial: unknown. serial port 80 opened; serial numbers differ.'
     expect(red(prose)).toBe(prose)
     expect(R.verify(prose, ctx())).toEqual([])
   })

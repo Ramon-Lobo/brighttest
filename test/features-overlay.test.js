@@ -17,15 +17,34 @@ const CI_NONE = { systems: [], nodeVersions: [], nodeOk: null, selfHosted: false
 function graphWithSpec() {
   const g = mk({ files: ['source/Resume.brs', 'source/Other.brs'] })
   g.nodes.push({ id: 'file:source/tests/Resume.spec.bs', kind: 'file', lang: 'bs', vendor: false, spec: true })
-  g.edges.push({ from: 'file:source/tests/Resume.spec.bs', to: 'file:source/Resume.brs', kind: 'spec-covers', conf: 'name', at: 'x:1' })
+  g.edges.push({
+    from: 'file:source/tests/Resume.spec.bs',
+    to: 'file:source/Resume.brs',
+    kind: 'spec-covers',
+    conf: 'name',
+    at: 'x:1',
+  })
   const tree = {
-    schema: 'brighttest-feature-tree/v1', graph: { hash: g.hash, treeHash: 't' }, provenance: { author: 'agent', createdFrom: 'x' },
-    features: [{ id: 'f0', name: 'Feature zero', kind: 'screen', summary: 's', risk: 'low', members: g.nodes.filter((n) => n.kind !== 'builtin' && n.kind !== 'entry').map((n) => n.id) }],
-    ignored: [], paths: { recommended: 'leaf-first', reason: 'because' },
+    schema: 'brighttest-feature-tree/v1',
+    graph: { hash: g.hash, treeHash: 't' },
+    provenance: { author: 'agent', createdFrom: 'x' },
+    features: [
+      {
+        id: 'f0',
+        name: 'Feature zero',
+        kind: 'screen',
+        summary: 's',
+        risk: 'low',
+        members: g.nodes.filter((n) => n.kind !== 'builtin' && n.kind !== 'entry').map((n) => n.id),
+      },
+    ],
+    ignored: [],
+    paths: { recommended: 'leaf-first', reason: 'because' },
   }
   return { g, tree }
 }
-const junit = (cases, extra = '') => `<?xml version="1.0"?>\n<testsuites>${extra}<testsuite name="brighttest">${cases}</testsuite></testsuites>`
+const junit = (cases, extra = '') =>
+  `<?xml version="1.0"?>\n<testsuites>${extra}<testsuite name="brighttest">${cases}</testsuite></testsuites>`
 const tc = (cls, name, body = '') => `<testcase classname="${cls}" name="${name}"${body ? `>${body}</testcase>` : '/>'}`
 const evidence = (html, id) => {
   const row = html.split('<tr').find((r) => r.includes(`>${id}</code>`) && r.includes('id="n-'))
@@ -34,46 +53,93 @@ const evidence = (html, id) => {
 
 describe('overlay parsing', () => {
   it('parseJunit: reads cases and statuses, defaults to the headless lane', () => {
-    const j = overlay.parseJunit(junit(tc('source/tests/Resume.spec.bs', 'a') + tc('x', 'b', '<failure message="m"/>') + tc('x', 'c', '<skipped/>') + tc('x', 'd', '<error/>')))
+    const j = overlay.parseJunit(
+      junit(
+        tc('source/tests/Resume.spec.bs', 'a') +
+          tc('x', 'b', '<failure message="m"/>') +
+          tc('x', 'c', '<skipped/>') +
+          tc('x', 'd', '<error/>'),
+      ),
+    )
     expect(j.lane).toBe('headless')
     expect(j.cases.map((c) => c.status)).toEqual(['passed', 'failed', 'skipped', 'failed'])
     expect(j.cases[0].suite).toBe('brighttest')
   })
   it('parseJunit: a brighttest.lane=device property or the e2e suite marks a device run, nothing else does', () => {
-    expect(overlay.parseJunit(junit(tc('a', 'b'), '<properties><property name="brighttest.lane" value="device"/></properties>')).lane).toBe('device')
-    expect(overlay.parseJunit('<testsuites name="brighttest e2e"><testsuite name="s"><testcase classname="s" name="n"/></testsuite></testsuites>').lane).toBe('device')
-    expect(overlay.parseJunit(junit(tc('a', 'b'), '<properties><property name="brighttest.lane" value="headless"/></properties>')).lane).toBe('headless')
-    expect(overlay.parseJunit(junit(tc('a', 'b'), '<properties><property name="other" value="device"/></properties>')).lane).toBe('headless')
+    expect(
+      overlay.parseJunit(
+        junit(tc('a', 'b'), '<properties><property name="brighttest.lane" value="device"/></properties>'),
+      ).lane,
+    ).toBe('device')
+    expect(
+      overlay.parseJunit(
+        '<testsuites name="brighttest e2e"><testsuite name="s"><testcase classname="s" name="n"/></testsuite></testsuites>',
+      ).lane,
+    ).toBe('device')
+    expect(
+      overlay.parseJunit(
+        junit(tc('a', 'b'), '<properties><property name="brighttest.lane" value="headless"/></properties>'),
+      ).lane,
+    ).toBe('headless')
+    expect(
+      overlay.parseJunit(junit(tc('a', 'b'), '<properties><property name="other" value="device"/></properties>')).lane,
+    ).toBe('headless')
   })
   it('parseJunit: rejects text that is not JUnit', () => {
     expect(() => overlay.parseJunit('hello')).toThrow(/not a JUnit/)
   })
   it('parseLcov: reads LF/LH and falls back to DA lines', () => {
-    const r = overlay.parseLcov('SF:source/a.brs\nDA:1,1\nDA:2,0\nLF:2\nLH:1\nend_of_record\nSF:source/b.brs\nDA:1,3\nDA:2,2\nend_of_record\n')
-    expect(r).toEqual([{ file: 'source/a.brs', lf: 2, lh: 1 }, { file: 'source/b.brs', lf: 2, lh: 2 }])
+    const r = overlay.parseLcov(
+      'SF:source/a.brs\nDA:1,1\nDA:2,0\nLF:2\nLH:1\nend_of_record\nSF:source/b.brs\nDA:1,3\nDA:2,2\nend_of_record\n',
+    )
+    expect(r).toEqual([
+      { file: 'source/a.brs', lf: 2, lh: 1 },
+      { file: 'source/b.brs', lf: 2, lh: 2 },
+    ])
   })
 })
 
 describe('overlay evidence levels', () => {
   it('ran-headless: a passing mapped spec marks the spec and the nodes it covers, and nothing else', () => {
     const { g } = graphWithSpec()
-    const ov = overlay.buildOverlay(g, [{ file: 'j', ...overlay.parseJunit(junit(tc('source/tests/Resume.spec', 'one') + tc('source/tests/Resume.spec', 'two'))) }])
+    const ov = overlay.buildOverlay(g, [
+      {
+        file: 'j',
+        ...overlay.parseJunit(junit(tc('source/tests/Resume.spec', 'one') + tc('source/tests/Resume.spec', 'two'))),
+      },
+    ])
     expect(overlay.evidenceText(ov, 'file:source/Resume.brs')).toBe('ran-headless (2 cases passed)')
     expect(overlay.evidenceText(ov, 'file:source/tests/Resume.spec.bs')).toBe('ran-headless (2 cases passed)')
     expect(overlay.evidenceText(ov, 'file:source/Other.brs')).toBe('')
   })
   it('ran-device: only from a JUnit marked as a device run', () => {
     const { g } = graphWithSpec()
-    const marked = overlay.parseJunit(junit(tc('Resume.spec', 'one'), '<properties><property name="brighttest.lane" value="device"/></properties>'))
-    expect(overlay.evidenceText(overlay.buildOverlay(g, [{ file: 'j', ...marked }]), 'file:source/Resume.brs')).toBe('ran-device (1 case passed)')
+    const marked = overlay.parseJunit(
+      junit(tc('Resume.spec', 'one'), '<properties><property name="brighttest.lane" value="device"/></properties>'),
+    )
+    expect(overlay.evidenceText(overlay.buildOverlay(g, [{ file: 'j', ...marked }]), 'file:source/Resume.brs')).toBe(
+      'ran-device (1 case passed)',
+    )
     const unmarked = overlay.parseJunit(junit(tc('Resume.spec', 'one')))
-    expect(overlay.evidenceText(overlay.buildOverlay(g, [{ file: 'j', ...unmarked }]), 'file:source/Resume.brs')).not.toContain('ran-device')
+    expect(
+      overlay.evidenceText(overlay.buildOverlay(g, [{ file: 'j', ...unmarked }]), 'file:source/Resume.brs'),
+    ).not.toContain('ran-device')
   })
   it('both levels show together when both runs pass', () => {
     const { g } = graphWithSpec()
     const h = overlay.parseJunit(junit(tc('Resume.spec', 'one')))
-    const d = overlay.parseJunit(junit(tc('Resume.spec', 'one'), '<properties><property name="brighttest.lane" value="device"/></properties>'))
-    expect(overlay.evidenceText(overlay.buildOverlay(g, [{ file: 'a', ...h }, { file: 'b', ...d }]), 'file:source/Resume.brs')).toBe('ran-headless (1 case passed); ran-device (1 case passed)')
+    const d = overlay.parseJunit(
+      junit(tc('Resume.spec', 'one'), '<properties><property name="brighttest.lane" value="device"/></properties>'),
+    )
+    expect(
+      overlay.evidenceText(
+        overlay.buildOverlay(g, [
+          { file: 'a', ...h },
+          { file: 'b', ...d },
+        ]),
+        'file:source/Resume.brs',
+      ),
+    ).toBe('ran-headless (1 case passed); ran-device (1 case passed)')
   })
   it('a failing or skipped-only spec gives no evidence', () => {
     const { g } = graphWithSpec()
@@ -90,7 +156,18 @@ describe('overlay evidence levels', () => {
   })
   it('lcov: labels executed files lane-neutrally (never a ran level) with a coverage percentage, and not an unexecuted file', () => {
     const { g } = graphWithSpec()
-    const ov = overlay.buildOverlay(g, [], [{ file: 'l', records: overlay.parseLcov('SF:source/Resume.brs\nLF:4\nLH:3\nend_of_record\nSF:source/Other.brs\nLF:4\nLH:0\nend_of_record\n') }])
+    const ov = overlay.buildOverlay(
+      g,
+      [],
+      [
+        {
+          file: 'l',
+          records: overlay.parseLcov(
+            'SF:source/Resume.brs\nLF:4\nLH:3\nend_of_record\nSF:source/Other.brs\nLF:4\nLH:0\nend_of_record\n',
+          ),
+        },
+      ],
+    )
     expect(overlay.evidenceText(ov, 'file:source/Resume.brs')).toBe('executed (lcov 75% of 4 lines)')
     expect(overlay.evidenceText(ov, 'file:source/Other.brs')).toBe('')
   })
@@ -118,7 +195,17 @@ describe('overlay: real reporter output', () => {
     expect(g.specSuites['file:source/tests/Badge.spec.bs']).toEqual(['Badge component'])
     expect(hashGraph({ ...g, specSuites: undefined })).toBe(g.hash)
     const j = overlay.parseJunit(fs.readFileSync(path.join(FX, 'headless-reporter.junit.xml'), 'utf8'))
-    const ov = overlay.buildOverlay(g, [{ file: 'j', ...j }], [{ file: 'l', records: overlay.parseLcov(fs.readFileSync(path.join(FX, 'headless-reporter.lcov.info'), 'utf8')) }], { root: EX })
+    const ov = overlay.buildOverlay(
+      g,
+      [{ file: 'j', ...j }],
+      [
+        {
+          file: 'l',
+          records: overlay.parseLcov(fs.readFileSync(path.join(FX, 'headless-reporter.lcov.info'), 'utf8')),
+        },
+      ],
+      { root: EX },
+    )
     expect(ov.stats).toMatchObject({ cases: 3, mapped: 3, unmapped: 0, specsPassed: 2 })
     expect(overlay.evidenceText(ov, 'file:source/tests/Badge.spec.bs')).toBe('ran-headless (1 case passed)')
     expect(overlay.evidenceText(ov, 'file:source/tests/StringUtils.spec.bs')).toBe('ran-headless (2 cases passed)')
@@ -140,8 +227,12 @@ describe('overlay: real reporter output', () => {
 describe('overlay: lanes per suite', () => {
   it('a merged JUnit with a headless suite and a device suite keeps each lane on its own cases', () => {
     const g = fileG([], ['t/H.spec.bs', 't/D.spec.bs'])
-    const xml = '<testsuites><testsuite name="h"><properties><property name="brighttest.lane" value="headless"/></properties>' + tc('t/H.spec', 'a') +
-      '</testsuite><testsuite name="d"><properties><property name="brighttest.lane" value="device"/></properties>' + tc('t/D.spec', 'b') + '</testsuite></testsuites>'
+    const xml =
+      '<testsuites><testsuite name="h"><properties><property name="brighttest.lane" value="headless"/></properties>' +
+      tc('t/H.spec', 'a') +
+      '</testsuite><testsuite name="d"><properties><property name="brighttest.lane" value="device"/></properties>' +
+      tc('t/D.spec', 'b') +
+      '</testsuite></testsuites>'
     const j = overlay.parseJunit(xml)
     expect(j.lane).toBe('mixed')
     expect(j.cases.map((c) => c.lane)).toEqual(['headless', 'device'])
@@ -150,8 +241,13 @@ describe('overlay: lanes per suite', () => {
     expect(overlay.evidenceText(ov, 'file:t/D.spec.bs')).toBe('ran-device (1 case passed)')
   })
   it('a property outside every testsuite applies to the whole file; a suite-level one wins', () => {
-    const xml = '<testsuites><properties><property name="brighttest.lane" value="device"/></properties><testsuite name="a">' + tc('x', '1') + '</testsuite>' +
-      '<testsuite name="b"><properties><property name="brighttest.lane" value="headless"/></properties>' + tc('x', '2') + '</testsuite></testsuites>'
+    const xml =
+      '<testsuites><properties><property name="brighttest.lane" value="device"/></properties><testsuite name="a">' +
+      tc('x', '1') +
+      '</testsuite>' +
+      '<testsuite name="b"><properties><property name="brighttest.lane" value="headless"/></properties>' +
+      tc('x', '2') +
+      '</testsuite></testsuites>'
     expect(overlay.parseJunit(xml).cases.map((c) => c.lane)).toEqual(['device', 'headless'])
   })
 })
@@ -175,22 +271,56 @@ describe('overlay: path matching', () => {
   })
   it('lcov: pkg:/ and the project root are stripped; paths that climb out are dropped and counted', () => {
     const g = fileG(['source/main.brs'])
-    const ov = overlay.buildOverlay(g, [], [{ file: 'l', records: [{ file: 'pkg:/source/main.brs', lf: 2, lh: 1 }, { file: '../../other/source/main.brs', lf: 9, lh: 9 }, { file: '/proj/source/../../x/source/main.brs', lf: 9, lh: 9 }] }], { root: '/proj' })
+    const ov = overlay.buildOverlay(
+      g,
+      [],
+      [
+        {
+          file: 'l',
+          records: [
+            { file: 'pkg:/source/main.brs', lf: 2, lh: 1 },
+            { file: '../../other/source/main.brs', lf: 9, lh: 9 },
+            { file: '/proj/source/../../x/source/main.brs', lf: 9, lh: 9 },
+          ],
+        },
+      ],
+      { root: '/proj' },
+    )
     expect(ov.nodes.get('file:source/main.brs').lcov).toEqual({ lf: 2, lh: 1 })
     expect(ov.stats.lcovDropped).toBe(2)
   })
   it('lcov: LH is clamped to LF and several records for one source merge by the larger total', () => {
     expect(overlay.parseLcov('SF:a.brs\nLF:2\nLH:7\nend_of_record\n')[0]).toEqual({ file: 'a.brs', lf: 2, lh: 2 })
     const g = fileG(['source/main.brs'])
-    const ov = overlay.buildOverlay(g, [], [{ file: 'l', records: [{ file: 'source/main.brs', lf: 10, lh: 4 }, { file: 'source/main.brs', lf: 10, lh: 6 }] }])
+    const ov = overlay.buildOverlay(
+      g,
+      [],
+      [
+        {
+          file: 'l',
+          records: [
+            { file: 'source/main.brs', lf: 10, lh: 4 },
+            { file: 'source/main.brs', lf: 10, lh: 6 },
+          ],
+        },
+      ],
+    )
     expect(ov.nodes.get('file:source/main.brs').lcov).toEqual({ lf: 10, lh: 6 })
   })
 })
 
 describe('overlay: parser', () => {
   it('an attribute value containing > does not truncate the tag', () => {
-    const j = overlay.parseJunit(junit('<testcase classname="a" name="x > y" file="t/H.spec.bs"><failure message="a>b"/></testcase>' + tc('t/H.spec', 'ok')))
-    expect(j.cases.map((c) => [c.name, c.status])).toEqual([['x > y', 'failed'], ['ok', 'passed']])
+    const j = overlay.parseJunit(
+      junit(
+        '<testcase classname="a" name="x > y" file="t/H.spec.bs"><failure message="a>b"/></testcase>' +
+          tc('t/H.spec', 'ok'),
+      ),
+    )
+    expect(j.cases.map((c) => [c.name, c.status])).toEqual([
+      ['x > y', 'failed'],
+      ['ok', 'passed'],
+    ])
   })
   it('unclosed-tag input costs roughly linear time: 10x the junk takes far less than 100x as long', () => {
     const g = fileG([], ['t/H.spec.bs'])
@@ -222,12 +352,31 @@ describe('overlay: parser', () => {
       fs.writeFileSync(gf, JSON.stringify(await buildGraph(EX)))
       fs.writeFileSync(path.join(dir, 'a.xml'), junit(tc('x', 'y')))
       fs.writeFileSync(path.join(dir, 'a.info'), 'SF:x\nend_of_record\n')
-      const readFile = () => { const e = new Error('denied'); e.code = 'EACCES'; throw e }
-      const ctx = { root: dir, stagingDir: path.join(dir, '.brighttest'), baseRel: '.', stdout: () => {}, stderr: () => {}, readFile }
-      for (const bad of [{ junit: [path.join(dir, 'a.xml')] }, { lcov: [path.join(dir, 'a.info')] }]) {
-        await expect(render.runRender({ auto: true, graph: gf, junit: [], lcov: [], out: path.join(dir, 'x.html'), ...bad }, ctx, Usage)).rejects.toThrow(/cannot read .*: EACCES/)
+      const readFile = () => {
+        const e = new Error('denied')
+        e.code = 'EACCES'
+        throw e
       }
-    } finally { fs.rmSync(dir, { recursive: true, force: true }) }
+      const ctx = {
+        root: dir,
+        stagingDir: path.join(dir, '.brighttest'),
+        baseRel: '.',
+        stdout: () => {},
+        stderr: () => {},
+        readFile,
+      }
+      for (const bad of [{ junit: [path.join(dir, 'a.xml')] }, { lcov: [path.join(dir, 'a.info')] }]) {
+        await expect(
+          render.runRender(
+            { auto: true, graph: gf, junit: [], lcov: [], out: path.join(dir, 'x.html'), ...bad },
+            ctx,
+            Usage,
+          ),
+        ).rejects.toThrow(/cannot read .*: EACCES/)
+      }
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true })
+    }
   })
 })
 
@@ -242,8 +391,13 @@ describe('render with overlays', () => {
   it('shows both level labels in the member table and the summary', () => {
     const { g, tree } = graphWithSpec()
     const h = overlay.parseJunit(junit(tc('Resume.spec', 'one')))
-    const d = overlay.parseJunit(junit(tc('Resume.spec', 'one'), '<properties><property name="brighttest.lane" value="device"/></properties>'))
-    const ov = overlay.buildOverlay(g, [{ file: 'a', ...h }, { file: 'b', ...d }])
+    const d = overlay.parseJunit(
+      junit(tc('Resume.spec', 'one'), '<properties><property name="brighttest.lane" value="device"/></properties>'),
+    )
+    const ov = overlay.buildOverlay(g, [
+      { file: 'a', ...h },
+      { file: 'b', ...d },
+    ])
     const html = render.renderReport(tree, g, { version: 't', ci: CI_NONE, overlay: ov }).html
     expect(html).toContain('ran-headless (1 case passed)')
     expect(html).toContain('ran-device (1 case passed)')
@@ -256,42 +410,95 @@ describe('render with overlays', () => {
 describe('features render --junit/--lcov', () => {
   const Usage = require('../lib/assess').UsageError
   it('parseArgs collects repeated flags and refuses them outside render', async () => {
-    expect(features.parseArgs(['render', '--junit', 'a.xml', '--junit=b.xml', '--lcov', 'l.info']).junit).toEqual(['a.xml', 'b.xml'])
+    expect(features.parseArgs(['render', '--junit', 'a.xml', '--junit=b.xml', '--lcov', 'l.info']).junit).toEqual([
+      'a.xml',
+      'b.xml',
+    ])
     expect(features.parseArgs(['render', '--lcov=l.info']).lcov).toEqual(['l.info'])
     expect(() => features.parseArgs(['render', '--junit'])).toThrow(Usage)
     let err = ''
-    expect(await features.run(['check', '--junit', 'a.xml'], { stderr: (s) => { err += s } })).toBe(2)
+    expect(
+      await features.run(['check', '--junit', 'a.xml'], {
+        stderr: (s) => {
+          err += s
+        },
+      }),
+    ).toBe(2)
     expect(err).toMatch(/check does not take/)
     err = ''
-    expect(await features.run(['graph', '--lcov', 'a'], { stderr: (s) => { err += s } })).toBe(2)
+    expect(
+      await features.run(['graph', '--lcov', 'a'], {
+        stderr: (s) => {
+          err += s
+        },
+      }),
+    ).toBe(2)
     expect(err).toMatch(/belong to features render/)
   })
   it('runRender writes the overlay into the report, and refuses a missing or invalid file', async () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-ov-'))
     try {
       const { buildGraph } = require('../lib/features/graph')
-      const graph = await buildGraph(path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'examples', 'feature-tree-app'))
+      const graph = await buildGraph(
+        path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'examples', 'feature-tree-app'),
+      )
       const gf = path.join(dir, 'graph.json')
       fs.writeFileSync(gf, JSON.stringify(graph))
-      fs.writeFileSync(path.join(dir, 'unit.xml'), junit(tc('source/tests/StringUtils.spec', 'one') + tc('nowhere', 'two')))
-      fs.writeFileSync(path.join(dir, 'dev.xml'), junit(tc('source/tests/Badge.spec', 'one'), '<properties><property name="brighttest.lane" value="device"/></properties>'))
+      fs.writeFileSync(
+        path.join(dir, 'unit.xml'),
+        junit(tc('source/tests/StringUtils.spec', 'one') + tc('nowhere', 'two')),
+      )
+      fs.writeFileSync(
+        path.join(dir, 'dev.xml'),
+        junit(
+          tc('source/tests/Badge.spec', 'one'),
+          '<properties><property name="brighttest.lane" value="device"/></properties>',
+        ),
+      )
       fs.writeFileSync(path.join(dir, 'lcov.info'), 'SF:source/lib/StringUtils.brs\nLF:10\nLH:5\nend_of_record\n')
       fs.writeFileSync(path.join(dir, 'bad.xml'), 'nope')
       let err = ''
-      const ctx = { root: dir, stagingDir: path.join(dir, '.brighttest'), baseRel: '.', stdout: () => {}, stderr: (s) => { err += s } }
+      const ctx = {
+        root: dir,
+        stagingDir: path.join(dir, '.brighttest'),
+        baseRel: '.',
+        stdout: () => {},
+        stderr: (s) => {
+          err += s
+        },
+      }
       const base = { auto: true, graph: gf, junit: [], lcov: [] }
       const out = path.join(dir, 'r.html')
-      expect(await render.runRender({ ...base, out, junit: [path.join(dir, 'unit.xml'), path.join(dir, 'dev.xml')], lcov: [path.join(dir, 'lcov.info')] }, ctx, Usage)).toBe(0)
+      expect(
+        await render.runRender(
+          {
+            ...base,
+            out,
+            junit: [path.join(dir, 'unit.xml'), path.join(dir, 'dev.xml')],
+            lcov: [path.join(dir, 'lcov.info')],
+          },
+          ctx,
+          Usage,
+        ),
+      ).toBe(0)
       const html = fs.readFileSync(out, 'utf8')
       expect(html).toContain('ran-headless (1 case passed)')
       expect(html).toContain('executed (lcov 50% of 10 lines)')
       expect(html).toContain('ran-device (1 case passed)')
       expect(err).toMatch(/1 of 3 JUnit cases map to no spec/)
-      for (const bad of [{ junit: [path.join(dir, 'missing.xml')] }, { junit: [path.join(dir, 'bad.xml')] }, { lcov: [path.join(dir, 'bad.xml')] }]) {
-        await expect(render.runRender({ ...base, out: path.join(dir, 'x.html'), ...bad }, ctx, Usage)).rejects.toThrow(Usage)
+      for (const bad of [
+        { junit: [path.join(dir, 'missing.xml')] },
+        { junit: [path.join(dir, 'bad.xml')] },
+        { lcov: [path.join(dir, 'bad.xml')] },
+      ]) {
+        await expect(render.runRender({ ...base, out: path.join(dir, 'x.html'), ...bad }, ctx, Usage)).rejects.toThrow(
+          Usage,
+        )
       }
       expect(fs.existsSync(path.join(dir, 'x.html'))).toBe(false)
-    } finally { fs.rmSync(dir, { recursive: true, force: true }) }
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true })
+    }
   })
 })
 
@@ -301,9 +508,20 @@ describe('device JUnit from the reporter builder', () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-bj-'))
     try {
       const f = path.join(dir, 'j.xml')
-      buildRooibosJunit({ junit: f, cases, out: '[Rooibos Result]', failed: 0, crash: null, killReason: undefined, sawResult: true, lane })
+      buildRooibosJunit({
+        junit: f,
+        cases,
+        out: '[Rooibos Result]',
+        failed: 0,
+        crash: null,
+        killReason: undefined,
+        sawResult: true,
+        lane,
+      })
       return fs.readFileSync(f, 'utf8')
-    } finally { fs.rmSync(dir, { recursive: true, force: true }) }
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true })
+    }
   }
   const cases = [{ suite: 'Some Title', name: 'one', ok: true, loc: 'source/tests/Resume.spec.bs:12' }]
 
@@ -327,7 +545,9 @@ describe('device JUnit from the reporter builder', () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-hint-'))
     try {
       const { buildGraph } = require('../lib/features/graph')
-      const g = await buildGraph(path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'examples', 'feature-tree-app'))
+      const g = await buildGraph(
+        path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'examples', 'feature-tree-app'),
+      )
       delete g.specSuites // a graph saved before @suite titles were recorded
       const gf = path.join(dir, 'graph.json')
       fs.writeFileSync(gf, JSON.stringify(g))
@@ -335,14 +555,30 @@ describe('device JUnit from the reporter builder', () => {
       fs.writeFileSync(path.join(dir, 'b.xml'), junit(tc('source/tests/StringUtils.spec', 'one')))
       const run = async (j) => {
         let err = ''
-        const ctx = { root: dir, stagingDir: path.join(dir, '.brighttest'), baseRel: '.', stdout: () => {}, stderr: (s) => { err += s } }
-        const code = await render.runRender({ auto: true, graph: gf, junit: [path.join(dir, j)], lcov: [], out: path.join(dir, 'r.html') }, ctx, require('../lib/assess').UsageError)
+        const ctx = {
+          root: dir,
+          stagingDir: path.join(dir, '.brighttest'),
+          baseRel: '.',
+          stdout: () => {},
+          stderr: (s) => {
+            err += s
+          },
+        }
+        const code = await render.runRender(
+          { auto: true, graph: gf, junit: [path.join(dir, j)], lcov: [], out: path.join(dir, 'r.html') },
+          ctx,
+          require('../lib/assess').UsageError,
+        )
         return { code, err }
       }
       const a = await run('a.xml')
       expect(a.code).toBe(0)
-      expect(a.err.match(/graph has no @suite titles; run bt features build to refresh; the graph hash does not change/g)).toHaveLength(1)
+      expect(
+        a.err.match(/graph has no @suite titles; run bt features build to refresh; the graph hash does not change/g),
+      ).toHaveLength(1)
       expect((await run('b.xml')).err).not.toContain('@suite titles')
-    } finally { fs.rmSync(dir, { recursive: true, force: true }) }
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true })
+    }
   })
 })

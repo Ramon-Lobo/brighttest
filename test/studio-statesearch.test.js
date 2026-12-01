@@ -6,7 +6,11 @@ const load = () => import('../lib/studio/web/src/lib/statetree.js')
 const lib = join(__dirname, '../lib/studio/web/src/lib')
 
 describe('search across layers', () => {
-  const layers = { global: { user: { name: 'Ada', mail: 'ada@x' } }, scene: { title: 'Adagio', n: 1 }, registry: { ada: { k: 'v' } } }
+  const layers = {
+    global: { user: { name: 'Ada', mail: 'ada@x' } },
+    scene: { title: 'Adagio', n: 1 },
+    registry: { ada: { k: 'v' } },
+  }
   const order = ['global', 'scene', 'registry']
   const byKey = async (q, opts) => {
     const { treeRows, match } = await load()
@@ -16,12 +20,20 @@ describe('search across layers', () => {
   it('lists matches layer after layer in display order', async () => {
     const { combineMatches } = await load()
     const all = combineMatches(order, await byKey('ada'))
-    expect(all.map((m) => `${m.key}:${m.path}`)).toEqual(['global:user.name', 'global:user.mail', 'scene:title', 'registry:ada', 'registry:ada.k'])
+    expect(all.map((m) => `${m.key}:${m.path}`)).toEqual([
+      'global:user.name',
+      'global:user.mail',
+      'scene:title',
+      'registry:ada',
+      'registry:ada.k',
+    ])
   })
 
   it('ignores layers that are not in the order and layers without a report', async () => {
     const { combineMatches } = await load()
-    expect(combineMatches(['scene', 'gone'], { scene: ['title'], global: ['x'] })).toEqual([{ key: 'scene', path: 'title' }])
+    expect(combineMatches(['scene', 'gone'], { scene: ['title'], global: ['x'] })).toEqual([
+      { key: 'scene', path: 'title' },
+    ])
   })
 
   it('next and previous wrap around the whole list', async () => {
@@ -50,11 +62,12 @@ describe('search across layers', () => {
 
   it('case toggle changes the match list; filter keeps matches and their ancestors only', async () => {
     const { treeRows, match, visible, newModel, expandAll } = await load()
-    expect((await byKey('ADA'))).toEqual(await byKey('ada'))
+    expect(await byKey('ADA')).toEqual(await byKey('ada'))
     expect(Object.values(await byKey('ADA', { caseSensitive: true })).flat()).toEqual([])
     const rows = treeRows(layers.global)
     const m = match(rows, 'mail', { mode: 'filter' })
-    const model = newModel(); expandAll(rows, model)
+    const model = newModel()
+    expandAll(rows, model)
     expect(visible(rows, model, { keep: m.keep }).map((r) => r.path)).toEqual(['user', 'user.mail'])
   })
 
@@ -92,7 +105,16 @@ describe('wiring', () => {
   })
   it('the search bar carries the agreed test ids', () => {
     const s = src('StateSearch.svelte')
-    for (const id of ['state-search', 'state-search-prev', 'state-search-next', 'state-search-count', 'state-search-case', 'state-search-filter', 'state-collapse-all', 'state-expand-all']) {
+    for (const id of [
+      'state-search',
+      'state-search-prev',
+      'state-search-next',
+      'state-search-count',
+      'state-search-case',
+      'state-search-filter',
+      'state-collapse-all',
+      'state-expand-all',
+    ]) {
       expect(s).toContain(`data-testid="${id}"`)
     }
   })

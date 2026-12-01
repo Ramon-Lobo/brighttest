@@ -11,7 +11,7 @@ describe('published mapping results', () => {
       const fresh = m.renderApp(app)
       // Run `npm run docs:mapping-results` and commit the result when this fails.
       expect(committed.equals(fresh)).toBe(true)
-      expect(fresh.toString()).toContain("default-src &#39;none&#39;")
+      expect(fresh.toString()).toContain('default-src &#39;none&#39;')
     })
   }
 

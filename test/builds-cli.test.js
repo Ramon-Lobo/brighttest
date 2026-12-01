@@ -30,7 +30,13 @@ beforeAll(() => {
 afterAll(() => fs.rmSync(tmp, { recursive: true, force: true }))
 
 const cli = (args, extraEnv = {}) => {
-  const env = { ...process.env, BRIGHTTEST_BUILDS_DIR: store, BRIGHTTEST_LEASE_DIR: leaseDir, ROKU_PASSWORD: PW, ...extraEnv }
+  const env = {
+    ...process.env,
+    BRIGHTTEST_BUILDS_DIR: store,
+    BRIGHTTEST_LEASE_DIR: leaseDir,
+    ROKU_PASSWORD: PW,
+    ...extraEnv,
+  }
   delete env.ROKU_HOST
   Object.assign(env, extraEnv)
   const r = spawnSync(process.execPath, [CLI, 'builds', ...args], { cwd: work, env, encoding: 'utf8', timeout: 30000 })
@@ -93,13 +99,26 @@ describe('builds cli (spawned, temp store)', () => {
 describe('builds install (in process, fake installer and lease)', () => {
   const mkDeps = (f, extra = {}) => {
     const lines = []
-    const lease = { released: 0, release() { lease.released++ } }
+    const lease = {
+      released: 0,
+      release() {
+        lease.released++
+      },
+    }
     return {
-      lines, lease,
+      lines,
+      lease,
       deps: {
-        cwd: work, env: { BRIGHTTEST_BUILDS_DIR: store, ROKU_HOST: '192.0.2.5', ...(extra.env || {}) },
-        resolvePassword: () => PW, out: (l) => lines.push(l), err: (l) => lines.push(l), log: (l) => lines.push(l),
-        fetch: toLocal(f.port), tcpProbe: async () => true, sleep: async () => {}, activeTries: 2,
+        cwd: work,
+        env: { BRIGHTTEST_BUILDS_DIR: store, ROKU_HOST: '192.0.2.5', ...(extra.env || {}) },
+        resolvePassword: () => PW,
+        out: (l) => lines.push(l),
+        err: (l) => lines.push(l),
+        log: (l) => lines.push(l),
+        fetch: toLocal(f.port),
+        tcpProbe: async () => true,
+        sleep: async () => {},
+        activeTries: 2,
         installedDir: path.join(tmp, 'installed'),
         acquireForLane: async () => (extra.leaseCode ? { code: extra.leaseCode } : { lease }),
       },
@@ -111,14 +130,21 @@ describe('builds install (in process, fake installer and lease)', () => {
     try {
       const m = mkDeps(f)
       expect(await run(['install', 'b.zip', '--json'], m.deps)).toBe(0)
-      const res = JSON.parse(m.lines.filter((l) => l.startsWith('{')).join('\n').match(/\{[\s\S]*\}/)[0])
+      const res = JSON.parse(
+        m.lines
+          .filter((l) => l.startsWith('{'))
+          .join('\n')
+          .match(/\{[\s\S]*\}/)[0],
+      )
       expect(res).toMatchObject({ ok: true, exitCode: 0, recorded: true, install: { via: 'cli', ok: true } })
       expect(m.lease.released).toBe(1)
       expect(f.log.reqs.some((r) => r.authed && r.submit === 'Replace')).toBe(true)
 
       const m2 = mkDeps(f)
       expect(await run(['install', res.id.slice(0, 6)], m2.deps)).toBe(0)
-      const rec = require('../lib/builds/store').openStore({ cfg: {}, env: { BRIGHTTEST_BUILDS_DIR: store } }).get(res.id)
+      const rec = require('../lib/builds/store')
+        .openStore({ cfg: {}, env: { BRIGHTTEST_BUILDS_DIR: store } })
+        .get(res.id)
       expect(rec.installCount).toBe(2)
 
       // --latest needs a build source: this store only has cli-add records
@@ -129,7 +155,9 @@ describe('builds install (in process, fake installer and lease)', () => {
       expect(await run(['install', '--latest', '--json'], m3.deps)).toBe(0)
       const latest = st.list().builds.find((b) => b.filename === 'built.zip')
       expect(st.get(latest.id).installCount).toBe(1)
-    } finally { f.srv.close() }
+    } finally {
+      f.srv.close()
+    }
   })
 
   it('maps lease busy to 75 and an installer failure to 1', async () => {
@@ -141,7 +169,9 @@ describe('builds install (in process, fake installer and lease)', () => {
       m.deps.tcpProbe = async () => false
       expect(await run(['install', 'b.zip'], m.deps)).toBe(1)
       expect(m.lease.released).toBe(1)
-    } finally { f.srv.close() }
+    } finally {
+      f.srv.close()
+    }
   })
 
   it('token check: enum-only refusal, --allow-token-mismatch, env then .env, never echoes the token', async () => {
@@ -152,7 +182,12 @@ describe('builds install (in process, fake installer and lease)', () => {
     const f = await fakeInstaller()
     const all = []
     try {
-      const go = async (args, env) => { const m = mkDeps(f, { env }); const code = await run(args, m.deps); all.push(...m.lines); return { code, lines: m.lines } }
+      const go = async (args, env) => {
+        const m = mkDeps(f, { env })
+        const code = await run(args, m.deps)
+        all.push(...m.lines)
+        return { code, lines: m.lines }
+      }
       // mismatch: refused, enum only, nothing installed
       let r = await go(['install', 'inst.zip'], { BRIGHTTEST_HUB_TOKEN: OTHER })
       expect(r.code).toBe(2)
@@ -160,7 +195,10 @@ describe('builds install (in process, fake installer and lease)', () => {
       // no token configured at all
       r = await go(['install', 'inst.zip', '--json'], {})
       expect(r.code).toBe(2)
-      expect(JSON.parse(r.lines.filter((l) => l.startsWith('{'))[0])).toMatchObject({ error: 'TOKEN_MISMATCH', tokenCheck: 'no-studio-token' })
+      expect(JSON.parse(r.lines.filter((l) => l.startsWith('{'))[0])).toMatchObject({
+        error: 'TOKEN_MISMATCH',
+        tokenCheck: 'no-studio-token',
+      })
       // allowed: proceeds with a warning that names only the enum
       r = await go(['install', 'inst.zip', '--allow-token-mismatch'], { BRIGHTTEST_HUB_TOKEN: OTHER })
       expect(r.code).toBe(0)
@@ -190,11 +228,15 @@ describe('builds install (in process, fake installer and lease)', () => {
         // environment wins over .env
         r = await go(['install', 'inst.zip'], { BRIGHTTEST_HUB_TOKEN: OTHER })
         expect(r.code).toBe(2)
-      } finally { fs.rmSync(path.join(work, '.env'), { force: true }) }
+      } finally {
+        fs.rmSync(path.join(work, '.env'), { force: true })
+      }
       // a non-instrumented build is not checked
       expect((await go(['install', 'b.zip'], { BRIGHTTEST_HUB_TOKEN: OTHER })).code).toBe(0)
       for (const t of [TOK, OTHER]) expect(all.join('\n')).not.toContain(t)
-    } finally { f.srv.close() }
+    } finally {
+      f.srv.close()
+    }
   })
 
   it('rejects a corrupt blob with 5 before taking the lease', async () => {
@@ -205,16 +247,25 @@ describe('builds install (in process, fake installer and lease)', () => {
       fs.writeFileSync(path.join(st.dir, 'blobs', r.record.sha256 + '.zip'), 'tampered')
       let acquired = 0
       const m = mkDeps(f)
-      m.deps.acquireForLane = async () => { acquired++; return { lease: m.lease } }
+      m.deps.acquireForLane = async () => {
+        acquired++
+        return { lease: m.lease }
+      }
       expect(await run(['install', r.record.id], m.deps)).toBe(5)
       expect(acquired).toBe(0)
-    } finally { f.srv.close() }
+    } finally {
+      f.srv.close()
+    }
   })
 
   it('never prints the password', () => {
     const all = outputs.join('\n')
     expect(all).not.toContain(PW)
-    const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)]))
-    for (const p of walk(store).filter((x) => x.includes('records'))) expect(fs.readFileSync(p, 'utf8')).not.toContain(PW)
+    const walk = (d) =>
+      fs
+        .readdirSync(d, { withFileTypes: true })
+        .flatMap((e) => (e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)]))
+    for (const p of walk(store).filter((x) => x.includes('records')))
+      expect(fs.readFileSync(p, 'utf8')).not.toContain(PW)
   })
 })

@@ -5,24 +5,36 @@ import path from 'node:path'
 
 const cl = require('../scripts/changelog.js')
 
-const RS = '\x1e', US = '\x1f'
+const RS = '\x1e',
+  US = '\x1f'
 function logOf(commits) {
-  return commits.map((c) => `${RS}${c.hash}${US}${c.subject}${US}${c.body || ''}${US}\n\n${(c.files || []).join('\n')}\n`).join('')
+  return commits
+    .map((c) => `${RS}${c.hash}${US}${c.subject}${US}${c.body || ''}${US}\n\n${(c.files || []).join('\n')}\n`)
+    .join('')
 }
 // Mock runner: log text, set of files that exist at the from ref, package.json at refs, gh behaviour.
-function mockRun({ log = '', exists = [], pkgs = {}, gh = 'ok', prs = {}, tags = '', remote = 'https://github.com/o/r.git' } = {}) {
+function mockRun({
+  log = '',
+  exists = [],
+  pkgs = {},
+  gh = 'ok',
+  prs = {},
+  tags = '',
+  remote = 'https://github.com/o/r.git',
+} = {}) {
   const calls = []
   const run = (cmd, args) => {
     calls.push([cmd, ...args])
     if (cmd === 'git' && args[0] === 'log') return { status: 0, stdout: log }
-    if (cmd === 'git' && args[0] === 'cat-file') return { status: exists.includes(args[2].split(':').slice(1).join(':')) ? 0 : 1, stdout: '' }
+    if (cmd === 'git' && args[0] === 'cat-file')
+      return { status: exists.includes(args[2].split(':').slice(1).join(':')) ? 0 : 1, stdout: '' }
     if (cmd === 'git' && args[0] === 'show') {
       const p = pkgs[args[1].split(':')[0]]
       return p ? { status: 0, stdout: JSON.stringify(p) } : { status: 1, stdout: '' }
     }
     if (cmd === 'git' && args[0] === 'tag') return { status: 0, stdout: tags }
     if (cmd === 'git' && args[0] === 'remote') return { status: 0, stdout: remote }
-    if (cmd === 'gh' && args[0] === 'auth') return { status: gh === 'ok' ? 0 : (gh === 'noauth' ? 1 : null), stdout: '' }
+    if (cmd === 'gh' && args[0] === 'auth') return { status: gh === 'ok' ? 0 : gh === 'noauth' ? 1 : null, stdout: '' }
     if (cmd === 'gh' && args[0] === 'api') {
       const sha = args[1].split('/')[4]
       return { status: 0, stdout: prs[sha] ? `${prs[sha]}\n` : '' }
@@ -116,7 +128,9 @@ describe('draft: series, scrub, deps, prs', () => {
       { hash: 'e5', subject: 'feat(studio): lone', files: ['lib/d.js', 'lib/e.js'] },
     ])
     const t = draft(mockRun({ log }))
-    expect(t).toMatch(/Capture reliability part one \(2 related changes\)\n  <!-- series: feat\(studio\): capture reliability part one \| feat\(studio\): capture reliability part two -->/)
+    expect(t).toMatch(
+      /Capture reliability part one \(2 related changes\)\n  <!-- series: feat\(studio\): capture reliability part one \| feat\(studio\): capture reliability part two -->/,
+    )
     expect(t).toMatch(/Unrelated words here\n/)
     expect(t).toMatch(/Another thing\n/)
     expect(t).toMatch(/- \*\*Studio:\*\* Lone\n/)
@@ -135,7 +149,9 @@ describe('draft: series, scrub, deps, prs', () => {
     expect(cl.scrub('tighten gate (ADR 0019)')).toBe('Tighten gate')
     expect(cl.scrub('review fixes: tighten gate')).toBe('Tighten gate')
     expect(cl.scrub('tighten review fixes in gate')).toBe('Tighten in gate')
-    const log = logOf([{ hash: 'r1', subject: 'feat(studio): gate per ADR 0019 amendment (d) review fixes', files: ['lib/a.js'] }])
+    const log = logOf([
+      { hash: 'r1', subject: 'feat(studio): gate per ADR 0019 amendment (d) review fixes', files: ['lib/a.js'] },
+    ])
     expect(draft(mockRun({ log }))).not.toMatch(/ADR \d|review fix/)
   })
 
@@ -144,14 +160,18 @@ describe('draft: series, scrub, deps, prs', () => {
       { dependencies: { a: '^1', '@ramonlobo/brs-node': '^2.1.0', gone: '1' }, engines: { node: '>=20' } },
       { dependencies: { a: '^1', '@ramonlobo/brs-node': '^2.2.0', fresh: '3' }, engines: { node: '>=22' } },
     )
-    expect(lines.improvements).toContain('**Dependencies:** Engine fork @ramonlobo/brs-node updated to ^2.2.0 (was ^2.1.0)')
+    expect(lines.improvements).toContain(
+      '**Dependencies:** Engine fork @ramonlobo/brs-node updated to ^2.2.0 (was ^2.1.0)',
+    )
     expect(lines.improvements).toContain('**Dependencies:** fresh added at 3')
     expect(lines.improvements).toContain('**Dependencies:** gone removed')
     expect(lines.breaking[0]).toMatch(/minimum Node\.js is now >=22 \(was >=20\)/)
-    const t = draft(mockRun({
-      log: logOf([]),
-      pkgs: { 'v0.1.0': { engines: { node: '>=20' } }, HEAD: { engines: { node: '>=22' } } },
-    }))
+    const t = draft(
+      mockRun({
+        log: logOf([]),
+        pkgs: { 'v0.1.0': { engines: { node: '>=20' } }, HEAD: { engines: { node: '>=22' } } },
+      }),
+    )
     expect(t).toMatch(/### Breaking changes\n- \*\*Dependencies:\*\* \*\*Node:\*\*|### Breaking changes\n- \*\*Node/)
   })
 
@@ -216,10 +236,14 @@ describe('check', () => {
     expect(cl.check(GOOD.replace('## Unreleased {#unreleased}\n\n', ''), {}).join()).toMatch(/first section must be/)
   })
   it('flags wrong section order and unknown sections', () => {
-    const swapped = GOOD.replace('### Features\n- **E2E:**', '### Fixes\n- **E2E:**')
-      .replace('### Upgrade notes', '### Features\n- **X:** y\n\n### Upgrade notes')
+    const swapped = GOOD.replace('### Features\n- **E2E:**', '### Fixes\n- **E2E:**').replace(
+      '### Upgrade notes',
+      '### Features\n- **X:** y\n\n### Upgrade notes',
+    )
     expect(cl.check(swapped, {}).join()).toMatch(/out of order/)
-    expect(cl.check(GOOD.replace('### Features\n- **E2E', '### Added\n- **E2E'), {}).join()).toMatch(/"Added" is not allowed/)
+    expect(cl.check(GOOD.replace('### Features\n- **E2E', '### Added\n- **E2E'), {}).join()).toMatch(
+      /"Added" is not allowed/,
+    )
   })
   it('flags ticket IDs, ADR numbers, phases and task IDs but allows UTF-8', () => {
     for (const bad of ['BUG-12', 'CAP-X1', 'ADR 37', 'Phase 3', 'T12']) {
@@ -238,7 +262,9 @@ describe('check', () => {
   })
   it('--tags: tag without section and section without tag', () => {
     expect(cl.check(GOOD, { tags: ['v0.1.0', 'v0.2.0', 'v0.3.0-rc.1'] })).toEqual([])
-    expect(cl.check(GOOD, { tags: ['v0.1.0', 'v0.2.0', 'v0.3.0'] }).join()).toMatch(/tag v0\.3\.0 has no changelog section/)
+    expect(cl.check(GOOD, { tags: ['v0.1.0', 'v0.2.0', 'v0.3.0'] }).join()).toMatch(
+      /tag v0\.3\.0 has no changelog section/,
+    )
     expect(cl.check(GOOD, { tags: ['v0.1.0'] }).join()).toMatch(/section v0\.2\.0 has no matching tag/)
   })
   it('--version: exists and non-empty', () => {
@@ -250,14 +276,19 @@ describe('check', () => {
 })
 
 describe('stamp', () => {
-  const withUnreleased = GOOD.replace('## Unreleased {#unreleased}\n', '## Unreleased {#unreleased}\n\n### Features\n- **CLI:** new thing.\n')
+  const withUnreleased = GOOD.replace(
+    '## Unreleased {#unreleased}\n',
+    '## Unreleased {#unreleased}\n\n### Features\n- **CLI:** new thing.\n',
+  )
   const base = 'https://github.com/o/r'
   it('refuses an empty Unreleased', () => {
     expect(() => cl.stampText(GOOD, '0.3.0', '2026-03-01', base)).toThrow(/no entries/)
   })
   it('renames, dates, anchors, links and inserts a fresh Unreleased', () => {
     const out = cl.stampText(withUnreleased, '0.3.0', '2026-03-01', base)
-    expect(out).toMatch(/^## Unreleased \{#unreleased\}\n\n## v0\.3\.0 - 2026-03-01 \{#v0-3-0\}\n\n### Features\n- \*\*CLI:\*\* new thing\./m)
+    expect(out).toMatch(
+      /^## Unreleased \{#unreleased\}\n\n## v0\.3\.0 - 2026-03-01 \{#v0-3-0\}\n\n### Features\n- \*\*CLI:\*\* new thing\./m,
+    )
     expect(out).toContain('[Full diff](https://github.com/o/r/compare/v0.2.0...v0.3.0)')
     expect(cl.check(out, { version: '0.3.0' })).toEqual([])
     expect(cl.splitSections(out).sections[0].lines.join('').trim()).toBe('')
@@ -278,26 +309,41 @@ describe('stamp', () => {
         expect(cl.main(['stamp', '--version', '0.3.0', '--date', d, '--file', file], env)).toBe(2)
       }
       expect(cl.main(['stamp', '--version', '0.3.0', '--date', '2026-03-01', '--file', file], env)).toBe(0)
-    } finally { fs.rmSync(dir, { recursive: true, force: true }) }
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true })
+    }
   })
   it('CLI: refuses empty (exit 1), reads npm_package_version, writes the file', () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cl-stamp-'))
     try {
       const file = path.join(dir, 'changelog.md')
       const errs = []
-      const env = { run: mockRun(), cwd: dir, root: dir, stdout() {}, stderr: (s) => errs.push(s), today: () => '2026-04-01', env: { npm_package_version: '0.3.0' } }
+      const env = {
+        run: mockRun(),
+        cwd: dir,
+        root: dir,
+        stdout() {},
+        stderr: (s) => errs.push(s),
+        today: () => '2026-04-01',
+        env: { npm_package_version: '0.3.0' },
+      }
       fs.writeFileSync(file, GOOD)
       expect(cl.main(['stamp', '--file', file], env)).toBe(1)
       fs.writeFileSync(file, withUnreleased)
       expect(cl.main(['stamp', '--file', file], env)).toBe(0)
       expect(fs.readFileSync(file, 'utf8')).toContain('## v0.3.0 - 2026-04-01 {#v0-3-0}')
       expect(cl.main(['stamp', '--file', file], Object.assign({}, env, { env: {} }))).toBe(2)
-    } finally { fs.rmSync(dir, { recursive: true, force: true }) }
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true })
+    }
   })
 })
 
 describe('release page list', () => {
-  const unrel = GOOD.replace('## Unreleased {#unreleased}\n', '## Unreleased {#unreleased}\n\n### Features\n- **CLI:** new thing.\n')
+  const unrel = GOOD.replace(
+    '## Unreleased {#unreleased}\n',
+    '## Unreleased {#unreleased}\n\n### Features\n- **CLI:** new thing.\n',
+  )
   const setup = (existing) => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cl-pages-'))
     fs.mkdirSync(path.join(dir, 'docs', '.vitepress'), { recursive: true })
@@ -319,7 +365,9 @@ describe('release page list', () => {
       const j = JSON.parse(fs.readFileSync(t.pf, 'utf8'))
       expect(j.releases.map((r) => r.version)).toEqual(['0.2.0', '0.3.0'])
       expect(j.releases[1].pages).toEqual(['changelog', 'guide/a', 'index'])
-    } finally { fs.rmSync(t.dir, { recursive: true, force: true }) }
+    } finally {
+      fs.rmSync(t.dir, { recursive: true, force: true })
+    }
   })
 
   it('stamp --no-pages leaves the data file alone; a malformed file starts over', () => {
@@ -331,7 +379,9 @@ describe('release page list', () => {
       fs.writeFileSync(t.file, unrel)
       expect(cl.main(['stamp', '--version', '0.3.0', '--file', t.file], t.env)).toBe(0)
       expect(JSON.parse(fs.readFileSync(t.pf, 'utf8')).releases).toHaveLength(1)
-    } finally { fs.rmSync(t.dir, { recursive: true, force: true }) }
+    } finally {
+      fs.rmSync(t.dir, { recursive: true, force: true })
+    }
   })
 
   it('stamp warns on stderr when the data file does not parse', () => {
@@ -339,9 +389,16 @@ describe('release page list', () => {
     try {
       fs.writeFileSync(t.pf, '{not json')
       const errs = []
-      expect(cl.main(['stamp', '--version', '0.3.0', '--file', t.file], Object.assign({}, t.env, { stderr: (m) => errs.push(m) }))).toBe(0)
+      expect(
+        cl.main(
+          ['stamp', '--version', '0.3.0', '--file', t.file],
+          Object.assign({}, t.env, { stderr: (m) => errs.push(m) }),
+        ),
+      ).toBe(0)
       expect(errs.join('')).toMatch(/release-pages\.json does not parse/)
-    } finally { fs.rmSync(t.dir, { recursive: true, force: true }) }
+    } finally {
+      fs.rmSync(t.dir, { recursive: true, force: true })
+    }
   })
 
   it('pages --from-tag lists the tag tree through the injected runner and writes the entry', () => {
@@ -349,12 +406,24 @@ describe('release page list', () => {
     try {
       const calls = []
       const env = Object.assign({}, t.env, {
-        run: (cmd, args) => { calls.push([cmd, ...args]); return { status: 0, stdout: 'docs/index.md\ndocs/guide/mcp.md\ndocs/.vitepress/config.mts\ndocs/public/x.md\ndocs/guide/_p.md\n' } },
+        run: (cmd, args) => {
+          calls.push([cmd, ...args])
+          return {
+            status: 0,
+            stdout:
+              'docs/index.md\ndocs/guide/mcp.md\ndocs/.vitepress/config.mts\ndocs/public/x.md\ndocs/guide/_p.md\n',
+          }
+        },
       })
       expect(cl.main(['pages', '--from-tag', 'v0.7.0', '--write'], env)).toBe(0)
       expect(calls).toEqual([['git', 'ls-tree', '-r', '--name-only', 'v0.7.0', 'docs']])
-      expect(JSON.parse(fs.readFileSync(t.pf, 'utf8'))).toEqual({ schema: 1, releases: [{ version: '0.7.0', pages: ['guide/mcp', 'index'] }] })
-    } finally { fs.rmSync(t.dir, { recursive: true, force: true }) }
+      expect(JSON.parse(fs.readFileSync(t.pf, 'utf8'))).toEqual({
+        schema: 1,
+        releases: [{ version: '0.7.0', pages: ['guide/mcp', 'index'] }],
+      })
+    } finally {
+      fs.rmSync(t.dir, { recursive: true, force: true })
+    }
   })
 
   it('pages: unknown tag fails (exit 1), bad tag is a usage error (exit 2), no --write prints only', () => {
@@ -364,10 +433,14 @@ describe('release page list', () => {
       expect(cl.main(['pages', '--from-tag', 'v9.9.9', '--write'], bad)).toBe(1)
       expect(cl.main(['pages', '--from-tag', 'main'], t.env)).toBe(2)
       const lines = []
-      expect(cl.main(['pages', '--version', '0.3.0'], Object.assign({}, t.env, { stdout: (s) => lines.push(s) }))).toBe(0)
+      expect(cl.main(['pages', '--version', '0.3.0'], Object.assign({}, t.env, { stdout: (s) => lines.push(s) }))).toBe(
+        0,
+      )
       expect(JSON.parse(lines.join('')).pages).toEqual(['changelog', 'guide/a', 'index'])
       expect(fs.existsSync(t.pf)).toBe(false)
-    } finally { fs.rmSync(t.dir, { recursive: true, force: true }) }
+    } finally {
+      fs.rmSync(t.dir, { recursive: true, force: true })
+    }
   })
 })
 
@@ -403,9 +476,16 @@ describe('slice', () => {
     expect(out).toContain('[a](./guide/a.md)b ![i](./gone.md)')
   })
   it('CLI writes --out', () => {
-    const file = path.join(tree, 'in.md'), outFile = path.join(tree, 'out', 'c.md')
+    const file = path.join(tree, 'in.md'),
+      outFile = path.join(tree, 'out', 'c.md')
     fs.writeFileSync(file, GOOD)
-    const code = cl.main(['slice', '--upto', 'v0.1.0', '--tree', tree, '--out', outFile, '--file', file], { run: mockRun(), cwd: tree, root: tree, stdout() {}, stderr() {} })
+    const code = cl.main(['slice', '--upto', 'v0.1.0', '--tree', tree, '--out', outFile, '--file', file], {
+      run: mockRun(),
+      cwd: tree,
+      root: tree,
+      stdout() {},
+      stderr() {},
+    })
     expect(code).toBe(0)
     expect(fs.readFileSync(outFile, 'utf8')).toContain('{#v0-1-0}')
   })
@@ -417,8 +497,15 @@ describe('notes and CLI', () => {
     dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cl-notes-'))
     file = path.join(dir, 'changelog.md')
     fs.writeFileSync(file, GOOD)
-    out = []; errs = []
-    env = { run: mockRun({ tags: 'v0.1.0\nv0.2.0\n' }), cwd: dir, root: dir, stdout: (s) => out.push(s), stderr: (s) => errs.push(s) }
+    out = []
+    errs = []
+    env = {
+      run: mockRun({ tags: 'v0.1.0\nv0.2.0\n' }),
+      cwd: dir,
+      root: dir,
+      stdout: (s) => out.push(s),
+      stderr: (s) => errs.push(s),
+    }
   })
   afterEach(() => fs.rmSync(dir, { recursive: true, force: true }))
 

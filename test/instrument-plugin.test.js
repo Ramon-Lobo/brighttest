@@ -9,8 +9,17 @@ const { ProgramBuilder } = require('brighterscript')
 const pluginPath = path.resolve(__dirname, '../lib/instrument/plugin.js')
 const createPlugin = require(pluginPath)
 const {
-  mergeManifest, makeMatcher, assertPluginOrder, missingPrivateApis, DEFAULT_EXCLUDE, RUNTIME_COVERAGE_EXCLUDE, RUNS_AFTER,
-  RUNTIME_PKG, RUNTIME_SRC, SCENE_BUILTINS, INFORMATIONAL_KINDS,
+  mergeManifest,
+  makeMatcher,
+  assertPluginOrder,
+  missingPrivateApis,
+  DEFAULT_EXCLUDE,
+  RUNTIME_COVERAGE_EXCLUDE,
+  RUNS_AFTER,
+  RUNTIME_PKG,
+  RUNTIME_SRC,
+  SCENE_BUILTINS,
+  INFORMATIONAL_KINDS,
 } = createPlugin
 const fixture = path.resolve(__dirname, 'fixtures/instrument-plugin/app')
 const edge = path.resolve(__dirname, 'fixtures/instrument-plugin/edge')
@@ -42,12 +51,25 @@ async function build(rootDir, outDir, plugins, extra = {}, instances = []) {
   const pb = new ProgramBuilder()
   for (const i of instances) pb.plugins.add(i)
   await pb.run({
-    cwd: rootDir, rootDir, stagingDir: path.join(outDir, 'staging'), createPackage: false, copyToStaging: true,
-    files: ['manifest', 'source/**/*', 'components/**/*'], plugins, logLevel: 'error', autoImportComponentScript: false,
-    diagnosticFilters: [1107, 1140, 1009], ...extra,
+    cwd: rootDir,
+    rootDir,
+    stagingDir: path.join(outDir, 'staging'),
+    createPackage: false,
+    copyToStaging: true,
+    files: ['manifest', 'source/**/*', 'components/**/*'],
+    plugins,
+    logLevel: 'error',
+    autoImportComponentScript: false,
+    diagnosticFilters: [1107, 1140, 1009],
+    ...extra,
   })
   const errors = pb.program.getDiagnostics().filter((d) => d.severity === 1)
-  return { pb, staging: path.join(outDir, 'staging'), errors, result: createPlugin.lastInstance && createPlugin.lastInstance.getResult() }
+  return {
+    pb,
+    staging: path.join(outDir, 'staging'),
+    errors,
+    result: createPlugin.lastInstance && createPlugin.lastInstance.getResult(),
+  }
 }
 // bsc pkgPaths are backslashed on win32
 const fwd = (p) => String(p).replace(/\\/g, '/')
@@ -60,9 +82,19 @@ describe('constants and matcher', () => {
   })
   it('default excludes cover vendor, rooibos, roku_modules, bt dirs and specs', () => {
     const m = makeMatcher(DEFAULT_EXCLUDE)
-    for (const p of ['source/vendor/a/b.brs', 'source/rooibos/x.brs', 'roku_modules/p/x.brs', 'components/bt/a.brs',
-      'source/bt/a.brs', 'source/Foo.spec.bs', 'source/tests/Foo.spec.brs', 'components/rooibosScene.xml']) expect(m(p), p).toBe(true)
-    for (const p of ['source/main.brs', 'components/Scene.brs', 'source/btx/a.brs', 'source/vendors.brs']) expect(m(p), p).toBe(false)
+    for (const p of [
+      'source/vendor/a/b.brs',
+      'source/rooibos/x.brs',
+      'roku_modules/p/x.brs',
+      'components/bt/a.brs',
+      'source/bt/a.brs',
+      'source/Foo.spec.bs',
+      'source/tests/Foo.spec.brs',
+      'components/rooibosScene.xml',
+    ])
+      expect(m(p), p).toBe(true)
+    for (const p of ['source/main.brs', 'components/Scene.brs', 'source/btx/a.brs', 'source/vendors.brs'])
+      expect(m(p), p).toBe(false)
   })
   it('glob matcher handles ** at any depth, * and ?', () => {
     expect(makeMatcher(['**/a/**'])('x/y/a/z.brs')).toBe(true)
@@ -188,7 +220,10 @@ describe('staged build through the bsc ProgramBuilder', () => {
   it('fails with a clear diagnostic when the user defines BT_op', async () => {
     const dir = path.join(tmp, 'clash')
     fs.cpSync(fixture, dir, { recursive: true })
-    fs.appendFileSync(path.join(dir, 'source/main.brs'), '\nfunction BT_op(a as dynamic) as dynamic\n    return a\nend function\n')
+    fs.appendFileSync(
+      path.join(dir, 'source/main.brs'),
+      '\nfunction BT_op(a as dynamic) as dynamic\n    return a\nend function\n',
+    )
     const b = await build(dir, path.join(tmp, 'clash-out'), [pluginPath])
     expect(b.errors.some((e) => e.code === 'BT9001' && /BT_op is reserved/.test(e.message))).toBe(true)
   })
@@ -196,7 +231,9 @@ describe('staged build through the bsc ProgramBuilder', () => {
 
 describe('item 1: BT_AGENT is defined by the plugin before parse', () => {
   let e
-  beforeAll(async () => { e = await build(edge, path.join(tmp, 'edge'), [pluginPath]) })
+  beforeAll(async () => {
+    e = await build(edge, path.join(tmp, 'edge'), [pluginPath])
+  })
 
   it('wraps the runtime and the synthesized stub in #if BT_AGENT', () => {
     expect(RUNTIME_SRC.startsWith('#if BT_AGENT\n')).toBe(true)
@@ -249,17 +286,27 @@ describe('item 3: plugin order', () => {
   it('with the real rooibos plugin: wrong order fails, right order keeps the coverage call sites identical', async () => {
     // a fresh, unfrozen config per build: the rooibos plugin pushes its default excludes into the array it is given
     const rooibosVersion = require('@ramonlobo/rooibos-roku/package.json').version
-    const covKey = require('../lib/engines.js').supportsOption({ kind: 'rooibos', version: rooibosVersion }, 'codeCoverage') ? 'codeCoverage' : 'isRecordingCodeCoverage'
-    const rooibosCfg = () => ({ [covKey]: true, coverageExcludedFiles: [...RUNTIME_COVERAGE_EXCLUDE], testsFilePattern: '**/*.spec.*' })
+    const covKey = require('../lib/engines.js').supportsOption(
+      { kind: 'rooibos', version: rooibosVersion },
+      'codeCoverage',
+    )
+      ? 'codeCoverage'
+      : 'isRecordingCodeCoverage'
+    const rooibosCfg = () => ({
+      [covKey]: true,
+      coverageExcludedFiles: [...RUNTIME_COVERAGE_EXCLUDE],
+      testsFilePattern: '**/*.spec.*',
+    })
     const countCc = (b) => {
       const out = {}
-      const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).forEach((en) => {
-        const f = path.join(d, en.name)
-        if (en.isDirectory()) return walk(f)
-        if (!f.endsWith('.brs')) return
-        const n = (fs.readFileSync(f, 'utf8').match(/RBS_CC_/g) || []).length
-        if (n) out[path.relative(b.staging, f)] = n
-      })
+      const walk = (d) =>
+        fs.readdirSync(d, { withFileTypes: true }).forEach((en) => {
+          const f = path.join(d, en.name)
+          if (en.isDirectory()) return walk(f)
+          if (!f.endsWith('.brs')) return
+          const n = (fs.readFileSync(f, 'utf8').match(/RBS_CC_/g) || []).length
+          if (n) out[path.relative(b.staging, f)] = n
+        })
       walk(b.staging)
       return out
     }
@@ -281,17 +328,28 @@ describe('item 3: plugin order', () => {
 
 describe('items 4, 5, 7, 9: skipped[] and the result schema', () => {
   let e
-  beforeAll(async () => { e = await build(edge, path.join(tmp, 'edge2'), [pluginPath]) })
+  beforeAll(async () => {
+    e = await build(edge, path.join(tmp, 'edge2'), [pluginPath])
+  })
   const kinds = (r) => r.skipped.map((x) => x.kind).sort()
 
   it('result has schema 1 and every list, with stats kept', () => {
     const r = e.result
     expect(r.schema).toBe(1)
-    for (const k of ['skipped', 'synthesized', 'bootstrapped', 'opInjected', 'excluded', 'inlineInitUnhandled']) expect(Array.isArray(r[k]), k).toBe(true)
+    for (const k of ['skipped', 'synthesized', 'bootstrapped', 'opInjected', 'excluded', 'inlineInitUnhandled'])
+      expect(Array.isArray(r[k]), k).toBe(true)
     expect(r.stats.setUrl).toBe(1)
     expect(r.manifestWritten).toBe(true)
-    for (const x of r.skipped) expect(['file', 'kind', 'line', 'reason']).toEqual(expect.arrayContaining(Object.keys(x).filter((k) => !['excludedBy', 'via', 'component'].includes(k)).sort()))
-    for (const x of r.skipped) expect(Object.keys(x)).toEqual(expect.arrayContaining(['file', 'kind', 'line', 'reason']))
+    for (const x of r.skipped)
+      expect(['file', 'kind', 'line', 'reason']).toEqual(
+        expect.arrayContaining(
+          Object.keys(x)
+            .filter((k) => !['excludedBy', 'via', 'component'].includes(k))
+            .sort(),
+        ),
+      )
+    for (const x of r.skipped)
+      expect(Object.keys(x)).toEqual(expect.arrayContaining(['file', 'kind', 'line', 'reason']))
     expect(inst.result.schema).toBe(1)
   })
   it('records an empty init and leaves the file alone', () => {
@@ -307,8 +365,14 @@ describe('items 4, 5, 7, 9: skipped[] and the result schema', () => {
     expect(e.errors.map((x) => x.message)).toEqual([])
   })
   it('records indexed setUrl/getUrl and a bare getUrl, with their lines', () => {
-    expect(e.result.skipped.find((x) => x.kind === 'indexed-seturl')).toMatchObject({ file: 'source/main.brs', line: 8 })
-    expect(e.result.skipped.find((x) => x.kind === 'indexed-geturl')).toMatchObject({ file: 'source/main.brs', line: 9 })
+    expect(e.result.skipped.find((x) => x.kind === 'indexed-seturl')).toMatchObject({
+      file: 'source/main.brs',
+      line: 8,
+    })
+    expect(e.result.skipped.find((x) => x.kind === 'indexed-geturl')).toMatchObject({
+      file: 'source/main.brs',
+      line: 9,
+    })
     expect(e.result.skipped.find((x) => x.kind === 'bare-geturl')).toMatchObject({ file: 'source/main.brs', line: 10 })
     const out = read(e, 'source/main.brs')
     expect(out).toContain('o["setUrl"]("https://example.test/idx")')
@@ -323,13 +387,20 @@ describe('items 4, 5, 7, 9: skipped[] and the result schema', () => {
   it('handles built-in Scene subtypes and reports unknown Scene-like roots', () => {
     expect(SCENE_BUILTINS).toEqual(['scene', 'overhangpanelsetscene'])
     expect(e.result.bootstrapped.map((x) => x.file)).toContain('components/theme.brs')
-    expect(e.result.skipped.find((x) => x.kind === 'unknown-scene-subtype')).toMatchObject({ file: 'components/OddScn.xml' })
+    expect(e.result.skipped.find((x) => x.kind === 'unknown-scene-subtype')).toMatchObject({
+      file: 'components/OddScn.xml',
+    })
   })
   it('the CDATA Scene in the main fixture is reported in skipped[] too', () => {
-    expect(inst.result.skipped.find((x) => x.kind === 'inline-cdata-scene')).toMatchObject({ file: 'components/InlineScn.xml' })
+    expect(inst.result.skipped.find((x) => x.kind === 'inline-cdata-scene')).toMatchObject({
+      file: 'components/InlineScn.xml',
+    })
   })
   it('records which init statements were bootstrapped and which components got BT_op', () => {
-    expect(inst.result.bootstrapped.map((x) => x.file).sort()).toEqual(['components/base.brs', 'components/derived.brs'])
+    expect(inst.result.bootstrapped.map((x) => x.file).sort()).toEqual([
+      'components/base.brs',
+      'components/derived.brs',
+    ])
     expect(inst.result.opInjected).toContain('ChainA')
     expect(inst.result.opInjected).not.toContain('ChainB')
   })
@@ -348,7 +419,9 @@ describe('item 6: reserved runtime names', () => {
     const reserved = new Set(require(pluginPath).RESERVED_NAMES.map((n) => n.toLowerCase()))
     const missing = []
     for (const f of fs.readdirSync(dir).filter((x) => x.endsWith('.brs'))) {
-      for (const m of fs.readFileSync(path.join(dir, f), 'utf8').matchAll(/^\s*(?:function|sub)\s+([A-Za-z_][A-Za-z_0-9]*)/gim)) {
+      for (const m of fs
+        .readFileSync(path.join(dir, f), 'utf8')
+        .matchAll(/^\s*(?:function|sub)\s+([A-Za-z_][A-Za-z_0-9]*)/gim)) {
         if (!reserved.has(m[1].toLowerCase())) missing.push(`${f}: ${m[1]}`)
       }
     }
@@ -357,14 +430,20 @@ describe('item 6: reserved runtime names', () => {
   it.each(['BT_url', 'bt_UNURL', 'BT_bootstrap'])('fails the build when the user defines %s', async (name) => {
     const dir = path.join(tmp, 'clash-' + name)
     fs.cpSync(fixture, dir, { recursive: true })
-    fs.appendFileSync(path.join(dir, 'source/main.brs'), `\nfunction ${name}(a as dynamic) as dynamic\n    return a\nend function\n`)
+    fs.appendFileSync(
+      path.join(dir, 'source/main.brs'),
+      `\nfunction ${name}(a as dynamic) as dynamic\n    return a\nend function\n`,
+    )
     const b = await build(dir, path.join(tmp, 'clash-out-' + name), [pluginPath])
     expect(b.errors.some((e) => e.code === 'BT9001' && /is reserved/.test(e.message))).toBe(true)
   })
   it('does not flag an excluded file that defines a runtime name', async () => {
     const dir = path.join(tmp, 'clash-excl')
     fs.cpSync(fixture, dir, { recursive: true })
-    fs.appendFileSync(path.join(dir, 'source/vendor/vend.brs'), '\nfunction BT_url(a as dynamic) as dynamic\n    return a\nend function\n')
+    fs.appendFileSync(
+      path.join(dir, 'source/vendor/vend.brs'),
+      '\nfunction BT_url(a as dynamic) as dynamic\n    return a\nend function\n',
+    )
     const b = await build(dir, path.join(tmp, 'clash-excl-out'), [pluginPath])
     expect(b.errors.some((e) => e.code === 'BT9001')).toBe(false)
   })
@@ -376,13 +455,15 @@ describe('item 8: one plugin instance per program', () => {
     const b = await build(fixture, path.join(tmp, 'twice'), [], {}, [plugin])
     const before = fs.readFileSync(path.join(b.staging, 'components/ChainA.xml'), 'utf8')
     plugin.beforeProgramValidate(b.pb.program)
-    const runtimeTags = Object.values(b.pb.program.files).find((f) => f.componentName && f.componentName.text === 'ChainA')
+    const runtimeTags = Object.values(b.pb.program.files)
+      .find((f) => f.componentName && f.componentName.text === 'ChainA')
       .scriptTagImports.filter((i) => fwd(i.pkgPath) === RUNTIME_PKG)
     expect(runtimeTags).toHaveLength(1)
     expect((before.match(/BT_runtime\.brs/g) || []).length).toBe(1)
   })
   it('two factory instances keep separate results', async () => {
-    const a = createPlugin(); const c = createPlugin()
+    const a = createPlugin()
+    const c = createPlugin()
     await build(fixture, path.join(tmp, 'sep-a'), [], {}, [a])
     expect(a.getResult().stats.setUrl).toBe(2)
     expect(c.getResult().stats.setUrl).toBe(0)
@@ -396,20 +477,29 @@ describe('item 10: private API feature detection', () => {
     expect(missingPrivateApis(xml)).toEqual([])
   })
   it('names the missing API', () => {
-    expect(missingPrivateApis({ parser: { references: {} }, ast: { component: {} } })).toEqual(expect.arrayContaining([
-      'XmlFile#attachDependencyGraph', 'XmlFile#parser.references.scriptTagImports', 'XmlFile#ast.component.scripts',
-    ]))
+    expect(missingPrivateApis({ parser: { references: {} }, ast: { component: {} } })).toEqual(
+      expect.arrayContaining([
+        'XmlFile#attachDependencyGraph',
+        'XmlFile#parser.references.scriptTagImports',
+        'XmlFile#ast.component.scripts',
+      ]),
+    )
   })
 })
-
 
 // Builds the staged output again with the plugin off and nothing filtered: every BT_* call in the staged files must
 // resolve in the scope of every component (a re-parse + validate of the package).
 async function rebuildStaged(staging) {
   const pb = new ProgramBuilder()
   await pb.run({
-    cwd: staging, rootDir: staging, stagingDir: path.join(staging, '..', 'restaged-' + path.basename(path.dirname(staging))),
-    createPackage: false, copyToStaging: false, files: ['manifest', 'source/**/*', 'components/**/*'], plugins: [], logLevel: 'error',
+    cwd: staging,
+    rootDir: staging,
+    stagingDir: path.join(staging, '..', 'restaged-' + path.basename(path.dirname(staging))),
+    createPackage: false,
+    copyToStaging: false,
+    files: ['manifest', 'source/**/*', 'components/**/*'],
+    plugins: [],
+    logLevel: 'error',
     autoImportComponentScript: false,
   })
   return pb.program.getDiagnostics().filter((d) => d.severity === 1)
@@ -417,7 +507,9 @@ async function rebuildStaged(staging) {
 
 describe('TP-INS-22 (F1): bootstrap on the signature line for every kind of first statement', () => {
   let s
-  beforeAll(async () => { s = await build(shapes, path.join(tmp, 'shapes'), [pluginPath]) })
+  beforeAll(async () => {
+    s = await build(shapes, path.join(tmp, 'shapes'), [pluginPath])
+  })
   const files = ['ifblock', 'ifline', 'ifelse', 'label', 'cc', 'forscn', 'comment', 'slc', 'fnvoid']
 
   it('stages without any error and bootstraps every init once', () => {
@@ -430,13 +522,24 @@ describe('TP-INS-22 (F1): bootstrap on the signature line for every kind of firs
     }
   })
   it('emits the call right after the signature and keeps the body on the following lines', () => {
-    expect(read(s, 'components/ifblock.brs').split('\n').slice(0, 3)).toEqual(['sub init() : BT_bootstrap(m.top)', '    if m.top.id = "" then', '        m.top.id = "blk"'])
-    expect(read(s, 'components/ifline.brs')).toMatch(/^sub init\(\) : BT_bootstrap\(m\.top\)\n\s+if m\.top\.id = "" then/)
+    expect(read(s, 'components/ifblock.brs').split('\n').slice(0, 3)).toEqual([
+      'sub init() : BT_bootstrap(m.top)',
+      '    if m.top.id = "" then',
+      '        m.top.id = "blk"',
+    ])
+    expect(read(s, 'components/ifline.brs')).toMatch(
+      /^sub init\(\) : BT_bootstrap\(m\.top\)\n\s+if m\.top\.id = "" then/,
+    )
     expect(read(s, 'components/ifelse.brs')).toMatch(/^sub init\(\) : BT_bootstrap\(m\.top\)\n\s+if /)
-    expect(read(s, 'components/label.brs').split('\n').slice(0, 2)).toEqual(['sub init() : BT_bootstrap(m.top)', '    top:'])
+    expect(read(s, 'components/label.brs').split('\n').slice(0, 2)).toEqual([
+      'sub init() : BT_bootstrap(m.top)',
+      '    top:',
+    ])
     expect(read(s, 'components/forscn.brs')).toMatch(/^sub init\(\) : BT_bootstrap\(m\.top\)\n\s+for i = 0 to 2/)
     expect(read(s, 'components/comment.brs')).toMatch(/^sub init\(\) : BT_bootstrap\(m\.top\)\n\s+' leading comment/)
-    expect(read(s, 'components/slc.brs').split('\n')[0]).toBe("sub init() : BT_bootstrap(m.top) ' trailing on the signature")
+    expect(read(s, 'components/slc.brs').split('\n')[0]).toBe(
+      "sub init() : BT_bootstrap(m.top) ' trailing on the signature",
+    )
     expect(read(s, 'components/fnvoid.brs').split('\n')[0]).toBe('function init() as void : BT_bootstrap(m.top)')
     expect(read(s, 'components/cc.brs').split('\n')[0]).toBe('sub init() : BT_bootstrap(m.top)')
   })
@@ -447,7 +550,9 @@ describe('TP-INS-22 (F1): bootstrap on the signature line for every kind of firs
     }
   })
   it('an empty-body init is reported (empty-init) and left alone', () => {
-    expect(s.result.skipped.find((x) => x.kind === 'empty-init' && x.file === 'components/emptybody.brs')).toMatchObject({ line: 1 })
+    expect(
+      s.result.skipped.find((x) => x.kind === 'empty-init' && x.file === 'components/emptybody.brs'),
+    ).toMatchObject({ line: 1 })
     expect(read(s, 'components/emptybody.brs')).not.toMatch(/BT_bootstrap/)
   })
   it('the staged package validates when built again with the plugin off', async () => {
@@ -460,11 +565,20 @@ describe('TP-INS-22 (F1): bootstrap on the signature line for every kind of firs
     let thrown = null
     try {
       await pb.run({
-        cwd: fixture, rootDir: fixture, stagingDir: path.join(tmp, 'broken', 'staging'), createPackage: false, copyToStaging: true,
-        files: ['manifest', 'source/**/*', 'components/**/*'], plugins: [breakRewrite], logLevel: 'error', autoImportComponentScript: false,
+        cwd: fixture,
+        rootDir: fixture,
+        stagingDir: path.join(tmp, 'broken', 'staging'),
+        createPackage: false,
+        copyToStaging: true,
+        files: ['manifest', 'source/**/*', 'components/**/*'],
+        plugins: [breakRewrite],
+        logLevel: 'error',
+        autoImportComponentScript: false,
         diagnosticFilters: [1107, 1140, 1009],
       })
-    } catch (e) { thrown = e }
+    } catch (e) {
+      thrown = e
+    }
     expect(thrown).toBeNull() // bsc swallows a plugin throw (logs it); the error diagnostic is what makes the CLI exit 1
     expect(pb.getDiagnostics().some((x) => x.severity === 1 && x.code === 'BT9003')).toBe(true)
     const d = pb.program.getDiagnostics().find((x) => x.code === 'BT9003')
@@ -482,11 +596,16 @@ describe('TP-INS-24 (F3): init in an excluded file', () => {
   it('never synthesizes a second init and reports init-in-excluded-file', async () => {
     const b = await build(share, path.join(tmp, 'share-f3'), [pluginPath], opts)
     expect(b.errors.map((x) => `${x.code} ${x.message}`)).toEqual([])
-    expect(b.result.skipped.find((x) => x.kind === 'init-in-excluded-file')).toMatchObject({ file: 'source/vendor/exinit.brs', line: 1 })
+    expect(b.result.skipped.find((x) => x.kind === 'init-in-excluded-file')).toMatchObject({
+      file: 'source/vendor/exinit.brs',
+      line: 1,
+    })
     expect(b.result.skipped.find((x) => x.kind === 'init-in-excluded-file').reason).toMatch(/ExInitScn/)
     expect(b.result.synthesized).not.toContain('ExInitScn')
     expect(fs.existsSync(path.join(b.staging, 'components/bt/BT_init_ExInitScn.brs'))).toBe(false)
-    expect(read(b, 'source/vendor/exinit.brs')).toBe(fs.readFileSync(path.join(share, 'source/vendor/exinit.brs'), 'utf8'))
+    expect(read(b, 'source/vendor/exinit.brs')).toBe(
+      fs.readFileSync(path.join(share, 'source/vendor/exinit.brs'), 'utf8'),
+    )
   })
 })
 
@@ -519,7 +638,9 @@ describe('TP-INS-23 (F2): rewritten script shared with an excluded component', (
     expect(read(b, 'components/vendorui/ExScn.xml')).not.toMatch(/BT_runtime/)
   })
   it('does not wrap an init shared with an excluded Scene, and reports it', () => {
-    expect(read(b, 'components/sharedinit.brs')).toBe(fs.readFileSync(path.join(share, 'components/sharedinit.brs'), 'utf8'))
+    expect(read(b, 'components/sharedinit.brs')).toBe(
+      fs.readFileSync(path.join(share, 'components/sharedinit.brs'), 'utf8'),
+    )
     const s = b.result.skipped.filter((x) => x.kind === 'init-shared-with-excluded-scene')
     expect(s).toHaveLength(1)
     expect(s[0]).toMatchObject({ file: 'components/sharedinit.brs', line: 1 })
@@ -529,7 +650,9 @@ describe('TP-INS-23 (F2): rewritten script shared with an excluded component', (
 })
 
 describe('TP-INS-25 (F4): rewritten files are re-emitted, the line shift is the documented one', () => {
-  let on; let off; let all
+  let on
+  let off
+  let all
   beforeAll(async () => {
     off = await build(lineshift, path.join(tmp, 'ls-off'), [])
     all = await build(lineshift, path.join(tmp, 'ls-all'), [forceTranspile])
@@ -561,17 +684,22 @@ describe('net receiver heuristic', () => {
   const receiverMod = require(path.resolve(__dirname, '../lib/instrument/receiver.js'))
   let d // default config
   const run = (name, instrument) => build(recv, path.join(tmp, name), [pluginPath], instrument ? { instrument } : {})
-  beforeAll(async () => { d = await run('recv-default') })
-  const rw = (b, file, receiver, kind = 'setUrl') => b.result.rewritten.filter((x) => x.file === file && x.receiver === receiver && x.kind === kind)
+  beforeAll(async () => {
+    d = await run('recv-default')
+  })
+  const rw = (b, file, receiver, kind = 'setUrl') =>
+    b.result.rewritten.filter((x) => x.file === file && x.receiver === receiver && x.kind === kind)
   const conf = (b, file, receiver, kind = 'setUrl') => (rw(b, file, receiver, kind)[0] || {}).confidence
-  const sk = (b, kind, receiver) => b.result.skipped.filter((x) => x.kind === kind && x.reason.startsWith(receiver + '.'))
+  const sk = (b, kind, receiver) =>
+    b.result.skipped.filter((x) => x.kind === kind && x.reason.startsWith(receiver + '.'))
   const C = 'source/classes.brs'
 
   it('builds clean and keeps schema 1 with the new fields', () => {
     expect(d.errors).toEqual([])
     expect(d.result.schema).toBe(1)
     expect(Array.isArray(d.result.rewritten)).toBe(true)
-    for (const x of d.result.rewritten) expect(Object.keys(x).sort()).toEqual(['confidence', 'file', 'kind', 'line', 'receiver'])
+    for (const x of d.result.rewritten)
+      expect(Object.keys(x).sort()).toEqual(['confidence', 'file', 'kind', 'line', 'receiver'])
     for (const x of d.result.skipped) expect(Object.keys(x).sort()).toEqual(['file', 'kind', 'line', 'reason'])
     expect(Object.keys(d.result.stats.netRewrites).sort()).toEqual(['confirmed', 'excluded', 'likely', 'unknown'])
     const n = d.result.stats.netRewrites
@@ -620,7 +748,9 @@ describe('net receiver heuristic', () => {
     expect(out).toContain('m.top.setUrl("http://a.test/7b")')
     expect(out).not.toMatch(/BT_unurl\(o7/)
     expect(read(d, 'source/typed.brs')).toContain('a2.setUrl("http://a.test/t2")')
-    expect(d.result.skipped.every((x) => x.kind !== 'net-receiver-excluded' || /not rewritten/.test(x.reason))).toBe(true)
+    expect(d.result.skipped.every((x) => x.kind !== 'net-receiver-excluded' || /not rewritten/.test(x.reason))).toBe(
+      true,
+    )
   })
   it('8: conflicting assignments that include a transfer are unknown, still rewritten and listed', () => {
     expect(conf(d, C, 'z8')).toBe('unknown')
@@ -629,9 +759,9 @@ describe('net receiver heuristic', () => {
   })
   it('8b: m fields are scoped to the enclosing class; a transfer field is never excluded by another class', () => {
     const K = 'source/cls.bs'
-    expect(conf(d, K, 'm.http')).toBe('confirmed')            // Fetcher
+    expect(conf(d, K, 'm.http')).toBe('confirmed') // Fetcher
     expect(conf(d, K, 'm.http', 'getUrl')).toBe('confirmed')
-    expect(rw(d, K, 'm.http').length).toBe(1)                 // FakeClient's site is not rewritten
+    expect(rw(d, K, 'm.http').length).toBe(1) // FakeClient's site is not rewritten
     expect(sk(d, 'net-receiver-excluded', 'm.http').length).toBe(1)
     const out = read(d, 'source/cls.brs')
     expect(out.match(/m\.http\.setUrl\(BT_url\(u\)\)/g).length).toBe(1)
@@ -645,7 +775,12 @@ describe('net receiver heuristic', () => {
     }
     expect(conf(d, S, 'only')).toBe('unknown') // a lone scalar assignment is no positive evidence either
     expect(sk(d, 'net-receiver-excluded', 'xs')).toEqual([])
-    expect(receiverMod.createClassifier({}).analyzeFile(Object.values(d.pb.program.files).find((x) => fwd(x.pkgPath) === S)).every((x) => x.cls !== 'excluded')).toBe(true)
+    expect(
+      receiverMod
+        .createClassifier({})
+        .analyzeFile(Object.values(d.pb.program.files).find((x) => fwd(x.pkgPath) === S))
+        .every((x) => x.cls !== 'excluded'),
+    ).toBe(true)
   })
   it('9: net.unknown "report" skips unknown sites and strict-style filtering sees them; default does not', async () => {
     const r = await run('recv-report', { net: { unknown: 'report' } })
@@ -681,22 +816,29 @@ describe('net receiver heuristic', () => {
       expect(e[0].message, JSON.stringify(net)).toMatch(re)
     }
     for (const net of [true, false, {}, { unknown: 'report', receivers: { allow: ['a'], deny: [] } }]) {
-      expect((await run('recv-goodnet', { net })).errors.filter((x) => x.code === 'BT9005'), JSON.stringify(net)).toEqual([])
+      expect(
+        (await run('recv-goodnet', { net })).errors.filter((x) => x.code === 'BT9005'),
+        JSON.stringify(net),
+      ).toEqual([])
     }
   })
   it('10: allow overrides excluded, deny wins over allow, file#pattern scopes, overlaps are reported', async () => {
     const r = await run('recv-allow', {
-      net: { receivers: { allow: ['o10', 'x11', 'source/allow.brs#fscope', 'm*'], deny: ['X11', '*.mockhttp', 'mockHTTP'] } },
+      net: {
+        receivers: { allow: ['o10', 'x11', 'source/allow.brs#fscope', 'm*'], deny: ['X11', '*.mockhttp', 'mockHTTP'] },
+      },
     })
     const A = 'source/allow.brs'
     expect(conf(r, A, 'o10')).toBe('likely') // allow overrides excluded
-    expect(rw(r, A, 'x11')).toEqual([])      // deny wins over allow
+    expect(rw(r, A, 'x11')).toEqual([]) // deny wins over allow
     expect(sk(r, 'net-receiver-excluded', 'x11')[0].reason).toMatch(/deny "X11"/)
-    expect(conf(r, A, 'fscope')).toBe('likely')                   // file-scoped allow
-    expect(rw(r, C, 'fscope')).toEqual([])                        // not in the other file
+    expect(conf(r, A, 'fscope')).toBe('likely') // file-scoped allow
+    expect(rw(r, C, 'fscope')).toEqual([]) // not in the other file
     expect(sk(r, 'net-receiver-excluded', 'fscope').length).toBe(1)
     expect(rw(r, A, 'mockHttp')).toEqual([])
-    expect(r.result.netOverlaps).toContainEqual(expect.objectContaining({ file: A, receiver: 'x11', allow: 'x11', deny: 'X11' }))
+    expect(r.result.netOverlaps).toContainEqual(
+      expect.objectContaining({ file: A, receiver: 'x11', allow: 'x11', deny: 'X11' }),
+    )
     expect(conf(r, C, 'x1')).toBe('confirmed') // allow never downgrades confirmed
     expect(read(r, A)).toContain('o10.setUrl(BT_url("http://a.test/10"))')
   })
@@ -711,7 +853,8 @@ describe('net receiver heuristic', () => {
       const g = rw(d, C, rcv, 'getUrl').map((x) => x.confidence)
       if (s.length && g.length) expect(g[0]).toBe(s[0])
     }
-    for (const rcv of ['o7']) expect(sk(d, 'net-receiver-excluded', rcv).map((x) => /getUrl/.test(x.reason))).toContain(true)
+    for (const rcv of ['o7'])
+      expect(sk(d, 'net-receiver-excluded', rcv).map((x) => /getUrl/.test(x.reason))).toContain(true)
   })
   it('12: rewritten lines keep their statement lines against the all-AST baseline; one walk per file', async () => {
     const forced = await build(recv, path.join(tmp, 'recv-forced'), [forceTranspile])
@@ -720,7 +863,10 @@ describe('net receiver heuristic', () => {
       const b = read(forced, f).split('\n')
       expect(a.length, f).toBe(b.length)
       a.forEach((l, i) => {
-        expect(l.replace(/BT_url\(("[^"]*")\)/g, '$1').replace(/BT_unurl\((.*?\.getUrl\(\))\)/g, '$1'), `${f}:${i + 1}`).toBe(b[i])
+        expect(
+          l.replace(/BT_url\(("[^"]*")\)/g, '$1').replace(/BT_unurl\((.*?\.getUrl\(\))\)/g, '$1'),
+          `${f}:${i + 1}`,
+        ).toBe(b[i])
       })
     }
     // Walk budget over the whole plugin build (same as the pre-heuristic base 2c2ca3c): 2 per rewritten file (classify +
@@ -728,12 +874,18 @@ describe('net receiver heuristic', () => {
     // The spy counts every walk of a file's AST during a build; the plugin's share is the difference to a plugin-off build.
     const walksOf = async (name, plugins, extra) => {
       const counts = new Map()
-      const spy = { name: 'walk-spy', afterFileParse: (f) => {
-        if (!f.ast || !f.pkgPath) return
-        const key = fwd(f.pkgPath)
-        const orig = f.ast.walk.bind(f.ast)
-        f.ast.walk = (...a) => { counts.set(key, (counts.get(key) || 0) + 1); return orig(...a) }
-      } }
+      const spy = {
+        name: 'walk-spy',
+        afterFileParse: (f) => {
+          if (!f.ast || !f.pkgPath) return
+          const key = fwd(f.pkgPath)
+          const orig = f.ast.walk.bind(f.ast)
+          f.ast.walk = (...a) => {
+            counts.set(key, (counts.get(key) || 0) + 1)
+            return orig(...a)
+          }
+        },
+      }
       const r = await build(recv, path.join(tmp, name), plugins, extra, [spy])
       expect(r.errors).toEqual([])
       return counts
@@ -748,10 +900,18 @@ describe('net receiver heuristic', () => {
     expect(receiverMod.missingApis()).toEqual([])
     expect(missingPrivateApis(undefined, undefined)).toEqual([])
     const file = Object.values(d.pb.program.files).find((x) => fwd(x.pkgPath) === 'source/classes.brs')
-    const sites = receiverMod.createClassifier({}).analyzeFile(file).filter((s) => s.eligible)
-    const again = receiverMod.createClassifier({}).analyzeFile(file).filter((s) => s.eligible)
+    const sites = receiverMod
+      .createClassifier({})
+      .analyzeFile(file)
+      .filter((s) => s.eligible)
+    const again = receiverMod
+      .createClassifier({})
+      .analyzeFile(file)
+      .filter((s) => s.eligible)
     expect(again.length).toBe(sites.length)
-    expect(again.map((s) => [s.line, s.receiver, s.cls, s.reason])).toEqual(sites.map((s) => [s.line, s.receiver, s.cls, s.reason]))
+    expect(again.map((s) => [s.line, s.receiver, s.cls, s.reason])).toEqual(
+      sites.map((s) => [s.line, s.receiver, s.cls, s.reason]),
+    )
     expect(new Set(sites.map((s) => s.cls))).toEqual(new Set(['confirmed', 'likely', 'unknown', 'excluded']))
   })
 })
@@ -764,9 +924,15 @@ describe('R4 narrowing: a Rooibos-generated test node does not block the Scene u
     fs.mkdirSync(path.join(root, childDir), { recursive: true })
     fs.writeFileSync(path.join(root, 'manifest'), 'title=r4n\nmajor_version=1\nminor_version=0\nbuild_version=1\n')
     fs.writeFileSync(path.join(root, 'source/main.brs'), 'sub main()\nend sub\n')
-    fs.writeFileSync(path.join(root, 'components/Base.xml'), '<?xml version="1.0" encoding="utf-8" ?>\n<component name="Base" extends="Scene">\n  <script type="text/brightscript" uri="pkg:/components/base.brs" />\n</component>\n')
+    fs.writeFileSync(
+      path.join(root, 'components/Base.xml'),
+      '<?xml version="1.0" encoding="utf-8" ?>\n<component name="Base" extends="Scene">\n  <script type="text/brightscript" uri="pkg:/components/base.brs" />\n</component>\n',
+    )
     fs.writeFileSync(path.join(root, 'components/base.brs'), 'sub init()\n    print "base init"\nend sub\n')
-    fs.writeFileSync(path.join(root, childDir, 'Child.xml'), '<?xml version="1.0" encoding="utf-8" ?>\n<component name="Child" extends="Base">\n</component>\n')
+    fs.writeFileSync(
+      path.join(root, childDir, 'Child.xml'),
+      '<?xml version="1.0" encoding="utf-8" ?>\n<component name="Child" extends="Base">\n</component>\n',
+    )
     return root
   }
   const run = async (name, childDir, instrument) => {
@@ -783,12 +949,18 @@ describe('R4 narrowing: a Rooibos-generated test node does not block the Scene u
   it('user-excluded child is still skipped', async () => {
     const b = await run('user', 'components/excl', { exclude: ['components/excl/**'] })
     expect(b.base).not.toMatch(/BT_bootstrap/)
-    expect(b.result.skipped.find((s) => s.kind === 'init-shared-with-excluded-scene')).toMatchObject({ via: 'extends', component: 'Child' })
+    expect(b.result.skipped.find((s) => s.kind === 'init-shared-with-excluded-scene')).toMatchObject({
+      via: 'extends',
+      component: 'Child',
+    })
   })
   it('child excluded by a non-rooibos default glob (vendor-style) is still skipped', async () => {
     const b = await run('vendor', 'components/bt')
     expect(b.base).not.toMatch(/BT_bootstrap/)
-    expect(b.result.skipped.find((s) => s.kind === 'init-shared-with-excluded-scene')).toMatchObject({ via: 'extends', component: 'Child' })
+    expect(b.result.skipped.find((s) => s.kind === 'init-shared-with-excluded-scene')).toMatchObject({
+      via: 'extends',
+      component: 'Child',
+    })
   })
   it('a rooibos-named child that a user glob also excludes is still skipped', async () => {
     const b = await run('both', 'components/rooibos', { exclude: ['components/rooibos/**'] })

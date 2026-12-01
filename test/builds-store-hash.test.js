@@ -11,11 +11,18 @@ const { makeZip, plainEntries } = require('./support/zipgen')
 
 let tmp
 let spy
-beforeEach(() => { tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-store-hash-')) })
-afterEach(() => { if (spy) spy.mockRestore(); spy = null; fs.rmSync(tmp, { recursive: true, force: true }) })
+beforeEach(() => {
+  tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-store-hash-'))
+})
+afterEach(() => {
+  if (spy) spy.mockRestore()
+  spy = null
+  fs.rmSync(tmp, { recursive: true, force: true })
+})
 
 const zip = () => makeZip(plainEntries([{ name: 'source/n.brs', data: "' sample\n" }]))
-const mk = () => openStore({ cfg: { builds: {} }, rootDir: null, home: tmp, env: { BRIGHTTEST_BUILDS_DIR: path.join(tmp, 's') } })
+const mk = () =>
+  openStore({ cfg: { builds: {} }, rootDir: null, home: tmp, env: { BRIGHTTEST_BUILDS_DIR: path.join(tmp, 's') } })
 const hashCalls = () => spy.mock.calls.filter((c) => c[0] === 'sha256').length
 
 describe('store.add known hash', () => {

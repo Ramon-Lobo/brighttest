@@ -12,23 +12,45 @@ const VERSION = require('../package.json').version
 let cwd, out
 const p = (...r) => path.join(cwd, ...r)
 const read = (...r) => fs.readFileSync(p(...r), 'utf8')
-const put = (rel, body) => { fs.mkdirSync(path.dirname(p(rel)), { recursive: true }); fs.writeFileSync(p(rel), body) }
+const put = (rel, body) => {
+  fs.mkdirSync(path.dirname(p(rel)), { recursive: true })
+  fs.writeFileSync(p(rel), body)
+}
 const go = async (action, extra = {}) => {
   out = ''
-  const spy = vi.spyOn(process.stdout, 'write').mockImplementation((s) => { out += s; return true })
-  try { return await run(null, { skillsAction: action, cwd, ...extra }) } finally { spy.mockRestore() }
+  const spy = vi.spyOn(process.stdout, 'write').mockImplementation((s) => {
+    out += s
+    return true
+  })
+  try {
+    return await run(null, { skillsAction: action, cwd, ...extra })
+  } finally {
+    spy.mockRestore()
+  }
 }
-const BEGIN = '<!-- BEGIN brighttest -->', END = '<!-- END brighttest -->'
+const BEGIN = '<!-- BEGIN brighttest -->',
+  END = '<!-- END brighttest -->'
 
-beforeEach(() => { cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-skills-inst-')) })
-afterEach(() => { vi.unstubAllGlobals(); fs.rmSync(cwd, { recursive: true, force: true }) })
+beforeEach(() => {
+  cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-skills-inst-'))
+})
+afterEach(() => {
+  vi.unstubAllGlobals()
+  fs.rmSync(cwd, { recursive: true, force: true })
+})
 
 describe('always-on safety block', () => {
   test('size gate: every always-on file gets under 6 KB, with all skills into all targets', async () => {
     expect(await go('install', { agent: 'all' })).toBe(0)
-    const files = ['CLAUDE.md', 'AGENTS.md', '.rules', path.join('.github', 'copilot-instructions.md'),
-      path.join('.cursor', 'rules', 'brighttest-safety.mdc'), path.join('.windsurf', 'rules', 'brighttest-safety.md'),
-      path.join('.clinerules', 'brighttest-safety.md')]
+    const files = [
+      'CLAUDE.md',
+      'AGENTS.md',
+      '.rules',
+      path.join('.github', 'copilot-instructions.md'),
+      path.join('.cursor', 'rules', 'brighttest-safety.mdc'),
+      path.join('.windsurf', 'rules', 'brighttest-safety.md'),
+      path.join('.clinerules', 'brighttest-safety.md'),
+    ]
     for (const f of files) {
       expect(fs.existsSync(p(f)), f).toBe(true)
       expect(fs.statSync(p(f)).size, f).toBeLessThan(SAFETY_MAX_BYTES)
@@ -65,7 +87,9 @@ describe('always-on safety block', () => {
     await go('install', { agent: 'agents' })
     fs.writeFileSync(p('AGENTS.md'), '# Top\n\n' + read('AGENTS.md').replace(/\n$/, '') + '\n\n## Bottom\nkeep\n')
     await go('install', { agent: 'agents' })
-    expect(read('AGENTS.md')).toMatch(/^# Top\n\n<!-- BEGIN brighttest -->[\s\S]*<!-- END brighttest -->\n\n## Bottom\nkeep\n$/)
+    expect(read('AGENTS.md')).toMatch(
+      /^# Top\n\n<!-- BEGIN brighttest -->[\s\S]*<!-- END brighttest -->\n\n## Bottom\nkeep\n$/,
+    )
   })
 
   test('missing and empty target files are created or filled', async () => {
@@ -112,8 +136,12 @@ describe('always-on safety block', () => {
     expect(out).toMatch(/CLAUDE\.md: managed block .* is malformed/)
     expect(out).not.toMatch(/TypeError/)
     out = ''
-    const spy = vi.spyOn(process.stdout, 'write').mockImplementation((s) => { out += s; return true })
-    await run(null, { skillsAction: 'uninstall', cwd, agent: 'claude' }); spy.mockRestore()
+    const spy = vi.spyOn(process.stdout, 'write').mockImplementation((s) => {
+      out += s
+      return true
+    })
+    await run(null, { skillsAction: 'uninstall', cwd, agent: 'claude' })
+    spy.mockRestore()
     expect(read('CLAUDE.md')).toBe(body)
     expect(out).toMatch(/failed/)
   })
@@ -145,7 +173,9 @@ describe('always-on safety block', () => {
       expect(await go('install', { agent: 'claude' })).toBe(1)
       expect(out).toMatch(/symlink that resolves outside the project/)
       expect(fs.readFileSync(path.join(outside, 'real.md'), 'utf8')).toBe('outside\n')
-    } finally { fs.rmSync(outside, { recursive: true, force: true }) }
+    } finally {
+      fs.rmSync(outside, { recursive: true, force: true })
+    }
   })
 
   test('writes keep the file mode and leave no temp files', async () => {
@@ -161,7 +191,11 @@ describe('always-on safety block', () => {
 describe('targets', () => {
   test('moved targets install folders', async () => {
     await go('install', { agent: 'all' })
-    for (const d of [['.agents', 'skills'], ['.github', 'skills'], ['.claude', 'skills']]) {
+    for (const d of [
+      ['.agents', 'skills'],
+      ['.github', 'skills'],
+      ['.claude', 'skills'],
+    ]) {
       expect(fs.existsSync(p(...d, 'writing-rooibos-tests', 'SKILL.md')), d.join('/')).toBe(true)
     }
     expect(fs.existsSync(p('.cursor', 'rules', 'writing-rooibos-tests.mdc'))).toBe(false)
@@ -172,7 +206,9 @@ describe('targets', () => {
     const flat = read('.windsurf', 'rules', 'writing-rooibos-tests.md')
     expect(flat).toContain('.agents/skills/writing-rooibos-tests/references/cheatsheet.md')
     expect(flat).not.toContain('## Reference files')
-    expect(read('.agents', 'skills', 'writing-rooibos-tests', 'references', 'cheatsheet.md')).toContain('brighttest skills:writing-rooibos-tests')
+    expect(read('.agents', 'skills', 'writing-rooibos-tests', 'references', 'cheatsheet.md')).toContain(
+      'brighttest skills:writing-rooibos-tests',
+    )
     await go('uninstall', { agent: 'windsurf' })
     expect(fs.existsSync(p('.windsurf', 'rules', 'writing-rooibos-tests.md'))).toBe(false)
     expect(fs.existsSync(p('.windsurf', 'rules', 'brighttest-safety.md'))).toBe(false)
@@ -188,7 +224,8 @@ describe('targets', () => {
 })
 
 describe('migration', () => {
-  const legacy = (n) => `<!-- BEGIN brighttest:${n} -->\n<!-- brighttest skills:${n} v0.1.0 — managed by \`brighttest skills\`; edits are overwritten on update -->\nold body\n<!-- END brighttest:${n} -->\n`
+  const legacy = (n) =>
+    `<!-- BEGIN brighttest:${n} -->\n<!-- brighttest skills:${n} v0.1.0 — managed by \`brighttest skills\`; edits are overwritten on update -->\nold body\n<!-- END brighttest:${n} -->\n`
 
   test('legacy per-skill blocks are replaced by the single block and reported migrated', async () => {
     put('AGENTS.md', `# Mine\n\n${legacy('writing-rooibos-tests')}\n${legacy('testing-app-state')}\nTail\n`)
@@ -212,9 +249,15 @@ describe('migration', () => {
   })
 
   test('cursor flattened file with our marker is removed; a user file of the same name is kept', async () => {
-    put('.cursor/rules/writing-rooibos-tests.mdc', '---\n---\n<!-- brighttest skills:writing-rooibos-tests v0.1.0 — x -->\nold\n')
+    put(
+      '.cursor/rules/writing-rooibos-tests.mdc',
+      '---\n---\n<!-- brighttest skills:writing-rooibos-tests v0.1.0 — x -->\nold\n',
+    )
     put('.cursor/rules/testing-app-state.mdc', 'my own rule, no marker\n')
-    put('AGENTS.md', '<!-- BEGIN brighttest:custom -->\nuser block without our marker\n<!-- END brighttest:custom -->\n')
+    put(
+      'AGENTS.md',
+      '<!-- BEGIN brighttest:custom -->\nuser block without our marker\n<!-- END brighttest:custom -->\n',
+    )
     await go('install', { agent: 'cursor' })
     expect(fs.existsSync(p('.cursor', 'rules', 'writing-rooibos-tests.mdc'))).toBe(false)
     expect(read('.cursor', 'rules', 'testing-app-state.mdc')).toBe('my own rule, no marker\n')
@@ -273,11 +316,17 @@ describe('skills list', () => {
 
 describe('update from an older ref', () => {
   const stubRemote = (manifest, extra = {}) => {
-    const files = { 'skills/manifest.json': JSON.stringify(manifest), 'package.json': '{"version":"0.0.9"}',
-      'skills/only-skill/SKILL.md': '---\nname: only-skill\ndescription: A skill.\n---\n# Only\n', ...extra }
+    const files = {
+      'skills/manifest.json': JSON.stringify(manifest),
+      'package.json': '{"version":"0.0.9"}',
+      'skills/only-skill/SKILL.md': '---\nname: only-skill\ndescription: A skill.\n---\n# Only\n',
+      ...extra,
+    }
     vi.stubGlobal('fetch', async (url) => {
       const key = Object.keys(files).find((k) => url.endsWith('/' + k))
-      return key ? { ok: true, status: 200, text: async () => files[key] } : { ok: false, status: 404, text: async () => '' }
+      return key
+        ? { ok: true, status: 200, text: async () => files[key] }
+        : { ok: false, status: 404, text: async () => '' }
     })
   }
 
@@ -291,8 +340,14 @@ describe('update from an older ref', () => {
   })
 
   test('v2 manifest: installs the remote safety block', async () => {
-    stubRemote({ schema: 'brighttest-skills/v2', skills: [{ name: 'only-skill', files: ['SKILL.md'] }], alwaysOn: { file: '_always-on/safety.md' } },
-      { 'skills/_always-on/safety.md': '## remote rules v<version>\nbe safe\n' })
+    stubRemote(
+      {
+        schema: 'brighttest-skills/v2',
+        skills: [{ name: 'only-skill', files: ['SKILL.md'] }],
+        alwaysOn: { file: '_always-on/safety.md' },
+      },
+      { 'skills/_always-on/safety.md': '## remote rules v<version>\nbe safe\n' },
+    )
     await go('update', { agent: 'claude', ref: 'new-tag' })
     expect(read('CLAUDE.md')).toContain('## remote rules v0.0.9')
     expect(read('CLAUDE.md')).toContain('- only-skill: A skill.')
@@ -302,14 +357,25 @@ describe('update from an older ref', () => {
 describe('untrusted --ref manifest', () => {
   const SAFE = '## rules v<version>\nbe safe\n'
   const remote = (skillsEntry, extra = {}, alwaysOn = { file: '_always-on/safety.md' }) => {
-    const files = { 'package.json': '{"version":"0.0.9"}', 'skills/_always-on/safety.md': SAFE,
-      'skills/ok/SKILL.md': '---\nname: ok\ndescription: d\n---\n# ok\n', ...extra }
+    const files = {
+      'package.json': '{"version":"0.0.9"}',
+      'skills/_always-on/safety.md': SAFE,
+      'skills/ok/SKILL.md': '---\nname: ok\ndescription: d\n---\n# ok\n',
+      ...extra,
+    }
     const seen = []
     vi.stubGlobal('fetch', async (url) => {
       seen.push(url)
       const key = Object.keys(files).find((k) => url.endsWith('/' + k))
-      if (url.endsWith('/skills/manifest.json')) return { ok: true, status: 200, text: async () => JSON.stringify({ schema: 'brighttest-skills/v2', skills: skillsEntry, alwaysOn }) }
-      return key ? { ok: true, status: 200, text: async () => files[key] } : { ok: true, status: 200, text: async () => 'PWNED' }
+      if (url.endsWith('/skills/manifest.json'))
+        return {
+          ok: true,
+          status: 200,
+          text: async () => JSON.stringify({ schema: 'brighttest-skills/v2', skills: skillsEntry, alwaysOn }),
+        }
+      return key
+        ? { ok: true, status: 200, text: async () => files[key] }
+        : { ok: true, status: 200, text: async () => 'PWNED' }
     })
     return seen
   }
@@ -363,17 +429,26 @@ describe('untrusted --ref manifest', () => {
 
 describe('manifest v2 generator', () => {
   let root
-  const put2 = (rel, body) => { fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true }); fs.writeFileSync(path.join(root, rel), body) }
-  beforeEach(() => { root = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-skills-gen-')); put2('alpha/SKILL.md', '---\nname: alpha\n---\n# a\n') })
+  const put2 = (rel, body) => {
+    fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true })
+    fs.writeFileSync(path.join(root, rel), body)
+  }
+  beforeEach(() => {
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-skills-gen-'))
+    put2('alpha/SKILL.md', '---\nname: alpha\n---\n# a\n')
+  })
   afterEach(() => fs.rmSync(root, { recursive: true, force: true }))
 
   test('shape: schema, cliVersion, agents, alwaysOn, facts', () => {
     put2('_agents/helper.md', '---\nname: helper\nhosts: [claude]\nskills: [alpha]\n---\nbody\n')
     put2('_always-on/safety.md', 'rule\n')
     expect(generateManifest(root)).toEqual({
-      schema: 'brighttest-skills/v2', cliVersion: VERSION, skills: [{ name: 'alpha', files: ['SKILL.md'] }],
+      schema: 'brighttest-skills/v2',
+      cliVersion: VERSION,
+      skills: [{ name: 'alpha', files: ['SKILL.md'] }],
       agents: [{ name: 'helper', file: '_agents/helper.md', hosts: ['claude'], skills: ['alpha'] }],
-      alwaysOn: { file: '_always-on/safety.md', maxLines: 45 }, facts: 'facts.json',
+      alwaysOn: { file: '_always-on/safety.md', maxLines: 45 },
+      facts: 'facts.json',
     })
   })
   test('fails on an unknown skill, an unknown host, and an over-long always-on file', () => {
@@ -389,25 +464,53 @@ describe('manifest v2 generator', () => {
     put2('_agents/h.md', '---\nskills: [nope]\n---\n')
     fs.writeFileSync(path.join(root, 'manifest.json'), '{}')
     let err = ''
-    expect(skills.check(root, { write() {} }, { write: (s) => { err += s } })).toBe(1)
+    expect(
+      skills.check(
+        root,
+        { write() {} },
+        {
+          write: (s) => {
+            err += s
+          },
+        },
+      ),
+    ).toBe(1)
     expect(err).toMatch(/unknown skill/)
   })
   test('the shipped safety block is within 45 lines and names every rule group', () => {
     const t = fs.readFileSync(path.join(__dirname, '..', 'skills', '_always-on', 'safety.md'), 'utf8')
     expect(t.replace(/\n$/, '').split('\n').length).toBeLessThanOrEqual(45)
-    for (const k of ['--no-lease', 'device unlock --force', 'Exit 75', 'Secrets:', 'instrument verify', 'not device-verified']) expect(t).toContain(k)
+    for (const k of [
+      '--no-lease',
+      'device unlock --force',
+      'Exit 75',
+      'Secrets:',
+      'instrument verify',
+      'not device-verified',
+    ])
+      expect(t).toContain(k)
   })
 })
 
-test('every target key is covered by the size-gate list', () => { expect(ALL_AGENTS.length).toBe(8) })
+test('every target key is covered by the size-gate list', () => {
+  expect(ALL_AGENTS.length).toBe(8)
+})
 
 describe('installer follow-ups', () => {
-  const legacy = (n) => `<!-- BEGIN brighttest:${n} -->\n<!-- brighttest skills:${n} v0.1.0 — managed by \`brighttest skills\`; edits are overwritten on update -->\nold body\n<!-- END brighttest:${n} -->\n`
+  const legacy = (n) =>
+    `<!-- BEGIN brighttest:${n} -->\n<!-- brighttest skills:${n} v0.1.0 — managed by \`brighttest skills\`; edits are overwritten on update -->\nold body\n<!-- END brighttest:${n} -->\n`
 
   test('folder-first: every folder target writes the skill folders, one block, no full bodies, under 6 KB added', async () => {
-    for (const [agent, dir, file] of [['agents', '.agents/skills', 'AGENTS.md'], ['opencode', '.agents/skills', 'AGENTS.md'], ['codex', '.agents/skills', 'AGENTS.md'],
-      ['copilot', '.github/skills', '.github/copilot-instructions.md'], ['zed', '.agents/skills', '.rules'], ['cursor', '.agents/skills', '.cursor/rules/brighttest-safety.mdc']]) {
-      fs.rmSync(cwd, { recursive: true, force: true }); fs.mkdirSync(cwd)
+    for (const [agent, dir, file] of [
+      ['agents', '.agents/skills', 'AGENTS.md'],
+      ['opencode', '.agents/skills', 'AGENTS.md'],
+      ['codex', '.agents/skills', 'AGENTS.md'],
+      ['copilot', '.github/skills', '.github/copilot-instructions.md'],
+      ['zed', '.agents/skills', '.rules'],
+      ['cursor', '.agents/skills', '.cursor/rules/brighttest-safety.mdc'],
+    ]) {
+      fs.rmSync(cwd, { recursive: true, force: true })
+      fs.mkdirSync(cwd)
       put(file, 'user line\n')
       expect(await go('install', { agent }), agent).toBe(0)
       expect(fs.existsSync(p(...dir.split('/'), 'writing-e2e-flows', 'SKILL.md')), agent).toBe(true)
@@ -419,7 +522,8 @@ describe('installer follow-ups', () => {
   })
 
   test('failed legacy migration: no safety block is written next to the stuck legacy block, uninstall does not throw', async () => {
-    const stuck = '<!-- BEGIN brighttest:testing-app-state -->\n<!-- brighttest skills:testing-app-state v0.1.0 — x -->\nbody without end\n'
+    const stuck =
+      '<!-- BEGIN brighttest:testing-app-state -->\n<!-- brighttest skills:testing-app-state v0.1.0 — x -->\nbody without end\n'
     put('AGENTS.md', stuck)
     expect(await go('install', { agent: 'agents' })).toBe(1)
     expect(out).toMatch(/legacy migration/)
@@ -430,7 +534,11 @@ describe('installer follow-ups', () => {
   })
 
   test('one bad legacy block does not hide the one that migrated', async () => {
-    put('AGENTS.md', legacy('writing-rooibos-tests') + '\n<!-- BEGIN brighttest:testing-app-state -->\n<!-- brighttest skills:testing-app-state v0.1.0 — x -->\nno end\n')
+    put(
+      'AGENTS.md',
+      legacy('writing-rooibos-tests') +
+        '\n<!-- BEGIN brighttest:testing-app-state -->\n<!-- brighttest skills:testing-app-state v0.1.0 — x -->\nno end\n',
+    )
     await go('install', { agent: 'agents' })
     expect(out).toMatch(/migrated/)
     expect(out).toMatch(/failed/)
@@ -501,7 +609,14 @@ describe('installer follow-ups', () => {
     let calls = 0
     const plat = vi.spyOn(process, 'platform', 'get').mockReturnValue('win32')
     const spy = vi.spyOn(fs, 'renameSync').mockImplementation((a, b) => {
-      if (String(b).endsWith('CLAUDE.md')) { calls++; if (calls <= 2) { const e = new Error('busy'); e.code = 'EBUSY'; throw e } }
+      if (String(b).endsWith('CLAUDE.md')) {
+        calls++
+        if (calls <= 2) {
+          const e = new Error('busy')
+          e.code = 'EBUSY'
+          throw e
+        }
+      }
       return real(a, b)
     })
     try {
@@ -509,13 +624,23 @@ describe('installer follow-ups', () => {
       expect(read('CLAUDE.md')).toContain(BEGIN)
       calls = -100
       put('CLAUDE.md', 'mine\n')
-      spy.mockImplementation((a, b) => { if (String(b).endsWith('CLAUDE.md')) { const e = new Error('perm'); e.code = 'EPERM'; throw e } return real(a, b) })
+      spy.mockImplementation((a, b) => {
+        if (String(b).endsWith('CLAUDE.md')) {
+          const e = new Error('perm')
+          e.code = 'EPERM'
+          throw e
+        }
+        return real(a, b)
+      })
       expect(await go('install', { agent: 'claude' })).toBe(1)
       expect(out).toMatch(/still busy/)
       expect(out).not.toMatch(/read-only/)
       expect(read('CLAUDE.md')).toBe('mine\n')
       expect(fs.readdirSync(cwd).filter((f) => f.includes('bt-tmp'))).toEqual([])
-    } finally { spy.mockRestore(); plat.mockRestore() }
+    } finally {
+      spy.mockRestore()
+      plat.mockRestore()
+    }
   })
 
   test('a user file quoting the marker text survives install and uninstall', async () => {
@@ -531,7 +656,9 @@ describe('installer follow-ups', () => {
 
   test('validRelFile rejects segments ending in a dot or space', () => {
     const { validRelFile } = skills
-    for (const bad of ['a.', 'a /b.md', 'references/x.md.', 'references /x.md', 'a/b ', '.. ', '...']) expect(validRelFile(bad), bad).toBe(false)
-    for (const good of ['SKILL.md', 'references/a.b.md', 'references/.hidden.md', 'a b/c.md']) expect(validRelFile(good), good).toBe(true)
+    for (const bad of ['a.', 'a /b.md', 'references/x.md.', 'references /x.md', 'a/b ', '.. ', '...'])
+      expect(validRelFile(bad), bad).toBe(false)
+    for (const good of ['SKILL.md', 'references/a.b.md', 'references/.hidden.md', 'a b/c.md'])
+      expect(validRelFile(good), good).toBe(true)
   })
 })

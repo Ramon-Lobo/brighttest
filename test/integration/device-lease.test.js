@@ -29,13 +29,17 @@ function startWorker(id, holdMs, env = {}) {
 }
 async function waitFor(pred, ms = 10000) {
   const until = Date.now() + ms
-  while (Date.now() < until) { if (pred()) return true; await sleep(25) }
+  while (Date.now() < until) {
+    if (pred()) return true
+    await sleep(25)
+  }
   return false
 }
 const lines = () => (fs.existsSync(logFile) ? fs.readFileSync(logFile, 'utf8').split('\n').filter(Boolean) : [])
 const has = (re) => () => lines().some((l) => re.test(l))
 function intervals() {
-  const open = new Map(), out = []
+  const open = new Map(),
+    out = []
   for (const l of lines()) {
     const [kind, id, ns, ms] = l.split(' ')
     if (kind === 'enter') open.set(id, { id, enter: BigInt(ns), enterMs: Number(ms) })
@@ -49,7 +53,13 @@ function overlaps(list) {
 }
 const events = () => {
   const f = path.join(dir, 'leases', KEY, 'events.log')
-  return fs.existsSync(f) ? fs.readFileSync(f, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)) : []
+  return fs.existsSync(f)
+    ? fs
+        .readFileSync(f, 'utf8')
+        .split('\n')
+        .filter(Boolean)
+        .map((l) => JSON.parse(l))
+    : []
 }
 
 describe('device lease across processes', () => {
@@ -101,12 +111,25 @@ describe('device lease across processes', () => {
   it('SIGTERM releases the lease and kills the child group', async () => {
     const h = startWorker('h', 30000, { LEASE_CHILD_MS: '30000' })
     expect(await waitFor(has(/^child h /))).toBe(true)
-    const childPid = Number(lines().find((l) => l.startsWith('child h ')).split(' ')[2])
+    const childPid = Number(
+      lines()
+        .find((l) => l.startsWith('child h '))
+        .split(' ')[2],
+    )
     h.kill('SIGTERM')
     const r = await h.done
     expect(r.signal).toBe('SIGTERM')
     expect(events().some((e) => e.ev === 'released' && e.reason === 'signal')).toBe(true)
-    expect(await waitFor(() => { try { process.kill(childPid, 0); return false } catch { return true } }, 3000)).toBe(true)
+    expect(
+      await waitFor(() => {
+        try {
+          process.kill(childPid, 0)
+          return false
+        } catch {
+          return true
+        }
+      }, 3000),
+    ).toBe(true)
     expect(fs.existsSync(path.join(dir, 'leases', KEY, 'holder.json'))).toBe(false)
   })
 

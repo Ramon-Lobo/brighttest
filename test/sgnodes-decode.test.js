@@ -4,10 +4,8 @@ import { createRequire } from 'module'
 const require = createRequire(import.meta.url)
 const sg = require('../lib/e2e/sgnodes.js')
 
-const wrapAll = (inner) =>
-  `<sgnodes><All_Nodes node-count="2">${inner}</All_Nodes><status>OK</status></sgnodes>`
-const wrapUi = (inner) =>
-  `<app-ui><topscreen><screen>${inner}</screen></topscreen><status>OK</status></app-ui>`
+const wrapAll = (inner) => `<sgnodes><All_Nodes node-count="2">${inner}</All_Nodes><status>OK</status></sgnodes>`
+const wrapUi = (inner) => `<app-ui><topscreen><screen>${inner}</screen></topscreen><status>OK</status></app-ui>`
 
 describe('decodeEntities numeric references', () => {
   it('decodes decimal and hex references, both x cases', () => {

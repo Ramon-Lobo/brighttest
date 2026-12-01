@@ -18,8 +18,13 @@ const makeStale = (token) => {
   fs.utimesSync(mutex(), old, old)
 }
 
-beforeEach(() => { dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-mutex-')); fs.mkdirSync(path.join(dir, KEY)) })
-afterEach(() => { fs.rmSync(dir, { recursive: true, force: true }) })
+beforeEach(() => {
+  dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-mutex-'))
+  fs.mkdirSync(path.join(dir, KEY))
+})
+afterEach(() => {
+  fs.rmSync(dir, { recursive: true, force: true })
+})
 
 describe('reclaim mutex owner token', () => {
   it('writes an owner token on acquire and removes the directory on release', () => {
@@ -31,7 +36,8 @@ describe('reclaim mutex owner token', () => {
   })
 
   it('a release by a store that does not own the mutex leaves it alone', () => {
-    const a = mk(), b = mk()
+    const a = mk(),
+      b = mk()
     expect(a.tryMutex(KEY)).toBe(true)
     const id = ownerId()
     b.releaseMutex(KEY)
@@ -72,7 +78,13 @@ describe('reclaim mutex owner token', () => {
       const b = mk()
       let bGot = null
       // Contender A is paused between its stale check and its rename while B completes a full takeover.
-      const racing = { ...fs, renameSync: (from, to) => { if (bGot === null) bGot = b.tryMutex(KEY); return fs.renameSync(from, to) } }
+      const racing = {
+        ...fs,
+        renameSync: (from, to) => {
+          if (bGot === null) bGot = b.tryMutex(KEY)
+          return fs.renameSync(from, to)
+        },
+      }
       const a = mk({ fs: racing })
       const aGot = a.tryMutex(KEY)
       expect(bGot).toBe(true)

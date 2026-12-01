@@ -9,8 +9,13 @@ const L = require('../lib/device-lease.js')
 
 const lookup = async (h) => ({ address: h })
 let dir
-beforeEach(() => { dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-lease-poll-')); L.clearPidStartCache() })
-afterEach(() => { fs.rmSync(dir, { recursive: true, force: true }) })
+beforeEach(() => {
+  dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-lease-poll-'))
+  L.clearPidStartCache()
+})
+afterEach(() => {
+  fs.rmSync(dir, { recursive: true, force: true })
+})
 
 describe('quiet pool wait', () => {
   it('reads no event log while polling without an onWait consumer', async () => {
@@ -18,7 +23,10 @@ describe('quiet pool wait', () => {
     const countingFs = new Proxy(fs, {
       get(target, prop) {
         if (prop === 'readFileSync') {
-          return (f, ...rest) => { if (String(f).includes('events')) eventReads++; return target.readFileSync(f, ...rest) }
+          return (f, ...rest) => {
+            if (String(f).includes('events')) eventReads++
+            return target.readFileSync(f, ...rest)
+          }
         }
         const v = target[prop]
         return typeof v === 'function' ? v.bind(target) : v
@@ -27,7 +35,8 @@ describe('quiet pool wait', () => {
     const base = { dir, lookup, timers: false, identity: {}, exitOnLost: false, pollMs: 1, settleMs: 0, fs: countingFs }
     const hosts = ['192.0.2.10', '192.0.2.20']
     const holders = []
-    for (const h of hosts) holders.push(await L.acquire({ ...base, host: h, waitMs: 0, agent: 'holder', purpose: 'hold' }))
+    for (const h of hosts)
+      holders.push(await L.acquire({ ...base, host: h, waitMs: 0, agent: 'holder', purpose: 'hold' }))
     eventReads = 0
     // Wait a bounded number of poll cycles (the injected sleep counts them), then free the members.
     let sleeps = 0
@@ -48,7 +57,11 @@ describe('quiet pool wait', () => {
     let eventReads = 0
     const countingFs = new Proxy(fs, {
       get(target, prop) {
-        if (prop === 'readFileSync') return (f, ...rest) => { if (String(f).includes('events')) eventReads++; return target.readFileSync(f, ...rest) }
+        if (prop === 'readFileSync')
+          return (f, ...rest) => {
+            if (String(f).includes('events')) eventReads++
+            return target.readFileSync(f, ...rest)
+          }
         const v = target[prop]
         return typeof v === 'function' ? v.bind(target) : v
       },
@@ -81,7 +94,13 @@ describe('batched start-time lookup', () => {
   const darwin = (calls, table) => (args) => {
     calls.push(args)
     const pids = args[args.indexOf('-p') + 1].split(',')
-    if (args[1] === 'pid=,lstart=') return pids.filter((p) => table[p]).map((p) => `  ${p} ${table[p]}`).join('\n') + '\n'
+    if (args[1] === 'pid=,lstart=')
+      return (
+        pids
+          .filter((p) => table[p])
+          .map((p) => `  ${p} ${table[p]}`)
+          .join('\n') + '\n'
+      )
     return table[pids[0]] ? `${table[pids[0]]}\n` : ''
   }
 
@@ -129,12 +148,20 @@ describe('batched start-time lookup', () => {
   it('the store batches ticket liveness into one lookup per poll', () => {
     const batches = []
     const store = L.createStore({
-      dir, lookup, now: () => 1e9, hostname: 'h', isAlive: () => true,
-      pidStart: () => 'S', primeStarts: (pids) => batches.push(pids),
+      dir,
+      lookup,
+      now: () => 1e9,
+      hostname: 'h',
+      isAlive: () => true,
+      pidStart: () => 'S',
+      primeStarts: (pids) => batches.push(pids),
     })
     for (let i = 0; i < 5; i++) {
       store.ensureKeyDir('k')
-      fs.writeFileSync(path.join(dir, 'k', 'queue', `0000000000${i}-${i}.json`), JSON.stringify({ leaseId: `${i}`, pid: 100 + i, pidStart: 'S', hostname: 'h', waitUntil: null }))
+      fs.writeFileSync(
+        path.join(dir, 'k', 'queue', `0000000000${i}-${i}.json`),
+        JSON.stringify({ leaseId: `${i}`, pid: 100 + i, pidStart: 'S', hostname: 'h', waitUntil: null }),
+      )
     }
     store.liveTickets('k')
     expect(batches).toHaveLength(1)
@@ -144,8 +171,10 @@ describe('batched start-time lookup', () => {
 
 describe('primePidStarts when ps rejects the batch', () => {
   it('caches nothing on empty output so live PIDs still resolve per PID', () => {
-    L.clearPidStartCache();
-    L.primePidStarts([process.pid, process.ppid, 4194999], { platform: 'darwin', run: () => '' });
-    expect(L.pidStart(process.pid, { platform: 'darwin', run: () => 'Mon Nov 30 10:00:00 2026\n' })).toBe('Mon Nov 30 10:00:00 2026');
-  });
-});
+    L.clearPidStartCache()
+    L.primePidStarts([process.pid, process.ppid, 4194999], { platform: 'darwin', run: () => '' })
+    expect(L.pidStart(process.pid, { platform: 'darwin', run: () => 'Mon Nov 30 10:00:00 2026\n' })).toBe(
+      'Mon Nov 30 10:00:00 2026',
+    )
+  })
+})

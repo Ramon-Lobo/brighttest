@@ -21,7 +21,8 @@ function runFlow(file) {
         buf += c
         let i
         while ((i = buf.indexOf('\n\n')) >= 0) {
-          const chunk = buf.slice(0, i); buf = buf.slice(i + 2)
+          const chunk = buf.slice(0, i)
+          buf = buf.slice(i + 2)
           if (chunk.startsWith('data: ')) events.push(JSON.parse(chunk.slice(6)))
         }
       })
@@ -40,16 +41,24 @@ beforeEach(async () => {
   process.env.BRIGHTTEST_LEASE_DIR = dir
   process.env.BRIGHTTEST_CACHE = path.join(dir, 'devices.json')
   delete process.env.BRIGHTTEST_HUB_TOKEN
-  server = await studio.start({ host: '127.0.0.1', password: 'rokudev-test', port: 0, rootDir: dir,
-    leaseOpts: { acquireOpts: { dir, timers: false, identity: {} }, tickMs: 20 } })
+  server = await studio.start({
+    host: '127.0.0.1',
+    password: 'rokudev-test',
+    port: 0,
+    rootDir: dir,
+    leaseOpts: { acquireOpts: { dir, timers: false, identity: {} }, tickMs: 20 },
+  })
   port = server.address().port
   fs.mkdirSync(path.join(dir, 'flows'), { recursive: true })
   fs.writeFileSync(path.join(dir, 'flows', 'l.e2e.yaml'), FLOW)
 })
 afterEach(async () => {
-  server.close(); await fake.stop()
-  if (prevPort === undefined) delete process.env.ROKU_ECP_PORT; else process.env.ROKU_ECP_PORT = prevPort
-  delete process.env.BRIGHTTEST_LEASE_DIR; delete process.env.BRIGHTTEST_CACHE
+  server.close()
+  await fake.stop()
+  if (prevPort === undefined) delete process.env.ROKU_ECP_PORT
+  else process.env.ROKU_ECP_PORT = prevPort
+  delete process.env.BRIGHTTEST_LEASE_DIR
+  delete process.env.BRIGHTTEST_CACHE
   fs.rmSync(dir, { recursive: true, force: true })
 })
 

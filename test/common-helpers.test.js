@@ -24,7 +24,9 @@ describe('walkFiles', () => {
       expect(walkFiles(d, { skipAbs: new Set([path.join(d, 'a')]), skipDot: true })).toEqual(['b.txt'])
       expect(walkFiles(d, { skipDot: true, accept: (e) => e.name.endsWith('.xml') })).toEqual(['a/y.xml'])
       expect(walkFiles(path.join(d, 'missing'))).toEqual([])
-    } finally { fs.rmSync(d, { recursive: true, force: true }) }
+    } finally {
+      fs.rmSync(d, { recursive: true, force: true })
+    }
   })
 })
 
@@ -38,7 +40,12 @@ describe('globToRegExp', () => {
     expect(globToRegExp('a.b').test('axb')).toBe(false)
   })
   it('matches a Windows-style path the same as the POSIX path', () => {
-    const cases = [['src/**/*.brs', 'src/a/b/c.brs'], ['src/**/*.brs', 'src/a.brs'], ['src/*.brs', 'src/a.brs'], ['src\\**\\*.brs', 'src/a/c.brs']]
+    const cases = [
+      ['src/**/*.brs', 'src/a/b/c.brs'],
+      ['src/**/*.brs', 'src/a.brs'],
+      ['src/*.brs', 'src/a.brs'],
+      ['src\\**\\*.brs', 'src/a/c.brs'],
+    ]
     for (const [glob, p] of cases) {
       const win = p.replace(/\//g, '\\')
       expect(globToRegExp(glob).test(win)).toBe(globToRegExp(glob).test(p))
@@ -54,9 +61,18 @@ describe('globToRegExp', () => {
 })
 
 describe('pollUntil', () => {
-  const clock = () => { let t = 0; return { now: () => t, sleepFn: async (ms) => { t += ms } } }
+  const clock = () => {
+    let t = 0
+    return {
+      now: () => t,
+      sleepFn: async (ms) => {
+        t += ms
+      },
+    }
+  }
   it('returns the first truthy probe value', async () => {
-    const c = clock(); let n = 0
+    const c = clock()
+    let n = 0
     const r = await pollUntil({ timeoutMs: 1000, intervalMs: 100, probe: () => (++n === 3 ? 'hit' : null), ...c })
     expect(r).toEqual({ status: 'done', value: 'hit' })
     expect(c.now()).toBe(200)
@@ -68,14 +84,39 @@ describe('pollUntil', () => {
   })
   it('stops on the stop check and on an aborted signal', async () => {
     const c = clock()
-    expect((await pollUntil({ timeoutMs: 1000, intervalMs: 10, probe: () => null, stop: () => true, ...c })).status).toBe('stopped')
-    expect((await pollUntil({ timeoutMs: 1000, intervalMs: 10, probe: () => null, signal: { aborted: true }, ...c })).status).toBe('aborted')
+    expect(
+      (await pollUntil({ timeoutMs: 1000, intervalMs: 10, probe: () => null, stop: () => true, ...c })).status,
+    ).toBe('stopped')
+    expect(
+      (await pollUntil({ timeoutMs: 1000, intervalMs: 10, probe: () => null, signal: { aborted: true }, ...c })).status,
+    ).toBe('aborted')
   })
   it('probes once even with a zero timeout, and honours the swallowErrors choice', async () => {
     const c = clock()
     expect((await pollUntil({ timeoutMs: 0, intervalMs: 10, probe: () => 'x', ...c })).status).toBe('done')
-    await expect(pollUntil({ timeoutMs: 10, intervalMs: 1, probe: () => { throw new Error('boom') }, ...c })).rejects.toThrow('boom')
-    expect((await pollUntil({ timeoutMs: 10, intervalMs: 1, probe: () => { throw new Error('boom') }, swallowErrors: true, ...c })).status).toBe('timeout')
+    await expect(
+      pollUntil({
+        timeoutMs: 10,
+        intervalMs: 1,
+        probe: () => {
+          throw new Error('boom')
+        },
+        ...c,
+      }),
+    ).rejects.toThrow('boom')
+    expect(
+      (
+        await pollUntil({
+          timeoutMs: 10,
+          intervalMs: 1,
+          probe: () => {
+            throw new Error('boom')
+          },
+          swallowErrors: true,
+          ...c,
+        })
+      ).status,
+    ).toBe('timeout')
   })
 })
 

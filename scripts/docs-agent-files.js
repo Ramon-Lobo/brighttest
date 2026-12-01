@@ -57,7 +57,14 @@ function parseSimpleYaml(src) {
     if (indent === 0) {
       const m = /^([A-Za-z0-9_-]+):\s*(.*)$/.exec(t)
       if (!m) continue
-      if (m[2]) { data[m[1]] = unq(m[2]); cur = null } else { data[m[1]] = null; cur = { key: m[1] }; item = null }
+      if (m[2]) {
+        data[m[1]] = unq(m[2])
+        cur = null
+      } else {
+        data[m[1]] = null
+        cur = { key: m[1] }
+        item = null
+      }
     } else if (cur) {
       if (t.startsWith('- ')) {
         const holder = cur.sub ? data[cur.key] : data
@@ -74,7 +81,13 @@ function parseSimpleYaml(src) {
           if (m[2]) item[m[1]] = unq(m[2])
         } else {
           if (data[cur.key] === null) data[cur.key] = {}
-          if (m[2]) { data[cur.key][m[1]] = unq(m[2]); cur.sub = null } else { data[cur.key][m[1]] = null; cur.sub = m[1] }
+          if (m[2]) {
+            data[cur.key][m[1]] = unq(m[2])
+            cur.sub = null
+          } else {
+            data[cur.key][m[1]] = null
+            cur.sub = m[1]
+          }
           item = null
         }
       }
@@ -83,11 +96,26 @@ function parseSimpleYaml(src) {
   return data
 }
 
-const decodeEntities = (s) => s.replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'")
+const decodeEntities = (s) =>
+  s
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
 
 // ---- cleaning ------------------------------------------------------------------------------------------------
 
-const CONTAINER_LABEL = { tip: 'Tip', warning: 'Warning', danger: 'Danger', info: 'Note', details: 'Details', important: 'Important', caution: 'Caution', note: 'Note' }
+const CONTAINER_LABEL = {
+  tip: 'Tip',
+  warning: 'Warning',
+  danger: 'Danger',
+  info: 'Note',
+  details: 'Details',
+  important: 'Important',
+  caution: 'Caution',
+  note: 'Note',
+}
 
 function resolveIncludes(body, file, seen = new Set()) {
   return mapLines(body, (line, inFence) => {
@@ -95,7 +123,8 @@ function resolveIncludes(body, file, seen = new Set()) {
     const m = /^\s*<!--\s*@include:\s*([^\s>]+?)\s*-->\s*$/.exec(line)
     if (!m) return line
     const target = path.resolve(path.dirname(file), m[1].replace(/#.*$/, '').replace(/\{[^}]*\}$/, ''))
-    if (seen.has(target) || !fs.existsSync(target)) throw new Error(`docs-agent-files: cannot include ${m[1]} from ${file}`)
+    if (seen.has(target) || !fs.existsSync(target))
+      throw new Error(`docs-agent-files: cannot include ${m[1]} from ${file}`)
     const inner = splitFrontmatter(fs.readFileSync(target, 'utf8')).body
     return resolveIncludes(inner, target, new Set([...seen, target])).split('\n')
   }).join('\n')
@@ -127,7 +156,10 @@ function cleanBody(body) {
     m = /^:::\s*([A-Za-z-]+)\s*(.*)$/.exec(line)
     if (m) {
       const kind = m[1].toLowerCase()
-      if (kind === 'code-group') { stack.push({ group: true, quiet: true }); return null }
+      if (kind === 'code-group') {
+        stack.push({ group: true, quiet: true })
+        return null
+      }
       const label = CONTAINER_LABEL[kind] || kind
       const title = m[2].trim()
       stack.push({})
@@ -144,7 +176,12 @@ function cleanBody(body) {
     l = l.replace(/^(#{1,6}\s.*?)\s*\{#[\w-]+\}\s*$/, '$1')
     return prefix + l
   })
-  return lines.join('\n').replace(/\n{3,}/g, '\n\n').trim() + '\n'
+  return (
+    lines
+      .join('\n')
+      .replace(/\n{3,}/g, '\n\n')
+      .trim() + '\n'
+  )
 }
 
 // Rewrites link destinations outside code. resolve(url) returns the replacement or null to leave it.
@@ -157,7 +194,10 @@ function rewriteLinks(body, resolve) {
     if (inFence) return line
     // Protect inline code spans, then rewrite [text](url "title"), ![alt](url), and "[ref]: url" definitions.
     const spans = []
-    let l = line.replace(/(`+)[^`]*?\1/g, (s) => { spans.push(s); return `\u0000${spans.length - 1}\u0000` })
+    let l = line.replace(/(`+)[^`]*?\1/g, (s) => {
+      spans.push(s)
+      return `\u0000${spans.length - 1}\u0000`
+    })
     l = l.replace(/(\]\()(<[^>]+>|[^)\s]+)((?:\s+"[^"]*")?\))/g, (_, a, u, c) => a + fix(u.replace(/^<|>$/g, '')) + c)
     l = l.replace(/^(\s*\[[^\]]+\]:\s*)(\S+)/, (_, a, u) => a + fix(u))
     return l.replace(/\u0000(\d+)\u0000/g, (_, i) => spans[Number(i)])
@@ -190,10 +230,16 @@ function firstParagraph(body) {
   let done = false
   mapLines(body, (line, inFence) => {
     if (done) return null
-    if (inFence) { if (para.length) done = true; return null }
+    if (inFence) {
+      if (para.length) done = true
+      return null
+    }
     const t = line.trim()
     const skip = !t || /^(#|>|\||[-*+] |\d+[.)] |:::|<|!\[)/.test(t)
-    if (skip) { if (para.length) done = true; return null }
+    if (skip) {
+      if (para.length) done = true
+      return null
+    }
     para.push(t)
     return null
   })
@@ -224,7 +270,9 @@ function loadPage(srcDir, rel) {
     const links = (h.actions || []).filter((a) => a.link && a.text)
     if (links.length) prelude += links.map((a) => `- [${a.text}](${a.link})`).join('\n') + '\n\n'
     if (Array.isArray(data.features) && data.features.length) {
-      prelude += data.features.map((f) => `- **${decodeEntities(f.title)}**: ${decodeEntities(f.details || '')}`).join('\n') + '\n\n'
+      prelude +=
+        data.features.map((f) => `- **${decodeEntities(f.title)}**: ${decodeEntities(f.details || '')}`).join('\n') +
+        '\n\n'
     }
   }
   let cleaned = cleanBody(body)
@@ -232,7 +280,9 @@ function loadPage(srcDir, rel) {
   const title = data.title ? String(data.title) : heading || (hm ? stripInline(hm[1]) : path.basename(rel, '.md'))
   const description = data.description
     ? String(data.description)
-    : data.layout === 'home' && data.hero && data.hero.tagline ? decodeEntities(data.hero.tagline) : firstParagraph(cleaned)
+    : data.layout === 'home' && data.hero && data.hero.tagline
+      ? decodeEntities(data.hero.tagline)
+      : firstParagraph(cleaned)
   return { rel, route: pageRoute(rel), title, description: truncate(description), prelude, cleaned, hasH1: !!hm }
 }
 
@@ -272,7 +322,10 @@ function generate(opts) {
   const origin = (opts.origin || '').replace(/\/+$/, '')
   const abs = (sitePath) => origin + base + sitePath
   const warnings = []
-  const rels = pages.map(posix).filter((r) => r.endsWith('.md')).sort()
+  const rels = pages
+    .map(posix)
+    .filter((r) => r.endsWith('.md'))
+    .sort()
   const relSet = new Set(rels)
   const loaded = new Map(rels.map((r) => [r, loadPage(srcDir, r)]))
 
@@ -294,7 +347,8 @@ function generate(opts) {
     const hit = candidates.find((c) => relSet.has(c))
     if (hit) return abs(hit) + tail
     // Static assets (images etc.) live in docs/public.
-    if (fs.existsSync(path.join(srcDir, 'public', ...target.split('/'))) && path.posix.extname(target)) return abs(target) + tail
+    if (fs.existsSync(path.join(srcDir, 'public', ...target.split('/'))) && path.posix.extname(target))
+      return abs(target) + tail
     warnings.push(`${fromRel}: link does not resolve to a docs page or asset: ${url}`)
     return null
   }
@@ -304,7 +358,10 @@ function generate(opts) {
     const pg = loaded.get(rel)
     let text = pg.prelude + pg.cleaned
     if (!pg.hasH1 && !pg.prelude) text = `# ${pg.title}\n\n${text}`
-    text = rewriteLinks(text, resolveLink(rel)).replace(/\n{3,}/g, '\n\n').trim() + '\n'
+    text =
+      rewriteLinks(text, resolveLink(rel))
+        .replace(/\n{3,}/g, '\n\n')
+        .trim() + '\n'
     const dest = path.join(outDir, ...rel.split('/'))
     fs.mkdirSync(path.dirname(dest), { recursive: true })
     fs.writeFileSync(dest, text)
@@ -316,7 +373,10 @@ function generate(opts) {
   const seen = new Set()
   for (const { section, link } of sidebarSections(sidebar)) {
     const rel = linkToRel(link)
-    if (!relSet.has(rel)) { warnings.push(`sidebar link has no page: ${link}`); continue }
+    if (!relSet.has(rel)) {
+      warnings.push(`sidebar link has no page: ${link}`)
+      continue
+    }
     if (seen.has(rel)) continue
     seen.add(rel)
     let s = sections.find((x) => x.name === section)
@@ -328,9 +388,11 @@ function generate(opts) {
 
   let txt = `# ${title}\n\n> ${description} `
   if (opts.tiered && opts.tiered.length) {
-    txt += 'These pages are the full documentation. The website shows a shorter version of each page at the same address, with a Full guide link to /full/<path>; add ".md" to either address\'s page path to get this full Markdown copy. '
+    txt +=
+      'These pages are the full documentation. The website shows a shorter version of each page at the same address, with a Full guide link to /full/<path>; add ".md" to either address\'s page path to get this full Markdown copy. '
   } else {
-    txt += 'These pages are the same documentation as the website, one Markdown file per page: add ".md" to a page URL to get its plain-Markdown copy. '
+    txt +=
+      'These pages are the same documentation as the website, one Markdown file per page: add ".md" to a page URL to get its plain-Markdown copy. '
   }
   txt += `The Agents section lists the agent skills and the MCP server, and the skills carry the safety rules for using a real device.\n`
   for (const s of sections) {
@@ -356,4 +418,13 @@ function siteOrigin(repoRoot) {
   }
 }
 
-module.exports = { generate, siteOrigin, cleanBody, rewriteLinks, splitFrontmatter, firstParagraph, pageRoute, sidebarSections }
+module.exports = {
+  generate,
+  siteOrigin,
+  cleanBody,
+  rewriteLinks,
+  splitFrontmatter,
+  firstParagraph,
+  pageRoute,
+  sidebarSections,
+}

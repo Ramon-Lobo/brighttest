@@ -52,7 +52,11 @@ export function exists(dir, rel) {
 // Remove every temp dir created so far. Call from afterAll.
 export function cleanupTemp() {
   while (tmpDirs.length) {
-    try { fs.rmSync(tmpDirs.pop(), { recursive: true, force: true }) } catch { /* best effort */ }
+    try {
+      fs.rmSync(tmpDirs.pop(), { recursive: true, force: true })
+    } catch {
+      /* best effort */
+    }
   }
 }
 
@@ -62,7 +66,11 @@ export function cleanupTemp() {
 export function enginesArePatched() {
   const engines = createRequire(import.meta.url)('../../lib/engines.js')
   return ['brsNode', 'rooibos'].every((kind) => {
-    try { return engines.resolveEngine(kind, engines.engineMode(kind).mode).flavor === 'patched' } catch { return false }
+    try {
+      return engines.resolveEngine(kind, engines.engineMode(kind).mode).flavor === 'patched'
+    } catch {
+      return false
+    }
   })
 }
 

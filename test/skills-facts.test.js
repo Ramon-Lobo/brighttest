@@ -11,16 +11,25 @@ const repo = path.join(__dirname, '..')
 let tmp
 const p = (...a) => path.join(tmp, ...a)
 const read = (rel) => fs.readFileSync(p(rel), 'utf8')
-const write = (rel, body) => { fs.mkdirSync(path.dirname(p(rel)), { recursive: true }); fs.writeFileSync(p(rel), body) }
+const write = (rel, body) => {
+  fs.mkdirSync(path.dirname(p(rel)), { recursive: true })
+  fs.writeFileSync(p(rel), body)
+}
 const edit = (rel, fn) => write(rel, fn(read(rel)))
 const regen = () => write('skills/facts.json', renderFacts(collectFacts(tmp)))
 const rule = (n) => factsProblems(tmp).filter((x) => x.startsWith(`rule ${n} `))
-const sink = () => ({ buf: '', write(s) { this.buf += s } })
+const sink = () => ({
+  buf: '',
+  write(s) {
+    this.buf += s
+  },
+})
 const SKILL = 'skills/writing-rooibos-tests/SKILL.md'
 
 beforeEach(() => {
   tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-facts-'))
-  for (const f of ['package.json', 'bin/cli.js', 'docs/guide/agent-skills.md']) write(f, fs.readFileSync(path.join(repo, f), 'utf8'))
+  for (const f of ['package.json', 'bin/cli.js', 'docs/guide/agent-skills.md'])
+    write(f, fs.readFileSync(path.join(repo, f), 'utf8'))
   fs.cpSync(path.join(repo, 'skills'), p('skills'), { recursive: true })
 })
 afterEach(() => fs.rmSync(tmp, { recursive: true, force: true }))
@@ -34,12 +43,21 @@ describe('facts gate (ADR 0023)', () => {
   test('facts.json has the design shape', () => {
     const f = JSON.parse(fs.readFileSync(path.join(repo, 'skills', 'facts.json'), 'utf8'))
     expect(f.schema).toBe('brighttest-facts/v1')
-    expect(f.exitCodes).toEqual({ buildStrict: 4, leaseBusy: 75, leaseDir: 78, leaseLost: 77, usage: 2, verifyInstrumented: 3 })
+    expect(f.exitCodes).toEqual({
+      buildStrict: 4,
+      leaseBusy: 75,
+      leaseDir: 78,
+      leaseLost: 77,
+      usage: 2,
+      verifyInstrumented: 3,
+    })
     expect(f.deviceIdleTimeoutDefault).toBe(120)
     expect(f.hookPorts).toEqual([8060, 80, 8085, 8080, 8087, 8090])
     expect(f.hubDefaultPort).toBe(8790)
     expect(f.agents).toEqual(['adoption-assessor', 'ci-integrator', 'device-debugger', 'test-author'])
-    expect(f.subcommands).toEqual(expect.arrayContaining(['device with', 'e2e inspect', 'instrument census', 'skills install', 'doctor']))
+    expect(f.subcommands).toEqual(
+      expect.arrayContaining(['device with', 'e2e inspect', 'instrument census', 'skills install', 'doctor']),
+    )
     expect(fs.readFileSync(path.join(repo, 'skills', 'facts.json'), 'utf8')).toBe(renderFacts(f))
   })
 
@@ -113,17 +131,29 @@ describe('facts gate (ADR 0023)', () => {
   })
 
   test('rule 6: explicit overrides are not default claims', () => {
-    edit(SKILL, (s) => s + '\nUse `--wait 10m` to give up sooner.\n\nSet --hub-port 8791 for the hub, default or not.\n\n```sh\nnpx brighttest device with --wait 60m -- npm test\n```\n')
+    edit(
+      SKILL,
+      (s) =>
+        s +
+        '\nUse `--wait 10m` to give up sooner.\n\nSet --hub-port 8791 for the hub, default or not.\n\n```sh\nnpx brighttest device with --wait 60m -- npm test\n```\n',
+    )
     expect(rule(6)).toEqual([])
   })
 
   test('nodeMin does not throw without engines.node', () => {
-    edit('package.json', (s) => { const j = JSON.parse(s); delete j.engines; return JSON.stringify(j) })
+    edit('package.json', (s) => {
+      const j = JSON.parse(s)
+      delete j.engines
+      return JSON.stringify(j)
+    })
     expect(() => collectFacts(tmp)).not.toThrow()
   })
 
   test('rule 3: only the table under the Skill | Teaches header counts', () => {
-    edit('docs/guide/agent-skills.md', (s) => s + '\n| `.claude/` | other table |\n\n| Thing | x |\n|---|---|\n| `stray-name` | y |\n')
+    edit(
+      'docs/guide/agent-skills.md',
+      (s) => s + '\n| `.claude/` | other table |\n\n| Thing | x |\n|---|---|\n| `stray-name` | y |\n',
+    )
     expect(rule(3)).toEqual([])
   })
 
@@ -159,7 +189,13 @@ describe('facts gate (ADR 0023)', () => {
     expect(rule(8)[0]).toMatch(/writing-rooibos-tests\/SKILL\.md: \d+ lines, at most 126/)
     fs.cpSync(p('skills/writing-rooibos-tests'), p('skills/brand-new'), { recursive: true })
     edit('skills/brand-new/SKILL.md', (s) => s.replace(/^name: .*$/m, 'name: brand-new') + '\nfiller\n'.repeat(60))
-    write('skills/manifest.json', JSON.stringify({ schema: 'brighttest-skills/v1', skills: [...JSON.parse(read('skills/manifest.json')).skills, { name: 'brand-new', files: ['SKILL.md'] }] }))
+    write(
+      'skills/manifest.json',
+      JSON.stringify({
+        schema: 'brighttest-skills/v1',
+        skills: [...JSON.parse(read('skills/manifest.json')).skills, { name: 'brand-new', files: ['SKILL.md'] }],
+      }),
+    )
     regen()
     expect(rule(8).some((x) => /brand-new\/SKILL\.md.*at most 150/.test(x))).toBe(true)
     write('skills/writing-rooibos-tests/references/big.md', 'x\n'.repeat(201))
@@ -171,7 +207,8 @@ describe('facts gate (ADR 0023)', () => {
   })
 
   test('rule 9: agents', () => {
-    const agent = (fm, body) => write('skills/_agents/probe.md', `---\nname: probe\ndescription: probe\n${fm}\n---\n${body}\n`)
+    const agent = (fm, body) =>
+      write('skills/_agents/probe.md', `---\nname: probe\ndescription: probe\n${fm}\n---\n${body}\n`)
     const forbidden = 'Never use --no-lease. Never run device unlock --force.'
     agent('tools: Read, Bash\nskills: writing-rooibos-tests', `Reads code. ${forbidden}`)
     regen()

@@ -19,12 +19,25 @@ describe('mcp tool modules', () => {
 
   it('keeps no tool implementation on the Session prototype', () => {
     const own = Object.getOwnPropertyNames(Session.prototype)
-    for (const gone of ['press', 'runFlow', 'netRequests', 'netMock', 'appState', 'appStateGet', 'perfSummary', 'listDevices']) expect(own).not.toContain(gone)
+    for (const gone of [
+      'press',
+      'runFlow',
+      'netRequests',
+      'netMock',
+      'appState',
+      'appStateGet',
+      'perfSummary',
+      'listDevices',
+    ])
+      expect(own).not.toContain(gone)
   })
 
   it('takes handlers as (ctx, args, call) and budgets from the tool definition', () => {
     for (const t of TOOLS) expect(t.handler.length, t.name).toBeLessThanOrEqual(3)
-    const budget = (name) => { const t = TOOLS.find((x) => x.name === name); return t.timeoutMs ? t.timeoutMs(session.limits) : session.limits.toolTimeoutMs }
+    const budget = (name) => {
+      const t = TOOLS.find((x) => x.name === name)
+      return t.timeoutMs ? t.timeoutMs(session.limits) : session.limits.toolTimeoutMs
+    }
     expect(budget('press')).toBe(30000)
     expect(budget('run_flow')).toBe(120000)
     expect(budget('app_state_set')).toBe(45000)

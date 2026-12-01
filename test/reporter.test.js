@@ -1,7 +1,19 @@
 import { describe, it, expect } from 'vitest'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { palette, relLoc, lineSplitter, parseSummary, laneFailures, treeFailures, treeCases, droppedCases, engineCrash, failureMessages, makeReporter } from '../lib/reporter.js'
+import {
+  palette,
+  relLoc,
+  lineSplitter,
+  parseSummary,
+  laneFailures,
+  treeFailures,
+  treeCases,
+  droppedCases,
+  engineCrash,
+  failureMessages,
+  makeReporter,
+} from '../lib/reporter.js'
 
 describe('palette', () => {
   it('wraps strings in ANSI codes when enabled', () => {
@@ -85,18 +97,19 @@ describe('failureMessages', () => {
 })
 
 describe('parseSummary', () => {
-  const block = (extra = '') => [
-    '[START TEST REPORT]',
-    '  Total: 5',
-    '  Passed: 4',
-    '  Crashed: 0',
-    '  Failed: 1',
-    '  Ignored: 0',
-    '  Time: 46ms',
-    extra,
-    ' RESULT: Fail',
-    '[END TEST REPORT]',
-  ].join('\n')
+  const block = (extra = '') =>
+    [
+      '[START TEST REPORT]',
+      '  Total: 5',
+      '  Passed: 4',
+      '  Crashed: 0',
+      '  Failed: 1',
+      '  Ignored: 0',
+      '  Time: 46ms',
+      extra,
+      ' RESULT: Fail',
+      '[END TEST REPORT]',
+    ].join('\n')
 
   it('reads the authoritative totals', () => {
     expect(parseSummary(block())).toEqual({ total: 5, passed: 4, crashed: 0, failed: 1, ignored: 0 })
@@ -160,18 +173,28 @@ describe('crashed test line', () => {
     '  | |--raises : .............................................CRASH (-1ms)',
     '  |   |--Crashed at: file:///proj/source/Boom.spec.bs:8',
     "  |   |--Message: 'Dot' Operator attempted with invalid reference. (runtime error &hec)",
-    ' Total: 2', '   Passed: 1', '   Crashed: 1', '   Failed: 0', '   Ignored: 0', ' RESULT: Fail',
+    ' Total: 2',
+    '   Passed: 1',
+    '   Crashed: 1',
+    '   Failed: 0',
+    '   Ignored: 0',
+    ' RESULT: Fail',
   ].join('\n')
 
   it('streams a crashed test as a failed case and keeps the failed tally', () => {
     const write = process.stdout.write
     let printed = ''
-    process.stdout.write = (s) => { printed += s; return true }
+    process.stdout.write = (s) => {
+      printed += s
+      return true
+    }
     let rep
     try {
       rep = makeReporter({ rootDir: '/proj' }, false)
       for (const l of CRASH_OUT.split('\n')) rep.onLine(l)
-    } finally { process.stdout.write = write }
+    } finally {
+      process.stdout.write = write
+    }
     expect(rep.state.cases[0]).toMatchObject({ suite: 'Boom suite one', name: 'raises', ok: false, crashed: true })
     expect(rep.state.failed).toBe(1)
     expect(printed).toContain('✗ raises')
@@ -183,7 +206,8 @@ describe('crashed test line', () => {
 })
 
 describe('laneFailures report-tree guard', () => {
-  const summary = (t, p, f, c) => `Total:   ${t}\nPassed:  ${p}\nCrashed: ${c}\nFailed:  ${f}\nIgnored: 0\nRESULT: Success\n`
+  const summary = (t, p, f, c) =>
+    `Total:   ${t}\nPassed:  ${p}\nCrashed: ${c}\nFailed:  ${f}\nIgnored: 0\nRESULT: Success\n`
   const crashTree = '|--Suite\n|  |--first test : CRASH\n|  |  Message: boom (runtime error &h02)\n'
 
   it('counts a tree-only CRASH when the summary says Total 0 / Success', () => {
@@ -203,7 +227,9 @@ describe('laneFailures report-tree guard', () => {
     const out = `|--Suite : ... PASS\n|  |--${name}.....CRASH\n|  |  Message: boom\n|  |--maps state: CRASH to error screen : ... PASS\n`
     expect(treeFailures(out)).toEqual([name])
     expect(failureMessages(out)[name]).toBe('boom')
-    expect(treeFailures('|--maps state: CRASH to error screen : ... PASS\r\n\x1b[31m|--x : FAIL\x1b[0m\r\n')).toEqual(['x'])
+    expect(treeFailures('|--maps state: CRASH to error screen : ... PASS\r\n\x1b[31m|--x : FAIL\x1b[0m\r\n')).toEqual([
+      'x',
+    ])
   })
 
   it('does not trigger for empty or all-ignored groups', () => {
@@ -216,12 +242,25 @@ describe('laneFailures report-tree guard', () => {
 // An @async case in an @SGNode suite that never calls m.done(): Rooibos stops running the suite, prints `Total: 0 /
 // RESULT: Success`, and lists every case as PASS in the tree even though the later ones never ran.
 describe('droppedCases (async timeout in a node suite)', () => {
-  const tree = (names) => names.map((n) => `  | |--${n} : ....................PASS (0ms)\n  |   |--Test : file:///p/a.spec.bs:1`).join('\n')
+  const tree = (names) =>
+    names.map((n) => `  | |--${n} : ....................PASS (0ms)\n  |   |--Test : file:///p/a.spec.bs:1`).join('\n')
   const end = (n) => `<<<< END It: ${n} (PASS) <<<<<<<<<<`
   const stopped = [
-    '>>>>>> It: a>>>>>>', end('a'), '>>>>>> It: b>>>>>>', end('b'), '>>>>>> It: slow>>>>>>',
-    ' [START TEST REPORT]', '  |-g1', tree(['a', 'b', 'slow', 'c', 'd']),
-    ' Total: 0', '   Passed: 0', '   Crashed: 0', '   Failed: 0', '   Ignored: 0', ' RESULT: Success', ' [END TEST REPORT]',
+    '>>>>>> It: a>>>>>>',
+    end('a'),
+    '>>>>>> It: b>>>>>>',
+    end('b'),
+    '>>>>>> It: slow>>>>>>',
+    ' [START TEST REPORT]',
+    '  |-g1',
+    tree(['a', 'b', 'slow', 'c', 'd']),
+    ' Total: 0',
+    '   Passed: 0',
+    '   Crashed: 0',
+    '   Failed: 0',
+    '   Ignored: 0',
+    ' RESULT: Success',
+    ' [END TEST REPORT]',
   ].join('\n')
 
   it('parses every test line of the report tree, not group or Test lines', () => {
@@ -240,19 +279,30 @@ describe('droppedCases (async timeout in a node suite)', () => {
   })
 
   it('returns nothing when the summary total matches the tree', () => {
-    const ok = stopped.replace(' Total: 0', ' Total: 5').replace('   Passed: 0', '   Passed: 5').replace('>>>>>> It: slow>>>>>>', '>>>>>> It: slow>>>>>>\n' + [end('slow'), end('c'), end('d')].join('\n'))
+    const ok = stopped
+      .replace(' Total: 0', ' Total: 5')
+      .replace('   Passed: 0', '   Passed: 5')
+      .replace('>>>>>> It: slow>>>>>>', '>>>>>> It: slow>>>>>>\n' + [end('slow'), end('c'), end('d')].join('\n'))
     expect(droppedCases(ok)).toEqual([])
   })
 
   it('ignores a PASS case that streamed an END marker even when other suites ran (status skip)', () => {
-    const withFail = stopped.replace('| |--slow : ....................PASS (0ms)', '| |--slow : ....................FAIL (0ms)')
+    const withFail = stopped.replace(
+      '| |--slow : ....................PASS (0ms)',
+      '| |--slow : ....................FAIL (0ms)',
+    )
     expect(droppedCases(withFail).map((x) => x.name)).toEqual(['c', 'd'])
   })
 
   it('does not double count a duplicated case name: each END marker consumes one tree entry', () => {
     const dup = [
-      '>>>>>> It: same>>>>', end('same'), '>>>>>> It: same>>>>',
-      ' [START TEST REPORT]', tree(['same', 'same', 'x']), ' Total: 9', ' RESULT: Success',
+      '>>>>>> It: same>>>>',
+      end('same'),
+      '>>>>>> It: same>>>>',
+      ' [START TEST REPORT]',
+      tree(['same', 'same', 'x']),
+      ' Total: 9',
+      ' RESULT: Success',
     ].join('\n')
     expect(droppedCases(dup).map((x) => x.name)).toEqual(['same', 'x'])
   })
@@ -271,8 +321,14 @@ describe('droppedCases (async timeout in a node suite)', () => {
   it('does not report a started-and-ended case as open when its END has no status', () => {
     const t = 'a'.repeat(66)
     const out = [
-      `>>>>>> It: ${t}>>>>`, `<<<< END It: ${t.slice(0, 56)}...<<`, '>>>>>> It: b>>>>', end('b'),
-      ' [START TEST REPORT]', tree([t.slice(0, 49), 'b']), ' Total: 2', ' RESULT: Success',
+      `>>>>>> It: ${t}>>>>`,
+      `<<<< END It: ${t.slice(0, 56)}...<<`,
+      '>>>>>> It: b>>>>',
+      end('b'),
+      ' [START TEST REPORT]',
+      tree([t.slice(0, 49), 'b']),
+      ' Total: 2',
+      ' RESULT: Success',
     ].join('\n')
     expect(droppedCases(out)).toEqual([])
   })
@@ -280,8 +336,13 @@ describe('droppedCases (async timeout in a node suite)', () => {
   it('names the true stalled case when a 66-character name before it was truncated', () => {
     const t = 'a'.repeat(66)
     const out = [
-      `>>>>>> It: ${t}>>>>`, `<<<< END It: ${t.slice(0, 56)}...<<`, '>>>>>> It: slow>>>>',
-      ' [START TEST REPORT]', tree([t.slice(0, 49), 'slow', 'after']), ' Total: 0', ' RESULT: Success',
+      `>>>>>> It: ${t}>>>>`,
+      `<<<< END It: ${t.slice(0, 56)}...<<`,
+      '>>>>>> It: slow>>>>',
+      ' [START TEST REPORT]',
+      tree([t.slice(0, 49), 'slow', 'after']),
+      ' Total: 0',
+      ' RESULT: Success',
     ].join('\n')
     const d = droppedCases(out)
     expect(d.map((x) => x.name)).toEqual(['slow', 'after'])
@@ -291,17 +352,28 @@ describe('droppedCases (async timeout in a node suite)', () => {
 
   it('does not match a short name as the prefix of a longer one', () => {
     const out = [
-      '>>>>>> It: sync 10>>>>', end('sync 10'), '>>>>>> It: slow>>>>',
-      ' [START TEST REPORT]', tree(['sync 1', 'sync 10', 'slow']), ' Total: 0', ' RESULT: Success',
+      '>>>>>> It: sync 10>>>>',
+      end('sync 10'),
+      '>>>>>> It: slow>>>>',
+      ' [START TEST REPORT]',
+      tree(['sync 1', 'sync 10', 'slow']),
+      ' Total: 0',
+      ' RESULT: Success',
     ].join('\n')
     expect(droppedCases(out).map((x) => x.name)).toEqual(['sync 1', 'slow'])
   })
 
   it('matches @params cases by position: streamed `params 0` ends cover tree `[1,2]` entries', () => {
     const out = [
-      '>>>>>> It: params 0>>>>', end('params 0'), '>>>>>> It: params 1>>>>', end('params 1'),
+      '>>>>>> It: params 0>>>>',
+      end('params 0'),
+      '>>>>>> It: params 1>>>>',
+      end('params 1'),
       '>>>>>> It: slow>>>>',
-      ' [START TEST REPORT]', tree(['[1,2]', '[3,4]', 'slow', '[5,6]']), ' Total: 0', ' RESULT: Success',
+      ' [START TEST REPORT]',
+      tree(['[1,2]', '[3,4]', 'slow', '[5,6]']),
+      ' Total: 0',
+      ' RESULT: Success',
     ].join('\n')
     const d = droppedCases(out)
     expect(d.map((x) => x.name)).toEqual(['slow', '[5,6]'])
@@ -310,18 +382,28 @@ describe('droppedCases (async timeout in a node suite)', () => {
 
   it('names a stalled @params case as the stop point', () => {
     const out = [
-      '>>>>>> It: params 0>>>>', end('params 0'), '>>>>>> It: params 1>>>>',
-      ' [START TEST REPORT]', tree(['[1,2]', '[3,4]', 'after']), ' Total: 0', ' RESULT: Success',
+      '>>>>>> It: params 0>>>>',
+      end('params 0'),
+      '>>>>>> It: params 1>>>>',
+      ' [START TEST REPORT]',
+      tree(['[1,2]', '[3,4]', 'after']),
+      ' Total: 0',
+      ' RESULT: Success',
     ].join('\n')
     const d = droppedCases(out)
     expect(d.map((x) => x.name)).toEqual(['[3,4]', 'after'])
     expect(d[0].reason).toMatch(/started but never finished/)
   })
 
-  it('names the actually stalled case when an @ignore\'d case sits before it', () => {
+  it("names the actually stalled case when an @ignore'd case sits before it", () => {
     const out = [
-      '>>>>>> It: b>>>>', end('b'), '>>>>>> It: slow>>>>',
-      ' [START TEST REPORT]', tree(['ignored', 'b', 'slow', 'after']), ' Total: 0', ' RESULT: Success',
+      '>>>>>> It: b>>>>',
+      end('b'),
+      '>>>>>> It: slow>>>>',
+      ' [START TEST REPORT]',
+      tree(['ignored', 'b', 'slow', 'after']),
+      ' Total: 0',
+      ' RESULT: Success',
     ].join('\n')
     const d = droppedCases(out)
     expect(d.map((x) => x.name)).toEqual(['ignored', 'slow', 'after'])
@@ -332,7 +414,10 @@ describe('droppedCases (async timeout in a node suite)', () => {
   it('does not claim a stalled case when the open one is not in the tree', () => {
     const out = [
       '>>>>>> It: mystery>>>>',
-      ' [START TEST REPORT]', tree(['x', 'y']), ' Total: 0', ' RESULT: Success',
+      ' [START TEST REPORT]',
+      tree(['x', 'y']),
+      ' Total: 0',
+      ' RESULT: Success',
     ].join('\n')
     const d = droppedCases(out)
     expect(d.map((x) => x.name)).toEqual(['x', 'y'])
@@ -340,7 +425,10 @@ describe('droppedCases (async timeout in a node suite)', () => {
   })
 
   it('strips ANSI colour from the report tree', () => {
-    const colored = stopped.split('\n').map((l) => `\x1b[32m${l}\x1b[39m`).join('\n')
+    const colored = stopped
+      .split('\n')
+      .map((l) => `\x1b[32m${l}\x1b[39m`)
+      .join('\n')
     expect(treeCases(colored).map((t) => t.name)).toEqual(['a', 'b', 'slow', 'c', 'd'])
   })
 
@@ -350,12 +438,19 @@ describe('droppedCases (async timeout in a node suite)', () => {
 })
 
 describe('engineCrash: a run the engine killed must not read as green', () => {
-  const head = '> SUITE: S>>>>>>>>>>\n>>>>>> It: a>>>>>>\n<<<< END It: a (PASS) <<<<\n>>>>>> It: b>>>>>>\n<<<< END It: b (PASS) <<<<\n'
-  const fin = "pkg:/components/W.brs(4,4-6): 'Dot' Operator attempted with invalid BrightScript Component or interface reference.\n------ Finished 'x.zip' execution [EXIT_BRIGHTSCRIPT_CRASH] ------\n"
+  const head =
+    '> SUITE: S>>>>>>>>>>\n>>>>>> It: a>>>>>>\n<<<< END It: a (PASS) <<<<\n>>>>>> It: b>>>>>>\n<<<< END It: b (PASS) <<<<\n'
+  const fin =
+    "pkg:/components/W.brs(4,4-6): 'Dot' Operator attempted with invalid BrightScript Component or interface reference.\n------ Finished 'x.zip' execution [EXIT_BRIGHTSCRIPT_CRASH] ------\n"
 
   it('is null for a clean run, and for a test name that merely mentions the exit reason', () => {
     expect(engineCrash(head + 'RESULT: Success\n')).toBeNull()
-    expect(engineCrash(head + '>>>>>> It: EXIT_BRIGHTSCRIPT_CRASH handling>>>>>>\n<<<< END It: EXIT_BRIGHTSCRIPT_CRASH handling (PASS) <<<<\n')).toBeNull()
+    expect(
+      engineCrash(
+        head +
+          '>>>>>> It: EXIT_BRIGHTSCRIPT_CRASH handling>>>>>>\n<<<< END It: EXIT_BRIGHTSCRIPT_CRASH handling (PASS) <<<<\n',
+      ),
+    ).toBeNull()
   })
 
   it('treats any exit reason except EXIT_USER_NAV as abnormal', () => {
@@ -364,7 +459,9 @@ describe('engineCrash: a run the engine killed must not read as green', () => {
     expect(laneFailures(head + line('EXIT_USER_NAV'), 0).failed).toBe(0)
     expect(engineCrash(head + line('EXIT_BRIGHTSCRIPT_STOP')).reason).toBe('EXIT_BRIGHTSCRIPT_STOP')
     expect(laneFailures(head + line('EXIT_BRIGHTSCRIPT_STOP'), 0).failed).toBe(1)
-    expect(engineCrash(head + '  ' + line('EXIT_USER_NAV').replace('USER_NAV', 'USER_NAV_X')).reason).toBe('EXIT_USER_NAV_X')
+    expect(engineCrash(head + '  ' + line('EXIT_USER_NAV').replace('USER_NAV', 'USER_NAV_X')).reason).toBe(
+      'EXIT_USER_NAV_X',
+    )
   })
 
   it('names the case that was running when the engine died', () => {
@@ -387,7 +484,8 @@ describe('engineCrash: a run the engine killed must not read as green', () => {
 })
 
 describe('engineCrash: native FATAL ERROR', () => {
-  const tail = 'RESULT: Success\nFATAL ERROR: Error::ThrowAsJavaScriptException napi_throw\n----- Native stack trace -----\n'
+  const tail =
+    'RESULT: Success\nFATAL ERROR: Error::ThrowAsJavaScriptException napi_throw\n----- Native stack trace -----\n'
   it('is an engine crash even with no EXIT line', () => {
     expect(engineCrash(tail).reason).toBe('native FATAL ERROR')
     expect(laneFailures(tail, 0).failed).toBe(1)

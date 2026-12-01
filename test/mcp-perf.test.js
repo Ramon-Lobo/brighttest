@@ -10,13 +10,25 @@ const pt = require('../lib/mcp/perf-tools.js')
 const { LIMITS } = require('../lib/mcp/tools.js')
 const { makeTrace, SYNTH_A } = require('./fixtures/perfetto/make-trace.js')
 
-afterEach(async () => { vi.useRealTimers(); await cleanupMcp() })
+afterEach(async () => {
+  vi.useRealTimers()
+  await cleanupMcp()
+})
 
 const isErr = (r) => r.result.isError === true
 const FAST = { perfIntervalMs: 20, queueWaitMs: 5000 }
 const holders = (dir) => fs.readdirSync(dir).filter((k) => fs.existsSync(path.join(dir, k, 'holder.json')))
 const perfLog = (stub) => stub.log.filter((e) => /^\/query\//.test(e.endpoint || '')).map((e) => e.endpoint)
-const tryLease = (a, dir) => leaseLib.acquire({ host: '127.0.0.1', port: a.ecpPort, waitMs: 0, mode: 'command', env: { ...process.env, BRIGHTTEST_LEASE_DIR: dir, BRIGHTTEST_LEASE: '' }, onWait: () => {}, purpose: 'test holder' })
+const tryLease = (a, dir) =>
+  leaseLib.acquire({
+    host: '127.0.0.1',
+    port: a.ecpPort,
+    waitMs: 0,
+    mode: 'command',
+    env: { ...process.env, BRIGHTTEST_LEASE_DIR: dir, BRIGHTTEST_LEASE: '' },
+    onWait: () => {},
+    purpose: 'test holder',
+  })
 
 async function ready(stubExtra = {}, mcpExtra = {}) {
   const { stub, a } = await bootStub('healthy', stubExtra)
@@ -38,7 +50,9 @@ describe('deviceText', () => {
 
 describe('cleanUrlName', () => {
   it('drops userinfo, query and fragment of URLs and leaves other names alone', () => {
-    expect(pt.cleanUrlName('https://user:pw@cdn.example/img/a.png?token=abc#frag')).toBe('https://cdn.example/img/a.png')
+    expect(pt.cleanUrlName('https://user:pw@cdn.example/img/a.png?token=abc#frag')).toBe(
+      'https://cdn.example/img/a.png',
+    )
     expect(pt.cleanUrlName('pkg:/images/bg.png')).toBe('pkg:/images/bg.png')
     expect(pt.cleanUrlName('pkg:/images/bg.png?x=1')).toBe('pkg:/images/bg.png')
     expect(pt.cleanUrlName('plain name?x=1')).toBe('plain name?x=1')
@@ -49,16 +63,40 @@ describe('cleanUrlName', () => {
 describe('traceError mapping', () => {
   const m = (c) => pt.traceError({ code: c, message: 'm' }, 'f')
   it('maps every summarizer code and carries the cause', () => {
-    const table = { E_TRACE_READ: 'TRACE_NOT_FOUND', E_TRACE_TOO_LARGE: 'TRACE_TOO_LARGE', E_TRACE_EMPTY: 'TRACE_INVALID', E_TRACE_TRUNCATED: 'TRACE_INVALID', E_TRACE_MALFORMED: 'TRACE_INVALID', E_TRACE_TOO_MANY_PACKETS: 'TRACE_INVALID', E_TRACE_TIMEOUT: 'TRACE_TIMEOUT', E_TRACE_BUSY: 'TRACE_BUSY', E_TRACE_WORKER: 'TRACE_FAILED', E_TRACE_ABORTED: 'TRACE_FAILED', E_OTHER: 'TRACE_FAILED' }
-    for (const [cause, code] of Object.entries(table)) { const e = m(cause); expect(e.code, cause).toBe(code); expect(e.data.cause).toBe(cause) }
+    const table = {
+      E_TRACE_READ: 'TRACE_NOT_FOUND',
+      E_TRACE_TOO_LARGE: 'TRACE_TOO_LARGE',
+      E_TRACE_EMPTY: 'TRACE_INVALID',
+      E_TRACE_TRUNCATED: 'TRACE_INVALID',
+      E_TRACE_MALFORMED: 'TRACE_INVALID',
+      E_TRACE_TOO_MANY_PACKETS: 'TRACE_INVALID',
+      E_TRACE_TIMEOUT: 'TRACE_TIMEOUT',
+      E_TRACE_BUSY: 'TRACE_BUSY',
+      E_TRACE_WORKER: 'TRACE_FAILED',
+      E_TRACE_ABORTED: 'TRACE_FAILED',
+      E_OTHER: 'TRACE_FAILED',
+    }
+    for (const [cause, code] of Object.entries(table)) {
+      const e = m(cause)
+      expect(e.code, cause).toBe(code)
+      expect(e.data.cause).toBe(cause)
+    }
     expect(m('E_TRACE_TRUNCATED').message).toMatch(/still being recorded/)
   })
 })
 
 describe('projectTrace', () => {
   const summary = {
-    schema: 's', budgetNs: 1, input: {}, overBudgetTotal: 0, unmatchedBegin: 0, unmatchedEnd: 0,
-    slowest: [], counters: [], instants: [], slices: Array.from({ length: 30 }, (_, i) => ({ name: `s${i}‮` + 'x'.repeat(300), count: i })),
+    schema: 's',
+    budgetNs: 1,
+    input: {},
+    overBudgetTotal: 0,
+    unmatchedBegin: 0,
+    unmatchedEnd: 0,
+    slowest: [],
+    counters: [],
+    instants: [],
+    slices: Array.from({ length: 30 }, (_, i) => ({ name: `s${i}‮` + 'x'.repeat(300), count: i })),
     undecoded: { 'slices.dropped': 5, a: 1, b: 2 },
   }
   it('caps lists, flags truncation with totals, cleans names and counts undecoded keys', () => {
@@ -84,7 +122,18 @@ describe('perf_summary', () => {
     expect(d.textures.top).toHaveLength(2)
     expect(d.textures.topTruncated).toBe(true)
     expect(d.series).toHaveLength(3)
-    expect(Object.keys(d)).toEqual(['samples', 'cpu', 'memory', 'pageFaults', 'fps', 'fpsReason', 'textures', 'texturesReason', 'series', 'errors'])
+    expect(Object.keys(d)).toEqual([
+      'samples',
+      'cpu',
+      'memory',
+      'pageFaults',
+      'fps',
+      'fpsReason',
+      'textures',
+      'texturesReason',
+      'series',
+      'errors',
+    ])
     expect(perfLog(stub)[0]).toBe('/query/active-app')
     expect(JSON.stringify(d).length).toBeLessThan(LIMITS.maxPerfBytes)
   })
@@ -161,7 +210,10 @@ describe('perf_summary', () => {
   })
   it('never opens a window; inside an open net window it re-enters (no second lease, no new hub)', async () => {
     let starts = 0
-    const startLanHub = async () => { starts++; return { stop: async () => {} } }
+    const startLanHub = async () => {
+      starts++
+      return { stop: async () => {} }
+    }
     const { c } = await ready({}, { startLanHub })
     await c.tool('perf_summary', { samples: 1 })
     expect(c.server.session.win).toBe(null)
@@ -181,7 +233,13 @@ describe('perf_summary cadence (fake timers)', () => {
   it('sleeps to the next slot between samples', async () => {
     vi.useFakeTimers()
     const times = []
-    const device = { activeApp: async () => ({ id: 'dev' }), ecpGet: async (p) => { if (p.includes('chanperf')) times.push(Date.now()); return { status: 200, text: '' } } }
+    const device = {
+      activeApp: async () => ({ id: 'dev' }),
+      ecpGet: async (p) => {
+        if (p.includes('chanperf')) times.push(Date.now())
+        return { status: 200, text: '' }
+      },
+    }
     const self = { limits: { ...LIMITS }, secrets: () => [], withDevice: (call, fn) => fn({ device }) }
     const ac = new AbortController()
     const p = pt.perfSummary(self, { samples: 3 }, { signal: ac.signal }).catch((e) => e)
@@ -212,7 +270,10 @@ describe('perf_trace_summary', () => {
   }
 
   it('summarises the newest trace by default and lists the files', async () => {
-    const { c, stub } = await boot({ 'trace-2026-01-01.perfetto-trace': trace(), 'trace-2026-02-01.perfetto-trace': trace() })
+    const { c, stub } = await boot({
+      'trace-2026-01-01.perfetto-trace': trace(),
+      'trace-2026-02-01.perfetto-trace': trace(),
+    })
     const d = payload(await c.tool('perf_trace_summary', { top: 2 }))
     expect(d.file).toBe('trace-2026-02-01.perfetto-trace')
     expect(d.schema).toBe('brighttest.perfetto-summary/1')
@@ -237,7 +298,13 @@ describe('perf_trace_summary', () => {
     const { c, dir, cwd } = await boot({ 'a.perfetto-trace': trace() })
     fs.writeFileSync(path.join(cwd, 'outside.perfetto-trace'), trace())
     fs.symlinkSync(path.join(cwd, 'outside.perfetto-trace'), path.join(dir, 'link.perfetto-trace'))
-    for (const file of ['../outside.perfetto-trace', '/etc/passwd', 'a.txt', 'sub/a.perfetto-trace', 'link.perfetto-trace']) {
+    for (const file of [
+      '../outside.perfetto-trace',
+      '/etc/passwd',
+      'a.txt',
+      'sub/a.perfetto-trace',
+      'link.perfetto-trace',
+    ]) {
       expect(payload(await c.tool('perf_trace_summary', { file })).code, file).toBe('TRACE_BAD_NAME')
     }
   })
@@ -259,7 +326,11 @@ describe('perf_trace_summary', () => {
   })
   it('stays under the byte cap with a small cap, flagging the trim', async () => {
     const { c } = await boot({ 'a.perfetto-trace': trace() })
-    const small = startMcp({ a: (await bootStub('healthy')).a, cwd: c.server.session.cwd, limits: { ...FAST, maxTraceBytes: 1500 } })
+    const small = startMcp({
+      a: (await bootStub('healthy')).a,
+      cwd: c.server.session.cwd,
+      limits: { ...FAST, maxTraceBytes: 1500 },
+    })
     await small.initialize()
     const d = payload(await small.tool('perf_trace_summary', { top: 50 }))
     expect(JSON.stringify(d).length).toBeLessThanOrEqual(1500)

@@ -11,7 +11,9 @@ const cli = path.resolve(__dirname, '../bin/cli.js')
 const TOKEN = 'ab'.repeat(16)
 const OTHER = 'cd'.repeat(16)
 let root
-beforeEach(() => { root = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-hts-')) })
+beforeEach(() => {
+  root = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-hts-'))
+})
 afterEach(() => fs.rmSync(root, { recursive: true, force: true }))
 const sha = (s) => store.sha256Hex(Buffer.from(s))
 
@@ -61,11 +63,18 @@ describe('hub token store', () => {
     expect(m).toContain('instrument build --net')
     expect(m).not.toContain(TOKEN)
   })
-  it('latestSha is null with no store', () => { expect(store.latestSha(root)).toBe(null) })
+  it('latestSha is null with no store', () => {
+    expect(store.latestSha(root)).toBe(null)
+  })
 })
 
 describe('net token --ensure', () => {
-  const run = (cwd, env) => spawnSync(process.execPath, [cli, 'net', 'token', '--ensure'], { cwd, encoding: 'utf8', env: { ...process.env, BRIGHTTEST_HUB_TOKEN: '', ...env } })
+  const run = (cwd, env) =>
+    spawnSync(process.execPath, [cli, 'net', 'token', '--ensure'], {
+      cwd,
+      encoding: 'utf8',
+      env: { ...process.env, BRIGHTTEST_HUB_TOKEN: '', ...env },
+    })
   it('needs --ensure', () => {
     expect(spawnSync(process.execPath, [cli, 'net', 'token'], { cwd: root, encoding: 'utf8' }).status).toBe(2)
   })
@@ -76,7 +85,9 @@ describe('net token --ensure', () => {
     const tok = JSON.parse(fs.readFileSync(path.join(root, '.brighttest/hub-tokens/pending.json'), 'utf8')).token
     const b = run(root, {})
     expect(b.stdout).toMatch(/^reused hub token/)
-    for (const r of [a, b]) { expect(r.stdout + r.stderr).not.toContain(tok) }
+    for (const r of [a, b]) {
+      expect(r.stdout + r.stderr).not.toContain(tok)
+    }
   })
   it('reuses the token of a stored build and shows its sha prefix', () => {
     const h = sha('zip')

@@ -23,25 +23,62 @@ afterEach(async () => {
 
 function get(urlPath) {
   return new Promise((resolve, reject) => {
-    http.get({ host: '127.0.0.1', port: srv.address().port, path: urlPath }, (res) => {
-      let b = ''; res.on('data', (c) => (b += c)); res.on('end', () => resolve({ status: res.statusCode, json: b ? JSON.parse(b) : null }))
-    }).on('error', reject)
+    http
+      .get({ host: '127.0.0.1', port: srv.address().port, path: urlPath }, (res) => {
+        let b = ''
+        res.on('data', (c) => (b += c))
+        res.on('end', () => resolve({ status: res.statusCode, json: b ? JSON.parse(b) : null }))
+      })
+      .on('error', reject)
   })
 }
 
 async function boot(over = {}) {
   dir = fs.mkdtempSync(path.join(os.tmpdir(), 'studio-sim-'))
   stops = 0
-  hub = await startHub({ mode: 'headless', host: '127.0.0.1', port: 0, lease: localLease(), tokens: ['a'.repeat(32)], buildToken: 'a'.repeat(32) })
-  const info = { target: 'simulator', engine: { name: 'brs-node', version: '9.9.9', flavor: 'stock', source: 'default' }, pid: 1, state: 'running', exitCode: null, tail: [] }
+  hub = await startHub({
+    mode: 'headless',
+    host: '127.0.0.1',
+    port: 0,
+    lease: localLease(),
+    tokens: ['a'.repeat(32)],
+    buildToken: 'a'.repeat(32),
+  })
+  const info = {
+    target: 'simulator',
+    engine: { name: 'brs-node', version: '9.9.9', flavor: 'stock', source: 'default' },
+    pid: 1,
+    state: 'running',
+    exitCode: null,
+    tail: [],
+  }
   simInfo = info
   const sim = {
-    net: { hub, proxy: null, redactPaths: [], events: hub.events, log: hub.log, hello: () => ({ hellos: 0, lastHelloAt: null }), redact: {} },
+    net: {
+      hub,
+      proxy: null,
+      redactPaths: [],
+      events: hub.events,
+      log: hub.log,
+      hello: () => ({ hellos: 0, lastHelloAt: null }),
+      redact: {},
+    },
     info: () => ({ ...info, ...over.info }),
-    stop: () => { stops++ },
+    stop: () => {
+      stops++
+    },
   }
   let args = null
-  srv = await studio.start({ port: 0, rootDir: dir, simulator: true, simStart: async (a) => { args = a; return sim }, ...over.opts })
+  srv = await studio.start({
+    port: 0,
+    rootDir: dir,
+    simulator: true,
+    simStart: async (a) => {
+      args = a
+      return sim
+    },
+    ...over.opts,
+  })
   return { args: () => args }
 }
 
@@ -50,7 +87,12 @@ describe('studio server simulator branch', () => {
     const b = await boot({ info: { state: 'settling' } })
     const r = await get('/api/device')
     expect(r.status).toBe(200)
-    expect(r.json).toMatchObject({ connected: true, target: 'simulator', state: 'settling', engine: { name: 'brs-node', flavor: 'stock' } })
+    expect(r.json).toMatchObject({
+      connected: true,
+      target: 'simulator',
+      state: 'settling',
+      engine: { name: 'brs-node', flavor: 'stock' },
+    })
     expect(b.args().rootDir).toBe(dir)
   })
   it('/api/state answers 200 with no device and no layers reader', async () => {
@@ -67,14 +109,29 @@ describe('studio server simulator branch', () => {
     const head = await new Promise((resolve, reject) => {
       const req = http.get({ host: '127.0.0.1', port: srv.address().port, path: '/api/bt/stream' }, (res) => {
         let b = ''
-        res.on('data', (c) => { b += c; if (b.includes(': ready')) { req.destroy(); resolve({ status: res.statusCode, type: res.headers['content-type'] }) } })
+        res.on('data', (c) => {
+          b += c
+          if (b.includes(': ready')) {
+            req.destroy()
+            resolve({ status: res.statusCode, type: res.headers['content-type'] })
+          }
+        })
       })
       req.on('error', (e) => (e.code === 'ECONNRESET' ? null : reject(e)))
     })
     expect(head.status).toBe(200)
     expect(head.type).toMatch(/text\/event-stream/)
   })
-  it.each(['/api/tree', '/api/screenshot', '/api/keypress', '/api/run', '/api/connect', '/api/launch', '/api/perf/session', '/api/perf/console'])('%s answers 409 SIMULATOR_TARGET', async (p) => {
+  it.each([
+    '/api/tree',
+    '/api/screenshot',
+    '/api/keypress',
+    '/api/run',
+    '/api/connect',
+    '/api/launch',
+    '/api/perf/session',
+    '/api/perf/console',
+  ])('%s answers 409 SIMULATOR_TARGET', async (p) => {
     await boot()
     const r = await get(p)
     expect(r.status).toBe(409)
@@ -97,7 +154,17 @@ describe('studio server simulator branch', () => {
   it('refuses --host and a failed simulator start rejects', async () => {
     expect(() => studio.start({ port: 0, simulator: true, host: '10.0.0.1' })).toThrow(/--host/)
     let err
-    try { await studio.start({ port: 0, simulator: true, simStart: async () => { throw Object.assign(new Error('nope'), { code: 'ENGINE_MISSING' }) } }) } catch (e) { err = e }
+    try {
+      await studio.start({
+        port: 0,
+        simulator: true,
+        simStart: async () => {
+          throw Object.assign(new Error('nope'), { code: 'ENGINE_MISSING' })
+        },
+      })
+    } catch (e) {
+      err = e
+    }
     expect(err.code).toBe('ENGINE_MISSING')
   })
   it('a synchronous throw in the inner start awaits the simulator stop before start() rejects', async () => {
@@ -105,9 +172,27 @@ describe('studio server simulator branch', () => {
     stops = 0
     let stopped = false
     // The inner start throws synchronously (reading net off the started simulator throws); stop is async.
-    const sim = { get net() { throw new Error('boom') }, info: () => ({}), stop: () => { stops++; return new Promise((r) => setTimeout(() => { stopped = true; r() }, 30)) } }
+    const sim = {
+      get net() {
+        throw new Error('boom')
+      },
+      info: () => ({}),
+      stop: () => {
+        stops++
+        return new Promise((r) =>
+          setTimeout(() => {
+            stopped = true
+            r()
+          }, 30),
+        )
+      },
+    }
     let err
-    try { await studio.start({ port: 0, rootDir: dir, simulator: true, simStart: async () => sim }) } catch (e) { err = e }
+    try {
+      await studio.start({ port: 0, rootDir: dir, simulator: true, simStart: async () => sim })
+    } catch (e) {
+      err = e
+    }
     expect(err && err.message).toBe('boom')
     expect(stopped).toBe(true)
     expect(stops).toBe(1)
@@ -119,18 +204,37 @@ describe('studio server simulator branch', () => {
     const onUnhandled = (r) => unhandled.push(r)
     process.on('unhandledRejection', onUnhandled)
     try {
-      const sim = { get net() { throw new Error('boom') }, info: () => ({}), stop: () => { stops++; return Promise.reject(new Error('stop failed')) } }
+      const sim = {
+        get net() {
+          throw new Error('boom')
+        },
+        info: () => ({}),
+        stop: () => {
+          stops++
+          return Promise.reject(new Error('stop failed'))
+        },
+      }
       let err
-      try { await studio.start({ port: 0, rootDir: dir, simulator: true, simStart: async () => sim }) } catch (e) { err = e }
+      try {
+        await studio.start({ port: 0, rootDir: dir, simulator: true, simStart: async () => sim })
+      } catch (e) {
+        err = e
+      }
       await new Promise((r) => setTimeout(r, 20))
       expect(err && err.message).toBe('boom')
       expect(stops).toBe(1)
       expect(unhandled).toEqual([])
-    } finally { process.off('unhandledRejection', onUnhandled) }
+    } finally {
+      process.off('unhandledRejection', onUnhandled)
+    }
   })
   it('a malformed deviceLease.pool with --simulator is a USAGE error, not a crash', () => {
     let err
-    try { studio.start({ port: 0, simulator: true, cfg: { deviceLease: { pool: 'not-a-list' } } }) } catch (e) { err = e }
+    try {
+      studio.start({ port: 0, simulator: true, cfg: { deviceLease: { pool: 'not-a-list' } } })
+    } catch (e) {
+      err = e
+    }
     expect(err && err.code).toBe('USAGE')
     expect(err.message).toMatch(/--simulator/)
   })
@@ -141,16 +245,29 @@ describe('studio server simulator branch', () => {
       const stateOps = createStateOps({ session: 's1' })
       let seq = 0
       const h = {
-        sessionId: 's1', hellos, lastHelloAt: hellos ? 1 : null, log, stateOps, pushed: [], events: log,
+        sessionId: 's1',
+        hellos,
+        lastHelloAt: hellos ? 1 : null,
+        log,
+        stateOps,
+        pushed: [],
+        events: log,
         push(cmd, { ack, quiet } = {}) {
           const full = { v: 1, ...cmd, id: `${quiet ? 'sr-' : 'c-'}${++seq}`, seq, session: 's1' }
           stateOps.track(full, { ack, now: Date.now() })
           h.pushed.push(full)
-          if (answer) setTimeout(() => {
-            stateOps.onAck({ id: full.id, seq, phase: 'received', session: 's1' })
-            const result = full.op === 'snapshot' ? { layers: { global: { user: { tier: 'free', password: 'pw' } }, registry: {} }, ...(truncated ? { truncated } : {}) } : undefined
-            stateOps.onAck({ id: full.id, seq, phase: 'applied', session: 's1', result })
-          }, 5)
+          if (answer)
+            setTimeout(() => {
+              stateOps.onAck({ id: full.id, seq, phase: 'received', session: 's1' })
+              const result =
+                full.op === 'snapshot'
+                  ? {
+                      layers: { global: { user: { tier: 'free', password: 'pw' } }, registry: {} },
+                      ...(truncated ? { truncated } : {}),
+                    }
+                  : undefined
+              stateOps.onAck({ id: full.id, seq, phase: 'applied', session: 's1', result })
+            }, 5)
           return full
         },
       }
@@ -159,7 +276,11 @@ describe('studio server simulator branch', () => {
     async function bootFake(opts) {
       dir = fs.mkdtempSync(path.join(os.tmpdir(), 'studio-sim-'))
       const fh = fakeHub(opts)
-      const sim = { net: { hub: fh, proxy: null, redactPaths: [], events: fh.events, log: fh.log }, info: () => ({ target: 'simulator', state: (opts && opts.state) || 'running' }), stop: () => {} }
+      const sim = {
+        net: { hub: fh, proxy: null, redactPaths: [], events: fh.events, log: fh.log },
+        info: () => ({ target: 'simulator', state: (opts && opts.state) || 'running' }),
+        stop: () => {},
+      }
       srv = await studio.start({ port: 0, rootDir: dir, simulator: true, simStart: async () => sim })
       return fh
     }
@@ -227,19 +348,41 @@ describe('studio server simulator branch', () => {
       await boot()
       const token = 'a'.repeat(32)
       const base = { host: '127.0.0.1', port: hub.port }
-      const post = (p, body) => new Promise((resolve, reject) => {
-        const rq = http.request({ ...base, path: p, method: 'POST' }, (res) => { res.resume(); res.on('end', () => resolve(res.statusCode)) })
-        rq.on('error', reject); rq.end(body)
-      })
-      await new Promise((resolve, reject) => http.get({ ...base, path: `/bt/${token}/hello` }, (res) => { res.resume(); res.on('end', resolve) }).on('error', reject))
+      const post = (p, body) =>
+        new Promise((resolve, reject) => {
+          const rq = http.request({ ...base, path: p, method: 'POST' }, (res) => {
+            res.resume()
+            res.on('end', () => resolve(res.statusCode))
+          })
+          rq.on('error', reject)
+          rq.end(body)
+        })
+      await new Promise((resolve, reject) =>
+        http
+          .get({ ...base, path: `/bt/${token}/hello` }, (res) => {
+            res.resume()
+            res.on('end', resolve)
+          })
+          .on('error', reject),
+      )
       sim0().state = 'running'
       hub.emitLocal('state.action', { source: 'app', type: 'login', hashBefore: 'a', hashAfter: 'b' })
       const q = hub.push({ op: 'snapshot', args: { name: 'keep' } }, { ack: 'applied' })
       const eventsBefore = hub.log.since(0).length
       let lastRead
       const acker = setInterval(() => {
-        const lines = hub.stateOps.list().filter((c) => c.status === 'pending' && c.id.startsWith('sr-'))
-          .map((c) => JSON.stringify({ kind: 'cmd.ack', session: hub.sessionId, data: { id: c.id, seq: c.seq, phase: 'applied', ok: true, result: { layers: { global: { n: 1 } } } } }) + '\n').join('')
+        const lines = hub.stateOps
+          .list()
+          .filter((c) => c.status === 'pending' && c.id.startsWith('sr-'))
+          .map(
+            (c) =>
+              JSON.stringify({
+                kind: 'cmd.ack',
+                session: hub.sessionId,
+                data: { id: c.id, seq: c.seq, phase: 'applied', ok: true, result: { layers: { global: { n: 1 } } } },
+              }) + '\n',
+          )
+          .join('')
         if (lines) post(`/bt/${token}/events`, lines).catch(() => {})
       }, 2)
       try {
@@ -248,8 +391,12 @@ describe('studio server simulator branch', () => {
           if (r.json.layers === null) throw new Error(`poll ${i}: ${r.json.agentCode} ${r.json.agentError}`)
         }
         lastRead = await get('/api/state')
-      } finally { clearInterval(acker) }
-      expect(hub.log.since(0).filter((e) => e.data && typeof e.data.id === 'string' && e.data.id.startsWith('sr-'))).toEqual([])
+      } finally {
+        clearInterval(acker)
+      }
+      expect(
+        hub.log.since(0).filter((e) => e.data && typeof e.data.id === 'string' && e.data.id.startsWith('sr-')),
+      ).toEqual([])
       expect(hub.log.since(0).length).toBeLessThanOrEqual(eventsBefore + 1) // at most the keep command's own timeout
       const acts = await get('/api/state/actions')
       expect(acts.json.actions.map((a) => a.type)).toEqual(['login'])

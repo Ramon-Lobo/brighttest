@@ -2,24 +2,56 @@ import { describe, it, expect } from 'vitest'
 
 const load = () => import('../lib/studio/web/src/lib/statetree.js')
 const wide = (n, f = (i) => i) => Object.fromEntries(Array.from({ length: n }, (_, i) => [`k${i}`, f(i)]))
-const fakeStorage = () => { const m = new Map(); return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, v), m } }
+const fakeStorage = () => {
+  const m = new Map()
+  return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, v), m }
+}
 
 describe('treeRows', () => {
   it('gives every row a path, parent, depth, sibling index and subtree end, branches included', async () => {
     const { treeRows } = await load()
     const rows = treeRows({ a: { b: 1, c: [10, 20] }, d: 'x' })
     expect(rows.map((r) => r.path)).toEqual(['a', 'a.b', 'a.c', 'a.c.0', 'a.c.1', 'd'])
-    const a = rows[0], c = rows[2]
-    expect(a).toMatchObject({ branch: true, kind: 'object', count: 2, parent: '', depth: 0, idx: 0, end: 5, badge: '{2 keys}' })
-    expect(c).toMatchObject({ branch: true, kind: 'array', count: 2, parent: 'a', depth: 1, idx: 1, end: 5, badge: '[2]' })
+    const a = rows[0],
+      c = rows[2]
+    expect(a).toMatchObject({
+      branch: true,
+      kind: 'object',
+      count: 2,
+      parent: '',
+      depth: 0,
+      idx: 0,
+      end: 5,
+      badge: '{2 keys}',
+    })
+    expect(c).toMatchObject({
+      branch: true,
+      kind: 'array',
+      count: 2,
+      parent: 'a',
+      depth: 1,
+      idx: 1,
+      end: 5,
+      badge: '[2]',
+    })
     expect(rows[3]).toMatchObject({ branch: false, parent: 'a.c', depth: 2, value: 10, type: 'number', editable: true })
     expect(rows.rootCount).toBe(2)
   })
 
   it('classifies node refs, markers and redacted values as leaves', async () => {
     const { treeRows } = await load()
-    const rows = treeRows({ n: { $node: 'title', subtype: 'Label' }, m: '$truncated:depth', r: '<redacted:token>', z: null })
-    expect(rows.map((r) => [r.key, r.kind, r.branch])).toEqual([['n', 'node', false], ['m', 'marker', false], ['r', 'redacted', false], ['z', 'value', false]])
+    const rows = treeRows({
+      n: { $node: 'title', subtype: 'Label' },
+      m: '$truncated:depth',
+      r: '<redacted:token>',
+      z: null,
+    })
+    expect(rows.map((r) => [r.key, r.kind, r.branch])).toEqual([
+      ['n', 'node', false],
+      ['m', 'marker', false],
+      ['r', 'redacted', false],
+      ['z', 'value', false],
+    ])
     expect(rows[1].load).toBe(true)
     expect(rows[3].editable).toBe(false)
   })
@@ -38,7 +70,12 @@ describe('collapse model and chunking', () => {
     const rows = treeRows({ small: wide(20), big: wide(21) })
     const model = newModel()
     expect(isCollapsed(rows[0], model)).toBe(false)
-    expect(isCollapsed(rows.find((r) => r.path === 'big'), model)).toBe(true)
+    expect(
+      isCollapsed(
+        rows.find((r) => r.path === 'big'),
+        model,
+      ),
+    ).toBe(true)
     const vis = visible(rows, model)
     expect(vis.filter((r) => r.parent === 'small')).toHaveLength(20)
     expect(vis.filter((r) => r.parent === 'big')).toHaveLength(0)
@@ -48,7 +85,8 @@ describe('collapse model and chunking', () => {
     const { treeRows, newModel, isCollapsed, toggle, collapseAll, expandAll, visible } = await load()
     const rows = treeRows({ big: wide(30), s: { x: 1 } })
     const model = newModel()
-    const big = rows[0], s = rows.find((r) => r.path === 's')
+    const big = rows[0],
+      s = rows.find((r) => r.path === 's')
     toggle(model, big)
     expect(isCollapsed(big, model)).toBe(false)
     toggle(model, s)
@@ -96,7 +134,8 @@ describe('collapse model and chunking', () => {
 })
 
 describe('search', () => {
-  const rows = async () => (await load()).treeRows({ user: { name: 'Ada', tags: ['x', 'Adam'], age: 36 }, flag: true, none: null })
+  const rows = async () =>
+    (await load()).treeRows({ user: { name: 'Ada', tags: ['x', 'Adam'], age: 36 }, flag: true, none: null })
 
   it('matches key, dotted path and displayed value', async () => {
     const { match } = await load()
@@ -127,7 +166,8 @@ describe('search', () => {
   it('highlight mode keeps all rows; filter mode keeps matches and their ancestors', async () => {
     const { match, newModel, expandAll, visible } = await load()
     const r = await rows()
-    const model = newModel(); expandAll(r, model)
+    const model = newModel()
+    expandAll(r, model)
     const hl = match(r, 'adam')
     expect(hl.keep).toBe(null)
     expect(visible(r, model)).toHaveLength(r.length)
@@ -155,7 +195,10 @@ describe('search', () => {
 
   it('splits text into marks, text only', async () => {
     const { highlight } = await load()
-    expect(highlight('a<b>Ab', 'ab')).toEqual([{ text: 'a<b>', mark: false }, { text: 'Ab', mark: true }])
+    expect(highlight('a<b>Ab', 'ab')).toEqual([
+      { text: 'a<b>', mark: false },
+      { text: 'Ab', mark: true },
+    ])
     expect(highlight('aaa', 'a')).toHaveLength(3)
     expect(highlight('abc', '')).toEqual([{ text: 'abc', mark: false }])
     expect(highlight('abc', 'B', true)).toEqual([{ text: 'abc', mark: false }])
@@ -166,8 +209,16 @@ describe('persistence', () => {
   it('round-trips collapsed and expanded paths and drops vanished paths', async () => {
     const { treeRows, newModel, remember, restoreModel } = await load()
     const model = newModel()
-    model.collapsed.add('a'); model.expanded.add('b'); model.collapsed.add('gone')
-    const store = remember({ store: { v: 1, keys: {} }, key: 'state:global', model, rows: treeRows({ a: { x: 1 }, b: { y: 2 } }), now: 5 })
+    model.collapsed.add('a')
+    model.expanded.add('b')
+    model.collapsed.add('gone')
+    const store = remember({
+      store: { v: 1, keys: {} },
+      key: 'state:global',
+      model,
+      rows: treeRows({ a: { x: 1 }, b: { y: 2 } }),
+      now: 5,
+    })
     expect(store.keys['state:global']).toEqual({ c: ['a'], e: ['b'], t: 5 })
     const m = restoreModel(store, 'state:global')
     expect([...m.collapsed]).toEqual(['a'])
@@ -183,7 +234,8 @@ describe('persistence', () => {
     expect(store.keys.k.c).toHaveLength(MAX_PATHS)
     expect(store.keys.k.c[MAX_PATHS - 1]).toBe('p699')
     store = { v: 1, keys: {} }
-    for (let i = 0; i < MAX_KEYS + 5; i++) store = remember({ store, key: `k${i}`, model: newModel(), rows: null, now: i + 1 })
+    for (let i = 0; i < MAX_KEYS + 5; i++)
+      store = remember({ store, key: `k${i}`, model: newModel(), rows: null, now: i + 1 })
     expect(Object.keys(store.keys)).toHaveLength(MAX_KEYS)
     expect(store.keys.k0).toBeUndefined()
     expect(store.keys.k4).toBeUndefined()
@@ -201,16 +253,31 @@ describe('persistence', () => {
     expect(loadStore(s)).toEqual({ v: 1, keys: {} })
     s.setItem(STORAGE_KEY, JSON.stringify({ v: 2, keys: { a: {} } }))
     expect(loadStore(s)).toEqual({ v: 1, keys: {} })
-    expect(loadStore({ getItem: () => { throw new Error('denied') } })).toEqual({ v: 1, keys: {} })
+    expect(
+      loadStore({
+        getItem: () => {
+          throw new Error('denied')
+        },
+      }),
+    ).toEqual({ v: 1, keys: {} })
   })
 
   it('debounces writes at 500 ms through bt.studio.statetree', async () => {
     const { createPersister, newModel, STORAGE_KEY } = await load()
     const s = fakeStorage()
     const pending = []
-    const timers = { set: (fn, ms) => { pending.push({ fn, ms }); return pending.length }, clear: (id) => { pending[id - 1].fn = null } }
+    const timers = {
+      set: (fn, ms) => {
+        pending.push({ fn, ms })
+        return pending.length
+      },
+      clear: (id) => {
+        pending[id - 1].fn = null
+      },
+    }
     const p = createPersister(s, { timers })
-    const model = newModel(); model.collapsed.add('a')
+    const model = newModel()
+    model.collapsed.add('a')
     p.save('k', model, null)
     model.collapsed.add('b')
     p.save('k', model, null)
@@ -223,7 +290,15 @@ describe('persistence', () => {
 
   it('survives a storage that throws on write', async () => {
     const { createPersister, newModel } = await load()
-    const p = createPersister({ getItem: () => null, setItem: () => { throw new Error('quota') } }, { timers: { set: (f) => f(), clear() {} } })
+    const p = createPersister(
+      {
+        getItem: () => null,
+        setItem: () => {
+          throw new Error('quota')
+        },
+      },
+      { timers: { set: (f) => f(), clear() {} } },
+    )
     expect(() => p.save('k', newModel(), null)).not.toThrow()
   })
 })
@@ -231,12 +306,25 @@ describe('persistence', () => {
 describe('budget', () => {
   it('flatten + match + visible cost scales roughly linearly: 10x the rows takes far less than 100x as long', async () => {
     const { treeRows, match, visible, newModel, expandAll } = await load()
-    const mkState = (groups) => Object.fromEntries(Array.from({ length: groups }, (_, g) => [`group${g}`, Object.fromEntries(Array.from({ length: 33 }, (_, i) => [`item${i}`, { id: `${g}-${i}`, title: `Title ${g} ${i}`, n: i }]))]))
+    const mkState = (groups) =>
+      Object.fromEntries(
+        Array.from({ length: groups }, (_, g) => [
+          `group${g}`,
+          Object.fromEntries(
+            Array.from({ length: 33 }, (_, i) => [`item${i}`, { id: `${g}-${i}`, title: `Title ${g} ${i}`, n: i }]),
+          ),
+        ]),
+      )
     const prep = (groups) => {
       const state = mkState(groups)
       const rows = treeRows(state)
-      const model = newModel(); expandAll(rows, model)
-      const run = (q) => { const r = treeRows(state); const m = match(r, q, { mode: 'filter' }); return visible(r, model, { keep: m.keep }).length }
+      const model = newModel()
+      expandAll(rows, model)
+      const run = (q) => {
+        const r = treeRows(state)
+        const m = match(r, q, { mode: 'filter' })
+        return visible(r, model, { keep: m.keep }).length
+      }
       run('title') // warm up
       const once = () => {
         const t0 = performance.now()
@@ -250,7 +338,10 @@ describe('budget', () => {
     // Alternate the two sizes so a load spike hits both; keep the best of many rounds.
     let sm = Infinity
     let bg = Infinity
-    for (let i = 0; i < 9; i++) { sm = Math.min(sm, ps.once()); bg = Math.min(bg, pb.once()) }
+    for (let i = 0; i < 9; i++) {
+      sm = Math.min(sm, ps.once())
+      bg = Math.min(bg, pb.once())
+    }
     const small = { ms: Math.max(sm, 1) }
     const big = { rows: pb.rows, ms: Math.max(bg, 1) }
     expect(big.rows).toBeGreaterThanOrEqual(5000)

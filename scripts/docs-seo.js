@@ -8,8 +8,10 @@ const { splitFrontmatter, firstParagraph, pageRoute } = require('./docs-agent-fi
 function projectInfo(repoRoot) {
   const pkg = JSON.parse(fs.readFileSync(path.join(repoRoot, 'package.json'), 'utf8'))
   const repoUrl = String((pkg.repository && pkg.repository.url) || pkg.repository || '')
-    .replace(/^git\+/, '').replace(/\.git$/, '')
-  const author = typeof pkg.author === 'string' ? pkg.author.replace(/\s*[<(].*$/, '').trim() : (pkg.author && pkg.author.name) || ''
+    .replace(/^git\+/, '')
+    .replace(/\.git$/, '')
+  const author =
+    typeof pkg.author === 'string' ? pkg.author.replace(/\s*[<(].*$/, '').trim() : (pkg.author && pkg.author.name) || ''
   return { name: pkg.name, license: pkg.license, author, repoUrl }
 }
 
@@ -23,7 +25,10 @@ function pageUrl(origin, base, relativePath) {
 }
 
 function plain(s) {
-  return String(s || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim()
+  return String(s || '')
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
 }
 
 function clip(s, max = 300) {
@@ -33,14 +38,30 @@ function clip(s, max = 300) {
 
 // JSON that is safe inside a <script> element: no "</script>", "<!--" or line-separator surprises.
 function safeJson(obj) {
-  return JSON.stringify(obj).replace(/</g, '\\u003c').replace(/>/g, '\\u003e').replace(/&/g, '\\u0026')
-    .replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029')
+  return JSON.stringify(obj)
+    .replace(/</g, '\\u003c')
+    .replace(/>/g, '\\u003e')
+    .replace(/&/g, '\\u0026')
+    .replace(/\u2028/g, '\\u2028')
+    .replace(/\u2029/g, '\\u2029')
 }
 
 // filePath is the source file when it differs from the routed relativePath (two-tier docs rewrites); the
 // canonical URL always uses the routed relativePath.
 // Returns VitePress head entries for one page, or [] when the page has nothing to describe.
-function seoHead({ repoRoot, srcDir, relativePath, filePath, base, origin, title, description, lastUpdated, siteTitle, siteDescription }) {
+function seoHead({
+  repoRoot,
+  srcDir,
+  relativePath,
+  filePath,
+  base,
+  origin,
+  title,
+  description,
+  lastUpdated,
+  siteTitle,
+  siteDescription,
+}) {
   const info = projectInfo(repoRoot)
   const url = pageUrl(origin, base, relativePath)
   const isHome = relativePath === 'index.md'
@@ -49,7 +70,9 @@ function seoHead({ repoRoot, srcDir, relativePath, filePath, base, origin, title
     try {
       const src = fs.readFileSync(path.join(srcDir, filePath || relativePath), 'utf8')
       desc = clip(firstParagraph(splitFrontmatter(src).body))
-    } catch { /* fall through to the site description */ }
+    } catch {
+      /* fall through to the site description */
+    }
   }
   if (!desc) desc = plain(siteDescription)
   const pageTitle = plain(title) || siteTitle

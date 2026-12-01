@@ -9,7 +9,9 @@ const require = createRequire(import.meta.url)
 const { parseArgs } = require('../bin/cli')
 const cli = path.resolve(__dirname, '../bin/cli.js')
 let tmp
-beforeAll(() => { tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-insflag-')) })
+beforeAll(() => {
+  tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-insflag-'))
+})
 afterAll(() => fs.rmSync(tmp, { recursive: true, force: true }))
 
 const bt = (cwd, args) => spawnSync(process.execPath, [cli, ...args], { cwd, encoding: 'utf8', timeout: 60000 })

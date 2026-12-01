@@ -10,15 +10,39 @@ const crossCheck = require('../lib/cross-check.js')
 
 // COV-16: the BTMedia_* headless media-state driver: detection, staging, device-lane skip, cross-check line.
 let tmp
-beforeEach(() => { tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-media-')) })
-afterEach(() => { vi.restoreAllMocks(); fs.rmSync(tmp, { recursive: true, force: true }) })
+beforeEach(() => {
+  tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-media-'))
+})
+afterEach(() => {
+  vi.restoreAllMocks()
+  fs.rmSync(tmp, { recursive: true, force: true })
+})
 
 const cfgAt = (root, over = {}) => ({
-  rootDir: root, sourceGlobs: ['manifest', 'source/**/*'], testsFilePattern: '**/*.spec.bs', stagingDir: path.join(root, '.brighttest'), ...over,
+  rootDir: root,
+  sourceGlobs: ['manifest', 'source/**/*'],
+  testsFilePattern: '**/*.spec.bs',
+  stagingDir: path.join(root, '.brighttest'),
+  ...over,
 })
-const put = (rel, text) => { const f = path.join(tmp, rel); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, text); return f }
+const put = (rel, text) => {
+  const f = path.join(tmp, rel)
+  fs.mkdirSync(path.dirname(f), { recursive: true })
+  fs.writeFileSync(f, text)
+  return f
+}
 const bs = (p) => JSON.parse(fs.readFileSync(p.bsconfigPath, 'utf8'))
-const logs = (fn) => { const out = []; const o = console.log; console.log = (m) => out.push(m); try { fn() } finally { console.log = o } return out.join('\n') }
+const logs = (fn) => {
+  const out = []
+  const o = console.log
+  console.log = (m) => out.push(m)
+  try {
+    fn()
+  } finally {
+    console.log = o
+  }
+  return out.join('\n')
+}
 const STAGE = (f) => f && typeof f === 'object' && f.dest === 'source/bt/BTMedia.brs'
 
 describe('findMediaSpecs', () => {
@@ -37,11 +61,16 @@ describe('findMediaSpecs', () => {
 })
 
 describe('writeBsConfig with BTMedia_ specs', () => {
-  beforeEach(() => { put('manifest', 'title=x\n'); put('source/tests/A.spec.bs', '@suite("alpha")\nBTMedia_load(v)\n') })
+  beforeEach(() => {
+    put('manifest', 'title=x\n')
+    put('source/tests/A.spec.bs', '@suite("alpha")\nBTMedia_load(v)\n')
+  })
 
   it.each(['headless', 'headless-scene', 'headless-coverage'])('stages the driver on the %s lane', (lane) => {
     let p
-    logs(() => { p = writeBsConfig(cfgAt(tmp), lane) })
+    logs(() => {
+      p = writeBsConfig(cfgAt(tmp), lane)
+    })
     const entry = bs(p).files.find(STAGE)
     expect(entry.src).toBe(path.join(__dirname, '..', 'lib', 'spec-api', 'BTMedia.brs'))
     expect(fs.existsSync(entry.src)).toBe(true)
@@ -50,7 +79,9 @@ describe('writeBsConfig with BTMedia_ specs', () => {
 
   it('the device lane negates the spec, prints the reason and stages nothing', () => {
     let p
-    const out = logs(() => { p = writeBsConfig(cfgAt(tmp), 'device') })
+    const out = logs(() => {
+      p = writeBsConfig(cfgAt(tmp), 'device')
+    })
     expect(bs(p).files).toContain('!source/tests/A.spec.bs')
     expect(bs(p).files.find(STAGE)).toBeUndefined()
     expect(out).toContain('skipped (headless-only media driver): source/tests/A.spec.bs')
@@ -66,7 +97,9 @@ describe('writeBsConfig with BTMedia_ specs', () => {
     put('source/tests/B.spec.bs', '@suite("beta")\n')
     for (const lane of ['headless', 'headless-scene', 'device']) {
       let p
-      const out = logs(() => { p = writeBsConfig(cfgAt(tmp), lane) })
+      const out = logs(() => {
+        p = writeBsConfig(cfgAt(tmp), lane)
+      })
       expect(bs(p).files).toEqual(['manifest', 'source/**/*'])
       expect(out).toBe('')
     }
@@ -77,7 +110,8 @@ describe('driver source', () => {
   const src = fs.readFileSync(path.join(__dirname, '..', 'lib', 'spec-api', 'BTMedia.brs'), 'utf8')
   it('defines every documented BTMedia_ function', () => {
     const defined = [...src.matchAll(/^\s*function\s+(BTMedia_\w+)/gim)].map((m) => m[1])
-    for (const f of ['load', 'play', 'tick', 'pause', 'resume', 'stop', 'finish', 'fail', 'next', 'sync']) expect(defined).toContain(`BTMedia_${f}`)
+    for (const f of ['load', 'play', 'tick', 'pause', 'resume', 'stop', 'finish', 'fail', 'next', 'sync'])
+      expect(defined).toContain(`BTMedia_${f}`)
   })
   it('has no timers, wall clock, hub or network use', () => {
     expect(src).not.toMatch(/roTimespan|roUrlTransfer|createObject\(\s*"roDateTime"|\bsleep\(/i)

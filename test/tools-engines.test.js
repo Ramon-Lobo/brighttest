@@ -17,15 +17,26 @@ const STAMP = { upstream: 'brs-node@2.7.0', patches: { 'BRS-01': 1, 'BRS-03': 1,
 const __dirname_ = path.dirname(fileURLToPath(import.meta.url))
 const P = () => ({ paths: [dir] })
 
-beforeEach(() => { dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-eng-')); E.resetEngines(); E.resetBanner() })
-afterEach(() => { fs.rmSync(dir, { recursive: true, force: true }) })
+beforeEach(() => {
+  dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-eng-'))
+  E.resetEngines()
+  E.resetBanner()
+})
+afterEach(() => {
+  fs.rmSync(dir, { recursive: true, force: true })
+})
 
 describe('resolveEngine', () => {
   it('auto picks patched and reads the stamp (caps + nonDevice)', () => {
     pkg('@ramonlobo/brs-node', { version: '2.7.0-bt.1', bin: { 'brs-cli': 'bin/x.js' }, brighttest: STAMP })
     pkg('brs-node', { version: '2.7.0', bin: { 'brs-cli': 'bin/x.js' } })
     const e = E.resolveEngine('brsNode', 'auto', P())
-    expect(e).toMatchObject({ name: '@ramonlobo/brs-node', flavor: 'patched', version: '2.7.0-bt.1', nonDevice: ['BRS-02'] })
+    expect(e).toMatchObject({
+      name: '@ramonlobo/brs-node',
+      flavor: 'patched',
+      version: '2.7.0-bt.1',
+      nonDevice: ['BRS-02'],
+    })
     expect(e.caps.sort()).toEqual(['BRS-01', 'BRS-02', 'BRS-03'])
   })
   it('stock mode picks stock with no stamp; caps come from UPSTREAM_SINCE <= version', () => {
@@ -43,7 +54,11 @@ describe('resolveEngine', () => {
   it('missing engine is a hard error with an install hint', () => {
     expect(() => E.resolveEngine('brsNode', 'stock', P())).toThrow(/npm i brs-node/)
     expect(() => E.resolveEngine('brsNode', 'auto', P())).toThrow(/not found/)
-    try { E.resolveEngine('rooibos', 'patched', P()) } catch (e) { expect(e.code).toBe('ENGINE_MISSING') }
+    try {
+      E.resolveEngine('rooibos', 'patched', P())
+    } catch (e) {
+      expect(e.code).toBe('ENGINE_MISSING')
+    }
   })
   it('explicit patched never falls back to stock', () => {
     pkg('brs-node', { version: '2.7.0' })
@@ -53,9 +68,22 @@ describe('resolveEngine', () => {
     pkg('brs-node', { version: '2.7.0' })
     expect(E.resolveEngine('brsNode', 'brs-node', P()).name).toBe('brs-node')
     let err
-    try { E.resolveEngine('brsNode', 'foo', P()) } catch (e) { err = e }
+    try {
+      E.resolveEngine('brsNode', 'foo', P())
+    } catch (e) {
+      err = e
+    }
     expect(err.code).toBe('ENGINE_UNKNOWN')
-    for (const n of ['auto', 'patched', 'stock', 'brs-node', '@ramonlobo/brs-node', 'rooibos-roku', '@ramonlobo/rooibos-roku']) expect(err.message).toContain(n)
+    for (const n of [
+      'auto',
+      'patched',
+      'stock',
+      'brs-node',
+      '@ramonlobo/brs-node',
+      'rooibos-roku',
+      '@ramonlobo/rooibos-roku',
+    ])
+      expect(err.message).toContain(n)
   })
   it('compares versions', () => {
     expect(E.cmpVersion('2.7.0-bt.1', '2.7.0')).toBe(0)
@@ -67,9 +95,13 @@ describe('resolveEngine', () => {
 describe('engineMode precedence', () => {
   it('defaults to auto; config applies; env beats config and records the override', () => {
     expect(E.engineMode('brsNode', { env: {}, cfg: {} })).toMatchObject({ mode: 'auto', source: 'default' })
-    expect(E.engineMode('brsNode', { env: {}, cfg: { engines: { brsNode: 'stock' } } })).toMatchObject({ mode: 'stock', source: 'config' })
-    expect(E.engineMode('brsNode', { env: { BRIGHTTEST_ENGINES: 'patched' }, cfg: { engines: { brsNode: 'stock' } } }))
-      .toMatchObject({ mode: 'patched', source: 'env', overrides: 'stock' })
+    expect(E.engineMode('brsNode', { env: {}, cfg: { engines: { brsNode: 'stock' } } })).toMatchObject({
+      mode: 'stock',
+      source: 'config',
+    })
+    expect(
+      E.engineMode('brsNode', { env: { BRIGHTTEST_ENGINES: 'patched' }, cfg: { engines: { brsNode: 'stock' } } }),
+    ).toMatchObject({ mode: 'patched', source: 'env', overrides: 'stock' })
   })
 })
 
@@ -98,7 +130,9 @@ describe('BRIGHTTEST_ENGINES naming a package', () => {
     const env = { BRIGHTTEST_ENGINES: '@ramonlobo/brs-node' }
     expect(E.engineMode('brsNode', { env, cfg: { engines: { brsNode: '@ramonlobo/brs-node' } } }).overrides).toBeNull()
     expect(E.engineMode('brsNode', { env, cfg: { engines: { brsNode: 'patched' } } }).overrides).toBeNull()
-    expect(E.engineMode('rooibos', { env, cfg: { engines: { rooibos: '@ramonlobo/rooibos-roku' } } }).overrides).toBeNull()
+    expect(
+      E.engineMode('rooibos', { env, cfg: { engines: { rooibos: '@ramonlobo/rooibos-roku' } } }).overrides,
+    ).toBeNull()
     expect(E.engineMode('brsNode', { env, cfg: { engines: { brsNode: 'stock' } } }).overrides).toBe('stock')
   })
   it('unset env still resolves auto (patched first)', () => {
@@ -112,7 +146,10 @@ describe('banner', () => {
     pkg('@ramonlobo/brs-node', { version: '2.7.0-bt.1', brighttest: STAMP })
     pkg('@ramonlobo/rooibos-roku', { version: '5.17.0-bt.1', brighttest: { patches: { 'ROO-04': 1 } } })
     const lines = []
-    const line = E.printBanner({ engines: { brsNode: 'stock' } }, (s) => lines.push(s), { ...P(), env: { BRIGHTTEST_ENGINES: 'patched' } })
+    const line = E.printBanner({ engines: { brsNode: 'stock' } }, (s) => lines.push(s), {
+      ...P(),
+      env: { BRIGHTTEST_ENGINES: 'patched' },
+    })
     expect(line).toContain('engine: @ramonlobo/brs-node@2.7.0-bt.1 (patched: BRS-01, BRS-03; non-device: BRS-02')
     expect(line).toContain("env overrides config 'stock'")
     expect(line).toContain('rooibos 5.17.0-bt.1 (patched: ROO-04')
@@ -120,7 +157,8 @@ describe('banner', () => {
     expect(E.printBanner({}, (s) => lines.push(s), { ...P() })).toBeNull() // once per run
   })
   it('shows stock', () => {
-    pkg('brs-node', { version: '2.7.0' }); pkg('rooibos-roku', { version: '5.17.0' })
+    pkg('brs-node', { version: '2.7.0' })
+    pkg('rooibos-roku', { version: '5.17.0' })
     const line = E.printBanner({}, () => {}, { ...P(), env: { BRIGHTTEST_ENGINES: 'stock' } })
     expect(line).toBe('engine: brs-node@2.7.0 (stock) · rooibos 5.17.0 (stock)')
   })
@@ -130,7 +168,9 @@ describe('sites', () => {
   it('no lib file hard-codes the scoped engine names outside engines.js', () => {
     const skip = new Set(['engines.js'])
     for (const f of fs.readdirSync(path.join(__dirname_, '../lib')).filter((x) => x.endsWith('.js') && !skip.has(x))) {
-      expect(fs.readFileSync(path.join(__dirname_, '../lib', f), 'utf8'), f).not.toMatch(/(resolveBin|resolvePackageMain)\('@ramonlobo\//)
+      expect(fs.readFileSync(path.join(__dirname_, '../lib', f), 'utf8'), f).not.toMatch(
+        /(resolveBin|resolvePackageMain)\('@ramonlobo\//,
+      )
     }
   })
 })

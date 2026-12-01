@@ -69,7 +69,9 @@ describe('network details: General block', () => {
     const { notInHarText, redactionText, generalRows, statusLine, formatBytes } = await load()
     expect(notInHarText({ inHar: true })).toBe(null)
     expect(notInHarText({ inHar: false, status: null, error: null, synthetic: false })).toBe('pending')
-    expect(notInHarText({ inHar: false, status: 403, synthetic: true })).toMatch(/^Not in HAR export: brighttest answered/)
+    expect(notInHarText({ inHar: false, status: 403, synthetic: true })).toMatch(
+      /^Not in HAR export: brighttest answered/,
+    )
     expect(redactionText({ raw: false })).toBe('redacted')
     expect(redactionText({ raw: true })).toBe('raw: secrets shown')
     expect(statusLine({ status: 200, statusText: 'OK' })).toBe('200 OK')
@@ -78,9 +80,25 @@ describe('network details: General block', () => {
     expect(formatBytes(512)).toBe('512 B')
     expect(formatBytes(2048)).toBe('2.0 KB')
     expect(formatBytes(3.2 * 1024 * 1024)).toBe('3.2 MB')
-    const rows = generalRows({ method: 'GET', url: 'u', status: 200, statusText: 'OK', source: 'mock', rule: null, error: null,
-      timings: { wait: 1, receive: 2, total: 3 }, request: { body: { bytes: 0 } }, response: { body: { bytes: 2048 } } })
-    expect(Object.fromEntries(rows)).toMatchObject({ Method: 'GET', Status: '200 OK', Source: 'mock', Total: '3 ms', 'Response size': '2.0 KB' })
+    const rows = generalRows({
+      method: 'GET',
+      url: 'u',
+      status: 200,
+      statusText: 'OK',
+      source: 'mock',
+      rule: null,
+      error: null,
+      timings: { wait: 1, receive: 2, total: 3 },
+      request: { body: { bytes: 0 } },
+      response: { body: { bytes: 2048 } },
+    })
+    expect(Object.fromEntries(rows)).toMatchObject({
+      Method: 'GET',
+      Status: '200 OK',
+      Source: 'mock',
+      Total: '3 ms',
+      'Response size': '2.0 KB',
+    })
     expect(Object.fromEntries(rows)).not.toHaveProperty('Rule')
   })
 })
@@ -92,9 +110,16 @@ describe('network details: body text', () => {
     expect(bodyText(v, 'pretty')).toMatchObject({ pretty: true, canPretty: true })
     expect(bodyText(v, 'pretty').text).toBe('{\n  "a": [\n    1,\n    2\n  ],\n  "b": "x"\n}')
     expect(bodyText(v, 'raw')).toEqual({ text: v.text, pretty: false, canPretty: true })
-    expect(bodyText({ kind: 'json', text: '{"a":', truncated: false }, 'pretty')).toMatchObject({ pretty: false, canPretty: false })
+    expect(bodyText({ kind: 'json', text: '{"a":', truncated: false }, 'pretty')).toMatchObject({
+      pretty: false,
+      canPretty: false,
+    })
     expect(bodyText({ ...v, truncated: true }, 'pretty').canPretty).toBe(false)
-    expect(bodyText({ kind: 'text', text: 'hello' }, 'pretty')).toEqual({ text: 'hello', pretty: false, canPretty: false })
+    expect(bodyText({ kind: 'text', text: 'hello' }, 'pretty')).toEqual({
+      text: 'hello',
+      pretty: false,
+      canPretty: false,
+    })
     expect(bodyText({ kind: 'binary', encoding: 'base64', text: 'AAA=' }, 'raw').text).toBe('')
   })
   it('renders at most 256 KB until asked for all', async () => {
@@ -106,8 +131,12 @@ describe('network details: body text', () => {
   })
   it('words the truncation, capture, not-captured, decoded and too-large notices', async () => {
     const { bodyNotices } = await load()
-    expect(bodyNotices({ kind: 'text', truncated: true, shownBytes: 1024 * 1024, bytes: 3.2 * 1024 * 1024 })).toEqual(['Showing 1.0 MB of 3.2 MB (download for all)'])
-    expect(bodyNotices({ kind: 'text', captureTruncated: true })).toEqual(['Capture stopped at 32 MB (the app received more)'])
+    expect(bodyNotices({ kind: 'text', truncated: true, shownBytes: 1024 * 1024, bytes: 3.2 * 1024 * 1024 })).toEqual([
+      'Showing 1.0 MB of 3.2 MB (download for all)',
+    ])
+    expect(bodyNotices({ kind: 'text', captureTruncated: true })).toEqual([
+      'Capture stopped at 32 MB (the app received more)',
+    ])
     expect(bodyNotices({ kind: 'none', reason: 'too-large' })).toEqual(['Request body over 16 MB: not captured'])
     expect(bodyNotices({ kind: 'none', reason: 'pending' })).toEqual(['No response yet'])
     expect(bodyNotices({ kind: 'json', decodedFrom: 'gzip' })).toEqual(['decoded from gzip'])
@@ -123,9 +152,15 @@ describe('network details: body text', () => {
   })
   it('parses form bodies and query strings', async () => {
     const { formPairs, queryPairs } = await load()
-    expect(formPairs('a=1&b=x%20y', 'application/x-www-form-urlencoded')).toEqual([['a', '1'], ['b', 'x y']])
+    expect(formPairs('a=1&b=x%20y', 'application/x-www-form-urlencoded')).toEqual([
+      ['a', '1'],
+      ['b', 'x y'],
+    ])
     expect(formPairs('a=1', 'application/json')).toEqual([])
-    expect(queryPairs('https://h.example.test/p?x=1&y=2')).toEqual([['x', '1'], ['y', '2']])
+    expect(queryPairs('https://h.example.test/p?x=1&y=2')).toEqual([
+      ['x', '1'],
+      ['y', '2'],
+    ])
     expect(queryPairs('not a url')).toEqual([])
   })
 })
@@ -170,9 +205,18 @@ describe('network details: search and colour', () => {
 
 describe('network details: Copy as cURL, image preview and JSON tree', () => {
   const entry = (over = {}) => ({
-    method: 'POST', url: 'https://api.example.test/v1/home?page=1', raw: false,
+    method: 'POST',
+    url: 'https://api.example.test/v1/home?page=1',
+    raw: false,
     request: {
-      headers: { authorization: 'Bearer abc', Cookie: 'sid=1', 'content-type': 'application/json', 'content-length': '12', host: 'api.example.test', 'x-trace': 'keep' },
+      headers: {
+        authorization: 'Bearer abc',
+        Cookie: 'sid=1',
+        'content-type': 'application/json',
+        'content-length': '12',
+        host: 'api.example.test',
+        'x-trace': 'keep',
+      },
       body: { kind: 'json', text: '{"q":"it\'s"}', bytes: 12 },
     },
     ...over,
@@ -188,7 +232,9 @@ describe('network details: Copy as cURL, image preview and JSON tree', () => {
   it('builds a command, redacted by default', async () => {
     const { buildCurl } = await load()
     const c = buildCurl(entry())
-    expect(c).toBe(`curl -X POST 'https://api.example.test/v1/home?page=1' -H 'authorization: <redacted>' -H 'Cookie: <redacted>' -H 'content-type: application/json' -H 'x-trace: keep' --data-raw '{"q":"it'\\''s"}'`)
+    expect(c).toBe(
+      `curl -X POST 'https://api.example.test/v1/home?page=1' -H 'authorization: <redacted>' -H 'Cookie: <redacted>' -H 'content-type: application/json' -H 'x-trace: keep' --data-raw '{"q":"it'\\''s"}'`,
+    )
     expect(c).not.toContain('abc')
     expect(c).not.toMatch(/content-length|host:/i)
   })
@@ -204,8 +250,14 @@ describe('network details: Copy as cURL, image preview and JSON tree', () => {
     const { buildCurl } = await load()
     const g = buildCurl(entry({ method: 'GET', request: { headers: {}, body: { kind: 'empty', bytes: 0 } } }))
     expect(g).toBe(`curl 'https://api.example.test/v1/home?page=1'`)
-    expect(buildCurl(entry({ request: { headers: {}, body: { kind: 'binary', encoding: 'base64', text: 'AAA=', bytes: 2 } } }))).toMatch(/\n# binary request body not included$/)
-    expect(buildCurl(entry({ request: { headers: {}, body: { kind: 'text', text: 'x', truncated: true, bytes: 9 } } }))).toMatch(/\n# request body was cut/)
+    expect(
+      buildCurl(
+        entry({ request: { headers: {}, body: { kind: 'binary', encoding: 'base64', text: 'AAA=', bytes: 2 } } }),
+      ),
+    ).toMatch(/\n# binary request body not included$/)
+    expect(
+      buildCurl(entry({ request: { headers: {}, body: { kind: 'text', text: 'x', truncated: true, bytes: 9 } } })),
+    ).toMatch(/\n# request body was cut/)
     expect(buildCurl(null)).toBe('')
   })
 

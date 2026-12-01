@@ -2,7 +2,9 @@ import { describe, it, expect, vi, afterEach } from 'vitest'
 import { createQueue, MAX_JOB_MS } from '../lib/e2e/ecpq.js'
 import { digestFetch, SCREENSHOT_FETCH_TIMEOUT_MS } from '../lib/e2e/ecp.js'
 
-afterEach(() => { vi.useRealTimers() })
+afterEach(() => {
+  vi.useRealTimers()
+})
 
 const never = () => new Promise(() => {})
 
@@ -11,7 +13,10 @@ describe('queue per-job cap', () => {
     vi.useFakeTimers()
     const q = createQueue({ gaps: {}, retryDelayMs: 250 })
     let calls = 0
-    const p = q.run('fake-host', 'screenshot', () => { calls++; return never() })
+    const p = q.run('fake-host', 'screenshot', () => {
+      calls++
+      return never()
+    })
     const assertion = expect(p).rejects.toMatchObject({ name: 'TimeoutError' })
     await vi.advanceTimersByTimeAsync(2 * MAX_JOB_MS + 250)
     await assertion
@@ -33,7 +38,12 @@ describe('queue per-job cap', () => {
     const q = createQueue({ gaps: {}, retryDelayMs: 0 })
     let calls = 0
     const err = Object.assign(new Error('screenshot not ok'), { code: 'SCREENSHOT_NOT_FOREGROUND' })
-    await expect(q.run('fake-host', 'screenshot', async () => { calls++; throw err })).rejects.toBe(err)
+    await expect(
+      q.run('fake-host', 'screenshot', async () => {
+        calls++
+        throw err
+      }),
+    ).rejects.toBe(err)
     expect(calls).toBe(1)
   })
 })
@@ -41,11 +51,15 @@ describe('queue per-job cap', () => {
 describe('screenshot installer fetch timeout', () => {
   it('fails a stalled installer within the abort timeout, as a transient TimeoutError', async () => {
     vi.useFakeTimers()
-    const fetchFn = (url, init) => new Promise((_, reject) => {
-      init.signal.addEventListener('abort', () => reject(init.signal.reason))
-    })
+    const fetchFn = (url, init) =>
+      new Promise((_, reject) => {
+        init.signal.addEventListener('abort', () => reject(init.signal.reason))
+      })
     const p = digestFetch('http://fake-host/pkgs/dev.jpg', '/pkgs/dev.jpg', {
-      user: 'u', password: 'p', signal: AbortSignal.timeout(SCREENSHOT_FETCH_TIMEOUT_MS), fetchFn,
+      user: 'u',
+      password: 'p',
+      signal: AbortSignal.timeout(SCREENSHOT_FETCH_TIMEOUT_MS),
+      fetchFn,
     })
     const assertion = expect(p).rejects.toMatchObject({ name: 'TimeoutError' })
     await vi.advanceTimersByTimeAsync(SCREENSHOT_FETCH_TIMEOUT_MS + 1)

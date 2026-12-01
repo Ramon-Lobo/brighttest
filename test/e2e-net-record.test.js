@@ -17,7 +17,12 @@ const flowOf = (src) => ({ ...parseFlow(src), name: 'f' })
 
 function get(port, p) {
   return new Promise((resolve, reject) => {
-    http.get({ host: '127.0.0.1', port, path: p }, (res) => { res.resume(); res.on('end', () => resolve(res.statusCode)) }).on('error', reject)
+    http
+      .get({ host: '127.0.0.1', port, path: p }, (res) => {
+        res.resume()
+        res.on('end', () => resolve(res.statusCode))
+      })
+      .on('error', reject)
   })
 }
 const viaHub = (p) => get(hub.port, `/bt/${TOKEN}/net/;http://127.0.0.1:${upPort}${p}`)
@@ -36,13 +41,20 @@ async function setup(flow) {
 beforeEach(async () => {
   dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-net-rec-'))
   cfg = loadConfig(dir, null)
-  upstream = http.createServer((req, res) => { res.writeHead(200, { 'content-type': 'text/plain' }); res.end('ok ' + req.url) })
+  upstream = http.createServer((req, res) => {
+    res.writeHead(200, { 'content-type': 'text/plain' })
+    res.end('ok ' + req.url)
+  })
   await new Promise((r) => upstream.listen(0, '127.0.0.1', r))
   upPort = upstream.address().port
 })
 afterEach(async () => {
-  if (hub) await hub.stop(); if (session) session.close(); hub = null; session = null
-  await new Promise((r) => upstream.close(r)); upstream.closeAllConnections && upstream.closeAllConnections()
+  if (hub) await hub.stop()
+  if (session) session.close()
+  hub = null
+  session = null
+  await new Promise((r) => upstream.close(r))
+  upstream.closeAllConnections && upstream.closeAllConnections()
   fs.rmSync(dir, { recursive: true, force: true })
 })
 
@@ -53,7 +65,8 @@ describe('recordHttp window', () => {
     expect(await viaHub('/before')).toBe(200)
     await ns.execStep(flow.steps[0], ctx)
     expect(session.proxy.recording).toBe(true)
-    await viaHub('/during-1'); await viaHub('/during-2')
+    await viaHub('/during-1')
+    await viaHub('/during-2')
     const r = await ns.execStep(flow.steps[1], ctx)
     expect(r.detail).toMatch(/^2 request/)
     expect(session.proxy.recording).toBe(false)
@@ -106,13 +119,16 @@ describe('recordHttp window', () => {
     const flow = flowOf(BASE + '  - recordHttp: { file: o.har }\n  - recordHttp: stop\n')
     await setup(flow)
     session.proxy.startRecording({ maxEntries: 2 })
-    await viaHub('/1'); await viaHub('/2'); await viaHub('/3')
+    await viaHub('/1')
+    await viaHub('/2')
+    await viaHub('/3')
     expect(() => session.proxy.stopRecording()).toThrow(/recording buffer overflow \(more than 2 exchanges/)
     expect(session.proxy.recording).toBe(false)
     // the stop step surfaces the same error, recording ends, no file is written
     session.proxy.startRecording({ maxEntries: 1 })
     ctx.net.recording = { file: 'o.har' }
-    await viaHub('/a'); await viaHub('/b')
+    await viaHub('/a')
+    await viaHub('/b')
     await expect(ns.execStep(flow.steps[1], ctx)).rejects.toThrow(/recording buffer overflow/)
     expect(session.proxy.recording).toBe(false)
     expect(ctx.net.recording).toBe(null)

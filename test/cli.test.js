@@ -105,7 +105,13 @@ describe('parseSkillsArgs', () => {
 
 describe('parseInitArgs', () => {
   it('defaults force and help off', () => {
-    expect(parseInitArgs([])).toEqual({ force: false, brownfield: false, greenfield: false, dryRun: false, help: false })
+    expect(parseInitArgs([])).toEqual({
+      force: false,
+      brownfield: false,
+      greenfield: false,
+      dryRun: false,
+      help: false,
+    })
   })
 
   it('parses --force and --help', () => {
@@ -118,18 +124,53 @@ describe('parseInitArgs', () => {
 
 describe('parseDeviceArgs', () => {
   it('parses the action, lease flags and the command after --', () => {
-    const o = parseDeviceArgs(['with', '--host', '10.0.0.5', '--as', 'dev#1', '--purpose', 'LSE check', '--wait=90s', '--max', '10m',
-      '--expect', '2m', '--no-hygiene', '--ecp-port', '18060', '--', 'curl', '--host', 'x', '-d', ''])
-    expect(o).toMatchObject({ deviceAction: 'with', host: '10.0.0.5', as: 'dev#1', purpose: 'LSE check', wait: '90s', max: '10m',
-      expect: '2m', noHygiene: true, ecpPort: '18060' })
+    const o = parseDeviceArgs([
+      'with',
+      '--host',
+      '10.0.0.5',
+      '--as',
+      'dev#1',
+      '--purpose',
+      'LSE check',
+      '--wait=90s',
+      '--max',
+      '10m',
+      '--expect',
+      '2m',
+      '--no-hygiene',
+      '--ecp-port',
+      '18060',
+      '--',
+      'curl',
+      '--host',
+      'x',
+      '-d',
+      '',
+    ])
+    expect(o).toMatchObject({
+      deviceAction: 'with',
+      host: '10.0.0.5',
+      as: 'dev#1',
+      purpose: 'LSE check',
+      wait: '90s',
+      max: '10m',
+      expect: '2m',
+      noHygiene: true,
+      ecpPort: '18060',
+    })
     expect(o.cmd).toEqual(['curl', '--host', 'x', '-d', ''])
   })
 
   it('parses status/log/unlock options', () => {
     expect(parseDeviceArgs(['status', '--json'])).toMatchObject({ deviceAction: 'status', json: true })
     expect(parseDeviceArgs(['log', '--tail', '5'])).toMatchObject({ deviceAction: 'log', tail: 5 })
-    expect(parseDeviceArgs(['unlock', '--force', '--reason', 'stuck', '--kill', '--host=1.2.3.4']))
-      .toMatchObject({ deviceAction: 'unlock', force: true, reason: 'stuck', kill: true, host: '1.2.3.4' })
+    expect(parseDeviceArgs(['unlock', '--force', '--reason', 'stuck', '--kill', '--host=1.2.3.4'])).toMatchObject({
+      deviceAction: 'unlock',
+      force: true,
+      reason: 'stuck',
+      kill: true,
+      host: '1.2.3.4',
+    })
     expect(parseDeviceArgs(['unlock', '--lease', 'abc'])).toMatchObject({ lease: 'abc' })
     expect(parseDeviceArgs(['--help']).help).toBe(true)
     expect(parseDeviceArgs(['nope']).deviceAction).toBeNull()

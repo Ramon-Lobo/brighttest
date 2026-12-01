@@ -7,7 +7,11 @@ const { lintFlow, lint } = require('../lib/e2e/lint.js')
 const { parseFlow } = require('../lib/e2e/flow.js')
 const { parseE2eArgs } = require('../bin/cli.js')
 
-const flowOf = (sel) => ({ name: 'f', file: 'f.e2e.yaml', ...parseFlow(`steps:\n  - launch\n  - assertVisible: ${sel}\n`) })
+const flowOf = (sel) => ({
+  name: 'f',
+  file: 'f.e2e.yaml',
+  ...parseFlow(`steps:\n  - launch\n  - assertVisible: ${sel}\n`),
+})
 
 describe('e2e lint: subtype Group', () => {
   it('warns with flow name, line and the RenderableNode reason', () => {
@@ -29,15 +33,23 @@ describe('e2e lint: subtype Group', () => {
     expect(out.join('\n')).toMatch(/warning: g:3 .*RenderableNode/)
     const bad = path.join(d, 'b.e2e.yaml')
     fs.writeFileSync(bad, 'nope: 1\n')
-    const err = console.error; console.error = () => {}
-    try { expect(lint([bad], () => {})).toBe(1) } finally { console.error = err }
+    const err = console.error
+    console.error = () => {}
+    try {
+      expect(lint([bad], () => {})).toBe(1)
+    } finally {
+      console.error = err
+    }
   })
   it('CLI wiring: e2e lint parses and runs without a device', () => {
     expect(parseE2eArgs(['lint', 'a.e2e.yaml'])).toMatchObject({ e2eAction: 'lint', flows: ['a.e2e.yaml'] })
     const d = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-lint-'))
     const f = path.join(d, 'g.e2e.yaml')
     fs.writeFileSync(f, 'steps:\n  - assertVisible: { subtype: Group }\n')
-    const r = spawnSync(process.execPath, [path.join(__dirname, '../bin/cli.js'), 'e2e', 'lint', f], { encoding: 'utf8', timeout: 20000 })
+    const r = spawnSync(process.execPath, [path.join(__dirname, '../bin/cli.js'), 'e2e', 'lint', f], {
+      encoding: 'utf8',
+      timeout: 20000,
+    })
     expect(r.status).toBe(0)
     expect(r.stdout).toContain('RenderableNode')
   })

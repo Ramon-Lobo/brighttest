@@ -95,7 +95,11 @@ describe('fake-origin faults', () => {
 describe('fake-origin request log', () => {
   it('records NDJSON with redacted Authorization and body size', async () => {
     await get('/echo', { method: 'POST', body: '12345', headers: { Authorization: 'Bearer secret-token' } })
-    const lines = fs.readFileSync(logFile, 'utf8').trim().split('\n').map((l) => JSON.parse(l))
+    const lines = fs
+      .readFileSync(logFile, 'utf8')
+      .trim()
+      .split('\n')
+      .map((l) => JSON.parse(l))
     const e = lines.filter((l) => l.path === '/echo').pop()
     expect(e.method).toBe('POST')
     expect(e.bodySize).toBe(5)
@@ -105,6 +109,10 @@ describe('fake-origin request log', () => {
     expect(origin.log.length).toBe(lines.length)
   })
   it('parseArgs reads host/port/log', () => {
-    expect(parseArgs(['--host', '0.0.0.0', '--port', '9', '--log', 'x'])).toEqual({ host: '0.0.0.0', port: 9, logFile: 'x' })
+    expect(parseArgs(['--host', '0.0.0.0', '--port', '9', '--log', 'x'])).toEqual({
+      host: '0.0.0.0',
+      port: 9,
+      logFile: 'x',
+    })
   })
 })

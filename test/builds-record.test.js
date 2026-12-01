@@ -18,7 +18,9 @@ const { fakeInstaller, toLocal } = require('./fixtures/fake-installer')
 const PW = 'sentinel-pw-7431'
 const MANIFEST = 'title=Sample\nmajor_version=1\nminor_version=0\nbuild_version=1\n'
 let tmp
-beforeAll(() => { tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-brec-')) })
+beforeAll(() => {
+  tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-brec-'))
+})
 afterAll(() => fs.rmSync(tmp, { recursive: true, force: true }))
 
 function mkapp(name) {
@@ -59,7 +61,8 @@ describe('instrument build records the package', () => {
     const b = await run(dir, 'dedupe')
     // bsc output may differ per build (timestamps or tokens), so either dedupes or adds; the store stays consistent
     expect(storeOf(dir).list().builds.length).toBeGreaterThanOrEqual(1)
-    expect(a.record.id).toBeTruthy(); expect(b.record.id).toBeTruthy()
+    expect(a.record.id).toBeTruthy()
+    expect(b.record.id).toBeTruthy()
   })
   it('records net and strict flags', async () => {
     const dir = mkapp('flags')
@@ -76,7 +79,8 @@ describe('instrument build records the package', () => {
   })
   it('git facts with a repo, null without one', async () => {
     const dir = mkapp('git')
-    git(dir, 'init', '-q'); git(dir, '-c', 'user.name=t', '-c', 'user.email=t@example.invalid', 'add', '.')
+    git(dir, 'init', '-q')
+    git(dir, '-c', 'user.name=t', '-c', 'user.email=t@example.invalid', 'add', '.')
     git(dir, '-c', 'user.name=t', '-c', 'user.email=t@example.invalid', 'commit', '-q', '-m', 'init')
     const r = await run(dir, 'git')
     const g = storeOf(dir).get(r.record.id).git
@@ -88,7 +92,11 @@ describe('instrument build records the package', () => {
   })
   it('a store failure is one warning line and never fails the build', async () => {
     const dir = mkapp('bad')
-    const store = { add: async () => { throw new Error('disk full') } }
+    const store = {
+      add: async () => {
+        throw new Error('disk full')
+      },
+    }
     const r = await run(dir, 'bad', { store })
     expect(r.exitCode).toBe(0)
     expect(r.record).toBeNull()
@@ -99,9 +107,20 @@ describe('instrument build records the package', () => {
 // A store holding one package, an installer that always succeeds.
 async function withInstaller(fn, srvOpts) {
   const f = await fakeInstaller(srvOpts)
-  try { return await fn(f) } finally { await new Promise((r) => f.srv.close(r)) }
+  try {
+    return await fn(f)
+  } finally {
+    await new Promise((r) => f.srv.close(r))
+  }
 }
-const mkLease = (keys) => ({ keys, lost: false, released: 0, release() { this.released++ } })
+const mkLease = (keys) => ({
+  keys,
+  lost: false,
+  released: 0,
+  release() {
+    this.released++
+  },
+})
 
 describe('--sideload appends the install result; the last build is re-installable', () => {
   it('records the install, prints the build on the device, never the password', async () => {
@@ -109,22 +128,39 @@ describe('--sideload appends the install result; the last build is re-installabl
     const store = storeOf(dir)
     const zipBuf = makeZip(plainEntries([{ name: 'source/x.brs', data: "' a\n" }]))
     const added = await store.add(zipBuf, { filename: 'a.zip', source: { kind: 'build' } })
-    const zip = path.join(tmp, 'a.zip'); fs.writeFileSync(zip, zipBuf)
+    const zip = path.join(tmp, 'a.zip')
+    fs.writeFileSync(zip, zipBuf)
     const instDir = path.join(tmp, 'inst-side')
     const lines = []
-    const code = await withInstaller((f) => sideload({ rootDir: dir }, {
-      zip, host: '192.0.2.5', password: PW, via: 'cli', record: { store, id: added.record.id, via: 'build' },
-    }, {
-      fetch: toLocal(f.port), log: (l) => lines.push(l), tcpProbe: async () => true, sleep: async () => {}, activeTries: 2,
-      installedDir: instDir, acquireForLane: async () => ({ lease: mkLease(['k-side']) }),
-    }))
+    const code = await withInstaller((f) =>
+      sideload(
+        { rootDir: dir },
+        {
+          zip,
+          host: '192.0.2.5',
+          password: PW,
+          via: 'cli',
+          record: { store, id: added.record.id, via: 'build' },
+        },
+        {
+          fetch: toLocal(f.port),
+          log: (l) => lines.push(l),
+          tcpProbe: async () => true,
+          sleep: async () => {},
+          activeTries: 2,
+          installedDir: instDir,
+          acquireForLane: async () => ({ lease: mkLease(['k-side']) }),
+        },
+      ),
+    )
     expect(code).toBe(0)
     const rec = store.get(added.record.id)
     expect(rec).toMatchObject({ installCount: 1, failCount: 0, lastInstall: { host: '192.0.2.5', ok: true } })
     expect(rec.installs[0]).toMatchObject({ via: 'build', ok: true, active: true })
     expect(lines.join('\n')).toMatch(/on the device now: .*sha /)
     expect(fs.existsSync(path.join(instDir, 'k-side', 'installed.json'))).toBe(true)
-    const everything = lines.join('\n') + JSON.stringify(rec) + fs.readFileSync(path.join(instDir, 'k-side', 'installed.json'), 'utf8')
+    const everything =
+      lines.join('\n') + JSON.stringify(rec) + fs.readFileSync(path.join(instDir, 'k-side', 'installed.json'), 'utf8')
     expect(everything).not.toContain(PW)
   })
   it('a failed install is recorded with its code and no password; exit stays 1', async () => {
@@ -132,14 +168,31 @@ describe('--sideload appends the install result; the last build is re-installabl
     const store = storeOf(dir)
     const zipBuf = makeZip(plainEntries([{ name: 'source/y.brs', data: "' b\n" }]))
     const added = await store.add(zipBuf, { filename: 'b.zip', source: { kind: 'build' } })
-    const zip = path.join(tmp, 'b.zip'); fs.writeFileSync(zip, zipBuf)
+    const zip = path.join(tmp, 'b.zip')
+    fs.writeFileSync(zip, zipBuf)
     const lines = []
-    const code = await withInstaller((f) => sideload({ rootDir: dir }, {
-      zip, host: '192.0.2.5', password: PW, record: { store, id: added.record.id, via: 'build' },
-    }, {
-      fetch: toLocal(f.port), log: (l) => lines.push(l), tcpProbe: async () => true, sleep: async () => {}, activeTries: 1,
-      installedDir: path.join(tmp, 'inst-fail'), acquireForLane: async () => ({ lease: mkLease(['k-fail']) }),
-    }), { failAuthPostsBy: [1, 2, 3] })
+    const code = await withInstaller(
+      (f) =>
+        sideload(
+          { rootDir: dir },
+          {
+            zip,
+            host: '192.0.2.5',
+            password: PW,
+            record: { store, id: added.record.id, via: 'build' },
+          },
+          {
+            fetch: toLocal(f.port),
+            log: (l) => lines.push(l),
+            tcpProbe: async () => true,
+            sleep: async () => {},
+            activeTries: 1,
+            installedDir: path.join(tmp, 'inst-fail'),
+            acquireForLane: async () => ({ lease: mkLease(['k-fail']) }),
+          },
+        ),
+      { failAuthPostsBy: [1, 2, 3] },
+    )
     expect(code).toBe(1)
     const rec = store.get(added.record.id)
     expect(rec).toMatchObject({ installCount: 1, failCount: 1 })
@@ -150,23 +203,48 @@ describe('--sideload appends the install result; the last build is re-installabl
   it('a store error while recording is a warning, the exit code is unchanged', async () => {
     const dir = mkapp('storeerr')
     const zipBuf = makeZip(plainEntries([{ name: 'source/z.brs', data: "' c\n" }]))
-    const zip = path.join(tmp, 'c.zip'); fs.writeFileSync(zip, zipBuf)
+    const zip = path.join(tmp, 'c.zip')
+    fs.writeFileSync(zip, zipBuf)
     const lines = []
-    const store = { recordInstall: async () => { throw new Error('locked') } }
-    const code = await withInstaller((f) => sideload({ rootDir: dir }, {
-      zip, host: '192.0.2.5', password: PW, record: { store, id: 'b000000000000' },
-    }, {
-      fetch: toLocal(f.port), log: (l) => lines.push(l), tcpProbe: async () => true, sleep: async () => {}, activeTries: 1,
-      installedDir: path.join(tmp, 'inst-se'), acquireForLane: async () => ({ lease: mkLease(['k-se']) }),
-    }))
+    const store = {
+      recordInstall: async () => {
+        throw new Error('locked')
+      },
+    }
+    const code = await withInstaller((f) =>
+      sideload(
+        { rootDir: dir },
+        {
+          zip,
+          host: '192.0.2.5',
+          password: PW,
+          record: { store, id: 'b000000000000' },
+        },
+        {
+          fetch: toLocal(f.port),
+          log: (l) => lines.push(l),
+          tcpProbe: async () => true,
+          sleep: async () => {},
+          activeTries: 1,
+          installedDir: path.join(tmp, 'inst-se'),
+          acquireForLane: async () => ({ lease: mkLease(['k-se']) }),
+        },
+      ),
+    )
     expect(code).toBe(0)
     expect(lines.join('\n')).toMatch(/warning: could not add the install to the build record \(locked\)/)
   })
   it('installLastBuild installs the most recent build recorded for the host and shows what is on the device', async () => {
     const dir = mkapp('last')
     const store = storeOf(dir)
-    const a = await store.add(makeZip(plainEntries([{ name: 'source/1.brs', data: "' 1\n" }])), { filename: 'one.zip', source: { kind: 'build' } })
-    const b = await store.add(makeZip(plainEntries([{ name: 'source/2.brs', data: "' 2\n" }])), { filename: 'two.zip', source: { kind: 'build' } })
+    const a = await store.add(makeZip(plainEntries([{ name: 'source/1.brs', data: "' 1\n" }])), {
+      filename: 'one.zip',
+      source: { kind: 'build' },
+    })
+    const b = await store.add(makeZip(plainEntries([{ name: 'source/2.brs', data: "' 2\n" }])), {
+      filename: 'two.zip',
+      source: { kind: 'build' },
+    })
     expect(lastBuildForHost(store, '192.0.2.5')).toBeNull()
     expect((await installLastBuild({ store, host: '192.0.2.5', password: PW })).code).toBe('NO_BUILD')
     await store.recordInstall(a.record.id, { host: '192.0.2.5', ok: true, at: '2026-01-01T00:00:00Z' })
@@ -174,10 +252,21 @@ describe('--sideload appends the install result; the last build is re-installabl
     await store.recordInstall(a.record.id, { host: '192.0.2.9', ok: true, at: '2026-03-01T00:00:00Z' })
     expect(lastBuildForHost(store, '192.0.2.5').id).toBe(b.record.id)
     const instDir = path.join(tmp, 'inst-last')
-    const res = await withInstaller((f) => installLastBuild({
-      store, host: '192.0.2.5', password: PW, via: 'cli', as: 'agent-x', lease: mkLease(['k-last']), installedDir: instDir,
-      fetchFn: toLocal(f.port), tcpProbe: async () => true, sleep: async () => {}, activeTries: 2,
-    }))
+    const res = await withInstaller((f) =>
+      installLastBuild({
+        store,
+        host: '192.0.2.5',
+        password: PW,
+        via: 'cli',
+        as: 'agent-x',
+        lease: mkLease(['k-last']),
+        installedDir: instDir,
+        fetchFn: toLocal(f.port),
+        tcpProbe: async () => true,
+        sleep: async () => {},
+        activeTries: 2,
+      }),
+    )
     expect(res).toMatchObject({ ok: true, code: 'OK', build: { id: b.record.id } })
     expect(res.onDevice.text).toContain(b.record.sha256.slice(0, 8))
     expect(res.onDevice.text).toMatch(/by agent-x/)
@@ -187,7 +276,10 @@ describe('--sideload appends the install result; the last build is re-installabl
   it('installLastBuild reports a missing blob instead of throwing', async () => {
     const dir = mkapp('noblob')
     const store = storeOf(dir)
-    const a = await store.add(makeZip(plainEntries([{ name: 'source/3.brs', data: "' 3\n" }])), { filename: 'three.zip', source: { kind: 'build' } })
+    const a = await store.add(makeZip(plainEntries([{ name: 'source/3.brs', data: "' 3\n" }])), {
+      filename: 'three.zip',
+      source: { kind: 'build' },
+    })
     await store.recordInstall(a.record.id, { host: '192.0.2.5', ok: true })
     fs.rmSync(path.join(store.dir, 'blobs', a.record.sha256 + '.zip'))
     const res = await installLastBuild({ store, host: '192.0.2.5', password: PW })

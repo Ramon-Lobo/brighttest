@@ -5,8 +5,9 @@ const load = () => import('../lib/studio/web/src/lib/net-state.js')
 describe('Network panel helpers', () => {
   it('shows the server error from a 503 body, else the fixed text', async () => {
     const { noHubMessage, NO_HUB_TEXT } = await load()
-    expect(noHubMessage({ error: 'net config: instrument.net.unmatched must be "fail" or "passthrough"', code: 'NO_HUB' }))
-      .toBe('net config: instrument.net.unmatched must be "fail" or "passthrough"')
+    expect(
+      noHubMessage({ error: 'net config: instrument.net.unmatched must be "fail" or "passthrough"', code: 'NO_HUB' }),
+    ).toBe('net config: instrument.net.unmatched must be "fail" or "passthrough"')
     expect(noHubMessage(null)).toBe(NO_HUB_TEXT)
     expect(noHubMessage({})).toBe(NO_HUB_TEXT)
     expect(noHubMessage({ error: '  ' })).toBe(NO_HUB_TEXT)

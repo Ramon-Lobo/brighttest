@@ -11,7 +11,10 @@ const code = (l) => l.replace(/'.*$/, '')
 describe('legacy-app Main() global handle', () => {
   it('binds m.global to the screen global node before any other m.global use in Main()', () => {
     const end = lines.findIndex((l) => /^\s*end sub/i.test(l))
-    const uses = lines.slice(0, end).map((l, i) => ({ l: code(l), n: i })).filter((x) => /\bm\.global\b/.test(x.l))
+    const uses = lines
+      .slice(0, end)
+      .map((l, i) => ({ l: code(l), n: i }))
+      .filter((x) => /\bm\.global\b/.test(x.l))
     expect(uses.length).toBeGreaterThan(0)
     expect(uses[0].l).toMatch(/m\.global\s*=\s*screen\.getGlobalNode\(\)/)
     const screenAt = lines.findIndex((l) => /screen\s*=\s*CreateObject\("roSGScreen"\)/.test(code(l)))
@@ -34,7 +37,10 @@ describe('legacy-app Main() global handle', () => {
 })
 
 describe('legacy-app stress launch params', () => {
-  const scene = fs.readFileSync(path.resolve(__dirname, '../examples/legacy-app/components/scenes/LegacyScene.brs'), 'utf8')
+  const scene = fs.readFileSync(
+    path.resolve(__dirname, '../examples/legacy-app/components/scenes/LegacyScene.brs'),
+    'utf8',
+  )
   const flows = (n) => fs.readFileSync(path.resolve(__dirname, `../examples/legacy-app/flows/${n}.e2e.yaml`), 'utf8')
 
   it('main.brs feeds the parsed stress args into m.global; Config.brs holds the pure parser', () => {
@@ -59,9 +65,19 @@ describe('legacy-app stress launch params', () => {
   it('state flows carry the layer assertions and the round-trip steps', () => {
     expect(flows('state-read')).toMatch(/layer: registry, path: legacy_prefs\.lastTier/)
     expect(flows('state-read')).toMatch(/layer: global, path: user\.tier/)
-    for (const k of ['waitForAgent', 'snapshot: fresh', 'setState:', 'restore: fresh', 'assertText: { id: tierLabel, equals: "Tier: premium" }']) expect(flows('state-write')).toContain(k)
+    for (const k of [
+      'waitForAgent',
+      'snapshot: fresh',
+      'setState:',
+      'restore: fresh',
+      'assertText: { id: tierLabel, equals: "Tier: premium" }',
+    ])
+      expect(flows('state-write')).toContain(k)
     // repeatable: the flow ends back on the free tier
-    expect(flows('state-write').trimEnd().split('\n').slice(-2)).toEqual(['  - restore: fresh', '  - assertText: { id: tierLabel, equals: "Tier: free" }'])
+    expect(flows('state-write').trimEnd().split('\n').slice(-2)).toEqual([
+      '  - restore: fresh',
+      '  - assertText: { id: tierLabel, equals: "Tier: free" }',
+    ])
   })
 
   it('brighttest.json declares the registry sections', () => {

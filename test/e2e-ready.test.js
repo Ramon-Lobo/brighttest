@@ -12,11 +12,16 @@ const HOME = { id: null, home: true }
 
 // Scripted device: activeApp / sgnodes responses are consumed in order; the last one repeats.
 function fake({ apps = [DEV], trees = [okTree] } = {}) {
-  let a = 0, t = 0
+  let a = 0,
+    t = 0
   const seen = { timeouts: [] }
   return {
     seen,
-    activeApp: async () => { const v = apps[Math.min(a++, apps.length - 1)]; if (v instanceof Error) throw v; return v },
+    activeApp: async () => {
+      const v = apps[Math.min(a++, apps.length - 1)]
+      if (v instanceof Error) throw v
+      return v
+    },
     ecpGet: async (p, timeoutMs) => {
       seen.timeouts.push(timeoutMs)
       const v = trees[Math.min(t++, trees.length - 1)]
@@ -63,24 +68,39 @@ describe('waitForReady', () => {
 
   it('osd facade is never ready', async () => {
     const d = fake({ trees: [wrap('<OsdOverlay name="osd"/>')] })
-    await expect(waitForReady(d, { constants: { ...FAST, timeoutMs: 60 } })).rejects.toMatchObject({ code: 'READY_TIMEOUT', message: /osd in front/ })
+    await expect(waitForReady(d, { constants: { ...FAST, timeoutMs: 60 } })).rejects.toMatchObject({
+      code: 'READY_TIMEOUT',
+      message: /osd in front/,
+    })
   })
 
   it('root system dialog is never ready', async () => {
     const d = fake({ trees: [wrap('<SystemDialog name="d"/>')] })
-    await expect(waitForReady(d, { constants: { ...FAST, timeoutMs: 60 } })).rejects.toMatchObject({ message: /system-dialog in front/ })
+    await expect(waitForReady(d, { constants: { ...FAST, timeoutMs: 60 } })).rejects.toMatchObject({
+      message: /system-dialog in front/,
+    })
   })
 
   it('readyNode gates on a selector and is returned', async () => {
-    const d = fake({ trees: [okTree, tree('<Label name="late" focused="true" bounds="{0,0,1,1}"/>'), tree('<Label name="late" focused="true" bounds="{0,0,1,1}"/>')] })
+    const d = fake({
+      trees: [
+        okTree,
+        tree('<Label name="late" focused="true" bounds="{0,0,1,1}"/>'),
+        tree('<Label name="late" focused="true" bounds="{0,0,1,1}"/>'),
+      ],
+    })
     const r = await waitForReady(d, { constants: FAST, readyNode: 'late' })
     expect(r.readyNode).toMatchObject({ id: 'late' })
-    await expect(waitForReady(fake(), { constants: { ...FAST, timeoutMs: 40 }, readyNode: 'absent' })).rejects.toMatchObject({ code: 'READY_TIMEOUT' })
+    await expect(
+      waitForReady(fake(), { constants: { ...FAST, timeoutMs: 40 }, readyNode: 'absent' }),
+    ).rejects.toMatchObject({ code: 'READY_TIMEOUT' })
   })
 
   it('maybe-launched: not in front after a 404 launch fails with that note', async () => {
     const d = fake({ apps: [HOME] })
-    await expect(waitForReady(d, { constants: FAST, maybeLaunched: true })).rejects.toMatchObject({ message: /404\/5xx after sideload/ })
+    await expect(waitForReady(d, { constants: FAST, maybeLaunched: true })).rejects.toMatchObject({
+      message: /404\/5xx after sideload/,
+    })
   })
 
   it('maybe-launched: a dev channel that is up is ready despite the launch status', async () => {
@@ -116,6 +136,8 @@ describe('device.launch maybeLaunched', () => {
       const dev = createDevice({ host: '127.0.0.1' })
       await expect(dev.launch('dev')).rejects.toThrow(/HTTP 404/)
       await expect(dev.launch('dev', {}, { maybeLaunched: true })).resolves.toBe(404)
-    } finally { globalThis.fetch = orig }
+    } finally {
+      globalThis.fetch = orig
+    }
   })
 })

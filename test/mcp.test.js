@@ -21,7 +21,11 @@ async function ready(scenario = 'healthy', opts = {}) {
 describe('TP-MCP-01 initialize handshake', () => {
   it('negotiates, answers ping, and keeps stdout to JSON lines', async () => {
     const c = startMcp({})
-    const r = await c.request('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 't', version: '1' } })
+    const r = await c.request('initialize', {
+      protocolVersion: '2025-06-18',
+      capabilities: {},
+      clientInfo: { name: 't', version: '1' },
+    })
     expect(r.result.protocolVersion).toBe('2025-06-18')
     expect(r.result.capabilities.tools).toBeTruthy()
     expect(r.result.serverInfo.name).toContain('brighttest')
@@ -42,7 +46,17 @@ describe('TP-MCP-02 JSON-RPC error shapes', () => {
   it('maps every malformed input to its code and keeps serving', async () => {
     const { c } = await ready()
     c.sendRaw('this is not json')
-    expect((await (async () => { for (let i = 0; i < 200; i++) { const m = c.lines.find((x) => x.error && x.error.code === -32700); if (m) return m; await new Promise((r) => setTimeout(r, 10)) } })()).id).toBe(null)
+    expect(
+      (
+        await (async () => {
+          for (let i = 0; i < 200; i++) {
+            const m = c.lines.find((x) => x.error && x.error.code === -32700)
+            if (m) return m
+            await new Promise((r) => setTimeout(r, 10))
+          }
+        })()
+      ).id,
+    ).toBe(null)
     c.sendRaw(JSON.stringify({ jsonrpc: '2.0', id: 903 }))
     await expect.poll(() => c.lines.find((m) => m.id === 903)).toMatchObject({ error: { code: -32600 } })
     expect((await c.request('foo/bar')).error.code).toBe(-32601)
@@ -220,10 +234,20 @@ describe('app_state', () => {
     const { appState } = require('../lib/mcp/device-tools.js')
     const device = { ecpGet: async (p) => ({ text: p.includes('node-id=__bt_agent') ? trees.agent : trees.all }) }
     const self = { limits: { maxStateBytes: 128 * 1024 }, withDevice: (call, fn) => fn({ device }) }
-    try { return { ok: await appState(self, {}, undefined) } } catch (e) { return { err: e } }
+    try {
+      return { ok: await appState(self, {}, undefined) }
+    } catch (e) {
+      return { err: e }
+    }
   }
-  const nodes = (inner) => `<sgnodes><status>OK</status><All_Nodes><Default name="" /><Scene name="root">${inner}</Scene></All_Nodes></sgnodes>`
-  const agentDoc = JSON.stringify({ v: 1, seq: 3, snapshot: { layers: { global: { tier: 'free' } } }, truncated: [] }).replace(/"/g, '&quot;')
+  const nodes = (inner) =>
+    `<sgnodes><status>OK</status><All_Nodes><Default name="" /><Scene name="root">${inner}</Scene></All_Nodes></sgnodes>`
+  const agentDoc = JSON.stringify({
+    v: 1,
+    seq: 3,
+    snapshot: { layers: { global: { tier: 'free' } } },
+    truncated: [],
+  }).replace(/"/g, '&quot;')
   it('reads the instrumented __bt_agent node when no __bt_state is published', async () => {
     const t = nodes(`<Label name="__bt_agent" text="${agentDoc}" />`)
     const r = await readWith({ agent: t, all: t })
@@ -251,7 +275,8 @@ describe('TP-MCP-08 run_flow and path confinement', () => {
   function project() {
     const dir = tmpdir('bt-mcp-proj-')
     fs.mkdirSync(path.join(dir, 'flows'))
-    for (const f of ['fake-smoke.e2e.yaml', 'fake-wait-missing.e2e.yaml']) fs.copyFileSync(path.join(FLOWS, f), path.join(dir, 'flows', f))
+    for (const f of ['fake-smoke.e2e.yaml', 'fake-wait-missing.e2e.yaml'])
+      fs.copyFileSync(path.join(FLOWS, f), path.join(dir, 'flows', f))
     return dir
   }
   it('runs a passing flow and reports a failing one with the step', async () => {
@@ -276,7 +301,14 @@ describe('TP-MCP-08 run_flow and path confinement', () => {
     fs.symlinkSync(path.join(outside, 'x.e2e.yaml'), path.join(cwd, 'flows', 'link.e2e.yaml'))
     fs.writeFileSync(path.join(cwd, 'notes.txt'), 'x')
     const { stub, c } = await ready('healthy', { cwd })
-    const rows = ['../outside.e2e.yaml', path.join(outside, 'x.e2e.yaml'), 'flows/../../package.json', 'flows/link.e2e.yaml', 'notes.txt', 'C:\\x.e2e.yaml']
+    const rows = [
+      '../outside.e2e.yaml',
+      path.join(outside, 'x.e2e.yaml'),
+      'flows/../../package.json',
+      'flows/link.e2e.yaml',
+      'notes.txt',
+      'C:\\x.e2e.yaml',
+    ]
     const table = []
     for (const p of rows) {
       const before = stub.log.length
@@ -302,7 +334,11 @@ describe('run_flow nested runFlow confinement', () => {
     fs.symlinkSync(path.join(outside, 'ok.e2e.yaml'), path.join(cwd, 'flows', 'link.e2e.yaml'))
     fs.copyFileSync(path.join(FLOWS, 'fake-smoke.e2e.yaml'), path.join(cwd, 'flows', 'inside.e2e.yaml'))
     fs.writeFileSync(path.join(cwd, 'flows', 'bad.e2e.yaml'), 'LOCAL-FILE-CONTENT: [\n')
-    const mk = (name, file) => fs.writeFileSync(path.join(cwd, 'flows', name), `appId: dev\nsteps:\n  - runFlow: { file: ${JSON.stringify(file)} }\n`)
+    const mk = (name, file) =>
+      fs.writeFileSync(
+        path.join(cwd, 'flows', name),
+        `appId: dev\nsteps:\n  - runFlow: { file: ${JSON.stringify(file)} }\n`,
+      )
     const rows = {
       'outside.e2e.yaml': path.join('..', '..', path.basename(outside), 'secret.e2e.yaml'),
       'dots.e2e.yaml': '../../x.e2e.yaml',
@@ -330,7 +366,12 @@ describe('run_flow nested runFlow confinement', () => {
 })
 
 describe('run_flow state redaction', () => {
-  const agentText = JSON.stringify({ v: 1, seq: 1, snapshot: { layers: { global: { authToken: 'hunter2-live', user: { pin: '4321' }, channel: 'Open Cinema' } } }, truncated: [] })
+  const agentText = JSON.stringify({
+    v: 1,
+    seq: 1,
+    snapshot: { layers: { global: { authToken: 'hunter2-live', user: { pin: '4321' }, channel: 'Open Cinema' } } },
+    truncated: [],
+  })
   const setup = (cfgJson, flowCfg = '') => {
     const cwd = tmpdir('bt-mcp-red-')
     fs.mkdirSync(path.join(cwd, 'flows'))
@@ -338,9 +379,20 @@ describe('run_flow state redaction', () => {
     const step = (p) => `  - assertState: { layer: global, path: ${p}, equals: nope }\n`
     fs.writeFileSync(path.join(cwd, 'flows', 'sub.e2e.yaml'), `steps:\n${step('authToken')}`)
     fs.writeFileSync(path.join(cwd, 'flows', 'pin.e2e.yaml'), `steps:\n${step('user.pin')}`)
-    fs.writeFileSync(path.join(cwd, 'flows', 'top.e2e.yaml'), `appId: dev\n${flowCfg}steps:\n  - runFlow: { file: sub.e2e.yaml }\n`)
-    fs.writeFileSync(path.join(cwd, 'flows', 'toppin.e2e.yaml'), `appId: dev\n${flowCfg}steps:\n  - runFlow: { file: pin.e2e.yaml }\n`)
-    return ready('healthy', { cwd, stub: { agentText }, env: { BRIGHTTEST_REDACT_STATE: '' }, limits: { pressGapMs: 0, maxFlowRunsPerSession: 20 } })
+    fs.writeFileSync(
+      path.join(cwd, 'flows', 'top.e2e.yaml'),
+      `appId: dev\n${flowCfg}steps:\n  - runFlow: { file: sub.e2e.yaml }\n`,
+    )
+    fs.writeFileSync(
+      path.join(cwd, 'flows', 'toppin.e2e.yaml'),
+      `appId: dev\n${flowCfg}steps:\n  - runFlow: { file: pin.e2e.yaml }\n`,
+    )
+    return ready('healthy', {
+      cwd,
+      stub: { agentText },
+      env: { BRIGHTTEST_REDACT_STATE: '' },
+      limits: { pressGapMs: 0, maxFlowRunsPerSession: 20 },
+    })
   }
   it('off by default: a subflow assertState shows the real value', async () => {
     const { c } = await setup(null)
@@ -392,7 +444,8 @@ describe('protocol hygiene', () => {
   })
   it('blocks power and input-switch keys but allows volume keys', async () => {
     const { stub, c } = await ready('healthy', { limits: { pressGapMs: 0 } })
-    for (const k of ['PowerOff', 'InputHDMI1', 'InputTuner', 'InputAV1']) expect(payload(await c.tool('press', { key: k })).code, k).toBe('KEY_NOT_ALLOWED')
+    for (const k of ['PowerOff', 'InputHDMI1', 'InputTuner', 'InputAV1'])
+      expect(payload(await c.tool('press', { key: k })).code, k).toBe('KEY_NOT_ALLOWED')
     expect(fakeLog(stub, /^\/keypress\//)).toHaveLength(0)
     expect(isErr(await c.tool('press', { key: 'VolumeUp' }))).toBe(false)
   })
@@ -411,7 +464,16 @@ describe('protocol hygiene', () => {
 
 describe('TP-MCP-09 lease per tool call', () => {
   const leaseLib = require('../lib/device-lease.js')
-  const tryLease = (a, dir) => leaseLib.acquire({ host: '127.0.0.1', port: a.ecpPort, waitMs: 0, mode: 'command', env: { ...process.env, BRIGHTTEST_LEASE_DIR: dir, BRIGHTTEST_LEASE: '' }, onWait: () => {}, purpose: 'test holder' })
+  const tryLease = (a, dir) =>
+    leaseLib.acquire({
+      host: '127.0.0.1',
+      port: a.ecpPort,
+      waitMs: 0,
+      mode: 'command',
+      env: { ...process.env, BRIGHTTEST_LEASE_DIR: dir, BRIGHTTEST_LEASE: '' },
+      onWait: () => {},
+      purpose: 'test holder',
+    })
 
   it('holds the lease only while a device call runs, and read-only tools take none', async () => {
     const { a } = await bootStub('healthy')
@@ -433,7 +495,13 @@ describe('TP-MCP-09 lease per tool call', () => {
     await B.initialize()
     const holder = await tryLease(a, leaseDir)
     const before = stub.log.length
-    for (const [n, args] of [['press', { key: 'Down' }], ['inspect_tree'], ['screenshot'], ['app_state'], ['navigate_to', { selector: { id: 'x' } }]]) {
+    for (const [n, args] of [
+      ['press', { key: 'Down' }],
+      ['inspect_tree'],
+      ['screenshot'],
+      ['app_state'],
+      ['navigate_to', { selector: { id: 'x' } }],
+    ]) {
       expect(payload(await B.tool(n, args)).code, n).toBe('DEVICE_BUSY')
     }
     expect(stub.log.length).toBe(before)
@@ -450,7 +518,13 @@ describe('TP-MCP-09 lease per tool call', () => {
     expect(Date.now() - t0).toBeLessThan(2000)
     await expect(tryLease(a, leaseDir)).rejects.toMatchObject({ code: expect.stringMatching(/BUSY|TIMEOUT/) }) // still held: request in flight
     let l = null
-    for (let i = 0; i < 120 && !l; i++) { try { l = await tryLease(a, leaseDir) } catch { await new Promise((r) => setTimeout(r, 50)) } }
+    for (let i = 0; i < 120 && !l; i++) {
+      try {
+        l = await tryLease(a, leaseDir)
+      } catch {
+        await new Promise((r) => setTimeout(r, 50))
+      }
+    }
     expect(l).toBeTruthy()
     const acquiredAt = Date.now()
     l.release()
@@ -472,7 +546,8 @@ describe('TP-MCP-09 lease per tool call', () => {
     const A = startMcp({ a, leaseDir, limits: { pressGapMs: 250 } })
     await A.initialize()
     const p = A.toolAsync('press', { key: 'Down', count: 20 })
-    for (let i = 0; i < 400 && fakeLog(stub, /^\/keypress\//).length < 3; i++) await new Promise((r) => setTimeout(r, 10))
+    for (let i = 0; i < 400 && fakeLog(stub, /^\/keypress\//).length < 3; i++)
+      await new Promise((r) => setTimeout(r, 10))
     await A.close()
     const n = fakeLog(stub, /^\/keypress\//).length
     expect(n).toBeGreaterThanOrEqual(3)
@@ -485,9 +560,16 @@ describe('TP-MCP-09 lease per tool call', () => {
   }, 20000)
   it('a lost lease is a LEASE_LOST tool error, never a process exit', async () => {
     const { a } = await bootStub('healthy')
-    const exit = vi.spyOn(process, 'exit').mockImplementation(() => { throw new Error('process.exit called') })
+    const exit = vi.spyOn(process, 'exit').mockImplementation(() => {
+      throw new Error('process.exit called')
+    })
     let lost
-    const fakeLib = { acquire: async (o) => { lost = o.onLost; return { release() {} } } }
+    const fakeLib = {
+      acquire: async (o) => {
+        lost = o.onLost
+        return { release() {} }
+      },
+    }
     // a real gap keeps the call running when the lease is lost (a zero gap can finish all 20 presses first)
     const c = startMcp({ a, leaseLib: fakeLib, limits: { pressGapMs: 250 } })
     await c.initialize()
@@ -583,7 +665,16 @@ describe('TP-MCP-12 no secrets in any output', () => {
     fs.copyFileSync(path.join(FLOWS, 'fake-smoke.e2e.yaml'), path.join(cwd, 'a.e2e.yaml'))
     const c = startMcp({ a, cwd, password: marker, limits: { pressGapMs: 0 } })
     await c.initialize()
-    for (const [n, args] of [['list_devices'], ['device_doctor'], ['inspect_tree'], ['press', { key: 'Down' }], ['screenshot'], ['app_state'], ['run_flow', { path: 'a.e2e.yaml' }]]) await c.tool(n, args)
+    for (const [n, args] of [
+      ['list_devices'],
+      ['device_doctor'],
+      ['inspect_tree'],
+      ['press', { key: 'Down' }],
+      ['screenshot'],
+      ['app_state'],
+      ['run_flow', { path: 'a.e2e.yaml' }],
+    ])
+      await c.tool(n, args)
     const all = JSON.stringify(c.lines) + c.stderr()
     expect(all).not.toContain(marker)
     expect(all).not.toContain('FAKE-SERIAL-0001')

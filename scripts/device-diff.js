@@ -23,10 +23,12 @@ function flatten(v, prefix, out) {
 }
 
 function diff(a, b) {
-  const fa = flatten(a, '', {}), fb = flatten(b, '', {})
+  const fa = flatten(a, '', {}),
+    fb = flatten(b, '', {})
   const rows = []
   for (const k of [...new Set([...Object.keys(fa), ...Object.keys(fb)])].sort()) {
-    const inA = k in fa, inB = k in fb
+    const inA = k in fa,
+      inB = k in fb
     if (inA && inB && JSON.stringify(fa[k]) === JSON.stringify(fb[k])) continue
     rows.push({ key: k, a: inA ? fa[k] : undefined, b: inB ? fb[k] : undefined })
   }
@@ -34,10 +36,18 @@ function diff(a, b) {
 }
 
 function main(argv) {
-  if (argv.length !== 2) { process.stderr.write('usage: node scripts/device-diff.js <a.json> <b.json>\n'); return 2 }
+  if (argv.length !== 2) {
+    process.stderr.write('usage: node scripts/device-diff.js <a.json> <b.json>\n')
+    return 2
+  }
   let a, b
-  try { a = JSON.parse(fs.readFileSync(argv[0], 'utf8')); b = JSON.parse(fs.readFileSync(argv[1], 'utf8')) }
-  catch (e) { process.stderr.write(`device-diff: ${e.message}\n`); return 2 }
+  try {
+    a = JSON.parse(fs.readFileSync(argv[0], 'utf8'))
+    b = JSON.parse(fs.readFileSync(argv[1], 'utf8'))
+  } catch (e) {
+    process.stderr.write(`device-diff: ${e.message}\n`)
+    return 2
+  }
   const rows = diff(a, b)
   const show = (v) => (v === undefined ? '(absent)' : JSON.stringify(v))
   for (const r of rows) process.stdout.write(`${r.key}: ${show(r.a)} -> ${show(r.b)}\n`)

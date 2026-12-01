@@ -84,7 +84,9 @@ describe('findNodeSpecs', () => {
 
 describe('writeBsConfig coverage key by rooibos version', () => {
   const engines = createRequire(import.meta.url)('../lib/engines.js')
-  afterEach(() => { vi.restoreAllMocks() })
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
   for (const [version, key, other] of [
     ['5.16.4', 'isRecordingCodeCoverage', 'codeCoverage'],
     ['5.17.0', 'codeCoverage', 'isRecordingCodeCoverage'],
@@ -100,7 +102,9 @@ describe('writeBsConfig coverage key by rooibos version', () => {
     })
   }
   it('keeps the old key when no rooibos engine resolves', () => {
-    vi.spyOn(engines, 'engineFor').mockImplementation(() => { throw new Error('missing') })
+    vi.spyOn(engines, 'engineFor').mockImplementation(() => {
+      throw new Error('missing')
+    })
     const bs = readBsConfig(writeBsConfig(cfgAt(tmp), 'headless-coverage').bsconfigPath)
     expect(bs.rooibos.isRecordingCodeCoverage).toBe(true)
     expect('codeCoverage' in bs.rooibos).toBe(false)
@@ -110,7 +114,12 @@ describe('writeBsConfig coverage key by rooibos version', () => {
 describe('writeBsConfig', () => {
   // the coverage key follows the resolved rooibos version (5.16.x: isRecordingCodeCoverage, 5.17.0 and later: codeCoverage)
   const enginesMod = createRequire(import.meta.url)('../lib/engines.js')
-  const covOf = (bs) => bs.rooibos[enginesMod.supportsOption(enginesMod.engineFor('rooibos', cfgAt(tmp)), 'codeCoverage') ? 'codeCoverage' : 'isRecordingCodeCoverage']
+  const covOf = (bs) =>
+    bs.rooibos[
+      enginesMod.supportsOption(enginesMod.engineFor('rooibos', cfgAt(tmp)), 'codeCoverage')
+        ? 'codeCoverage'
+        : 'isRecordingCodeCoverage'
+    ]
   it('headless-scene lane: no coverage, excludes deviceOnly, no LCOV', () => {
     const { bsconfigPath } = writeBsConfig(cfgAt(tmp), 'headless-scene')
     const bs = readBsConfig(bsconfigPath)
@@ -140,14 +149,18 @@ describe('writeBsConfig', () => {
   })
 
   it('always merges the default 1107 filter with project diagnosticFilters', () => {
-    const bs = readBsConfig(writeBsConfig(cfgAt(tmp, { diagnosticFilters: [1140, 1107] }), 'headless-scene').bsconfigPath)
+    const bs = readBsConfig(
+      writeBsConfig(cfgAt(tmp, { diagnosticFilters: [1140, 1107] }), 'headless-scene').bsconfigPath,
+    )
     expect(bs.diagnosticFilters).toEqual([1107, 1140])
   })
 
   it('excludeNodeSpecs negates @SGNode specs from the file list', () => {
     fs.mkdirSync(path.join(tmp, 'source'), { recursive: true })
     fs.writeFileSync(path.join(tmp, 'source', 'Node.spec.bs'), '@SGNode("W")')
-    const bs = readBsConfig(writeBsConfig(cfgAt(fs.realpathSync(tmp)), 'headless-scene', { excludeNodeSpecs: true }).bsconfigPath)
+    const bs = readBsConfig(
+      writeBsConfig(cfgAt(fs.realpathSync(tmp)), 'headless-scene', { excludeNodeSpecs: true }).bsconfigPath,
+    )
     expect(bs.files).toContain('!' + path.join('source', 'Node.spec.bs'))
   })
 
@@ -168,13 +181,21 @@ describe('writeBsConfig', () => {
 
 describe('deviceLease config', () => {
   let d
-  beforeEach(() => { d = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-cfg-lease-')) })
+  beforeEach(() => {
+    d = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-cfg-lease-'))
+  })
   afterEach(() => fs.rmSync(d, { recursive: true, force: true }))
 
   it('has defaults when brighttest.json has no deviceLease block', () => {
     expect(loadConfig(d, null).deviceLease).toEqual({
-      enabled: true, wait: '30m', maxHold: '60m', sessionIdle: '10m', sessionMax: '45m',
-      hygiene: 'home', studioIdle: '5m', studioYield: '60s',
+      enabled: true,
+      wait: '30m',
+      maxHold: '60m',
+      sessionIdle: '10m',
+      sessionMax: '45m',
+      hygiene: 'home',
+      studioIdle: '5m',
+      studioYield: '60s',
     })
   })
 
@@ -183,7 +204,13 @@ describe('deviceLease config', () => {
     const cfg = loadConfig(d, null)
     expect(cfg.deviceLease).toMatchObject({ wait: '1s', hygiene: 'none', maxHold: '60m' })
     const { resolveSettings } = await import('../lib/device-lease.js').then((m) => m.default || m)
-    expect(resolveSettings({ cfg, env: {} })).toMatchObject({ waitMs: 1000, hygiene: 'none', maxHoldMs: 3600000, studioIdleMs: 300000, studioYieldMs: 60000 })
+    expect(resolveSettings({ cfg, env: {} })).toMatchObject({
+      waitMs: 1000,
+      hygiene: 'none',
+      maxHoldMs: 3600000,
+      studioIdleMs: 300000,
+      studioYieldMs: 60000,
+    })
     expect(resolveSettings({ cfg, env: { BRIGHTTEST_LEASE_WAIT: '3s' } }).waitMs).toBe(3000)
     expect(resolveSettings({ cfg, env: { BRIGHTTEST_LEASE_WAIT: '3s' }, flags: { wait: '0' } }).waitMs).toBe(0)
     expect(resolveSettings({ cfg: { deviceLease: { enabled: false } }, env: {} }).enabled).toBe(false)
@@ -191,8 +218,13 @@ describe('deviceLease config', () => {
 })
 
 describe('deviceIdleTimeout', () => {
-  const load = (v) => { fs.writeFileSync(path.join(tmp, 'brighttest.json'), JSON.stringify(v)); return loadConfig(tmp, null) }
-  it('is unset by default', () => { expect(loadConfig(tmp, null).deviceIdleTimeout).toBeUndefined() })
+  const load = (v) => {
+    fs.writeFileSync(path.join(tmp, 'brighttest.json'), JSON.stringify(v))
+    return loadConfig(tmp, null)
+  }
+  it('is unset by default', () => {
+    expect(loadConfig(tmp, null).deviceIdleTimeout).toBeUndefined()
+  })
   it('accepts a non-negative integer, 0 included', () => {
     expect(load({ deviceIdleTimeout: 5 }).deviceIdleTimeout).toBe(5)
     expect(load({ deviceIdleTimeout: 0 }).deviceIdleTimeout).toBe(0)
@@ -203,7 +235,8 @@ describe('deviceIdleTimeout', () => {
   it('parseIdleTimeout: numeric strings ok, others throw', () => {
     expect(parseIdleTimeout('5', '--idle-timeout')).toBe(5)
     expect(parseIdleTimeout('0', '--idle-timeout')).toBe(0)
-    for (const v of ['x', '', '-2', '1.5', undefined]) expect(() => parseIdleTimeout(v, '--idle-timeout')).toThrow(/--idle-timeout/)
+    for (const v of ['x', '', '-2', '1.5', undefined])
+      expect(() => parseIdleTimeout(v, '--idle-timeout')).toThrow(/--idle-timeout/)
   })
 })
 
@@ -213,10 +246,15 @@ describe('writeBsConfig plain source/main.brs auto-exclude (headless-scene only)
     fs.writeFileSync(path.join(tmp, 'source', name), 'sub Main()\nend sub\n')
   }
   let log
-  beforeEach(() => { log = vi.spyOn(console, 'log').mockImplementation(() => {}) })
-  afterEach(() => { log.mockRestore() })
+  beforeEach(() => {
+    log = vi.spyOn(console, 'log').mockImplementation(() => {})
+  })
+  afterEach(() => {
+    log.mockRestore()
+  })
   const excludeLogs = () => log.mock.calls.filter((c) => String(c[0]).includes('excluded source/'))
-  const filesFor = (lane, globs, extra) => readBsConfig(writeBsConfig(cfgAt(tmp, globs ? { sourceGlobs: globs } : {}), lane, extra).bsconfigPath).files
+  const filesFor = (lane, globs, extra) =>
+    readBsConfig(writeBsConfig(cfgAt(tmp, globs ? { sourceGlobs: globs } : {}), lane, extra).bsconfigPath).files
   const DEFAULT = ['manifest', 'source/**/*', 'components/**/*']
 
   it('appends !source/main.brs and logs once for a plain main.brs', () => {
@@ -227,7 +265,8 @@ describe('writeBsConfig plain source/main.brs auto-exclude (headless-scene only)
 
   it('logs once per run even when writeBsConfig is called twice', () => {
     putMain('main.brs')
-    filesFor('headless-scene'); filesFor('headless-scene')
+    filesFor('headless-scene')
+    filesFor('headless-scene')
     expect(excludeLogs()).toHaveLength(1)
   })
 
@@ -299,7 +338,11 @@ describe('stock-engine warnings (ROO-04 globalFields, ROO-05 bare @deviceOnly)',
     const dir = path.join(tmp, 'fake-engines', patches ? 'patched' : 'stock')
     const pkgDir = path.join(dir, 'node_modules', patches ? '@ramonlobo/rooibos-roku' : 'rooibos-roku')
     fs.mkdirSync(pkgDir, { recursive: true })
-    const pkg = { name: patches ? '@ramonlobo/rooibos-roku' : 'rooibos-roku', version: patches ? '5.17.0-bt.1' : '5.17.0', bin: 'bin.js' }
+    const pkg = {
+      name: patches ? '@ramonlobo/rooibos-roku' : 'rooibos-roku',
+      version: patches ? '5.17.0-bt.1' : '5.17.0',
+      bin: 'bin.js',
+    }
     if (patches) pkg.brighttest = { patches: Object.fromEntries(patches.map((id) => [id, true])) }
     fs.writeFileSync(path.join(pkgDir, 'package.json'), JSON.stringify(pkg))
     return dir
@@ -314,8 +357,12 @@ describe('stock-engine warnings (ROO-04 globalFields, ROO-05 bare @deviceOnly)',
     fs.writeFileSync(f, text)
   }
   const warned = (re) => warn.mock.calls.map((c) => c.join(' ')).filter((l) => re.test(l))
-  beforeEach(() => { warn = vi.spyOn(console, 'warn').mockImplementation(() => {}) })
-  afterEach(() => { vi.restoreAllMocks() })
+  beforeEach(() => {
+    warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+  })
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
 
   describe('ROO-04', () => {
     const cfgG = () => cfgAt(tmp, { globalFields: { config: {} } })
@@ -340,7 +387,9 @@ describe('stock-engine warnings (ROO-04 globalFields, ROO-05 bare @deviceOnly)',
       expect(warned(/ROO-04/)).toHaveLength(0)
     })
     it('is silent when no engine resolves', () => {
-      vi.spyOn(engines, 'engineFor').mockImplementation(() => { throw new Error('missing') })
+      vi.spyOn(engines, 'engineFor').mockImplementation(() => {
+        throw new Error('missing')
+      })
       writeBsConfig(cfgG(), 'headless-scene')
       expect(warned(/ROO-04/)).toHaveLength(0)
     })
@@ -375,9 +424,16 @@ describe('stock-engine warnings (ROO-04 globalFields, ROO-05 bare @deviceOnly)',
 })
 
 describe('engineHeapMb', () => {
-  const load = (o) => { fs.writeFileSync(path.join(tmp, 'brighttest.json'), JSON.stringify(o)); return loadConfig(tmp) }
-  it('is unset by default', () => { expect(loadConfig(tmp, null).engineHeapMb).toBeUndefined() })
-  it('is kept as written', () => { expect(load({ engineHeapMb: 4096 }).engineHeapMb).toBe(4096) })
+  const load = (o) => {
+    fs.writeFileSync(path.join(tmp, 'brighttest.json'), JSON.stringify(o))
+    return loadConfig(tmp)
+  }
+  it('is unset by default', () => {
+    expect(loadConfig(tmp, null).engineHeapMb).toBeUndefined()
+  })
+  it('is kept as written', () => {
+    expect(load({ engineHeapMb: 4096 }).engineHeapMb).toBe(4096)
+  })
   it('a bad value does not break loadConfig (the headless lanes validate it)', () => {
     expect(load({ engineHeapMb: 'lots' }).engineHeapMb).toBe('lots')
   })

@@ -16,8 +16,19 @@ const MIN = 60000
 // Fake clock: `sleep` advances it, nothing here waits in real time.
 let dir, clock
 const seams = (extra = {}) => ({
-  dir, env: {}, timers: false, identity: { worktree: '/tmp/wt-a', branch: 'feat/x' }, hostname: 'this-host',
-  now: () => clock.t, sleep: async (ms) => { clock.t += ms }, isAlive: () => true, pidStart: () => null, random: () => 0.5, ...extra,
+  dir,
+  env: {},
+  timers: false,
+  identity: { worktree: '/tmp/wt-a', branch: 'feat/x' },
+  hostname: 'this-host',
+  now: () => clock.t,
+  sleep: async (ms) => {
+    clock.t += ms
+  },
+  isAlive: () => true,
+  pidStart: () => null,
+  random: () => 0.5,
+  ...extra,
 })
 const lock = (extra = {}) => acquire({ key: KEY, mode: 'session', pid: 2001, waitMs: 0, ...seams(extra), ...extra })
 const store = () => createStore(seams())
@@ -29,7 +40,9 @@ beforeEach(() => {
   dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-sess-'))
   clock = { t: Date.now() }
 })
-afterEach(() => { fs.rmSync(dir, { recursive: true, force: true }) })
+afterEach(() => {
+  fs.rmSync(dir, { recursive: true, force: true })
+})
 
 describe('session lease: lock', () => {
   it('writes a session record with an idle expiry and a hard cap, and no owner pid', async () => {
@@ -89,11 +102,23 @@ describe('session lease: fake-clock expiry for every state', () => {
     clock.t += 1
     expect(store().staleReason(store().readHolder(KEY))).toBe('idle')
     expect(tokenValid(l.leaseId, { store: store() })).toBe(false)
-    const r = (() => { try { renew(l.leaseId, seams()) } catch (e) { return e } })()
+    const r = (() => {
+      try {
+        renew(l.leaseId, seams())
+      } catch (e) {
+        return e
+      }
+    })()
     expect(r).toMatchObject({ code: 'LEASE_LOST' })
     expect(exitCodeFor(r)).toBe(77)
     expect(r.message).toMatch(/expired \(idle\)/)
-    const u = (() => { try { unlock(l.leaseId, seams()) } catch (e) { return e } })()
+    const u = (() => {
+      try {
+        unlock(l.leaseId, seams())
+      } catch (e) {
+        return e
+      }
+    })()
     expect(exitCodeFor(u)).toBe(77)
   })
 
@@ -117,7 +142,9 @@ describe('session lease: fake-clock expiry for every state', () => {
     clock.t += 7000
     const w = await acquire({ key: KEY, pid: 2002, waitMs: 2000, ...seams() })
     expect(w.mode).toBe('command')
-    expect(events().map((e) => e.ev + (e.reason ? ':' + e.reason : ''))).toEqual(expect.arrayContaining(['reclaimed:idle', 'acquired']))
+    expect(events().map((e) => e.ev + (e.reason ? ':' + e.reason : ''))).toEqual(
+      expect.arrayContaining(['reclaimed:idle', 'acquired']),
+    )
     // the old token is now dead for good
     expect(tokenValid(l.leaseId, { store: store() })).toBe(false)
     w.release()
@@ -141,7 +168,17 @@ describe('session lease: fake-clock expiry for every state', () => {
     expect(ev[0]).toMatchObject({ reason: 'unlock', leaseId: l.leaseId })
     expect(tokenValid(l.leaseId, { store: store() })).toBe(false)
     expect(() => unlock(l.leaseId, seams())).toThrow(LeaseError)
-    expect(exitCodeFor((() => { try { unlock(l.leaseId, seams()) } catch (e) { return e } })())).toBe(77)
+    expect(
+      exitCodeFor(
+        (() => {
+          try {
+            unlock(l.leaseId, seams())
+          } catch (e) {
+            return e
+          }
+        })(),
+      ),
+    ).toBe(77)
   })
 
   it('forced: unlock --force frees it and the token is invalid', async () => {
@@ -168,7 +205,12 @@ describe('session lease: using the token', () => {
   it('re-entrant acquire with an expired session token is LEASE_LOST (77), even before reclaim', async () => {
     const l = await lock({ idleMs: 5000, maxHoldMs: 60000 })
     clock.t += 6000
-    const err = await acquire({ key: KEY, pid: 2002, waitMs: 0, ...seams({ env: { BRIGHTTEST_LEASE: l.leaseId } }) }).catch((e) => e)
+    const err = await acquire({
+      key: KEY,
+      pid: 2002,
+      waitMs: 0,
+      ...seams({ env: { BRIGHTTEST_LEASE: l.leaseId } }),
+    }).catch((e) => e)
     expect(err).toMatchObject({ code: 'LEASE_LOST' })
     expect(exitCodeFor(err)).toBe(77)
     expect(err.message).toMatch(/expired/)
@@ -176,9 +218,39 @@ describe('session lease: using the token', () => {
 
   it('renew refuses a command lease (usage) and an unknown token (77)', async () => {
     const c = await acquire({ key: KEY, pid: 2003, waitMs: 0, ...seams() })
-    expect(exitCodeFor((() => { try { renew(c.leaseId, seams()) } catch (e) { return e } })())).toBe(2)
-    expect(exitCodeFor((() => { try { unlock(c.leaseId, seams()) } catch (e) { return e } })())).toBe(2)
-    expect(exitCodeFor((() => { try { renew('f'.repeat(24), seams()) } catch (e) { return e } })())).toBe(77)
+    expect(
+      exitCodeFor(
+        (() => {
+          try {
+            renew(c.leaseId, seams())
+          } catch (e) {
+            return e
+          }
+        })(),
+      ),
+    ).toBe(2)
+    expect(
+      exitCodeFor(
+        (() => {
+          try {
+            unlock(c.leaseId, seams())
+          } catch (e) {
+            return e
+          }
+        })(),
+      ),
+    ).toBe(2)
+    expect(
+      exitCodeFor(
+        (() => {
+          try {
+            renew('f'.repeat(24), seams())
+          } catch (e) {
+            return e
+          }
+        })(),
+      ),
+    ).toBe(77)
     c.release()
   })
 
@@ -195,7 +267,12 @@ describe('token validity for the hook', () => {
   const HOST = KEY
   const run = async (command, env) => {
     let out = ''
-    const stdout = new Writable({ write(c, _e, cb) { out += c; cb() } })
+    const stdout = new Writable({
+      write(c, _e, cb) {
+        out += c
+        cb()
+      },
+    })
     const payload = { tool_name: 'Bash', tool_input: { command }, cwd: dir, session_id: 's' }
     await hook.main({ stdin: Readable.from([JSON.stringify(payload)]), stdout, env })
     return out ? JSON.parse(out).hookSpecificOutput.permissionDecision : 'allow'
@@ -204,7 +281,19 @@ describe('token validity for the hook', () => {
   const raw = (tok) => `BRIGHTTEST_LEASE=${tok} curl -d '' http://${HOST}:8060/keypress/Home`
 
   it('allows a raw device command with a live token, denies it once the session expired or was unlocked', async () => {
-    const l = await acquire({ key: KEY, mode: 'session', pid: 1, waitMs: 0, idleMs: 600000, maxHoldMs: 1200000, env: {}, dir, timers: false, identity: {}, hostname: 'h' })
+    const l = await acquire({
+      key: KEY,
+      mode: 'session',
+      pid: 1,
+      waitMs: 0,
+      idleMs: 600000,
+      maxHoldMs: 1200000,
+      env: {},
+      dir,
+      timers: false,
+      identity: {},
+      hostname: 'h',
+    })
     expect(await run(raw(l.leaseId), env())).toBe('allow')
     expect(await run(raw('0'.repeat(24)), env())).toBe('deny')
     unlock(l.leaseId, { dir, env: {} })
@@ -212,7 +301,19 @@ describe('token validity for the hook', () => {
   })
 
   it('a stale token on disk is not valid (real-clock expiry, 1 ms idle)', async () => {
-    const l = await acquire({ key: KEY, mode: 'session', pid: 1, waitMs: 0, idleMs: 1, maxHoldMs: 1200000, env: {}, dir, timers: false, identity: {}, hostname: 'h' })
+    const l = await acquire({
+      key: KEY,
+      mode: 'session',
+      pid: 1,
+      waitMs: 0,
+      idleMs: 1,
+      maxHoldMs: 1200000,
+      env: {},
+      dir,
+      timers: false,
+      identity: {},
+      hostname: 'h',
+    })
     await new Promise((r) => setTimeout(r, 20))
     expect(await run(raw(l.leaseId), env())).toBe('deny')
   })
@@ -235,20 +336,32 @@ describe('CLI: lock, with --lease, unlock (fake lease store, no device)', () => 
     saved = { BRIGHTTEST_LEASE_DIR: process.env.BRIGHTTEST_LEASE_DIR, BRIGHTTEST_LEASE: process.env.BRIGHTTEST_LEASE }
     process.env.BRIGHTTEST_LEASE_DIR = dir
     delete process.env.BRIGHTTEST_LEASE
-    out = []; errs = []
+    out = []
+    errs = []
     vi.spyOn(console, 'log').mockImplementation((s) => out.push(String(s)))
-    vi.spyOn(process.stderr, 'write').mockImplementation((s) => { errs.push(String(s)); return true })
+    vi.spyOn(process.stderr, 'write').mockImplementation((s) => {
+      errs.push(String(s))
+      return true
+    })
   })
   afterEach(() => {
     vi.restoreAllMocks()
-    for (const [k, v] of Object.entries(saved)) { if (v === undefined) delete process.env[k]; else process.env[k] = v }
+    for (const [k, v] of Object.entries(saved)) {
+      if (v === undefined) delete process.env[k]
+      else process.env[k] = v
+    }
   })
   const cfg = () => loadConfig(dir, null)
   const dev = (args) => deviceCommand.run(parseDeviceArgs(args), cfg())
   const base = ['--host', KEY, '--no-hygiene', '--as', 'dev#t']
 
   it('parses --idle and --lease', () => {
-    expect(parseDeviceArgs(['lock', '--idle', '5s', '--max=20s', '--json'])).toMatchObject({ deviceAction: 'lock', idle: '5s', max: '20s', json: true })
+    expect(parseDeviceArgs(['lock', '--idle', '5s', '--max=20s', '--json'])).toMatchObject({
+      deviceAction: 'lock',
+      idle: '5s',
+      max: '20s',
+      json: true,
+    })
     expect(parseDeviceArgs(['renew', '--lease', 'abc'])).toMatchObject({ deviceAction: 'renew', lease: 'abc' })
   })
 
@@ -259,7 +372,18 @@ describe('CLI: lock, with --lease, unlock (fake lease store, no device)', () => 
     const tok = j.leaseId
 
     // with --lease runs under the session: no queue (--wait 0 would fail otherwise), child sees the token
-    const code = await dev(['with', ...base, '--wait', '0', '--lease', tok, '--', process.execPath, '-e', 'process.exit(process.env.BRIGHTTEST_LEASE ? 0 : 9)'])
+    const code = await dev([
+      'with',
+      ...base,
+      '--wait',
+      '0',
+      '--lease',
+      tok,
+      '--',
+      process.execPath,
+      '-e',
+      'process.exit(process.env.BRIGHTTEST_LEASE ? 0 : 9)',
+    ])
     expect(code).toBe(0)
     // and without the token the device is busy
     expect(await dev(['with', ...base, '--wait', '0', '--', process.execPath, '-e', '0'])).toBe(75)
@@ -273,7 +397,9 @@ describe('CLI: lock, with --lease, unlock (fake lease store, no device)', () => 
     expect(await dev(['renew', '--lease', tok])).toBe(77)
     // the device is free again
     expect(await dev(['with', ...base, '--wait', '0', '--', process.execPath, '-e', '0'])).toBe(0)
-    const evs = createStore({ dir }).readEvents({ key: KEY }).map((e) => e.ev)
+    const evs = createStore({ dir })
+      .readEvents({ key: KEY })
+      .map((e) => e.ev)
     expect(evs).toEqual(expect.arrayContaining(['acquired', 'renewed', 'released']))
   })
 

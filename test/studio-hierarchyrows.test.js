@@ -70,7 +70,7 @@ describe('hierarchy rows', () => {
 
   it('expands every ancestor of a path and keeps a node without kids a leaf', async () => {
     const { expandAncestors, kidFlags } = await load()
-    expect(expandAncestors('0/3/2', { x: true })).toEqual({ x: true, '0': false, '0/3': false })
+    expect(expandAncestors('0/3/2', { x: true })).toEqual({ x: true, 0: false, '0/3': false })
     expect(kidFlags([{ depth: 0 }, { depth: 1 }, { depth: 1 }])).toEqual([true, false, false])
   })
 })

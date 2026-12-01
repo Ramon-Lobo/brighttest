@@ -7,7 +7,10 @@ describe('parseE2eArgs lease flags and unknown options', () => {
   afterEach(() => vi.restoreAllMocks())
 
   it('accepts --expect and --max in space and = forms', () => {
-    expect(parseE2eArgs(['run', 'a.e2e.yaml', '--expect', '5m', '--max', '10m'])).toMatchObject({ expect: '5m', max: '10m' })
+    expect(parseE2eArgs(['run', 'a.e2e.yaml', '--expect', '5m', '--max', '10m'])).toMatchObject({
+      expect: '5m',
+      max: '10m',
+    })
     expect(parseE2eArgs(['run', 'a.e2e.yaml', '--expect=5m', '--max=10m'])).toMatchObject({ expect: '5m', max: '10m' })
   })
 
@@ -30,7 +33,10 @@ describe('parseE2eArgs lease flags and unknown options', () => {
   it('does not treat the value of a space-form unknown option as a flow path', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
     expect(parseE2eArgs(['run', '--foo', 'bar', 'a.e2e.yaml']).flows).toEqual(['a.e2e.yaml'])
-    expect(parseE2eArgs(['run', '--foo', 'bar', '--host', '1.2.3.4', 'a.e2e.yaml'])).toMatchObject({ host: '1.2.3.4', flows: ['a.e2e.yaml'] })
+    expect(parseE2eArgs(['run', '--foo', 'bar', '--host', '1.2.3.4', 'a.e2e.yaml'])).toMatchObject({
+      host: '1.2.3.4',
+      flows: ['a.e2e.yaml'],
+    })
     expect(parseE2eArgs(['run', '--foo=bar', 'a.e2e.yaml']).flows).toEqual(['a.e2e.yaml'])
   })
 

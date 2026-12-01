@@ -10,7 +10,11 @@ const here = path.dirname(fileURLToPath(import.meta.url))
 const CLI = path.resolve(here, '..', '..', 'bin', 'cli.js')
 let dir, log, procs
 
-beforeEach(() => { dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-dev-cli-')); log = path.join(dir, 'w.log'); procs = [] })
+beforeEach(() => {
+  dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-dev-cli-'))
+  log = path.join(dir, 'w.log')
+  procs = []
+})
 // Every spawned CLI must be gone before the temp dir is removed: a live holder or waiter keeps writing
 // into it (heartbeat, events.log), which makes rmSync fail with ENOTEMPTY or leaves stray files.
 afterEach(async () => {
@@ -21,31 +25,76 @@ afterEach(async () => {
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 // A worker command for `device with`: logs enter/exit with a monotonic clock and whether it got a token.
-const worker = (id, ms) => [process.execPath, '-e',
-  `const fs=require('fs');const t=()=>process.hrtime.bigint();fs.appendFileSync(${JSON.stringify(log)},'enter ${id} '+t()+' '+(process.env.BRIGHTTEST_LEASE?'tok':'notok')+' '+process.env.ROKU_HOST+'\\n');setTimeout(()=>{fs.appendFileSync(${JSON.stringify(log)},'exit ${id} '+t()+'\\n');process.exit(Number(process.env.EXIT_CODE||0))},${ms})`]
+const worker = (id, ms) => [
+  process.execPath,
+  '-e',
+  `const fs=require('fs');const t=()=>process.hrtime.bigint();fs.appendFileSync(${JSON.stringify(log)},'enter ${id} '+t()+' '+(process.env.BRIGHTTEST_LEASE?'tok':'notok')+' '+process.env.ROKU_HOST+'\\n');setTimeout(()=>{fs.appendFileSync(${JSON.stringify(log)},'exit ${id} '+t()+'\\n');process.exit(Number(process.env.EXIT_CODE||0))},${ms})`,
+]
 function bt(args, env = {}) {
-  const env2 = { ...process.env, BRIGHTTEST_LEASE_DIR: path.join(dir, 'leases'), BRIGHTTEST_CACHE: path.join(dir, 'devices.json'), ...env }
-  delete env2.BRIGHTTEST_LEASE; delete env2.ROKU_HOST; delete env2.ROKU_PASSWORD
+  const env2 = {
+    ...process.env,
+    BRIGHTTEST_LEASE_DIR: path.join(dir, 'leases'),
+    BRIGHTTEST_CACHE: path.join(dir, 'devices.json'),
+    ...env,
+  }
+  delete env2.BRIGHTTEST_LEASE
+  delete env2.ROKU_HOST
+  delete env2.ROKU_PASSWORD
   Object.assign(env2, env)
   const c = spawn(process.execPath, [CLI, ...args], { env: env2, stdio: ['ignore', 'pipe', 'pipe'] })
-  let out = '', err = ''
-  c.stdout.on('data', (d) => { out += d }); c.stderr.on('data', (d) => { err += d })
+  let out = '',
+    err = ''
+  c.stdout.on('data', (d) => {
+    out += d
+  })
+  c.stderr.on('data', (d) => {
+    err += d
+  })
   procs.push(c)
   c.done = new Promise((r) => c.on('close', (code) => r({ code, out, err })))
   return c
 }
-const withArgs = (id, ms, extra = []) => ['device', 'with', '--host', '127.0.0.1', '--no-hygiene', '--as', id, ...extra, '--', ...worker(id, ms)]
+const withArgs = (id, ms, extra = []) => [
+  'device',
+  'with',
+  '--host',
+  '127.0.0.1',
+  '--no-hygiene',
+  '--as',
+  id,
+  ...extra,
+  '--',
+  ...worker(id, ms),
+]
 const lines = () => (fs.existsSync(log) ? fs.readFileSync(log, 'utf8').split('\n').filter(Boolean) : [])
-async function waitFor(pred, ms = 10000) { const u = Date.now() + ms; while (Date.now() < u) { if (pred()) return true; await sleep(25) } return false }
+async function waitFor(pred, ms = 10000) {
+  const u = Date.now() + ms
+  while (Date.now() < u) {
+    if (pred()) return true
+    await sleep(25)
+  }
+  return false
+}
 function order() {
-  const open = new Map(), iv = []
-  for (const l of lines()) { const [k, id, ns] = l.split(' '); if (k === 'enter') open.set(id, BigInt(ns)); if (k === 'exit') iv.push({ id, en: open.get(id), ex: BigInt(ns) }) }
+  const open = new Map(),
+    iv = []
+  for (const l of lines()) {
+    const [k, id, ns] = l.split(' ')
+    if (k === 'enter') open.set(id, BigInt(ns))
+    if (k === 'exit') iv.push({ id, en: open.get(id), ex: BigInt(ns) })
+  }
   iv.sort((a, b) => (a.en < b.en ? -1 : 1))
   return { ids: iv.map((x) => x.id), overlaps: iv.filter((x, i) => i > 0 && x.en < iv[i - 1].ex).length }
 }
 const events = () => {
   const f = path.join(dir, 'leases', '127.0.0.1', 'events.log')
-  return fs.existsSync(f) ? fs.readFileSync(f, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)) : []
+  return fs.existsSync(f)
+    ? fs
+        .readFileSync(f, 'utf8')
+        .split('\n')
+        .filter(Boolean)
+        .map((l) => JSON.parse(l))
+    : []
 }
 
 describe('brighttest device', () => {
@@ -53,7 +102,11 @@ describe('brighttest device', () => {
     const r = await bt(withArgs('a', 10), { EXIT_CODE: '3' }).done
     expect(r.code).toBe(3)
     expect(lines()[0]).toMatch(/^enter a \d+ tok 127\.0\.0\.1$/)
-    expect(events().map((e) => e.ev).filter((ev) => ev !== 'note')).toEqual(['acquired', 'released'])
+    expect(
+      events()
+        .map((e) => e.ev)
+        .filter((ev) => ev !== 'note'),
+    ).toEqual(['acquired', 'released'])
   })
 
   it('8 concurrent `device with` never overlap and are served FIFO', async () => {
@@ -62,13 +115,20 @@ describe('brighttest device', () => {
     // so the arrival order is observed state, not a sleep that load can stretch.
     for (let i = 1; i <= 8; i++) {
       ps.push(bt(withArgs(`w${i}`, 100)))
-      expect(await waitFor(() => events().some((e) => e.agent === `w${i}` && (e.ev === 'queued' || e.ev === 'acquired')), 20000)).toBe(true)
+      expect(
+        await waitFor(
+          () => events().some((e) => e.agent === `w${i}` && (e.ev === 'queued' || e.ev === 'acquired')),
+          20000,
+        ),
+      ).toBe(true)
     }
     const rs = await Promise.all(ps.map((p) => p.done))
     expect(rs.map((r) => r.code)).toEqual(Array(8).fill(0))
     const o = order()
     expect(o.overlaps).toBe(0)
-    const queued = events().filter((e) => e.ev === 'queued').map((e) => e.agent)
+    const queued = events()
+      .filter((e) => e.ev === 'queued')
+      .map((e) => e.agent)
     expect(o.ids.filter((id) => queued.includes(id))).toEqual(queued)
     expect(o.ids).toEqual(Array.from({ length: 8 }, (_, i) => `w${i + 1}`))
   })
@@ -85,11 +145,22 @@ describe('brighttest device', () => {
     expect(Date.now() - t0).toBeLessThan(3000)
     const st = await bt(['device', 'status', '--json']).done
     expect(JSON.parse(st.out)[0].holder.holder.agent).toBe('h')
-    h.kill('SIGTERM'); await h.done
+    h.kill('SIGTERM')
+    await h.done
   })
 
   it('nested `device with` is re-entrant; a stale token exits 77', async () => {
-    const r = await bt(['device', 'with', '--host', '127.0.0.1', '--no-hygiene', '--', process.execPath, CLI, ...withArgs('n', 10)]).done
+    const r = await bt([
+      'device',
+      'with',
+      '--host',
+      '127.0.0.1',
+      '--no-hygiene',
+      '--',
+      process.execPath,
+      CLI,
+      ...withArgs('n', 10),
+    ]).done
     expect(r.code).toBe(0)
     expect(events().filter((e) => e.ev === 'acquired')).toHaveLength(1)
     const s = await bt(withArgs('s', 10), { BRIGHTTEST_LEASE: '0'.repeat(24) }).done
@@ -131,7 +202,11 @@ describe('brighttest device', () => {
   it('watch --once --json shows the holder of a lease dir and changes nothing on disk', async () => {
     const h = bt(withArgs('h', 20000))
     expect(await waitFor(() => lines().length > 0)).toBe(true)
-    const snapshot = () => fs.readdirSync(path.join(dir, 'leases', '127.0.0.1')).sort().join(',')
+    const snapshot = () =>
+      fs
+        .readdirSync(path.join(dir, 'leases', '127.0.0.1'))
+        .sort()
+        .join(',')
     const before = snapshot()
     const w = await bt(['device', 'watch', '--once', '--json']).done
     expect(w.code).toBe(0)

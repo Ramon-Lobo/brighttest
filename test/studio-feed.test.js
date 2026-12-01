@@ -1,7 +1,19 @@
 import { describe, it, expect } from 'vitest'
 
 const load = () => import('../lib/studio/web/src/lib/feed.js')
-const mem = (init = {}) => { const m = { ...init }; return { getItem: (k) => (k in m ? m[k] : null), setItem: (k, v) => { m[k] = String(v) }, removeItem: (k) => { delete m[k] }, m } }
+const mem = (init = {}) => {
+  const m = { ...init }
+  return {
+    getItem: (k) => (k in m ? m[k] : null),
+    setItem: (k, v) => {
+      m[k] = String(v)
+    },
+    removeItem: (k) => {
+      delete m[k]
+    },
+    m,
+  }
+}
 
 describe('feed CARD_HELD_HINT', () => {
   it('names the way out and the tools it blocks', async () => {
@@ -24,7 +36,7 @@ describe('feed autoRect', () => {
     expect(r.y).toBe(0)
     expect(r.h).toBe(1)
     expect(r.x * 2 + r.w).toBeCloseTo(1, 5)
-    expect(r.w * 2560 / 1080).toBeCloseTo(16 / 9, 3)
+    expect((r.w * 2560) / 1080).toBeCloseTo(16 / 9, 3)
   })
   it('falls back to the full frame for a bad size', async () => {
     const { autoRect } = await load()
@@ -91,14 +103,25 @@ describe('feed calibration storage', () => {
     const { loadCal } = await load()
     expect(loadCal(mem({ 'bt.studio.feed.a': '{nope' }), 'a')).toBeNull()
     expect(loadCal(mem({ 'bt.studio.feed.a': 'null' }), 'a')).toBeNull()
-    expect(loadCal(mem({ 'bt.studio.feed.a': JSON.stringify({ v: 2, C: { x: 0, y: 0, w: 1, h: 1 } }) }), 'a')).toBeNull()
-    expect(loadCal(mem({ 'bt.studio.feed.a': JSON.stringify({ v: 1, C: { x: 0.5, y: 0, w: 1, h: 1 } }) }), 'a')).toBeNull()
-    expect(loadCal(mem({ 'bt.studio.feed.a': JSON.stringify({ v: 1, C: { x: 0, y: 0, w: 'a', h: 1 } }) }), 'a')).toBeNull()
+    expect(
+      loadCal(mem({ 'bt.studio.feed.a': JSON.stringify({ v: 2, C: { x: 0, y: 0, w: 1, h: 1 } }) }), 'a'),
+    ).toBeNull()
+    expect(
+      loadCal(mem({ 'bt.studio.feed.a': JSON.stringify({ v: 1, C: { x: 0.5, y: 0, w: 1, h: 1 } }) }), 'a'),
+    ).toBeNull()
+    expect(
+      loadCal(mem({ 'bt.studio.feed.a': JSON.stringify({ v: 1, C: { x: 0, y: 0, w: 'a', h: 1 } }) }), 'a'),
+    ).toBeNull()
     expect(loadCal(null, 'a')).toBeNull()
   })
   it('does not throw when the storage refuses a write, and refuses a bad rect', async () => {
     const { saveCal } = await load()
-    const full = { getItem: () => null, setItem: () => { throw new Error('quota') } }
+    const full = {
+      getItem: () => null,
+      setItem: () => {
+        throw new Error('quota')
+      },
+    }
     expect(saveCal(full, 'a', { C: { x: 0, y: 0, w: 1, h: 1 } })).toBe(false)
     expect(saveCal(mem(), 'a', { C: { x: 0, y: 0, w: 0, h: 1 } })).toBe(false)
     expect(saveCal(null, 'a', { C: { x: 0, y: 0, w: 1, h: 1 } })).toBe(false)
@@ -107,8 +130,10 @@ describe('feed calibration storage', () => {
     const { loadLastFeed, saveLastFeed } = await load()
     const s = mem()
     expect(loadLastFeed(s)).toBeNull()
-    saveLastFeed(s, 'dev1'); expect(loadLastFeed(s)).toBe('dev1')
-    saveLastFeed(s, null); expect(loadLastFeed(s)).toBeNull()
+    saveLastFeed(s, 'dev1')
+    expect(loadLastFeed(s)).toBe('dev1')
+    saveLastFeed(s, null)
+    expect(loadLastFeed(s)).toBeNull()
   })
 })
 
@@ -143,9 +168,12 @@ describe('feed overlay age and settling', () => {
   it('settles after two reads agree, or after the cap', async () => {
     const { settleStep, SETTLE_MAX_MS } = await load()
     let s = { settling: true, prev: null, pressAt: 1000 }
-    s = { ...s, ...settleStep(s, 'a', 1100) }; expect(s).toMatchObject({ settling: true, prev: 'a' })
-    s = { ...s, ...settleStep(s, 'b', 1400) }; expect(s).toMatchObject({ settling: true, prev: 'b' })
-    s = { ...s, ...settleStep(s, 'b', 1700) }; expect(s.settling).toBe(false)
+    s = { ...s, ...settleStep(s, 'a', 1100) }
+    expect(s).toMatchObject({ settling: true, prev: 'a' })
+    s = { ...s, ...settleStep(s, 'b', 1400) }
+    expect(s).toMatchObject({ settling: true, prev: 'b' })
+    s = { ...s, ...settleStep(s, 'b', 1700) }
+    expect(s.settling).toBe(false)
     const slow = { settling: true, prev: 'x', pressAt: 1000 }
     expect(settleStep(slow, 'y', 1000 + SETTLE_MAX_MS).settling).toBe(false)
     expect(settleStep({ settling: false, prev: null }, 'z', 5).prev).toBe('z')

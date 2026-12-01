@@ -9,24 +9,58 @@ const require = createRequire(import.meta.url)
 const studio = require('../lib/studio/server.js')
 
 let dir, server, port, runsDir
-const get = (p) => new Promise((resolve, reject) => {
-  http.get({ host: '127.0.0.1', port, path: p }, (res) => {
-    let b = ''; res.on('data', (c) => (b += c))
-    res.on('end', () => resolve({ status: res.statusCode, text: b, json: (() => { try { return JSON.parse(b) } catch { return null } })() }))
-  }).on('error', reject)
-})
-const bigNodes = (n) => Array.from({ length: n }, (_, i) => ({ id: `n${i}`, text: i === 0 ? 'SECRETVAL' : 'x', attrs: {} }))
+const get = (p) =>
+  new Promise((resolve, reject) => {
+    http
+      .get({ host: '127.0.0.1', port, path: p }, (res) => {
+        let b = ''
+        res.on('data', (c) => (b += c))
+        res.on('end', () =>
+          resolve({
+            status: res.statusCode,
+            text: b,
+            json: (() => {
+              try {
+                return JSON.parse(b)
+              } catch {
+                return null
+              }
+            })(),
+          }),
+        )
+      })
+      .on('error', reject)
+  })
+const bigNodes = (n) =>
+  Array.from({ length: n }, (_, i) => ({ id: `n${i}`, text: i === 0 ? 'SECRETVAL' : 'x', attrs: {} }))
 const writeRun = (id, nodesInMeta, nodeCount = 50) => {
   const d = path.join(runsDir, String(id))
   fs.mkdirSync(d, { recursive: true })
   const nodes = bigNodes(nodeCount)
   const appState = { present: true, state: { token: 'SECRETVAL', n: 1 }, error: null }
-  const steps = [0, 1].map((index) => ({ index, op: 'press', status: 'pass', detail: '', selector: null, scene: null, frame: false, ...(nodesInMeta ? { nodes, appState } : { nodesFile: true }) }))
+  const steps = [0, 1].map((index) => ({
+    index,
+    op: 'press',
+    status: 'pass',
+    detail: '',
+    selector: null,
+    scene: null,
+    frame: false,
+    ...(nodesInMeta ? { nodes, appState } : { nodesFile: true }),
+  }))
   fs.writeFileSync(path.join(d, 'meta.json'), JSON.stringify({ id, flow: `f${id}`, startedAt: 1, ok: true, steps }))
-  if (!nodesInMeta) for (const i of [0, 1]) fs.writeFileSync(path.join(d, `${i}.nodes.json`), JSON.stringify({ nodes, appState }))
+  if (!nodesInMeta)
+    for (const i of [0, 1]) fs.writeFileSync(path.join(d, `${i}.nodes.json`), JSON.stringify({ nodes, appState }))
 }
 const boot = async (cfg = {}) => {
-  server = await studio.start({ host: '127.0.0.1', password: 'rokudev-test', port: 0, rootDir: dir, cfg, leaseOpts: { acquireOpts: { dir, timers: false, identity: {} }, tickMs: 20 } })
+  server = await studio.start({
+    host: '127.0.0.1',
+    password: 'rokudev-test',
+    port: 0,
+    rootDir: dir,
+    cfg,
+    leaseOpts: { acquireOpts: { dir, timers: false, identity: {} }, tickMs: 20 },
+  })
   port = server.address().port
 }
 
@@ -41,13 +75,15 @@ afterEach(() => {
   vi.restoreAllMocks()
   if (server) server.close()
   server = null
-  delete process.env.BRIGHTTEST_LEASE_DIR; delete process.env.BRIGHTTEST_CACHE
+  delete process.env.BRIGHTTEST_LEASE_DIR
+  delete process.env.BRIGHTTEST_CACHE
   fs.rmSync(dir, { recursive: true, force: true })
 })
 
 describe('studio run history memory', () => {
   it('startup opens only each meta.json, never a step file, whatever the node count', async () => {
-    writeRun(1, false, 5); writeRun(2, false, 5000)
+    writeRun(1, false, 5)
+    writeRun(2, false, 5000)
     const spy = vi.spyOn(fs, 'readFileSync')
     await boot()
     const runFiles = spy.mock.calls.map((c) => String(c[0])).filter((f) => f.startsWith(runsDir))

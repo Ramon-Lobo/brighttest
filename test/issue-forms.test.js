@@ -27,14 +27,18 @@ describe('issue forms', () => {
     })
   }
   test('every form label is defined in labels.json', () => {
-    const defined = new Set(JSON.parse(fs.readFileSync(path.resolve(__dirname, '../.github/labels.json'), 'utf8')).map((l) => l.name))
+    const defined = new Set(
+      JSON.parse(fs.readFileSync(path.resolve(__dirname, '../.github/labels.json'), 'utf8')).map((l) => l.name),
+    )
     for (const f of forms) {
       const m = fs.readFileSync(path.join(dir, f), 'utf8').match(/^labels: \[(.*)\]/m)
       for (const l of m[1].split(',').map((x) => x.trim().replace(/"/g, ''))) expect(defined.has(l)).toBe(true)
     }
   })
   test('labels.json names are unique', () => {
-    const names = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../.github/labels.json'), 'utf8')).map((l) => l.name)
+    const names = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../.github/labels.json'), 'utf8')).map(
+      (l) => l.name,
+    )
     expect(new Set(names).size).toBe(names.length)
   })
 })

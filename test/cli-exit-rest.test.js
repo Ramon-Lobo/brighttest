@@ -19,7 +19,9 @@ describe('run(argv) for device, instrument, e2e and studio', () => {
   ])('%j -> %i', async (argv, expected) => {
     vi.spyOn(console, 'log').mockImplementation(() => {})
     vi.spyOn(console, 'error').mockImplementation(() => {})
-    const exit = vi.spyOn(process, 'exit').mockImplementation(() => { throw new Error('process.exit called') })
+    const exit = vi.spyOn(process, 'exit').mockImplementation(() => {
+      throw new Error('process.exit called')
+    })
     expect(await run(argv)).toBe(expected)
     expect(exit).not.toHaveBeenCalled()
   })
@@ -30,7 +32,9 @@ describe('piped output of a no-device command', () => {
     const child = spawn(process.execPath, [CLI, 'device'], { stdio: ['ignore', 'pipe', 'pipe'] })
     const guard = setTimeout(() => child.kill('SIGKILL'), 60000)
     let out = ''
-    child.stdout.on('data', (d) => { out += d })
+    child.stdout.on('data', (d) => {
+      out += d
+    })
     const exitCode = await new Promise((resolve) => child.on('close', resolve))
     clearTimeout(guard)
     child.kill()

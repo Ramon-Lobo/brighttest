@@ -7,7 +7,8 @@ const { waitForReady } = require('../lib/e2e/ready.js')
 const sg = require('../lib/e2e/sgnodes.js')
 
 const FAILED = (err) => `<sgnodes><status>FAILED</status><error>${err}</error></sgnodes>`
-const APP_UI = '<app-ui><status>OK</status><topscreen><screen type="SGScreen"><Scene><Label name="t" text="x" focused="true" /></Scene></screen></topscreen></app-ui>'
+const APP_UI =
+  '<app-ui><status>OK</status><topscreen><screen type="SGScreen"><Scene><Label name="t" text="x" focused="true" /></Scene></screen></topscreen></app-ui>'
 
 function fakeDevice(sgText) {
   const calls = []
@@ -32,7 +33,9 @@ describe('waitForReady app-ui fallback (ROB-10)', () => {
   })
   it('does not fall back on CHANNEL_NOT_RUNNING', async () => {
     const d = fakeDevice(FAILED('Channel not running'))
-    await expect(waitForReady(d, { constants: { ...fast, timeoutMs: 100 } })).rejects.toMatchObject({ code: 'READY_TIMEOUT' })
+    await expect(waitForReady(d, { constants: { ...fast, timeoutMs: 100 } })).rejects.toMatchObject({
+      code: 'READY_TIMEOUT',
+    })
     expect(d.calls).not.toContain('/query/app-ui')
   })
   it('does not fall back on LIMITED_MODE and fails fast', async () => {
@@ -44,7 +47,8 @@ describe('waitForReady app-ui fallback (ROB-10)', () => {
   // counts. An RPC-timeout read backs off 400 ms inside fetchTree, so the deadline must cover the script.
   const NOT_RUNNING = FAILED('Channel not running')
   const BAD = FAILED('Plugin RPC event timed out')
-  const OK_SG = '<sgnodes><status>OK</status><topscreen><Scene><Label name="t" text="x" focused="true" /></Scene></topscreen></sgnodes>'
+  const OK_SG =
+    '<sgnodes><status>OK</status><topscreen><Scene><Label name="t" text="x" focused="true" /></Scene></topscreen></sgnodes>'
   const scripted = (bodies) => {
     const calls = []
     let n = 0
@@ -72,7 +76,9 @@ describe('waitForReady app-ui fallback (ROB-10)', () => {
   it('names a TimeoutError by name, not its numeric DOMException code', async () => {
     const d = {
       activeApp: async () => ({ id: 'dev', home: false }),
-      ecpGet: async () => { throw new DOMException('aborted', 'TimeoutError') },
+      ecpGet: async () => {
+        throw new DOMException('aborted', 'TimeoutError')
+      },
     }
     const err = await waitForReady(d, { constants: { ...fast, timeoutMs: 50 } }).catch((e) => e)
     expect(err.code).toBe('READY_TIMEOUT')

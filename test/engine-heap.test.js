@@ -8,19 +8,25 @@ const require = createRequire(import.meta.url)
 const { resolveEngineHeapMb, EngineHeapConfigError } = require('../lib/config.js')
 
 const MB = 1048576
-const mem = (mb, constrainedMb = 0) => ({ totalmem: () => mb * MB, constrainedMemory: () => constrainedMb * MB, warn: () => {} })
+const mem = (mb, constrainedMb = 0) => ({
+  totalmem: () => mb * MB,
+  constrainedMemory: () => constrainedMb * MB,
+  warn: () => {},
+})
 
 describe('resolveEngineHeapMb default', () => {
   it('4 GB machine -> 3072', () => expect(resolveEngineHeapMb({}, mem(4096))).toBe(3072))
   it('64 GB machine -> 8192', () => expect(resolveEngineHeapMb({}, mem(65536))).toBe(8192))
   it('constrained 2 GB on a 64 GB host -> 1536', () => expect(resolveEngineHeapMb({}, mem(65536, 2048))).toBe(1536))
-  it('a constrained value above total memory is ignored', () => expect(resolveEngineHeapMb({}, mem(4096, 65536))).toBe(3072))
+  it('a constrained value above total memory is ignored', () =>
+    expect(resolveEngineHeapMb({}, mem(4096, 65536))).toBe(3072))
   it('512 MB machine -> floor 512', () => expect(resolveEngineHeapMb({}, mem(512))).toBe(512))
 })
 
 describe('resolveEngineHeapMb key and options', () => {
   it('the key wins over the default', () => expect(resolveEngineHeapMb({ engineHeapMb: 4096 }, mem(65536))).toBe(4096))
-  it('opts.maxHeapMb wins over the key', () => expect(resolveEngineHeapMb({ engineHeapMb: 4096 }, { ...mem(65536), maxHeapMb: 1024 })).toBe(1024))
+  it('opts.maxHeapMb wins over the key', () =>
+    expect(resolveEngineHeapMb({ engineHeapMb: 4096 }, { ...mem(65536), maxHeapMb: 1024 })).toBe(1024))
   it.each([100, 255, 1.5, '4096', true, 0 + NaN])('bad key %s -> typed error', (v) => {
     expect(() => resolveEngineHeapMb({ engineHeapMb: v }, mem(65536))).toThrow(EngineHeapConfigError)
   })
@@ -36,13 +42,21 @@ describe('headless lanes', () => {
   beforeEach(() => {
     tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'brighttest-heap-'))
     errs = ''
-    spy = vi.spyOn(console, 'error').mockImplementation((s) => { errs += s + '\n' })
+    spy = vi.spyOn(console, 'error').mockImplementation((s) => {
+      errs += s + '\n'
+    })
   })
-  afterEach(() => { spy.mockRestore(); fs.rmSync(tmp, { recursive: true, force: true }) })
+  afterEach(() => {
+    spy.mockRestore()
+    fs.rmSync(tmp, { recursive: true, force: true })
+  })
 
   it('the scene/coverage lane exits 2 on a bad key', async () => {
     const { run } = require('../lib/coverage-headless.js')
-    const code = await run({ engineHeapMb: 10, rootDir: tmp, stagingDir: path.join(tmp, 's') }, { _net: {}, _instrument: {} })
+    const code = await run(
+      { engineHeapMb: 10, rootDir: tmp, stagingDir: path.join(tmp, 's') },
+      { _net: {}, _instrument: {} },
+    )
     expect(code).toBe(2)
     expect(errs).toMatch(/engineHeapMb must be an integer/)
   })
@@ -51,7 +65,13 @@ describe('headless lanes', () => {
     fs.mkdirSync(path.join(tmp, 'source'), { recursive: true })
     fs.writeFileSync(path.join(tmp, 'manifest'), 'title=x\n')
     fs.writeFileSync(path.join(tmp, 'source', 'main.brs'), 'sub Main()\nend sub\n')
-    return { rootDir: tmp, stagingDir: path.join(tmp, '.bt'), sourceGlobs: ['manifest', 'source/**/*'], testsFilePattern: '**/*.spec.bs', ...extra }
+    return {
+      rootDir: tmp,
+      stagingDir: path.join(tmp, '.bt'),
+      sourceGlobs: ['manifest', 'source/**/*'],
+      testsFilePattern: '**/*.spec.bs',
+      ...extra,
+    }
   }
 
   // Runs the fast headless path with the bsc build and the engine child stubbed; returns { code, argv }.
@@ -61,7 +81,10 @@ describe('headless lanes', () => {
     const seen = []
     const origSpawn = proc.spawnTracked
     const origBsc = bscBuild.runBsc
-    proc.spawnTracked = (cmd, args) => { seen.push(args); return { child: {}, done: Promise.resolve({ stdout: '', stderr: '', status: 0, signal: null }) } }
+    proc.spawnTracked = (cmd, args) => {
+      seen.push(args)
+      return { child: {}, done: Promise.resolve({ stdout: '', stderr: '', status: 0, signal: null }) }
+    }
     bscBuild.runBsc = (b, bsconfigPath) => {
       const sb = JSON.parse(fs.readFileSync(bsconfigPath, 'utf8')).stagingDir
       fs.mkdirSync(path.join(sb, 'source'), { recursive: true })
@@ -75,7 +98,9 @@ describe('headless lanes', () => {
       const code = await headless.runSuite(cfg, { noSgnode: true }, undefined)
       return { code, argv: seen[0] }
     } finally {
-      log.mockRestore(); proc.spawnTracked = origSpawn; bscBuild.runBsc = origBsc
+      log.mockRestore()
+      proc.spawnTracked = origSpawn
+      bscBuild.runBsc = origBsc
       delete require.cache[require.resolve('../lib/headless.js')]
     }
   }

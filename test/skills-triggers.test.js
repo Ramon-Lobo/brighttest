@@ -7,9 +7,15 @@ const require = createRequire(import.meta.url)
 const { parseFrontmatter, collisionCheck } = require('../lib/skills')
 
 const SKILLS = path.join(__dirname, '..', 'skills')
-const names = fs.readdirSync(SKILLS, { withFileTypes: true })
-  .filter((d) => d.isDirectory() && fs.existsSync(path.join(SKILLS, d.name, 'SKILL.md'))).map((d) => d.name).sort()
-const real = names.map((n) => ({ name: n, fm: parseFrontmatter(fs.readFileSync(path.join(SKILLS, n, 'SKILL.md'), 'utf8')).fm }))
+const names = fs
+  .readdirSync(SKILLS, { withFileTypes: true })
+  .filter((d) => d.isDirectory() && fs.existsSync(path.join(SKILLS, d.name, 'SKILL.md')))
+  .map((d) => d.name)
+  .sort()
+const real = names.map((n) => ({
+  name: n,
+  fm: parseFrontmatter(fs.readFileSync(path.join(SKILLS, n, 'SKILL.md'), 'utf8')).fm,
+}))
 
 describe('skill triggers (AGT-04)', () => {
   test('shipped skills have no trigger collisions or missing fields', () => {

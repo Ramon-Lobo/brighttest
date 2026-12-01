@@ -18,7 +18,10 @@ describe('parseFlags unknown-option modes', () => {
   })
   it('warn: the value of an unknown space-form flag is skipped unless skipValue says it is a positional', () => {
     const opts = { onUnknown: 'warn', skipValue: (n) => !n.endsWith('.yaml') }
-    expect(parseFlags(spec, ['--foo', 'bar', 'a.yaml'], opts)).toMatchObject({ unknown: ['--foo'], positionals: ['a.yaml'] })
+    expect(parseFlags(spec, ['--foo', 'bar', 'a.yaml'], opts)).toMatchObject({
+      unknown: ['--foo'],
+      positionals: ['a.yaml'],
+    })
     expect(parseFlags(spec, ['--foo', 'a.yaml'], opts)).toMatchObject({ unknown: ['--foo'], positionals: ['a.yaml'] })
     expect(parseFlags(spec, ['--foo=bar', 'x'], opts)).toMatchObject({ unknown: ['--foo=bar'], positionals: ['x'] })
   })
@@ -42,7 +45,11 @@ describe('converted command parsers keep both value forms', () => {
     expect(cli.parseInstrumentArgs(['build', '--wait=5m']).unknown).toEqual([])
   })
   it('device keeps the command after -- and collects stray tokens as unknown', () => {
-    expect(cli.parseDeviceArgs(['with', '--as', 'a', '--', 'ls', '--bogus'])).toMatchObject({ cmd: ['ls', '--bogus'], unknown: [], as: 'a' })
+    expect(cli.parseDeviceArgs(['with', '--as', 'a', '--', 'ls', '--bogus'])).toMatchObject({
+      cmd: ['ls', '--bogus'],
+      unknown: [],
+      as: 'a',
+    })
     expect(cli.parseDeviceArgs(['with', 'stray']).unknown).toEqual(['stray'])
     expect(cli.parseDeviceArgs(['watch', '--interval']).interval).toBe('')
     expect(cli.parseDeviceArgs(['log', '--tail=x']).tailRaw).toBe('x')
@@ -52,14 +59,28 @@ describe('converted command parsers keep both value forms', () => {
     expect(cli.parseInstrumentArgs(['build', '--strict', '--no-strict']).strict).toBe(false)
   })
   it('e2e: the action is only the first token; a flag missing its value is reported', () => {
-    expect(cli.parseE2eArgs(['inspect', '--id=x', '--index', '2', '--focused'])).toMatchObject({ e2eAction: 'inspect', sel: { id: 'x', index: 2, focused: true } })
-    expect(cli.parseE2eArgs(['run', '--video', '--no-lease', 'a.yaml'])).toMatchObject({ video: 'mp4', noLease: true, flows: ['a.yaml'] })
-    expect(cli.parseE2eArgs(['run', '--content-id', 'a, b', '--timeout=5'])).toMatchObject({ contentIds: ['a', 'b'], timeout: 5 })
+    expect(cli.parseE2eArgs(['inspect', '--id=x', '--index', '2', '--focused'])).toMatchObject({
+      e2eAction: 'inspect',
+      sel: { id: 'x', index: 2, focused: true },
+    })
+    expect(cli.parseE2eArgs(['run', '--video', '--no-lease', 'a.yaml'])).toMatchObject({
+      video: 'mp4',
+      noLease: true,
+      flows: ['a.yaml'],
+    })
+    expect(cli.parseE2eArgs(['run', '--content-id', 'a, b', '--timeout=5'])).toMatchObject({
+      contentIds: ['a', 'b'],
+      timeout: 5,
+    })
     expect(cli.parseE2eArgs(['run', '--host']).parseErrors).toEqual(['--host needs a value'])
   })
   it('studio: bare --host picks, a value sets it, unknown flags are errors', () => {
     expect(cli.parseStudioArgs(['--host', '--open'])).toMatchObject({ pickHost: true, open: true })
-    expect(cli.parseStudioArgs(['--port=8800', '--flows-dir', 'f'])).toMatchObject({ port: 8800, flowsDir: 'f', errors: [] })
+    expect(cli.parseStudioArgs(['--port=8800', '--flows-dir', 'f'])).toMatchObject({
+      port: 8800,
+      flowsDir: 'f',
+      errors: [],
+    })
     expect(cli.parseStudioArgs(['--simulater']).errors).toHaveLength(1)
   })
 })

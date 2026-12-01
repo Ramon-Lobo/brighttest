@@ -41,7 +41,12 @@ function evaluate(report, allowed = ALLOWED) {
     const rs = roots(vulns, name)
     const unallowed = rs.filter((r) => !ok.has(r.id))
     if (rs.length && !unallowed.length) allowedHits.push({ pkg: name, ids: [...new Set(rs.map((r) => r.id))] })
-    else failing.push({ pkg: name, severity: v.severity, ids: [...new Set((unallowed.length ? unallowed : rs).map((r) => r.id))] })
+    else
+      failing.push({
+        pkg: name,
+        severity: v.severity,
+        ids: [...new Set((unallowed.length ? unallowed : rs).map((r) => r.id))],
+      })
   }
   return { failing, allowed: allowedHits }
 }
@@ -49,11 +54,16 @@ function evaluate(report, allowed = ALLOWED) {
 function main() {
   const r = spawnSync('npm', ['audit', '--omit=dev', '--json'], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })
   let report
-  try { report = JSON.parse(r.stdout) } catch (e) {
+  try {
+    report = JSON.parse(r.stdout)
+  } catch (e) {
     console.error('audit-gate: could not parse npm audit output', r.stderr || '')
     process.exit(2)
   }
-  if (report.error) { console.error('audit-gate: npm audit failed:', report.error.summary || report.error.code); process.exit(2) }
+  if (report.error) {
+    console.error('audit-gate: npm audit failed:', report.error.summary || report.error.code)
+    process.exit(2)
+  }
   const { failing, allowed } = evaluate(report)
   for (const a of allowed) console.log(`allowed: ${a.pkg} (${a.ids.join(', ')}), see scripts/audit-gate.js`)
   if (failing.length) {

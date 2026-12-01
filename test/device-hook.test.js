@@ -77,7 +77,9 @@ const TABLE = [
 ]
 
 describe('hook classify table (device-lease 4.9, TP-LSE-21)', () => {
-  it('has 40+ cases', () => { expect(TABLE.length).toBeGreaterThanOrEqual(40) })
+  it('has 40+ cases', () => {
+    expect(TABLE.length).toBeGreaterThanOrEqual(40)
+  })
   for (const [id, cmd, want] of TABLE) {
     it(`${id}: ${want}`, () => {
       const r = classify(cmd, opts)
@@ -101,17 +103,37 @@ describe('hook classify table (device-lease 4.9, TP-LSE-21)', () => {
 
 describe('hook main (stdin to stdout, always exit 0)', () => {
   let dir
-  beforeEach(() => { dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-hook-')) })
-  afterEach(() => { fs.rmSync(dir, { recursive: true, force: true }) })
-  const env = (extra = {}) => ({ BRIGHTTEST_LEASE_DIR: dir, ROKU_HOST: HOST, BRIGHTTEST_CACHE: path.join(dir, 'none.json'), ...extra })
+  beforeEach(() => {
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-hook-'))
+  })
+  afterEach(() => {
+    fs.rmSync(dir, { recursive: true, force: true })
+  })
+  const env = (extra = {}) => ({
+    BRIGHTTEST_LEASE_DIR: dir,
+    ROKU_HOST: HOST,
+    BRIGHTTEST_CACHE: path.join(dir, 'none.json'),
+    ...extra,
+  })
   const run = async (input, e = env(), stdinStream) => {
     let out = ''
-    const stdout = new Writable({ write(c, _e, cb) { out += c; cb() } })
+    const stdout = new Writable({
+      write(c, _e, cb) {
+        out += c
+        cb()
+      },
+    })
     const stdin = stdinStream || Readable.from([typeof input === 'string' ? input : JSON.stringify(input)])
     const code = await main({ stdin, stdout, env: e })
     return { code, out }
   }
-  const payload = (command, extra = {}) => ({ tool_name: 'Bash', tool_input: { command }, cwd: dir, session_id: 'sess-1', ...extra })
+  const payload = (command, extra = {}) => ({
+    tool_name: 'Bash',
+    tool_input: { command },
+    cwd: dir,
+    session_id: 'sess-1',
+    ...extra,
+  })
   const events = () => lease.createStore({ dir, env: {} }).readEvents({ key: HOST })
 
   it('allows with no output', async () => {
@@ -138,7 +160,9 @@ describe('hook main (stdin to stdout, always exit 0)', () => {
     expect(r).toEqual({ code: 0, out: '' })
     expect(events().some((e) => e.ev === 'note' && /malformed/.test(e.note))).toBe(true)
   })
-  it('fails open on empty stdin', async () => { expect(await run('')).toEqual({ code: 0, out: '' }) })
+  it('fails open on empty stdin', async () => {
+    expect(await run('')).toEqual({ code: 0, out: '' })
+  })
   it('fails open when stdin never closes (watchdog) and notes it', async () => {
     const hang = new Readable({ read() {} })
     const r = await run(null, env({ BRIGHTTEST_HOOK_TIMEOUT_MS: '100' }), hang)
@@ -146,20 +170,41 @@ describe('hook main (stdin to stdout, always exit 0)', () => {
     expect(events().some((e) => /timeout/.test(e.note || ''))).toBe(true)
   })
   it('fails open when classification is slower than the budget (test delay hook)', async () => {
-    const r = await run(payload(`curl -d '' http://${HOST}:8060/keypress/Home`), env({ BRIGHTTEST_HOOK_TIMEOUT_MS: '100', BRIGHTTEST_HOOK_TEST_DELAY_MS: '600' }))
+    const r = await run(
+      payload(`curl -d '' http://${HOST}:8060/keypress/Home`),
+      env({ BRIGHTTEST_HOOK_TIMEOUT_MS: '100', BRIGHTTEST_HOOK_TEST_DELAY_MS: '600' }),
+    )
     expect(r).toEqual({ code: 0, out: '' })
   })
   it('fails open on an internal crash', async () => {
-    const r = await main({ stdin: null, stdout: { write() { throw new Error('boom') } }, env: env() })
+    const r = await main({
+      stdin: null,
+      stdout: {
+        write() {
+          throw new Error('boom')
+        },
+      },
+      env: env(),
+    })
     expect(r).toBe(0)
   })
   it('allows a raw call carrying the token of a live lease, denies once it is released', async () => {
-    const l = await lease.acquire({ key: HOST, dir, env: {}, timers: false, waitMs: 0, identity: { worktree: '/tmp/wt', branch: 'b' }, purpose: 'hook test' })
+    const l = await lease.acquire({
+      key: HOST,
+      dir,
+      env: {},
+      timers: false,
+      waitMs: 0,
+      identity: { worktree: '/tmp/wt', branch: 'b' },
+      purpose: 'hook test',
+    })
     const cmd = (t) => `BRIGHTTEST_LEASE=${t} curl -d '' http://${HOST}:8060/keypress/Home`
     try {
       expect((await run(payload(cmd(l.leaseId)))).out).toBe('')
       expect(JSON.parse((await run(payload(cmd(EXPIRED)))).out).hookSpecificOutput.permissionDecision).toBe('deny')
-    } finally { await l.release() }
+    } finally {
+      await l.release()
+    }
     expect(JSON.parse((await run(payload(cmd(l.leaseId)))).out).hookSpecificOutput.permissionDecision).toBe('deny')
   })
   it('reads hosts from the project .env', async () => {
@@ -174,7 +219,12 @@ describe('brighttest device hook (CLI)', () => {
     const { spawnSync } = await import('node:child_process')
     const d = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-hook-cli-'))
     const env = { ...process.env, BRIGHTTEST_LEASE_DIR: d, ROKU_HOST: HOST, BRIGHTTEST_CACHE: path.join(d, 'c.json') }
-    const call = (command) => spawnSync('node', [path.resolve('bin/cli.js'), 'device', 'hook'], { input: JSON.stringify({ tool_name: 'Bash', tool_input: { command }, cwd: d, session_id: 's' }), env, encoding: 'utf8' })
+    const call = (command) =>
+      spawnSync('node', [path.resolve('bin/cli.js'), 'device', 'hook'], {
+        input: JSON.stringify({ tool_name: 'Bash', tool_input: { command }, cwd: d, session_id: 's' }),
+        env,
+        encoding: 'utf8',
+      })
     const bad = call(`curl -d '' http://${HOST}:8060/keypress/Home`)
     expect(bad.status).toBe(0)
     expect(JSON.parse(bad.stdout).hookSpecificOutput.permissionDecision).toBe('deny')
@@ -207,9 +257,21 @@ const VAR_TABLE = [
   ['v18', 'curl http://$ROKU_HOST:8060/query/icon/12', 'deny'],
   ['v19', 'curl -X POST http://$ROKU_HOST:8060/query/device-info', 'deny'],
   ['v20', 'brighttest device with --as dev#1 --purpose x -- curl -X POST http://$ROKU_HOST/keypress/Home', 'allow'],
-  ['v21', 'brighttest device with --as dev#1 --purpose x -- sh -c "curl -X POST http://$ROKU_HOST/keypress/Home"', 'allow'],
-  ['v22', 'brighttest device with --as dev#1 --purpose x -- true && curl -X POST http://$ROKU_HOST/keypress/Home', 'deny'],
-  ['v23', 'brighttest device with --as dev#1 --purpose x -- true; curl -X POST http://$ROKU_HOST/keypress/Home', 'deny'],
+  [
+    'v21',
+    'brighttest device with --as dev#1 --purpose x -- sh -c "curl -X POST http://$ROKU_HOST/keypress/Home"',
+    'allow',
+  ],
+  [
+    'v22',
+    'brighttest device with --as dev#1 --purpose x -- true && curl -X POST http://$ROKU_HOST/keypress/Home',
+    'deny',
+  ],
+  [
+    'v23',
+    'brighttest device with --as dev#1 --purpose x -- true; curl -X POST http://$ROKU_HOST/keypress/Home',
+    'deny',
+  ],
   ['v24', `BRIGHTTEST_LEASE=${VALID} curl -X POST http://$ROKU_HOST/keypress/Home`, 'allow'],
   ['u1', 'echo $ROKU_HOST', 'allow'],
   ['u2', 'curl https://example.com/$PATH_VAR', 'allow'],
@@ -240,7 +302,7 @@ describe('hook classify: host is an environment variable', () => {
   })
   it('extractSubstitutions skips single quotes and handles nesting', () => {
     const { extractSubstitutions } = hook
-    expect(extractSubstitutions("echo '$(a)' \"$(b $(c))\" `d`")).toEqual(['b $(c)', 'c', 'd'])
+    expect(extractSubstitutions('echo \'$(a)\' "$(b $(c))" `d`')).toEqual(['b $(c)', 'c', 'd'])
   })
   it('malformed or odd input does not throw', () => {
     for (const c of ['$(', '`', 'curl http://${', 'curl http://$', "echo '$(", undefined, null, 42]) {

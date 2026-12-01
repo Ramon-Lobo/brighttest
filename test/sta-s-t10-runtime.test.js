@@ -8,7 +8,12 @@ import { spawn } from 'node:child_process'
 // The Scene, the agent observer and real threads are not exercised here (device: DQ-5).
 const brsCli = path.resolve(__dirname, '../node_modules/@ramonlobo/brs-node/bin/brs.cli.js')
 const SRC = path.resolve(__dirname, '../lib/instrument/runtime/source')
-const strip = (f) => fs.readFileSync(path.join(SRC, f), 'utf8').split('\n').filter((l) => !l.startsWith('#')).join('\n')
+const strip = (f) =>
+  fs
+    .readFileSync(path.join(SRC, f), 'utf8')
+    .split('\n')
+    .filter((l) => !l.startsWith('#'))
+    .join('\n')
 const RUNTIME = ['bt/BT_core.brs', 'bt/BT_write.brs', 'btop/BT_mOp.brs'].map(strip).join('\n')
 
 let tmp
@@ -17,7 +22,10 @@ let tmp
 const writeHostPkg = (dir) => {
   fs.mkdirSync(path.join(dir, 'components'), { recursive: true })
   fs.writeFileSync(path.join(dir, 'manifest'), 'title=bt-host\nmajor_version=1\nminor_version=0\nbuild_version=0\n')
-  fs.writeFileSync(path.join(dir, 'components', 'BtHost.xml'), '<?xml version="1.0" encoding="utf-8" ?>\n<component name="BtHost" extends="Node"></component>\n')
+  fs.writeFileSync(
+    path.join(dir, 'components', 'BtHost.xml'),
+    '<?xml version="1.0" encoding="utf-8" ?>\n<component name="BtHost" extends="Node"></component>\n',
+  )
 }
 beforeAll(() => {
   tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-t10rt-'))
@@ -79,15 +87,33 @@ end sub
 let out
 beforeAll(async () => {
   const file = path.join(tmp, 't10.brs')
-  fs.writeFileSync(file, `function BT_config() as object\n    return { token: "${'a'.repeat(32)}", hub: { host: "127.0.0.1", port: 1 }, caps: {}, publish: {} }\nend function\n${RUNTIME}\n${MAIN}`)
-  const child = spawn(process.execPath, [brsCli, '-r', '.', path.basename(file)], { cwd: tmp, stdio: ['ignore', 'pipe', 'pipe'] })
+  fs.writeFileSync(
+    file,
+    `function BT_config() as object\n    return { token: "${'a'.repeat(32)}", hub: { host: "127.0.0.1", port: 1 }, caps: {}, publish: {} }\nend function\n${RUNTIME}\n${MAIN}`,
+  )
+  const child = spawn(process.execPath, [brsCli, '-r', '.', path.basename(file)], {
+    cwd: tmp,
+    stdio: ['ignore', 'pipe', 'pipe'],
+  })
   out = ''
   const timer = setTimeout(() => child.kill('SIGKILL'), 60000)
-  child.stdout.on('data', (d) => { out += d })
-  child.stderr.on('data', (d) => { out += d })
-  await new Promise((resolve) => child.on('close', () => { clearTimeout(timer); resolve() }))
+  child.stdout.on('data', (d) => {
+    out += d
+  })
+  child.stderr.on('data', (d) => {
+    out += d
+  })
+  await new Promise((resolve) =>
+    child.on('close', () => {
+      clearTimeout(timer)
+      resolve()
+    }),
+  )
 }, 90000)
-const tag = (t) => { const l = out.split(/\r?\n/).find((x) => x.startsWith(t)); return l === undefined ? undefined : JSON.parse(l.slice(t.length)) }
+const tag = (t) => {
+  const l = out.split(/\r?\n/).find((x) => x.startsWith(t))
+  return l === undefined ? undefined : JSON.parse(l.slice(t.length))
+}
 
 describe('focus op', () => {
   it('focuses a node by id and names it; an unknown id is NODE_NOT_FOUND', () => {

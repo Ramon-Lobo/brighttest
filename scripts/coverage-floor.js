@@ -19,7 +19,11 @@ function readFloor(file) {
 function leastCovered(summary, count = 10, root = process.cwd()) {
   return Object.entries(summary)
     .filter(([k]) => k !== 'total')
-    .map(([file, v]) => ({ file: path.relative(root, file).split(path.sep).join('/'), pct: v.lines.pct, lines: v.lines.total }))
+    .map(([file, v]) => ({
+      file: path.relative(root, file).split(path.sep).join('/'),
+      pct: v.lines.pct,
+      lines: v.lines.total,
+    }))
     .sort((a, b) => a.pct - b.pct || a.file.localeCompare(b.file))
     .slice(0, count)
 }
@@ -27,7 +31,14 @@ function leastCovered(summary, count = 10, root = process.cwd()) {
 function check(summary, floor) {
   const total = summary.total
   const pct = total.lines.pct
-  return { ok: pct >= floor, pct, floor, branches: total.branches.pct, functions: total.functions.pct, worst: leastCovered(summary) }
+  return {
+    ok: pct >= floor,
+    pct,
+    floor,
+    branches: total.branches.pct,
+    functions: total.functions.pct,
+    worst: leastCovered(summary),
+  }
 }
 
 function render(r) {

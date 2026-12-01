@@ -13,19 +13,30 @@ const APP = path.join(ROOT, 'examples', 'feature-tree-app')
 const CLI = path.join(ROOT, 'bin', 'cli.js')
 
 async function run(args) {
-  let out = ''; let err = ''
-  const code = await features.run(args, { stdout: (s) => { out += s }, stderr: (s) => { err += s } })
+  let out = ''
+  let err = ''
+  const code = await features.run(args, {
+    stdout: (s) => {
+      out += s
+    },
+    stderr: (s) => {
+      err += s
+    },
+  })
   return { code, out, err }
 }
 const cli = (args) => spawnSync(process.execPath, [CLI, ...args], { encoding: 'utf8', timeout: 60000 })
 
-let tmp; let proj
+let tmp
+let proj
 beforeEach(() => {
   tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-features-'))
   proj = path.join(tmp, 'app')
   fs.cpSync(APP, proj, { recursive: true })
 })
-afterEach(() => { fs.rmSync(tmp, { recursive: true, force: true }) })
+afterEach(() => {
+  fs.rmSync(tmp, { recursive: true, force: true })
+})
 
 describe('features command: dispatch and help', () => {
   it('prints help from the module and from the CLI', async () => {
@@ -90,7 +101,8 @@ describe('features graph: output and self-ignore', () => {
   })
   it('selfIgnore leaves a directory-valued .gitignore alone', () => {
     const { selfIgnore } = require('../lib/features')
-    const out = path.join(proj, 'gen-dir'); fs.mkdirSync(path.join(out, '.gitignore'), { recursive: true })
+    const out = path.join(proj, 'gen-dir')
+    fs.mkdirSync(path.join(out, '.gitignore'), { recursive: true })
     expect(selfIgnore(out, proj)).toBe(false)
     expect(fs.statSync(path.join(out, '.gitignore')).isDirectory()).toBe(true)
   })
@@ -143,7 +155,11 @@ describe('features graph: review fixes', () => {
     fs.writeFileSync(path.join(sib, 'alt.json'), JSON.stringify({ stagingDir: 'from-root' }))
     const prev = process.cwd()
     process.chdir(sib)
-    try { expect((await run(['graph', proj, '-c', 'alt.json'])).code).toBe(0) } finally { process.chdir(prev) }
+    try {
+      expect((await run(['graph', proj, '-c', 'alt.json'])).code).toBe(0)
+    } finally {
+      process.chdir(prev)
+    }
     expect(fs.existsSync(path.join(proj, 'from-root', 'features', 'graph.json'))).toBe(true)
   })
   it('names the staging directory, not --out, when it lies inside source/', async () => {

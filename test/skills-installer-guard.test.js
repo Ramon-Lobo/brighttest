@@ -10,8 +10,10 @@ const { removeInside, INSTALL_STEPS } = require('../lib/skills/installer')
 let tmp, root, outside
 beforeEach(() => {
   tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-guard-'))
-  root = path.join(tmp, 'root'); outside = path.join(tmp, 'outside')
-  fs.mkdirSync(root); fs.mkdirSync(outside)
+  root = path.join(tmp, 'root')
+  outside = path.join(tmp, 'outside')
+  fs.mkdirSync(root)
+  fs.mkdirSync(outside)
   fs.writeFileSync(path.join(outside, 'keep.txt'), 'x')
   fs.writeFileSync(path.join(root, 'mine.txt'), 'x')
 })
@@ -23,8 +25,12 @@ describe('installer delete guard', () => {
     expect(fs.existsSync(path.join(root, 'mine.txt'))).toBe(false)
   })
   test('refuses a path outside the root and leaves it', () => {
-    expect(() => removeInside(root, path.join(outside, 'keep.txt'), { force: true })).toThrow(/refusing to delete outside/)
-    expect(() => removeInside(root, path.join(root, '..', 'outside'), { recursive: true, force: true })).toThrow(/refusing/)
+    expect(() => removeInside(root, path.join(outside, 'keep.txt'), { force: true })).toThrow(
+      /refusing to delete outside/,
+    )
+    expect(() => removeInside(root, path.join(root, '..', 'outside'), { recursive: true, force: true })).toThrow(
+      /refusing/,
+    )
     expect(fs.existsSync(path.join(outside, 'keep.txt'))).toBe(true)
   })
   test('refuses the root itself', () => {

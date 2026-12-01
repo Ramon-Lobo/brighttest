@@ -20,12 +20,21 @@ async function boot(scenario) {
   stubs.push(stub)
   return { stub, a }
 }
-afterEach(async () => { vi.restoreAllMocks(); await Promise.all(stubs.splice(0).map((s) => s.stop())) })
+afterEach(async () => {
+  vi.restoreAllMocks()
+  await Promise.all(stubs.splice(0).map((s) => s.stop()))
+})
 
 function capture() {
   let out = ''
-  vi.spyOn(process.stdout, 'write').mockImplementation((s) => { out += s; return true })
-  vi.spyOn(process.stderr, 'write').mockImplementation((s) => { out += s; return true })
+  vi.spyOn(process.stdout, 'write').mockImplementation((s) => {
+    out += s
+    return true
+  })
+  vi.spyOn(process.stderr, 'write').mockImplementation((s) => {
+    out += s
+    return true
+  })
   return () => out
 }
 
@@ -35,7 +44,9 @@ describe('doctor evaluate', () => {
     expect(doctor.evaluate({ ecpSettingMode: null, developerEnabled: null }).every((k) => k.ok)).toBe(true)
     const lim = doctor.evaluate({ ecpSettingMode: 'limited', developerEnabled: true })
     expect(lim.find((k) => k.id === 'ecp-mode')).toMatchObject({ ok: false, fix: doctor.FIX_LIMITED })
-    expect(doctor.evaluate({ developerEnabled: false }).find((k) => k.id === 'developer-mode').fix).toBe(doctor.FIX_DEV_DISABLED)
+    expect(doctor.evaluate({ developerEnabled: false }).find((k) => k.id === 'developer-mode').fix).toBe(
+      doctor.FIX_DEV_DISABLED,
+    )
   })
   it('classifies the device', () => {
     expect(doctor.deviceClass({ isTv: true })).toBe('tv')
@@ -49,7 +60,10 @@ describe('doctor against the fake', () => {
   const runDoctor = async (scenario, extra = {}) => {
     const { a } = await boot(scenario)
     const get = capture()
-    const code = await doctor.run({ host: '127.0.0.1', ecpPort: a.ecpPort, ...extra }, { probeBind: async () => ({ ok: true }) })
+    const code = await doctor.run(
+      { host: '127.0.0.1', ecpPort: a.ecpPort, ...extra },
+      { probeBind: async () => ({ ok: true }) },
+    )
     return { code, out: get() }
   }
 
@@ -64,9 +78,20 @@ describe('doctor against the fake', () => {
     expect(r.out).toContain('  video mode: 1080p (ui-resolution; no video-mode)\n')
   })
   it('video mode line is unchanged when the device reports video-mode', async () => {
-    const caps = { model: 'x', softwareVersion: '16.0.4', developerEnabled: true, ecpSettingMode: 'permissive', videoMode: '720p', videoModeSource: 'video-mode', uiResolution: '1080p' }
+    const caps = {
+      model: 'x',
+      softwareVersion: '16.0.4',
+      developerEnabled: true,
+      ecpSettingMode: 'permissive',
+      videoMode: '720p',
+      videoModeSource: 'video-mode',
+      uiResolution: '1080p',
+    }
     const get = capture()
-    await doctor.run({ host: '127.0.0.1' }, { createDevice: () => ({ deviceCapabilities: async () => caps }), probeBind: async () => ({ ok: true }) })
+    await doctor.run(
+      { host: '127.0.0.1' },
+      { createDevice: () => ({ deviceCapabilities: async () => caps }), probeBind: async () => ({ ok: true }) },
+    )
     expect(get()).toContain('  video mode: 720p\n')
     expect(get()).not.toContain('no video-mode')
   })
@@ -90,7 +115,16 @@ describe('doctor against the fake', () => {
   it('--json has the doctor.json shape and hides the serial unless asked', async () => {
     const r = await runDoctor('healthy', { json: true })
     const j = JSON.parse(r.out)
-    expect(j).toMatchObject({ host: '127.0.0.1', reachable: true, softwareVersion: '16.0.4', build: '853', developerEnabled: true, ecpSettingMode: 'permissive', videoMode: '1080p', deviceClass: 'box' })
+    expect(j).toMatchObject({
+      host: '127.0.0.1',
+      reachable: true,
+      softwareVersion: '16.0.4',
+      build: '853',
+      developerEnabled: true,
+      ecpSettingMode: 'permissive',
+      videoMode: '1080p',
+      deviceClass: 'box',
+    })
     expect(j).toHaveProperty('model')
     expect(j.checks.every((k) => k.ok)).toBe(true)
     expect(r.out).not.toContain('FAKE-SERIAL-0001')
@@ -106,7 +140,14 @@ describe('ecp deviceInfo reuses the parser', () => {
   it('keeps the legacy fields and adds ecpSettingMode, without the serial', async () => {
     const { a } = await boot('limited')
     const info = await createDevice({ host: '127.0.0.1', ecpPort: a.ecpPort }).deviceInfo()
-    expect(info).toMatchObject({ model: 'Ultra', firmware: '16.0.4', developerEnabled: true, developerDisabled: false, ecpSettingMode: 'limited', uiResolution: '1080p' })
+    expect(info).toMatchObject({
+      model: 'Ultra',
+      firmware: '16.0.4',
+      developerEnabled: true,
+      developerDisabled: false,
+      ecpSettingMode: 'limited',
+      uiResolution: '1080p',
+    })
     expect(JSON.stringify(info)).not.toContain('FAKE-SERIAL-0001')
   })
 })
@@ -118,7 +159,18 @@ describe('e2e preflight', () => {
     const get = capture()
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-pre-'))
     const acquire = vi.fn(async () => ({ lease: null }))
-    const code = await e2e.run(loadConfig(dir, null), { e2eAction: 'run', flows: [flow], host: '127.0.0.1', ecpPort: a.ecpPort, password: 'rokudev-test', screenshotsMode: 'off' }, { acquireForLane: acquire })
+    const code = await e2e.run(
+      loadConfig(dir, null),
+      {
+        e2eAction: 'run',
+        flows: [flow],
+        host: '127.0.0.1',
+        ecpPort: a.ecpPort,
+        password: 'rokudev-test',
+        screenshotsMode: 'off',
+      },
+      { acquireForLane: acquire },
+    )
     fs.rmSync(dir, { recursive: true, force: true })
     expect(code).toBe(1)
     expect(acquire).not.toHaveBeenCalled()
@@ -130,18 +182,34 @@ describe('e2e preflight', () => {
     expect(await doctor.preflight({ deviceInfo: async () => ({}) })).toBe(null)
   })
   it('throws with the reachable fix text when the device is unreachable', async () => {
-    const dev = { host: '10.0.0.9', ecpPort: 8060, deviceCapabilities: async () => { throw new TypeError('fetch failed') } }
-    await expect(doctor.preflight(dev)).rejects.toMatchObject({ code: 'DEVICE_UNREACHABLE', fix: expect.stringContaining('No answer from 10.0.0.9') })
+    const dev = {
+      host: '10.0.0.9',
+      ecpPort: 8060,
+      deviceCapabilities: async () => {
+        throw new TypeError('fetch failed')
+      },
+    }
+    await expect(doctor.preflight(dev)).rejects.toMatchObject({
+      code: 'DEVICE_UNREACHABLE',
+      fix: expect.stringContaining('No answer from 10.0.0.9'),
+    })
     await expect(doctor.preflight(dev)).rejects.toThrow(/port 8060\) is reachable/)
   })
   it('a device that answers but cannot say (non-200) still returns null', async () => {
-    const dev = { host: '10.0.0.9', deviceCapabilities: async () => { throw Object.assign(new Error('device-info HTTP 500'), { httpStatus: 500 }) } }
+    const dev = {
+      host: '10.0.0.9',
+      deviceCapabilities: async () => {
+        throw Object.assign(new Error('device-info HTTP 500'), { httpStatus: 500 })
+      },
+    }
     expect(await doctor.preflight(dev)).toBe(null)
   })
   it('real device: a closed port throws, a 500 answer returns null', async () => {
     const { stub, a } = await boot('healthy')
     await stub.stop()
-    await expect(doctor.preflight(createDevice({ host: '127.0.0.1', ecpPort: a.ecpPort }))).rejects.toMatchObject({ code: 'DEVICE_UNREACHABLE' })
+    await expect(doctor.preflight(createDevice({ host: '127.0.0.1', ecpPort: a.ecpPort }))).rejects.toMatchObject({
+      code: 'DEVICE_UNREACHABLE',
+    })
     vi.stubGlobal('fetch', async () => ({ status: 500, text: async () => '' }))
     expect(await doctor.preflight(createDevice({ host: 'pre-500-host' }))).toBe(null)
     vi.unstubAllGlobals()
@@ -157,13 +225,34 @@ describe('e2e preflight: unreachable host', () => {
     const flow2 = path.join(dir, 'second.e2e.yaml')
     fs.copyFileSync(flow, flow2)
     const acquire = vi.fn(async () => ({ lease: null }))
-    const createDeviceDep = (o) => o.host === '127.0.0.2'
-      ? { host: o.host, ecpPort: o.ecpPort, deviceCapabilities: async () => { throw new TypeError('fetch failed') } }
-      : createDevice(o)
-    let code, thrown = null
+    const createDeviceDep = (o) =>
+      o.host === '127.0.0.2'
+        ? {
+            host: o.host,
+            ecpPort: o.ecpPort,
+            deviceCapabilities: async () => {
+              throw new TypeError('fetch failed')
+            },
+          }
+        : createDevice(o)
+    let code,
+      thrown = null
     try {
-      code = await e2e.run(loadConfig(dir, null), { e2eAction: 'run', flows: [flow, flow2], host: '127.0.0.1,127.0.0.2', ecpPort: a.ecpPort, password: 'rokudev-test', screenshotsMode: 'off' }, { acquireForLane: acquire, createDevice: createDeviceDep })
-    } catch (e) { thrown = e }
+      code = await e2e.run(
+        loadConfig(dir, null),
+        {
+          e2eAction: 'run',
+          flows: [flow, flow2],
+          host: '127.0.0.1,127.0.0.2',
+          ecpPort: a.ecpPort,
+          password: 'rokudev-test',
+          screenshotsMode: 'off',
+        },
+        { acquireForLane: acquire, createDevice: createDeviceDep },
+      )
+    } catch (e) {
+      thrown = e
+    }
     fs.rmSync(dir, { recursive: true, force: true })
     expect(thrown).toBe(null)
     expect(code).toBe(1)
@@ -177,25 +266,47 @@ describe('e2e preflight: unreachable host', () => {
 
 describe('doctor args', () => {
   it('parses flags', () => {
-    expect(parseDoctorArgs(['--host=1.2.3.4', '--json', '--show-serial', '--ecp-port', '9'])).toMatchObject({ host: '1.2.3.4', json: true, showSerial: true, ecpPort: '9' })
+    expect(parseDoctorArgs(['--host=1.2.3.4', '--json', '--show-serial', '--ecp-port', '9'])).toMatchObject({
+      host: '1.2.3.4',
+      json: true,
+      showSerial: true,
+      ecpPort: '9',
+    })
   })
 })
 
 describe('doctor hub reach probe (ADR 0024)', () => {
   const PW = 'pw-secret-xyz'
-  const caps = (o = {}) => ({ model: 'x', softwareVersion: '16.0.4', developerEnabled: true, ecpSettingMode: 'permissive', videoMode: '720p', videoModeSource: 'video-mode', serial: 'SER-123', ...o })
+  const caps = (o = {}) => ({
+    model: 'x',
+    softwareVersion: '16.0.4',
+    developerEnabled: true,
+    ecpSettingMode: 'permissive',
+    videoMode: '720p',
+    videoModeSource: 'video-mode',
+    serial: 'SER-123',
+    ...o,
+  })
   const setup = (o = {}) => {
     const keys = []
     const zips = []
     const deps = {
       env: { BRIGHTTEST_DOCTOR_HUB_PROBE: '1' },
-      createDevice: () => ({ deviceCapabilities: async () => caps(o.caps), keypress: async (k) => { keys.push(k) } }),
+      createDevice: () => ({
+        deviceCapabilities: async () => caps(o.caps),
+        keypress: async (k) => {
+          keys.push(k)
+        },
+      }),
       probeBind: async () => ({ ok: true, address: '0.0.0.0', port: 1 }),
       lanHost: () => '192.0.2.7',
       resolveDevice: () => ({ host: '127.0.0.1', password: 'password' in o ? o.password : PW }),
       acquireForLane: vi.fn(async () => ('lease' in o ? o.lease : { lease: { leaseId: 'outer-1', release: vi.fn() } })),
-      sideload: vi.fn(async (cfg, a) => { zips.push(a.zip); return o.sideload ? o.sideload(a) : 0 }),
-      listen: async () => ({ ok: true, waitHit: async () => (o.hit !== false), close: async () => {} }),
+      sideload: vi.fn(async (cfg, a) => {
+        zips.push(a.zip)
+        return o.sideload ? o.sideload(a) : 0
+      }),
+      listen: async () => ({ ok: true, waitHit: async () => o.hit !== false, close: async () => {} }),
       waitMs: 50,
       ...(o.deps || {}),
     }
@@ -234,7 +345,10 @@ describe('doctor hub reach probe (ADR 0024)', () => {
     const r = await go(deps)
     expect(r.code).toBe(1)
     expect(r.j.hub).toMatchObject({ reach: 'not-reached', reachProven: false })
-    expect(r.j.checks.find((k) => k.id === 'hub-reach')).toMatchObject({ ok: false, fix: doctor.FIX_HUB_REACH('192.0.2.7', 8790) })
+    expect(r.j.checks.find((k) => k.id === 'hub-reach')).toMatchObject({
+      ok: false,
+      fix: doctor.FIX_HUB_REACH('192.0.2.7', 8790),
+    })
     const { deps: d2 } = setup({ hit: false })
     const get = capture()
     await doctor.run({ host: '127.0.0.1' }, d2)
@@ -259,13 +373,24 @@ describe('doctor hub reach probe (ADR 0024)', () => {
     expect(dd.sideload).not.toHaveBeenCalled()
     // sideload 1 with an auth message that contains the password: scrubbed
     const { deps } = setup()
-    deps.sideload = vi.fn(async (c, a, d) => { d.log(`authentication failed: bad ${PW}`); return 1 })
+    deps.sideload = vi.fn(async (c, a, d) => {
+      d.log(`authentication failed: bad ${PW}`)
+      return 1
+    })
     const r = await go(deps)
     expect(r.code).toBe(0)
     expect(r.j.hub.reachReason).toBe('sideload-failed')
     expect(JSON.stringify(r.j)).not.toContain(PW)
     // device unreachable
-    const un = setup({ deps: { createDevice: () => ({ deviceCapabilities: async () => { throw new Error('down') } }) } })
+    const un = setup({
+      deps: {
+        createDevice: () => ({
+          deviceCapabilities: async () => {
+            throw new Error('down')
+          },
+        }),
+      },
+    })
     const ru = await go(un.deps)
     expect(ru.j.hub).toMatchObject({ reach: 'not-tested', reachReason: 'device-unreachable' })
     // port busy: a real loopback listener holds the port
@@ -274,18 +399,27 @@ describe('doctor hub reach probe (ADR 0024)', () => {
     await new Promise((res) => holder.listen(0, '127.0.0.1', res))
     const port = holder.address().port
     try {
-      const res = await doctor.probeHubReach({ host: '127.0.0.1', ecpPort: 8060, password: PW, port, advertisedHost: '127.0.0.1', env: {} }, {
-        acquireForLane: async () => ({ lease: { leaseId: 'o', release() {} } }), sideload: vi.fn(),
-        listen: (a) => doctor.listenForProbe({ ...a, bindHost: '127.0.0.1' }),
-      })
+      const res = await doctor.probeHubReach(
+        { host: '127.0.0.1', ecpPort: 8060, password: PW, port, advertisedHost: '127.0.0.1', env: {} },
+        {
+          acquireForLane: async () => ({ lease: { leaseId: 'o', release() {} } }),
+          sideload: vi.fn(),
+          listen: (a) => doctor.listenForProbe({ ...a, bindHost: '127.0.0.1' }),
+        },
+      )
       expect(res).toMatchObject({ reach: 'not-tested', reachReason: 'port-busy' })
-    } finally { await new Promise((res) => holder.close(res)) }
+    } finally {
+      await new Promise((res) => holder.close(res))
+    }
   })
 
   it('5. nested lease: inner acquire gets the outer lease id; the outer release runs once', async () => {
     const release = vi.fn()
     const { deps } = setup({ lease: { lease: { leaseId: 'outer-42', release } } })
-    deps.sideload = vi.fn(async (c, a, d) => { await d.acquireForLane({ host: a.host }); return 0 })
+    deps.sideload = vi.fn(async (c, a, d) => {
+      await d.acquireForLane({ host: a.host })
+      return 0
+    })
     await go(deps)
     expect(deps.acquireForLane).toHaveBeenCalledTimes(2)
     expect(deps.acquireForLane.mock.calls[0][0]).toMatchObject({ purpose: 'doctor hub probe', allowBypass: false })
@@ -295,12 +429,25 @@ describe('doctor hub reach probe (ADR 0024)', () => {
 
   it('6. listenForProbe: wrong nonce or non-device peer gets 404 and does not count; the right one gets 204', async () => {
     const http = require('http')
-    const get = (port, p) => new Promise((res) => http.get({ host: '127.0.0.1', port, path: p }, (r) => { r.resume(); r.on('end', () => res(r.statusCode)) }))
+    const get = (port, p) =>
+      new Promise((res) =>
+        http.get({ host: '127.0.0.1', port, path: p }, (r) => {
+          r.resume()
+          r.on('end', () => res(r.statusCode))
+        }),
+      )
     const probe = async (peer) => {
       const probeSrv = require('net').createServer()
-      await new Promise((r) => probeSrv.listen(0, '127.0.0.1', r)); const port = probeSrv.address().port
+      await new Promise((r) => probeSrv.listen(0, '127.0.0.1', r))
+      const port = probeSrv.address().port
       await new Promise((r) => probeSrv.close(r))
-      const l = await doctor.listenForProbe({ port, deviceHost: '10.0.0.5', nonce: 'abc', bindHost: '127.0.0.1', peerOf: () => peer })
+      const l = await doctor.listenForProbe({
+        port,
+        deviceHost: '10.0.0.5',
+        nonce: 'abc',
+        bindHost: '127.0.0.1',
+        peerOf: () => peer,
+      })
       return { l, port }
     }
     let { l, port } = await probe('::ffff:10.0.0.5')
@@ -319,7 +466,13 @@ describe('doctor hub reach probe (ADR 0024)', () => {
     const JSZip = require('jszip')
     const url = 'http://192.0.2.7:8790/bt-probe/n0nce'
     const z = await JSZip.loadAsync(await doctor.buildProbeZip(url))
-    expect(Object.keys(z.files).sort()).toEqual(['components/', 'components/ProbeScene.xml', 'manifest', 'source/', 'source/main.brs'])
+    expect(Object.keys(z.files).sort()).toEqual([
+      'components/',
+      'components/ProbeScene.xml',
+      'manifest',
+      'source/',
+      'source/main.brs',
+    ])
     expect(await z.file('source/main.brs').async('string')).toContain(url)
     expect(await z.file('manifest').async('string')).toBe(doctor.PROBE_MANIFEST)
   })
@@ -334,7 +487,12 @@ describe('doctor hub reach probe (ADR 0024)', () => {
 })
 
 describe('doctor environment section (QS-T4)', () => {
-  const env0 = { ROKU_HOST: '10.0.0.5', ROKU_PASSWORD: 'super-secret', BRIGHTTEST_HUB_TOKEN: 'a'.repeat(32), BRIGHTTEST_AGENT: 'tester' }
+  const env0 = {
+    ROKU_HOST: '10.0.0.5',
+    ROKU_PASSWORD: 'super-secret',
+    BRIGHTTEST_HUB_TOKEN: 'a'.repeat(32),
+    BRIGHTTEST_AGENT: 'tester',
+  }
   it('lists each variable with set/unset and source, never a value', () => {
     const items = doctor.environmentReport({ host: '10.0.0.5', source: 'env' }, { env: env0, dot: {} })
     const by = Object.fromEntries(items.map((i) => [i.name, i]))
@@ -346,15 +504,24 @@ describe('doctor environment section (QS-T4)', () => {
     for (const secret of ['super-secret', 'a'.repeat(32), 'tester']) expect(text).not.toContain(secret)
   })
   it('reports .env sources, missing host, malformed host and token', () => {
-    const a = doctor.environmentReport({ host: '10.0.0.5', source: 'dotenv' }, { env: {}, dot: { ROKU_HOST: '10.0.0.5', ROKU_PASSWORD: 'x' } })
+    const a = doctor.environmentReport(
+      { host: '10.0.0.5', source: 'dotenv' },
+      { env: {}, dot: { ROKU_HOST: '10.0.0.5', ROKU_PASSWORD: 'x' } },
+    )
     expect(a.find((i) => i.name === 'ROKU_HOST').source).toBe('.env')
     expect(a.find((i) => i.name === 'ROKU_PASSWORD').source).toBe('.env')
-    const b = doctor.environmentReport({ host: null, source: 'none' }, { env: { BRIGHTTEST_HUB_TOKEN: 'XYZ' }, dot: {} })
+    const b = doctor.environmentReport(
+      { host: null, source: 'none' },
+      { env: { BRIGHTTEST_HUB_TOKEN: 'XYZ' }, dot: {} },
+    )
     expect(b.find((i) => i.name === 'ROKU_HOST')).toMatchObject({ status: 'missing' })
     expect(b.find((i) => i.name === 'ROKU_HOST').note).toContain('brighttest setup')
     expect(b.find((i) => i.name === 'ROKU_PASSWORD').note).toContain('sideload')
     expect(b.find((i) => i.name === 'BRIGHTTEST_HUB_TOKEN')).toMatchObject({ status: 'malformed' })
-    const c = doctor.environmentReport({ host: '10.0.0.5:pw', source: 'env' }, { env: { ROKU_HOST: '10.0.0.5:pw' }, dot: {} })
+    const c = doctor.environmentReport(
+      { host: '10.0.0.5:pw', source: 'env' },
+      { env: { ROKU_HOST: '10.0.0.5:pw' }, dot: {} },
+    )
     expect(c.find((i) => i.name === 'ROKU_HOST').status).toBe('malformed')
   })
   it('run prints the section in text and --json without secrets', async () => {
@@ -371,24 +538,39 @@ describe('doctor environment section (QS-T4)', () => {
       await doctor.run({ host: '127.0.0.1', ecpPort: a.ecpPort }, { probeBind: async () => ({ ok: true }) })
       expect(get2()).toContain('environment:')
       expect(get2()).not.toContain('super-secret-pw')
-    } finally { delete process.env.ROKU_PASSWORD }
+    } finally {
+      delete process.env.ROKU_PASSWORD
+    }
   })
 })
 
 describe('doctor hub address from brighttest.json (ADR 0024 OQ-3)', () => {
   const net = require('net')
-  const caps = { model: 'x', softwareVersion: '16.0.4', developerEnabled: true, ecpSettingMode: 'permissive', videoMode: '720p', videoModeSource: 'video-mode' }
+  const caps = {
+    model: 'x',
+    softwareVersion: '16.0.4',
+    developerEnabled: true,
+    ecpSettingMode: 'permissive',
+    videoMode: '720p',
+    videoModeSource: 'video-mode',
+  }
   const mk = (config, extra = {}) => {
     const bindPorts = []
     const deps = {
-      env: {}, config, lanHost: () => '192.0.2.7',
+      env: {},
+      config,
+      lanHost: () => '192.0.2.7',
       createDevice: () => ({ deviceCapabilities: async () => caps, keypress: async () => {} }),
-      probeBind: async (p) => { bindPorts.push(p); return { ok: true, address: '0.0.0.0', port: p } },
+      probeBind: async (p) => {
+        bindPorts.push(p)
+        return { ok: true, address: '0.0.0.0', port: p }
+      },
       resolveDevice: () => ({ host: '127.0.0.1', password: 'pw-x' }),
       acquireForLane: vi.fn(async () => ({ lease: { leaseId: 'l', release() {} } })),
       sideload: vi.fn(async () => 0),
       listen: vi.fn(async () => ({ ok: true, waitHit: async () => true, close: async () => {} })),
-      waitMs: 10, ...extra,
+      waitMs: 10,
+      ...extra,
     }
     return { deps, bindPorts }
   }
@@ -403,13 +585,21 @@ describe('doctor hub address from brighttest.json (ADR 0024 OQ-3)', () => {
     const r = await go(deps)
     expect(r.code).toBe(0)
     expect(bindPorts).toEqual([8790])
-    expect(r.j.hub).toMatchObject({ port: 8790, advertisedHost: '192.0.2.7', portSource: 'default', hostSource: 'default' })
+    expect(r.j.hub).toMatchObject({
+      port: 8790,
+      advertisedHost: '192.0.2.7',
+      portSource: 'default',
+      hostSource: 'default',
+    })
     const get = capture()
     await doctor.run({ host: '127.0.0.1' }, mk({}).deps)
     expect(get()).toContain('(default port; instrument.hub.port overrides)')
   })
   it('2. instrument.hub.port: bind and probe use it; text and JSON say config', async () => {
-    const { deps, bindPorts } = mk({ instrument: { hub: { port: 8899 } } }, { env: { BRIGHTTEST_DOCTOR_HUB_PROBE: '1' } })
+    const { deps, bindPorts } = mk(
+      { instrument: { hub: { port: 8899 } } },
+      { env: { BRIGHTTEST_DOCTOR_HUB_PROBE: '1' } },
+    )
     const r = await go(deps)
     expect(bindPorts).toEqual([8899])
     expect(deps.listen.mock.calls[0][0]).toMatchObject({ port: 8899 })
@@ -435,11 +625,16 @@ describe('doctor hub address from brighttest.json (ADR 0024 OQ-3)', () => {
       const k = r.j.checks.find((c) => c.id === 'hub-bind')
       expect(k.ok).toBe(false)
       expect(k.fix).toContain(`TCP port ${port}`)
-    } finally { await new Promise((res) => holder.close(res)) }
+    } finally {
+      await new Promise((res) => holder.close(res))
+    }
   })
   it('5. invalid port: failing hub-config check, no bind or probe, exit 1', async () => {
     for (const bad of [0, 'x']) {
-      const { deps, bindPorts } = mk({ instrument: { hub: { port: bad } } }, { env: { BRIGHTTEST_DOCTOR_HUB_PROBE: '1' } })
+      const { deps, bindPorts } = mk(
+        { instrument: { hub: { port: bad } } },
+        { env: { BRIGHTTEST_DOCTOR_HUB_PROBE: '1' } },
+      )
       const r = await go(deps)
       expect(r.code).toBe(1)
       expect(r.j.checks.find((c) => c.id === 'hub-config')).toMatchObject({ ok: false })

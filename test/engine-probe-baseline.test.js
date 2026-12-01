@@ -11,7 +11,16 @@ const { fingerprint, diffLines } = require(SCRIPT)
 const BASELINE = path.resolve(__dirname, 'engine-probes', 'baseline-patched.txt')
 
 const api = (status = 'caught') => ({
-  results: [{ cat: 'globals', name: 'Foo', code: 0, ms: 12, timeout: false, recs: [{ kind: 'global', name: 'Foo', status, extra: 'sig', diag: [] }] }],
+  results: [
+    {
+      cat: 'globals',
+      name: 'Foo',
+      code: 0,
+      ms: 12,
+      timeout: false,
+      recs: [{ kind: 'global', name: 'Foo', status, extra: 'sig', diag: [] }],
+    },
+  ],
 })
 const beh = (rnd = '1') => ({
   language: [{ id: 'aa', status: 'ran', match: true, actual: '1' }],
@@ -36,7 +45,11 @@ describe('engine probe baseline', () => {
   it('diff exits 0 without --strict and 1 with it when the probe differs', () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-base-'))
     try {
-      const w = (n, o) => { const p = path.join(dir, n); fs.writeFileSync(p, JSON.stringify(o)); return p }
+      const w = (n, o) => {
+        const p = path.join(dir, n)
+        fs.writeFileSync(p, JSON.stringify(o))
+        return p
+      }
       const base = path.join(dir, 'base.txt')
       fs.writeFileSync(base, fingerprint(api('caught'), beh()).join('\n') + '\n')
       const args = [SCRIPT, 'diff', base, w('api.json', api('missing')), w('beh.json', beh())]
@@ -44,11 +57,15 @@ describe('engine probe baseline', () => {
       const strict = spawnSync(process.execPath, [...args, '--strict'], { encoding: 'utf8' })
       expect(strict.status).toBe(1)
       expect(strict.stdout).toContain('1 removed, 1 added')
-    } finally { fs.rmSync(dir, { recursive: true, force: true }) }
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true })
+    }
   })
 
   it('notices a change that is only in the probe message text', () => {
-    const changed = { results: [{ ...api().results[0], recs: [{ ...api().results[0].recs[0], extra: 'another signature' }] }] }
+    const changed = {
+      results: [{ ...api().results[0], recs: [{ ...api().results[0].recs[0], extra: 'another signature' }] }],
+    }
     const d = diffLines(fingerprint(api(), beh()), fingerprint(changed, beh()))
     expect(d.removed).toHaveLength(1)
     expect(d.added).toHaveLength(1)
@@ -61,7 +78,10 @@ describe('engine probe baseline', () => {
   })
 
   it('the committed baseline is non-empty, sorted and unique', () => {
-    const lines = fs.readFileSync(BASELINE, 'utf8').split('\n').filter((l) => l && !l.startsWith('#'))
+    const lines = fs
+      .readFileSync(BASELINE, 'utf8')
+      .split('\n')
+      .filter((l) => l && !l.startsWith('#'))
     expect(lines.length).toBeGreaterThan(1000)
     expect(lines).toEqual([...new Set(lines)].sort())
     expect(lines.some((l) => l.startsWith('api components/'))).toBe(true)

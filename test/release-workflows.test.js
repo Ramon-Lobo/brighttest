@@ -24,13 +24,24 @@ import path from 'node:path'
 const ROOT = path.resolve(__dirname, '..')
 const WF = path.join(ROOT, '.github', 'workflows')
 const read = (f) => fs.readFileSync(path.join(WF, f), 'utf8').replace(/\r\n/g, '\n')
-const stripComments = (t) => t.split('\n').filter((l) => !/^\s*#/.test(l)).join('\n')
+const stripComments = (t) =>
+  t
+    .split('\n')
+    .filter((l) => !/^\s*#/.test(l))
+    .join('\n')
 const indentOf = (l) => l.length - l.trimStart().length
 
 // Child lines of `key:` at `indent`, up to the next line indented <= indent. Returns null if absent.
 function block(text, key, indent = 0) {
   const lines = text.split('\n')
-  const i = lines.findIndex((l) => indentOf(l) === indent && l.trim().replace(/\s+#.*$/, '').startsWith(key + ':'))
+  const i = lines.findIndex(
+    (l) =>
+      indentOf(l) === indent &&
+      l
+        .trim()
+        .replace(/\s+#.*$/, '')
+        .startsWith(key + ':'),
+  )
   if (i < 0) return null
   const out = []
   for (let n = i + 1; n < lines.length; n++) {
@@ -39,8 +50,15 @@ function block(text, key, indent = 0) {
   }
   return out
 }
-const childKeys = (lines, indent) => lines.filter((l) => l.trim() && indentOf(l) === indent && /^[A-Za-z0-9_-]+:/.test(l.trim())).map((l) => l.trim().split(':')[0])
-const norm = (lines) => lines.map((l) => l.trim().replace(/\s+#.*$/, '')).filter(Boolean).join('|')
+const childKeys = (lines, indent) =>
+  lines
+    .filter((l) => l.trim() && indentOf(l) === indent && /^[A-Za-z0-9_-]+:/.test(l.trim()))
+    .map((l) => l.trim().split(':')[0])
+const norm = (lines) =>
+  lines
+    .map((l) => l.trim().replace(/\s+#.*$/, ''))
+    .filter(Boolean)
+    .join('|')
 
 function parse(file) {
   const text = stripComments(read(file))
@@ -57,7 +75,10 @@ const stepOf = (job, name) => {
   const i = m.findIndex((l) => l.includes(`- name: ${name}`))
   if (i < 0) return null
   const out = [m[i]]
-  for (let n = i + 1; n < m.length; n++) { if (/^ {6}- /.test(m[n])) break; out.push(m[n]) }
+  for (let n = i + 1; n < m.length; n++) {
+    if (/^ {6}- /.test(m[n])) break
+    out.push(m[n])
+  }
   return out.join('\n')
 }
 
@@ -117,7 +138,9 @@ describe('release.yml', () => {
     expect(rel.text.match(/NODE_AUTH_TOKEN|NPM_TOKEN/g)).toHaveLength(2) // one line carries both names
     const stage = stepOf(rel.jobs.publish, 'Stage the package (not live until approved)')
     expect(stage).toMatch(/NODE_AUTH_TOKEN: \$\{\{ secrets\.NPM_TOKEN \}\}/)
-    expect(stage).toMatch(/npm stage publish "\$PKG_DIR\/\$TARBALL" --ignore-scripts --access public --tag "\$DIST_TAG" --provenance/)
+    expect(stage).toMatch(
+      /npm stage publish "\$PKG_DIR\/\$TARBALL" --ignore-scripts --access public --tag "\$DIST_TAG" --provenance/,
+    )
     expect(stage).not.toMatch(/continue-on-error|npm (ci|install|run)\b/)
   })
 
@@ -130,7 +153,9 @@ describe('release.yml', () => {
     expect(pub).not.toMatch(/scripts\/|node_modules|npm run|npx /)
     expect(pub).toMatch(/actions\/download-artifact@[0-9a-f]{40}/)
     const stage = stepOf(pub, 'Stage the package (not live until approved)')
-    expect(stage).toMatch(/npm stage publish "\$PKG_DIR\/\$TARBALL" --ignore-scripts --access public --tag "\$DIST_TAG" --provenance/)
+    expect(stage).toMatch(
+      /npm stage publish "\$PKG_DIR\/\$TARBALL" --ignore-scripts --access public --tag "\$DIST_TAG" --provenance/,
+    )
     expect(stage).toMatch(/NODE_AUTH_TOKEN: \$\{\{ secrets\.NPM_TOKEN \}\}/)
   })
 
@@ -143,7 +168,9 @@ describe('release.yml', () => {
     expect(meta).toMatch(/createHash\("sha512"\)/)
     expect(meta).toMatch(/\*-\*\) TAG=next ;;\n\s+\*\) TAG=latest ;;/)
     expect(meta).not.toMatch(/secrets|NODE_AUTH_TOKEN|continue-on-error|\|\| true/)
-    expect(rel.jobs.publish.indexOf('Verify the tarball integrity')).toBeLessThan(rel.jobs.publish.indexOf('Stage the package'))
+    expect(rel.jobs.publish.indexOf('Verify the tarball integrity')).toBeLessThan(
+      rel.jobs.publish.indexOf('Stage the package'),
+    )
     // verify builds a real tarball, reports its integrity and uploads it
     expect(rel.jobs.verify).toMatch(/npm pack --ignore-scripts --json --pack-destination/)
     expect(rel.jobs.verify).toMatch(/integrity: \$\{\{ steps\.pack\.outputs\.integrity \}\}/)
@@ -175,10 +202,19 @@ describe('release.yml', () => {
   })
 
   it('verify runs every gate, fails closed, and the ancestor check can fail the run', () => {
-    for (const s of ['--version-env', 'check --tags', 'release-check.js deps', 'npm run test:unit', 'npm run test:integration', 'release-check.js pack ']) {
+    for (const s of [
+      '--version-env',
+      'check --tags',
+      'release-check.js deps',
+      'npm run test:unit',
+      'npm run test:integration',
+      'release-check.js pack ',
+    ]) {
       expect(rel.jobs.verify).toContain(s)
     }
-    expect(rel.jobs.verify).toMatch(/if ! git merge-base --is-ancestor "\$SHA" origin\/main; then\n[^\n]*\n\s+exit 1\n\s+fi/)
+    expect(rel.jobs.verify).toMatch(
+      /if ! git merge-base --is-ancestor "\$SHA" origin\/main; then\n[^\n]*\n\s+exit 1\n\s+fi/,
+    )
     expect(rel.jobs.verify).toMatch(/if \[ "\$REF_NAME" != "v\$VERSION" \]; then\n[^\n]*\n\s+exit 1\n\s+fi/)
     expect(rel.jobs.verify).toMatch(/already on npm\. Versions cannot be reused[^\n]*\n\s+exit 1\n\s+fi/)
     expect(rel.jobs.verify).toContain('E404')
@@ -200,7 +236,9 @@ describe('prepare-release.yml', () => {
     const nr = stepOf(prep.jobs.prepare, 'Require confirmation')
     expect(nr).toContain('if [ "$NOTES_READY" != "true" ]; then')
     expect(nr).toMatch(/\n\s+exit 1\n\s+fi/)
-    expect(prep.jobs.prepare).toMatch(/if git ls-remote --exit-code --heads origin "\$BRANCH"[^\n]*; then\n[^\n]*\n\s+exit 1\n\s+fi/)
+    expect(prep.jobs.prepare).toMatch(
+      /if git ls-remote --exit-code --heads origin "\$BRANCH"[^\n]*; then\n[^\n]*\n\s+exit 1\n\s+fi/,
+    )
     expect(prep.jobs.prepare).toMatch(/if ! printf '%s' "\$PREID" \| grep -Eq '[^']+'; then echo "[^"]*"; exit 1; fi/)
     expect(prep.jobs.prepare).not.toMatch(/\|\| true/)
     expect(norm(block(prep.jobs.prepare, 'permissions', 4))).toBe('contents: write|pull-requests: write|actions: write')
@@ -217,7 +255,8 @@ function runBodies(text) {
     if (/^[|>]/.test(m[2])) {
       const base = m[1].length
       const body = []
-      for (let n = i + 1; n < lines.length && (lines[n].trim() === '' || indentOf(lines[n]) > base); n++) body.push(lines[n])
+      for (let n = i + 1; n < lines.length && (lines[n].trim() === '' || indentOf(lines[n]) > base); n++)
+        body.push(lines[n])
       out.push(body.join('\n'))
     } else out.push(m[2])
   }
@@ -247,9 +286,15 @@ describe('publish job shape', () => {
       const hits = lines.filter((l) => /PKG_DIR|TARBALL|\/pkg\b/.test(l))
       if (/Verify the tarball integrity/.test(name)) {
         // env declarations, the name check, and the one sha512 read; nothing else.
-        for (const l of hits) expect(l.trim(), l).toMatch(/^(PKG_DIR: |TARBALL: |if \[ "\$TARBALL" != |echo "::error::Unexpected tarball name |ACTUAL=\$\(node -e '[^']*createHash\("sha512"\)[^']*' "\$PKG_DIR\/\$TARBALL"\)$)/)
+        for (const l of hits)
+          expect(l.trim(), l).toMatch(
+            /^(PKG_DIR: |TARBALL: |if \[ "\$TARBALL" != |echo "::error::Unexpected tarball name |ACTUAL=\$\(node -e '[^']*createHash\("sha512"\)[^']*' "\$PKG_DIR\/\$TARBALL"\)$)/,
+          )
       } else if (/Stage the package/.test(name)) {
-        for (const l of hits) expect(l.trim(), l).toMatch(/^(PKG_DIR: |TARBALL: |npm stage publish "\$PKG_DIR\/\$TARBALL" --ignore-scripts )/)
+        for (const l of hits)
+          expect(l.trim(), l).toMatch(
+            /^(PKG_DIR: |TARBALL: |npm stage publish "\$PKG_DIR\/\$TARBALL" --ignore-scripts )/,
+          )
       } else if (!/download-artifact/.test(name)) {
         expect(hits, name).toEqual([])
       }
@@ -296,7 +341,9 @@ describe('touched workflows', () => {
 
   it('pin every third-party action to a full SHA with a version comment', () => {
     for (const f of touched) {
-      const uses = read(f).split('\n').filter((x) => /^\s*-?\s*uses:/.test(x))
+      const uses = read(f)
+        .split('\n')
+        .filter((x) => /^\s*-?\s*uses:/.test(x))
       expect(uses.length, f).toBeGreaterThan(0)
       for (const l of uses) expect(l, f).toMatch(/@[0-9a-f]{40} # v\d/)
     }

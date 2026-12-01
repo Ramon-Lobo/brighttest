@@ -16,9 +16,16 @@ const sleep = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 
 function acquire() {
   const deadline = Date.now() + WAIT_MS
   for (;;) {
-    try { fs.mkdirSync(LOCK); return } catch (e) {
+    try {
+      fs.mkdirSync(LOCK)
+      return
+    } catch (e) {
       if (e.code !== 'EEXIST') throw e
-      try { if (Date.now() - fs.statSync(LOCK).mtimeMs > STALE_MS) fs.rmSync(LOCK, { recursive: true, force: true }) } catch { /* released meanwhile */ }
+      try {
+        if (Date.now() - fs.statSync(LOCK).mtimeMs > STALE_MS) fs.rmSync(LOCK, { recursive: true, force: true })
+      } catch {
+        /* released meanwhile */
+      }
       if (Date.now() > deadline) throw new Error('timed out waiting for the docs build lock')
       sleep(250)
     }
@@ -28,7 +35,11 @@ function acquire() {
 // spawnSync under the lock (same arguments and return value as child_process.spawnSync).
 function spawnDocsBuild(cmd, args, opts) {
   acquire()
-  try { return spawnSync(cmd, args, opts) } finally { fs.rmSync(LOCK, { recursive: true, force: true }) }
+  try {
+    return spawnSync(cmd, args, opts)
+  } finally {
+    fs.rmSync(LOCK, { recursive: true, force: true })
+  }
 }
 
 module.exports = { spawnDocsBuild }

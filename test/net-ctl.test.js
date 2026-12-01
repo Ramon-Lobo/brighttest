@@ -14,8 +14,13 @@ const { runtimeSource, RESERVED_NAMES } = require('../lib/instrument/plugin.js')
 const TOKEN = 'tok-ctl-0123456789'
 const cleanups = []
 let tmp
-beforeEach(() => { tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-netctl-')) })
-afterEach(async () => { while (cleanups.length) await cleanups.pop()(); fs.rmSync(tmp, { recursive: true, force: true }) })
+beforeEach(() => {
+  tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-netctl-'))
+})
+afterEach(async () => {
+  while (cleanups.length) await cleanups.pop()()
+  fs.rmSync(tmp, { recursive: true, force: true })
+})
 
 function setup() {
   const proxy = createNetProxy({ root: tmp, unmatched: 'fail' })
@@ -25,10 +30,28 @@ function setup() {
 const call = (ctl, op, body) => ctl.handle(op, body === undefined ? '' : JSON.stringify(body))
 describe('canonRule', () => {
   it('restores the canonical spelling of rule keys but leaves json, headers and reqHeaders contents alone', () => {
-    const r = canonRule({ URL: 'u', delayms: 5, bodybase64: 'x', reqheaders: { 'X-A': '1' }, json: { Camel: 1 }, headers: { 'X-B': '2' },
-      reqbody: { Contains: 'a' }, fault: { Kind: 'status', holdms: 9 }, responses: [{ STATUS: 503, partialbytes: 1 }] })
-    expect(r).toEqual({ url: 'u', delayMs: 5, bodyBase64: 'x', reqHeaders: { 'X-A': '1' }, json: { Camel: 1 }, headers: { 'X-B': '2' },
-      reqBody: { contains: 'a' }, fault: { kind: 'status', holdMs: 9 }, responses: [{ status: 503, partialBytes: 1 }] })
+    const r = canonRule({
+      URL: 'u',
+      delayms: 5,
+      bodybase64: 'x',
+      reqheaders: { 'X-A': '1' },
+      json: { Camel: 1 },
+      headers: { 'X-B': '2' },
+      reqbody: { Contains: 'a' },
+      fault: { Kind: 'status', holdms: 9 },
+      responses: [{ STATUS: 503, partialbytes: 1 }],
+    })
+    expect(r).toEqual({
+      url: 'u',
+      delayMs: 5,
+      bodyBase64: 'x',
+      reqHeaders: { 'X-A': '1' },
+      json: { Camel: 1 },
+      headers: { 'X-B': '2' },
+      reqBody: { contains: 'a' },
+      fault: { kind: 'status', holdMs: 9 },
+      responses: [{ status: 503, partialBytes: 1 }],
+    })
   })
 })
 
@@ -79,7 +102,15 @@ describe('net-ctl ops', () => {
 
   it('fixture loads a rules file from inside the project and keeps its order', () => {
     const { proxy, ctl } = setup()
-    fs.writeFileSync(path.join(tmp, 'r.rules.json'), JSON.stringify({ rules: [{ url: 'https://a.test/**', body: 'first' }, { url: 'https://a.test/x', body: 'second' }] }))
+    fs.writeFileSync(
+      path.join(tmp, 'r.rules.json'),
+      JSON.stringify({
+        rules: [
+          { url: 'https://a.test/**', body: 'first' },
+          { url: 'https://a.test/x', body: 'second' },
+        ],
+      }),
+    )
     expect(call(ctl, 'fixture', { path: 'r.rules.json' })).toMatchObject({ status: 200, json: { count: 2 } })
     expect(proxy.ruleSet.match({ method: 'GET', url: 'https://a.test/x', headers: {} }).response.body).toBe('first')
   })
@@ -90,7 +121,12 @@ describe('net-ctl ops', () => {
     cleanups.push(() => fs.rmSync(outside, { recursive: true, force: true }))
     fs.writeFileSync(path.join(outside, 'o.rules.json'), '[]')
     fs.symlinkSync(path.join(outside, 'o.rules.json'), path.join(tmp, 'link.rules.json'))
-    for (const p of [path.join(outside, 'o.rules.json'), `../${path.basename(outside)}/o.rules.json`, 'link.rules.json', 'missing.json']) {
+    for (const p of [
+      path.join(outside, 'o.rules.json'),
+      `../${path.basename(outside)}/o.rules.json`,
+      'link.rules.json',
+      'missing.json',
+    ]) {
       const r = call(ctl, 'fixture', { path: p })
       expect(r.status, p).toBe(400)
     }
@@ -100,8 +136,20 @@ describe('net-ctl ops', () => {
     const { proxy, ctl } = setup()
     proxy.ruleSet.addConfig([{ url: 'https://a.test/**', body: 'ok' }])
     const hit = async (m, u, b) => {
-      const res = { writeHead() {}, end() {}, setHeader() {}, headersSent: false, destroyed: false, on() {}, write() {} }
-      const req = Object.assign(require('stream').Readable.from(b ? [Buffer.from(b)] : []), { method: m, headers: {}, socket: { destroy() {} } })
+      const res = {
+        writeHead() {},
+        end() {},
+        setHeader() {},
+        headersSent: false,
+        destroyed: false,
+        on() {},
+        write() {},
+      }
+      const req = Object.assign(require('stream').Readable.from(b ? [Buffer.from(b)] : []), {
+        method: m,
+        headers: {},
+        socket: { destroy() {} },
+      })
       await proxy.handle(req, res, u)
     }
     await hit('GET', 'https://a.test/before')
@@ -120,7 +168,11 @@ describe('net-ctl ops', () => {
 
 describe('hub ctl/net route', () => {
   async function hubWith(proxy) {
-    const hub = await startHub({ lease: { held: () => true, onLost() {}, leaseId: 'l1' }, tokens: [TOKEN], ...(proxy ? { netProxy: proxy } : {}) })
+    const hub = await startHub({
+      lease: { held: () => true, onLost() {}, leaseId: 'l1' },
+      tokens: [TOKEN],
+      ...(proxy ? { netProxy: proxy } : {}),
+    })
     cleanups.push(() => hub.stop())
     return `http://127.0.0.1:${hub.port}/bt/${TOKEN}/ctl/net`
   }
@@ -153,7 +205,11 @@ describe('hub ctl/net route', () => {
   it('a lost lease answers 423', async () => {
     const { proxy } = setup()
     let held = true
-    const hub = await startHub({ lease: { held: () => held, onLost() {}, leaseId: 'l2' }, tokens: [TOKEN], netProxy: proxy })
+    const hub = await startHub({
+      lease: { held: () => held, onLost() {}, leaseId: 'l2' },
+      tokens: [TOKEN],
+      netProxy: proxy,
+    })
     cleanups.push(() => hub.stop())
     held = false
     expect((await post(`http://127.0.0.1:${hub.port}/bt/${TOKEN}/ctl/net/reset`, {})).status).toBe(423)
@@ -167,7 +223,10 @@ describe('BTNet_spec runtime asset', () => {
     expect(runtimeSource(false, false, true)).not.toContain('BTNet_')
   })
   it('every function the asset defines is a reserved runtime name', () => {
-    const src = fs.readFileSync(path.join(__dirname, '..', 'lib', 'instrument', 'runtime', 'source', 'bt', 'BTNet_spec.brs'), 'utf8')
+    const src = fs.readFileSync(
+      path.join(__dirname, '..', 'lib', 'instrument', 'runtime', 'source', 'bt', 'BTNet_spec.brs'),
+      'utf8',
+    )
     const defined = [...src.matchAll(/^\s*(?:function|sub)\s+(BTNet_\w+)/gim)].map((m) => m[1].toLowerCase())
     expect(defined.length).toBeGreaterThanOrEqual(6)
     const reserved = RESERVED_NAMES.map((n) => n.toLowerCase())

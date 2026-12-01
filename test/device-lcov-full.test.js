@@ -35,7 +35,8 @@ describe('extractLcovFull', () => {
     expect(full.text).not.toContain('rooibos/')
   })
   it('strips ANSI escapes and accepts CRLF', () => {
-    const t = 'TN:\r\nSF:a\x1b[36m.brs\x1b[0m\r\nFN:1,\x1b[32mf\x1b[0m\r\nFNDA:2,f\r\nDA:1,\x1b[33m2\x1b[0m\r\nLF:1\r\nLH:1\r\nend_of_record\r\n'
+    const t =
+      'TN:\r\nSF:a\x1b[36m.brs\x1b[0m\r\nFN:1,\x1b[32mf\x1b[0m\r\nFNDA:2,f\r\nDA:1,\x1b[33m2\x1b[0m\r\nLF:1\r\nLH:1\r\nend_of_record\r\n'
     expect(extractLcovFull(t).text).toBe('TN:\nSF:a.brs\nFN:1,f\nFNDA:2,f\nDA:1,2\nLF:1\nLH:1\nend_of_record\n')
   })
   it('returns nothing for text without records', () => {

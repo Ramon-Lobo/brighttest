@@ -18,7 +18,9 @@ async function boot(scenario, extra = {}) {
   stubs.push(stub)
   return { stub, a }
 }
-afterEach(async () => { await Promise.all(stubs.splice(0).map((s) => s.stop())) })
+afterEach(async () => {
+  await Promise.all(stubs.splice(0).map((s) => s.stop()))
+})
 
 // Bounded poll (<= 5 s) for an observable condition; fails with a clear message instead of sleeping a fixed time.
 async function until(fn, what) {
@@ -38,29 +40,79 @@ async function digest(a, method, uri, body, headers = {}, pw = 'rokudev-test') {
 }
 const form = (action) => {
   const boundary = 'XBOUNDARY'
-  return { body: `--${boundary}\r\nContent-Disposition: form-data; name="mysubmit"\r\n\r\n${action}\r\n--${boundary}\r\nContent-Disposition: form-data; name="archive"; filename=""\r\nContent-Type: application/octet-stream\r\n\r\n\r\n--${boundary}--\r\n`, headers: { 'Content-Type': `multipart/form-data; boundary=${boundary}` } }
+  return {
+    body: `--${boundary}\r\nContent-Disposition: form-data; name="mysubmit"\r\n\r\n${action}\r\n--${boundary}\r\nContent-Disposition: form-data; name="archive"; filename=""\r\nContent-Type: application/octet-stream\r\n\r\n\r\n--${boundary}--\r\n`,
+    headers: { 'Content-Type': `multipart/form-data; boundary=${boundary}` },
+  }
 }
-const install = (a, action = 'Install') => { const f = form(action); return digest(a, 'POST', '/plugin_install', f.body, f.headers) }
+const install = (a, action = 'Install') => {
+  const f = form(action)
+  return digest(a, 'POST', '/plugin_install', f.body, f.headers)
+}
 
 function tcp(port, { send, until, timeout = 1500 } = {}) {
   return new Promise((resolve, reject) => {
     let data = ''
     const s = net.connect(port, '127.0.0.1')
-    const t = setTimeout(() => { s.destroy(); resolve(data) }, timeout)
+    const t = setTimeout(() => {
+      s.destroy()
+      resolve(data)
+    }, timeout)
     s.on('data', (d) => {
       data += d.toString()
-      if (until && until.test(data)) { clearTimeout(t); s.destroy(); resolve(data) }
+      if (until && until.test(data)) {
+        clearTimeout(t)
+        s.destroy()
+        resolve(data)
+      }
     })
-    s.on('error', (e) => { clearTimeout(t); reject(e) })
-    s.on('connect', () => { if (send) s.write(send) })
+    s.on('error', (e) => {
+      clearTimeout(t)
+      reject(e)
+    })
+    s.on('connect', () => {
+      if (send) s.write(send)
+    })
   })
 }
 
-const SCENARIO_NAMES = ['healthy', 'latency-200ms', '5xx-once', '5xx-always', 'reset-once', 'stall', '401', '403', '404',
-  'crash-mid-flow', 'limited', 'dev-disabled', 'unreachable', 'cold-stall', 'home-bounce', 'osd-facade', 'system-dialog-root',
-  'launch-404-after-sideload', 'sgnodes-fails', 'sgnodes-hangs', 'halted-app', 'installer-page', 'never-leaves-home', 'replay-then-live',
-  'debugger-crash', 'large-tree-3k', 'large-tree-6k', 'console-slow', 'keypress-home-500', 'keyup-fails', 'rooibos-pass',
-  'rooibos-fail', 'focus-grid', 'installer-500', 'late-node']
+const SCENARIO_NAMES = [
+  'healthy',
+  'latency-200ms',
+  '5xx-once',
+  '5xx-always',
+  'reset-once',
+  'stall',
+  '401',
+  '403',
+  '404',
+  'crash-mid-flow',
+  'limited',
+  'dev-disabled',
+  'unreachable',
+  'cold-stall',
+  'home-bounce',
+  'osd-facade',
+  'system-dialog-root',
+  'launch-404-after-sideload',
+  'sgnodes-fails',
+  'sgnodes-hangs',
+  'halted-app',
+  'installer-page',
+  'never-leaves-home',
+  'replay-then-live',
+  'debugger-crash',
+  'large-tree-3k',
+  'large-tree-6k',
+  'console-slow',
+  'keypress-home-500',
+  'keyup-fails',
+  'rooibos-pass',
+  'rooibos-fail',
+  'focus-grid',
+  'installer-500',
+  'late-node',
+]
 
 describe('fake-roku scenarios (one smoke test each)', () => {
   it('defines exactly the documented scenarios', () => {
@@ -251,7 +303,10 @@ describe('fake-roku scenarios (one smoke test each)', () => {
     expect(out).toContain('Backtrace:')
   })
 
-  it.each([['large-tree-3k', 3000], ['large-tree-6k', 6000]])('%s has exactly %i nodes; nodes?node-id= and app-ui work', async (name, n) => {
+  it.each([
+    ['large-tree-3k', 3000],
+    ['large-tree-6k', 6000],
+  ])('%s has exactly %i nodes; nodes?node-id= and app-ui work', async (name, n) => {
     const { a } = await boot(name)
     const x = await (await ecp(a, '/query/sgnodes/all')).text()
     expect(x).toContain(`node-count="${n}"`)
@@ -263,7 +318,7 @@ describe('fake-roku scenarios (one smoke test each)', () => {
     expect(sub).toContain('<Default')
     expect(sub).toMatch(/ children="\d+"/)
     expect(sub.match(/_sn="/g).length).toBe(1) // flat: only the matched node, no child elements
-    expect((await (await ecp(a, '/query/sgnodes/nodes?node-id=nope')).text())).toContain('FAILED')
+    expect(await (await ecp(a, '/query/sgnodes/nodes?node-id=nope')).text()).toContain('FAILED')
     expect(await (await ecp(a, '/query/app-ui')).text()).toContain('<screen')
   })
 })
@@ -280,7 +335,9 @@ describe('fake-roku features', () => {
 
   it('keydown/keyup/keypress entries in the keypress log; Home leaves the app', async () => {
     const { stub, a } = await boot('healthy')
-    await post(a, '/keydown/Right'); await post(a, '/keyup/Right'); await post(a, '/keypress/Home')
+    await post(a, '/keydown/Right')
+    await post(a, '/keyup/Right')
+    await post(a, '/keypress/Home')
     expect(stub.keypresses.map((k) => `${k.kind}:${k.key}`)).toEqual(['keydown:Right', 'keyup:Right', 'keypress:Home'])
     expect(await (await ecp(a, '/query/active-app')).text()).toContain('<app>Roku</app>')
   })
@@ -300,7 +357,11 @@ describe('fake-roku features', () => {
     const logFile = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'fr-')), 'r.jsonl')
     const { stub, a } = await boot('latency-200ms', { logFile })
     await Promise.all([ecp(a, '/query/apps'), ecp(a, '/query/active-app')])
-    const lines = fs.readFileSync(logFile, 'utf8').trim().split('\n').map((l) => JSON.parse(l))
+    const lines = fs
+      .readFileSync(logFile, 'utf8')
+      .trim()
+      .split('\n')
+      .map((l) => JSON.parse(l))
     expect(lines).toHaveLength(2)
     for (const l of lines) {
       expect(l.service).toBe('ecp')
@@ -337,7 +398,10 @@ describe('fake-roku features', () => {
   })
 
   it('screenshots: PNG and JPEG via installer, plus "Screenshot not ok"', async () => {
-    for (const [fmt, magic] of [['png', 0x89], ['jpg', 0xff]]) {
+    for (const [fmt, magic] of [
+      ['png', 0x89],
+      ['jpg', 0xff],
+    ]) {
       const { a } = await boot('healthy', { screenshotFormat: fmt })
       const f = form('Screenshot')
       const page = await (await digest(a, 'POST', '/plugin_inspect', f.body, f.headers)).text()
@@ -352,7 +416,10 @@ describe('fake-roku features', () => {
 
   it('8080 console: banner with fake serial, target list, sgperf, chanperf, logrendezvous', async () => {
     const { a } = await boot('healthy')
-    const out = await tcp(a.consolePort, { send: 'target list\r\nsgperf report\r\nchanperf\r\nlogrendezvous on\r\nlogrendezvous off\r\n', until: /rendezvous logging is off/ })
+    const out = await tcp(a.consolePort, {
+      send: 'target list\r\nsgperf report\r\nchanperf\r\nlogrendezvous on\r\nlogrendezvous off\r\n',
+      until: /rendezvous logging is off/,
+    })
     expect(out).toContain('FAKE-SERIAL-0001 (Roku Ultra')
     expect(out).toContain('[2] Fake Channel')
     expect(out).toContain('thread node calls')
@@ -365,7 +432,13 @@ describe('fake-roku features', () => {
     const chunks = []
     await new Promise((resolve) => {
       const s = net.connect(a.consolePort, '127.0.0.1')
-      s.on('data', (d) => { chunks.push(d.toString()); if (chunks.join('').endsWith('>')) { s.destroy(); resolve() } })
+      s.on('data', (d) => {
+        chunks.push(d.toString())
+        if (chunks.join('').endsWith('>')) {
+          s.destroy()
+          resolve()
+        }
+      })
     })
     expect(chunks.length).toBeGreaterThanOrEqual(2)
     expect(chunks[0]).not.toContain('>')
@@ -390,18 +463,55 @@ describe('fake-roku features', () => {
     const f = path.join(os.tmpdir(), `fake-agent-${process.pid}.txt`)
     fs.writeFileSync(f, 'hello agent')
     try {
-      expect(parseArgs(['--installer-mode', 'compile-failure', '--delete-fails', '--screenshot-not-ok', '--screenshot-format', 'jpg',
-        '--banner-split', '--software-version', '15.1.2', '--software-build', '4400', '--model', 'Express',
-        '--console-latency-ms', '50', '--fault-path', '/keypress/Home', '--fault-status', '500', '--agent-text', f])).toEqual({
-        installerMode: 'compile-failure', deleteFails: true, screenshotOk: false, screenshotFormat: 'jpg', bannerSplit: true,
-        softwareVersion: '15.1.2', softwareBuild: '4400', modelName: 'Express', consoleLatencyMs: 50,
-        fault: { mode: 'status', status: 500, path: '/keypress/Home' }, agentText: 'hello agent' })
+      expect(
+        parseArgs([
+          '--installer-mode',
+          'compile-failure',
+          '--delete-fails',
+          '--screenshot-not-ok',
+          '--screenshot-format',
+          'jpg',
+          '--banner-split',
+          '--software-version',
+          '15.1.2',
+          '--software-build',
+          '4400',
+          '--model',
+          'Express',
+          '--console-latency-ms',
+          '50',
+          '--fault-path',
+          '/keypress/Home',
+          '--fault-status',
+          '500',
+          '--agent-text',
+          f,
+        ]),
+      ).toEqual({
+        installerMode: 'compile-failure',
+        deleteFails: true,
+        screenshotOk: false,
+        screenshotFormat: 'jpg',
+        bannerSplit: true,
+        softwareVersion: '15.1.2',
+        softwareBuild: '4400',
+        modelName: 'Express',
+        consoleLatencyMs: 50,
+        fault: { mode: 'status', status: 500, path: '/keypress/Home' },
+        agentText: 'hello agent',
+      })
       expect(parseArgs(['--fault-path', 'keyup/*']).fault).toEqual({ mode: 'status', status: 500, path: 'keyup/*' })
-    } finally { fs.rmSync(f, { force: true }) }
+    } finally {
+      fs.rmSync(f, { force: true })
+    }
   })
 
   it('parseArgs', () => {
-    expect(parseArgs(['--scenario', 'stall', '--ecp-port', '18060', '--list'])).toEqual({ scenario: 'stall', ecpPort: 18060, list: true })
+    expect(parseArgs(['--scenario', 'stall', '--ecp-port', '18060', '--list'])).toEqual({
+      scenario: 'stall',
+      ecpPort: 18060,
+      list: true,
+    })
   })
 })
 
@@ -466,8 +576,12 @@ describe('fake-roku FIX-06 gaps', () => {
     expect(parseSummary(out)).toMatchObject({ total: 2, passed: 1, failed: 1 })
     const rep = makeReporter({ rootDir: process.cwd() }, false)
     const split = lineSplitter(rep.onLine)
-    split.push(out); split.flush()
-    expect(rep.state.cases.map((c) => [c.name, c.ok])).toEqual([['adds numbers', true], ['subtracts numbers', false]])
+    split.push(out)
+    split.flush()
+    expect(rep.state.cases.map((c) => [c.name, c.ok])).toEqual([
+      ['adds numbers', true],
+      ['subtracts numbers', false],
+    ])
     expect(out).toContain('Error Message: Expected 3 but got 4')
   })
 
@@ -479,20 +593,34 @@ describe('fake-roku FIX-06 gaps', () => {
       // The server logs `close` asynchronously after the client socket ends, so poll for each event instead of a
       // fixed sleep; waiting for console:close before the debug connect keeps the order deterministic.
       const events = (n) => stub.log.filter((l) => l.event).length >= n
-      const waitFor = async (n) => { for (let i = 0; i < 200 && !events(n); i++) await new Promise((r) => setTimeout(r, 25)) }
+      const waitFor = async (n) => {
+        for (let i = 0; i < 200 && !events(n); i++) await new Promise((r) => setTimeout(r, 25))
+      }
       await tcp(a.consolePort, { until: />$/ })
       await waitFor(2)
       await tcp(a.debugPort, { until: /catalog loaded/ })
       await waitFor(4)
       const ev = stub.log.filter((l) => l.event).map((l) => `${l.service}:${l.event}`)
       expect(ev).toEqual(['console:connect', 'console:close', 'debug:connect', 'debug:close'])
-      const lines = fs.readFileSync(logFile, 'utf8').trim().split('\n').map((l) => JSON.parse(l))
+      const lines = fs
+        .readFileSync(logFile, 'utf8')
+        .trim()
+        .split('\n')
+        .map((l) => JSON.parse(l))
       expect(lines.filter((l) => l.event).length).toBe(4)
-    } finally { fs.rmSync(logFile, { force: true }) }
+    } finally {
+      fs.rmSync(logFile, { force: true })
+    }
   })
 
   it('M7 module-only modes via options match their CLI flag names', async () => {
-    const o = parseArgs(['--installer-mode', 'compile-failure', '--delete-fails', '--screenshot-not-ok', '--banner-split'])
+    const o = parseArgs([
+      '--installer-mode',
+      'compile-failure',
+      '--delete-fails',
+      '--screenshot-not-ok',
+      '--banner-split',
+    ])
     const { a } = await boot('healthy', o)
     expect(await (await install(a)).text()).toContain('Compilation Failed')
     expect(await (await install(a, 'Delete')).text()).toContain('Delete Failure')
@@ -502,18 +630,35 @@ describe('fake-roku FIX-06 gaps', () => {
 
   it('M8 committed flows exist and are valid YAML-shaped', () => {
     const dir = path.join(__dirname, 'fixtures', 'fake-roku')
-    for (const f of ['flows/fake-smoke.e2e.yaml', 'flows/fake-wait-missing.e2e.yaml', 'README.md']) expect(fs.existsSync(path.join(dir, f))).toBe(true)
-    expect(fs.readFileSync(path.join(dir, 'flows/fake-smoke.e2e.yaml'), 'utf8')).toContain('assertVisible: { id: hero }')
+    for (const f of ['flows/fake-smoke.e2e.yaml', 'flows/fake-wait-missing.e2e.yaml', 'README.md'])
+      expect(fs.existsSync(path.join(dir, f))).toBe(true)
+    expect(fs.readFileSync(path.join(dir, 'flows/fake-smoke.e2e.yaml'), 'utf8')).toContain(
+      'assertVisible: { id: hero }',
+    )
   })
 
   it('M8 fake-smoke flow runs green against healthy; wait-missing fails', async () => {
     const { a } = await boot('healthy')
     const { execFile } = require('child_process')
     // async: the fake lives in this process, so a blocking spawn would starve it
-    const exec = (args) => new Promise((r) => execFile('node', args, { encoding: 'utf8' }, (_e, stdout) => r({ stdout })))
+    const exec = (args) =>
+      new Promise((r) => execFile('node', args, { encoding: 'utf8' }, (_e, stdout) => r({ stdout })))
     const cli = path.join(__dirname, '..', 'bin', 'cli.js')
-    const run = (f) => exec([cli, 'e2e', 'run', path.join(__dirname, 'fixtures/fake-roku/flows', f), '--host', '127.0.0.1',
-      '--ecp-port', String(a.ecpPort), '--password', 'rokudev-test', '--screenshots-mode', 'off'])
+    const run = (f) =>
+      exec([
+        cli,
+        'e2e',
+        'run',
+        path.join(__dirname, 'fixtures/fake-roku/flows', f),
+        '--host',
+        '127.0.0.1',
+        '--ecp-port',
+        String(a.ecpPort),
+        '--password',
+        'rokudev-test',
+        '--screenshots-mode',
+        'off',
+      ])
     const ok = await run('fake-smoke.e2e.yaml')
     expect(ok.stdout).toContain('8 passed, 0 failed')
     const bad = await run('fake-wait-missing.e2e.yaml')
@@ -542,11 +687,17 @@ describe('fake-roku FIX-06 gaps', () => {
       return [...x.matchAll(/name="(item\d)" focused="true"/g)].map((m) => m[1])
     }
     expect(await focused()).toEqual(['item1'])
-    await post(a, '/keypress/Right'); expect(await focused()).toEqual(['item2'])
-    await post(a, '/keypress/Down'); expect(await focused()).toEqual(['item5'])
-    await post(a, '/keypress/Down'); expect(await focused()).toEqual(['item5'])
-    await post(a, '/keypress/Left'); await post(a, '/keypress/Left'); expect(await focused()).toEqual(['item4'])
-    await post(a, '/keypress/Up'); expect(await focused()).toEqual(['item1'])
+    await post(a, '/keypress/Right')
+    expect(await focused()).toEqual(['item2'])
+    await post(a, '/keypress/Down')
+    expect(await focused()).toEqual(['item5'])
+    await post(a, '/keypress/Down')
+    expect(await focused()).toEqual(['item5'])
+    await post(a, '/keypress/Left')
+    await post(a, '/keypress/Left')
+    expect(await focused()).toEqual(['item4'])
+    await post(a, '/keypress/Up')
+    expect(await focused()).toEqual(['item1'])
   })
 
   it('M11 agent text option seeds __bt_agent', async () => {
@@ -558,7 +709,8 @@ describe('fake-roku FIX-06 gaps', () => {
     const { stub, a } = await boot('healthy')
     const p = tcp(a.debugPort, { until: /part$/ })
     await until(() => stub.debugConnections >= 1, 'the debug client to connect')
-    stub.emitDebugRaw('par'); stub.emitDebugRaw('t')
+    stub.emitDebugRaw('par')
+    stub.emitDebugRaw('t')
     const out = await p
     expect(out.endsWith('part')).toBe(true)
   })
@@ -573,21 +725,40 @@ describe('FIX-07 fetch through the hub', () => {
     const seen = []
     const server = http.createServer((req, res) => {
       seen.push(req.url)
-      if (!req.url.startsWith(`/bt/${TOKEN}/net/;`)) { res.writeHead(404); return res.end() }
-      res.writeHead(status, { 'Content-Type': 'text/plain' }); res.end(body)
+      if (!req.url.startsWith(`/bt/${TOKEN}/net/;`)) {
+        res.writeHead(404)
+        return res.end()
+      }
+      res.writeHead(status, { 'Content-Type': 'text/plain' })
+      res.end(body)
     })
     await new Promise((r) => server.listen(0, '127.0.0.1', r))
     hubs.push(server)
     return { seen, url: `http://127.0.0.1:${server.address().port}`, server }
   }
-  afterEach(async () => { await Promise.all(hubs.splice(0).map((s) => new Promise((r) => { s.closeAllConnections?.(); s.close(r) }))) })
+  afterEach(async () => {
+    await Promise.all(
+      hubs.splice(0).map(
+        (s) =>
+          new Promise((r) => {
+            s.closeAllConnections?.()
+            s.close(r)
+          }),
+      ),
+    )
+  })
   const netBody = async (a) => {
     const all = await (await ecp(a, '/query/sgnodes/all')).text()
     return (all.match(/name="netBody"[^>]*text="([^"]*)"/) || all.match(/text="([^"]*)"[^>]*name="netBody"/) || [])[1]
   }
-  const bodyIs = async (a, want) => { for (let i = 0; i < 200 && (await netBody(a)) !== want; i++) await new Promise((r) => setTimeout(r, 25)); expect(await netBody(a)).toBe(want) }
+  const bodyIs = async (a, want) => {
+    for (let i = 0; i < 200 && (await netBody(a)) !== want; i++) await new Promise((r) => setTimeout(r, 25))
+    expect(await netBody(a)).toBe(want)
+  }
 
-  it('parseArgs reads --hub', () => { expect(parseArgs(['--hub', 'http://127.0.0.1:1']).hub).toBe('http://127.0.0.1:1') })
+  it('parseArgs reads --hub', () => {
+    expect(parseArgs(['--hub', 'http://127.0.0.1:1']).hub).toBe('http://127.0.0.1:1')
+  })
 
   it('no --hub: no netBody label', async () => {
     const { a } = await boot('healthy', { env: ENV })
@@ -624,7 +795,10 @@ describe('FIX-07 fetch through the hub', () => {
     const none = await boot('healthy', { hub: ok.url, env: {} })
     await bodyIs(none.a, 'netbody: error')
     const url = ok.url
-    await new Promise((r) => { ok.server.closeAllConnections?.(); ok.server.close(r) })
+    await new Promise((r) => {
+      ok.server.closeAllConnections?.()
+      ok.server.close(r)
+    })
     const down = await boot('healthy', { hub: url, env: ENV })
     await bodyIs(down.a, 'netbody: error')
     expect(await (await ecp(down.a, '/query/device-info')).text()).toContain('<device-info>')
@@ -643,7 +817,9 @@ describe('FIX-07 fetch through the hub', () => {
       expect(tree).not.toContain(TOKEN)
       expect(JSON.stringify(stub.log)).not.toContain(TOKEN)
       expect(fs.readFileSync(logFile, 'utf8')).not.toContain(TOKEN)
-    } finally { fs.rmSync(logFile, { force: true }) }
+    } finally {
+      fs.rmSync(logFile, { force: true })
+    }
   })
 })
 
@@ -695,7 +871,10 @@ describe('fake-roku perf ECP queries (MCP-PERF-T2)', () => {
 
   it('fps: failed answers a FAILED frame-rate body only', async () => {
     const { a } = await boot('healthy', { fps: 'failed' })
-    expect(perfLib.parseFrameRate(await get(a, '/query/graphics-frame-rate'))).toEqual({ ok: false, error: 'Frame rate unavailable' })
+    expect(perfLib.parseFrameRate(await get(a, '/query/graphics-frame-rate'))).toEqual({
+      ok: false,
+      error: 'Frame rate unavailable',
+    })
     expect(perfLib.parseChanperf(await get(a, '/query/chanperf')).ok).toBe(true)
   })
 
@@ -726,7 +905,8 @@ describe('fake-roku perf ECP queries (MCP-PERF-T2)', () => {
 
   it('limited ECP mode refuses the perf queries like other non-basic ones', async () => {
     const { a } = await boot('limited')
-    for (const p of ['/query/chanperf', '/query/r2d2-bitmaps', '/query/graphics-frame-rate']) expect((await ecp(a, p)).status).toBe(403)
+    for (const p of ['/query/chanperf', '/query/r2d2-bitmaps', '/query/graphics-frame-rate'])
+      expect((await ecp(a, p)).status).toBe(403)
   })
 
   it('perf requests are logged as ECP GETs and change no state', async () => {
@@ -739,15 +919,20 @@ describe('fake-roku perf ECP queries (MCP-PERF-T2)', () => {
   })
 
   it('CLI flags map to the perf options', () => {
-    expect(parseArgs(['--perf', 'no-dev-mode', '--perf-bitmaps', '7', '--perf-bitmap-name', 'n', '--fps', 'failed']))
-      .toEqual({ perf: 'no-dev-mode', perfBitmaps: 7, perfBitmapName: 'n', fps: 'failed' })
+    expect(
+      parseArgs(['--perf', 'no-dev-mode', '--perf-bitmaps', '7', '--perf-bitmap-name', 'n', '--fps', 'failed']),
+    ).toEqual({ perf: 'no-dev-mode', perfBitmaps: 7, perfBitmapName: 'n', fps: 'failed' })
   })
 })
 
 describe('fake-roku identifier hygiene (TP-SEC style)', () => {
   it('fixture sources contain only placeholder identifiers', () => {
     const dir = path.join(__dirname, 'fixtures', 'fake-roku')
-    const src = fs.readdirSync(dir).filter((f) => fs.statSync(path.join(dir, f)).isFile()).map((f) => fs.readFileSync(path.join(dir, f), 'utf8')).join('\n')
+    const src = fs
+      .readdirSync(dir)
+      .filter((f) => fs.statSync(path.join(dir, f)).isFile())
+      .map((f) => fs.readFileSync(path.join(dir, f), 'utf8'))
+      .join('\n')
     const macs = src.match(/\b[0-9A-Fa-f]{2}(:[0-9A-Fa-f]{2}){5}\b/g) || []
     expect(macs.every((m) => m.startsWith('00:00:5E'))).toBe(true)
     const ips = src.match(/\b\d{1,3}(\.\d{1,3}){3}\b/g) || []

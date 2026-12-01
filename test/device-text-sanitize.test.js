@@ -8,7 +8,8 @@ import { parseDeviceArgs } from '../bin/cli.js'
 import tui from '../lib/tui.js'
 
 const HOST = '127.0.0.1'
-const ESC = '\u001b', BEL = '\u0007'
+const ESC = '\u001b',
+  BEL = '\u0007'
 const PURPOSE = `${ESC}]0;pwned${BEL}${ESC}[31mred${ESC}[0m c1:\u009b31m\u0085\u009d x${String.fromCharCode(0x7f)} café ✓ 日本`
 const AGENT = `${ESC}]8;;http://x${ESC}\\agent${ESC}]8;;${ESC}\\`
 const BAD = /[\u0000-\u0008\u000b-\u001f\u007f-\u009f]/
@@ -20,13 +21,18 @@ beforeEach(() => {
   process.env.BRIGHTTEST_LEASE_DIR = dir
   process.env.BRIGHTTEST_CACHE = path.join(dir, 'none.json')
   delete process.env.BRIGHTTEST_LEASE
-  out = []; errs = []
+  out = []
+  errs = []
   vi.spyOn(console, 'log').mockImplementation((s) => out.push(String(s)))
-  vi.spyOn(process.stderr, 'write').mockImplementation((s) => { errs.push(String(s)); return true })
+  vi.spyOn(process.stderr, 'write').mockImplementation((s) => {
+    errs.push(String(s))
+    return true
+  })
 })
 afterEach(() => {
   vi.restoreAllMocks()
-  if (saved.d === undefined) delete process.env.BRIGHTTEST_LEASE_DIR; else process.env.BRIGHTTEST_LEASE_DIR = saved.d
+  if (saved.d === undefined) delete process.env.BRIGHTTEST_LEASE_DIR
+  else process.env.BRIGHTTEST_LEASE_DIR = saved.d
   if (saved.l !== undefined) process.env.BRIGHTTEST_LEASE = saved.l
   delete process.env.BRIGHTTEST_CACHE
   fs.rmSync(dir, { recursive: true, force: true })
@@ -39,7 +45,23 @@ describe('device text output strips control characters', () => {
   })
 
   it('status, log, wait line and unlock print clean text; --json stays escaped', async () => {
-    expect(await dev(['lock', '--host', HOST, '--no-hygiene', '--as', AGENT, '--purpose', PURPOSE, '--idle', '60s', '--max', '120s', '--json'])).toBe(0)
+    expect(
+      await dev([
+        'lock',
+        '--host',
+        HOST,
+        '--no-hygiene',
+        '--as',
+        AGENT,
+        '--purpose',
+        PURPOSE,
+        '--idle',
+        '60s',
+        '--max',
+        '120s',
+        '--json',
+      ]),
+    ).toBe(0)
     const tok = JSON.parse(out[0]).leaseId
     out.length = 0
 
@@ -58,7 +80,22 @@ describe('device text output strips control characters', () => {
 
     // a second taker is told who holds the device: stderr must be clean too
     errs.length = 0
-    expect(await dev(['with', '--host', HOST, '--no-hygiene', '--as', 'other', '--wait', '0', '--', process.execPath, '-e', '0'])).toBe(75)
+    expect(
+      await dev([
+        'with',
+        '--host',
+        HOST,
+        '--no-hygiene',
+        '--as',
+        'other',
+        '--wait',
+        '0',
+        '--',
+        process.execPath,
+        '-e',
+        '0',
+      ]),
+    ).toBe(75)
     expect(errs.join('')).not.toMatch(BAD)
     expect(errs.join('')).toContain('café')
 

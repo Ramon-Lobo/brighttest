@@ -6,8 +6,12 @@ const plugin = require('../lib/instrument/plugin.js')
 
 // Guards the Scene root lists against the Roku node hierarchy that ships with brighterscript.
 const ext = {}
-for (const [k, v] of Object.entries(data.nodes)) ext[k.toLowerCase()] = v.extends && v.extends.name ? v.extends.name.toLowerCase() : null
-const descendsFromScene = (n) => { for (let c = n, i = 0; c && i < 30; c = ext[c], i++) if (c === 'scene') return true; return false }
+for (const [k, v] of Object.entries(data.nodes))
+  ext[k.toLowerCase()] = v.extends && v.extends.name ? v.extends.name.toLowerCase() : null
+const descendsFromScene = (n) => {
+  for (let c = n, i = 0; c && i < 30; c = ext[c], i++) if (c === 'scene') return true
+  return false
+}
 
 describe('Scene root lists vs the Roku node hierarchy', () => {
   it('SCENE_BUILTINS is exactly the nodes that descend from Scene', () => {
@@ -18,7 +22,9 @@ describe('Scene root lists vs the Roku node hierarchy', () => {
     expect(plugin.NON_SCENE_BUILTINS.filter(descendsFromScene)).toEqual([])
   })
   it('every other documented node is covered (no unknown-scene-subtype for a real built-in)', () => {
-    const missing = Object.keys(ext).filter((n) => !n.includes(' ')).filter((n) => plugin.isUnknownSceneRoot(n))
+    const missing = Object.keys(ext)
+      .filter((n) => !n.includes(' '))
+      .filter((n) => plugin.isUnknownSceneRoot(n))
     expect(missing).toEqual([])
   })
   it('an undocumented root is still reported as unknown', () => {

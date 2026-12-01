@@ -24,7 +24,11 @@ describe('video assembly', () => {
     const { spawnSync } = require('node:child_process')
     const frames = ['a', 'b', 'c'].map((n, i) => {
       const f = path.join(dir, `f${i}.png`)
-      spawnSync('ffmpeg', ['-y', '-f', 'lavfi', '-i', `color=c=0x${['ff0000', '00ff00', '0000ff'][i]}:s=64x36`, '-frames:v', '1', f], { stdio: 'ignore' })
+      spawnSync(
+        'ffmpeg',
+        ['-y', '-f', 'lavfi', '-i', `color=c=0x${['ff0000', '00ff00', '0000ff'][i]}:s=64x36`, '-frames:v', '1', f],
+        { stdio: 'ignore' },
+      )
       return f
     })
     const out = path.join(dir, 'session.mp4')

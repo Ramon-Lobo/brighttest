@@ -10,7 +10,13 @@ const require = createRequire(import.meta.url)
 const built = new Map()
 const dirs = []
 process.once('exit', () => {
-  for (const d of dirs) { try { fs.rmSync(d, { recursive: true, force: true }) } catch { /* best effort */ } }
+  for (const d of dirs) {
+    try {
+      fs.rmSync(d, { recursive: true, force: true })
+    } catch {
+      /* best effort */
+    }
+  }
 })
 
 export function sharedFixture(key, build) {
@@ -25,5 +31,7 @@ export function sharedFixture(key, build) {
 }
 
 // The 12-cell adoption-harness tree and the 6-cell feature-tree, built once.
-export const sharedPrepared = () => sharedFixture('prepare', (root) => require('../../scripts/adopt-eval/prepare').prepare({ runRoot: root }))
-export const sharedTree = () => sharedFixture('tree', (root) => require('../../scripts/adopt-eval/prepare').prepareTree({ runRoot: root }))
+export const sharedPrepared = () =>
+  sharedFixture('prepare', (root) => require('../../scripts/adopt-eval/prepare').prepare({ runRoot: root }))
+export const sharedTree = () =>
+  sharedFixture('tree', (root) => require('../../scripts/adopt-eval/prepare').prepareTree({ runRoot: root }))

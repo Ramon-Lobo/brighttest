@@ -13,7 +13,9 @@ async function code(argv) {
   vi.spyOn(console, 'log').mockImplementation(() => {})
   vi.spyOn(console, 'error').mockImplementation(() => {})
   vi.spyOn(process.stderr, 'write').mockImplementation(() => true)
-  const exit = vi.spyOn(process, 'exit').mockImplementation(() => { throw new Error('process.exit called') })
+  const exit = vi.spyOn(process, 'exit').mockImplementation(() => {
+    throw new Error('process.exit called')
+  })
   const c = await run(argv)
   expect(exit).not.toHaveBeenCalled()
   return c
@@ -56,7 +58,9 @@ describe('piped output', () => {
     const child = spawn(process.execPath, [CLI, '--help'], { stdio: ['ignore', 'pipe', 'pipe'] })
     const guard = setTimeout(() => child.kill('SIGKILL'), 60000)
     let out = ''
-    child.stdout.on('data', (d) => { out += d })
+    child.stdout.on('data', (d) => {
+      out += d
+    })
     const exitCode = await new Promise((resolve) => child.on('close', resolve))
     clearTimeout(guard)
     child.kill()

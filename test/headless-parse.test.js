@@ -15,12 +15,22 @@ describe('parseDriverOutput', () => {
     const r = parseDriverOutput(FULL)
     expect(r.sawResult).toBe(true)
     expect([r.passed, r.failed, r.skipped]).toEqual([1, 1, 1])
-    expect(r.cases).toEqual([{ name: 'Suite a works', ok: true }, { name: 'Suite b breaks', ok: false, msg: 'expected 1 got 2' }])
+    expect(r.cases).toEqual([
+      { name: 'Suite a works', ok: true },
+      { name: 'Suite b breaks', ok: false, msg: 'expected 1 got 2' },
+    ])
     expect(r.entries.map((e) => e.kind)).toEqual(['pass', 'fail', 'skip'])
   })
   it('returns an empty incomplete structure for empty output', () => {
     for (const v of ['', undefined, null]) {
-      expect(parseDriverOutput(v)).toEqual({ entries: [], cases: [], passed: 0, failed: 0, skipped: 0, sawResult: false })
+      expect(parseDriverOutput(v)).toEqual({
+        entries: [],
+        cases: [],
+        passed: 0,
+        failed: 0,
+        skipped: 0,
+        sawResult: false,
+      })
     }
   })
   it('keeps what it saw when the output is cut off mid-run', () => {

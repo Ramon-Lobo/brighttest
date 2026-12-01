@@ -16,10 +16,18 @@ beforeAll(() => {
   fs.mkdirSync(path.join(dir, 'source'))
   fs.writeFileSync(path.join(dir, 'manifest'), 'title=t\nmajor_version=1\nminor_version=0\nbuild_version=1\n')
   fs.writeFileSync(path.join(dir, 'source/main.brs'), 'sub main()\nend sub\n')
-  fs.writeFileSync(path.join(dir, 'brighttest.json'), JSON.stringify({ instrument: { hub: { host: 'hub.example.test', port: 9123 } } }))
+  fs.writeFileSync(
+    path.join(dir, 'brighttest.json'),
+    JSON.stringify({ instrument: { hub: { host: 'hub.example.test', port: 9123 } } }),
+  )
 })
 afterAll(() => fs.rmSync(dir, { recursive: true, force: true }))
-const bt = (args, token) => spawnSync(process.execPath, [cli, ...args], { cwd: dir, encoding: 'utf8', env: { ...process.env, BRIGHTTEST_HUB_TOKEN: token || '' } })
+const bt = (args, token) =>
+  spawnSync(process.execPath, [cli, ...args], {
+    cwd: dir,
+    encoding: 'utf8',
+    env: { ...process.env, BRIGHTTEST_HUB_TOKEN: token || '' },
+  })
 
 describe('instrument build --net keeps the hub token', () => {
   it('stores it per package, net token --ensure reuses it, a different token is a different package', () => {

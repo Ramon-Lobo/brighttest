@@ -4,12 +4,19 @@ import { inspect } from '../lib/e2e/run.js'
 // A tree read that dropped a tag says so in the `e2e inspect` output.
 const c = { bold: (s) => s, dim: (s) => s, red: (s) => s, yellow: (s) => s, grey: (s) => s, green: (s) => s }
 const wrap = (inner) => `<sgnodes><All_Nodes>${inner}</All_Nodes></sgnodes>`
-const device = (xml) => ({ async ecpGet() { return { status: 200, text: xml } } })
+const device = (xml) => ({
+  async ecpGet() {
+    return { status: 200, text: xml }
+  },
+})
 
 let out
 function capture() {
   out = []
-  vi.spyOn(process.stdout, 'write').mockImplementation((s) => { out.push(String(s)); return true })
+  vi.spyOn(process.stdout, 'write').mockImplementation((s) => {
+    out.push(String(s))
+    return true
+  })
 }
 afterEach(() => vi.restoreAllMocks())
 

@@ -10,8 +10,12 @@ const verifyMod = require('../lib/instrument/verify')
 const { makeZip, plainEntries, instrumentedEntries, MANIFEST } = require('./support/zipgen')
 
 let tmp
-beforeAll(() => { tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-inspect-')) })
-afterAll(() => { fs.rmSync(tmp, { recursive: true, force: true }) })
+beforeAll(() => {
+  tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-inspect-'))
+})
+afterAll(() => {
+  fs.rmSync(tmp, { recursive: true, force: true })
+})
 
 const viaVerify = async (buf) => {
   const f = path.join(tmp, crypto.randomBytes(4).toString('hex') + '.zip')
@@ -58,9 +62,27 @@ describe('kind parity with instrument verify', () => {
   for (const [label, entries] of [
     ['manifest key only', [{ name: 'manifest', data: MANIFEST + 'bt_instrumented=1\n' }]],
     ['bs_const BT_AGENT=false is clean', [{ name: 'manifest', data: MANIFEST + 'bs_const=BT_AGENT=false\n' }]],
-    ['runtime file only', [{ name: 'manifest', data: MANIFEST }, { name: 'components/bt/X.brs', data: '' }]],
-    ['string in a .bs file', [{ name: 'manifest', data: MANIFEST }, { name: 'source/a.bs', data: "x = \"__BT_BOOT\"" }]],
-    ['marker text in a non-text file is ignored', [{ name: 'manifest', data: MANIFEST }, { name: 'images/a.png', data: '__bt_agent' }]],
+    [
+      'runtime file only',
+      [
+        { name: 'manifest', data: MANIFEST },
+        { name: 'components/bt/X.brs', data: '' },
+      ],
+    ],
+    [
+      'string in a .bs file',
+      [
+        { name: 'manifest', data: MANIFEST },
+        { name: 'source/a.bs', data: 'x = "__BT_BOOT"' },
+      ],
+    ],
+    [
+      'marker text in a non-text file is ignored',
+      [
+        { name: 'manifest', data: MANIFEST },
+        { name: 'images/a.png', data: '__bt_agent' },
+      ],
+    ],
   ]) {
     it(`parity: ${label}`, async () => {
       const buf = makeZip(entries)
@@ -77,7 +99,12 @@ describe('text budget', () => {
     expect((await inspectPackage(buf, { textEntryBytes: 1000 })).kind).toBe('unknown')
   })
   it('over the total budget: unknown, not an error', async () => {
-    const buf = makeZip(plainEntries([{ name: 'source/a.brs', data: 'a\n'.repeat(600) }, { name: 'source/b.brs', data: 'b\n'.repeat(600) }]))
+    const buf = makeZip(
+      plainEntries([
+        { name: 'source/a.brs', data: 'a\n'.repeat(600) },
+        { name: 'source/b.brs', data: 'b\n'.repeat(600) },
+      ]),
+    )
     expect((await inspectPackage(buf, { textTotalBytes: 1500 })).kind).toBe('unknown')
   })
   it('a marker found wins over the budget hit', async () => {
@@ -100,13 +127,15 @@ describe('tokenOf', () => {
 
 describe('verify module is unchanged', () => {
   it('exports entryMarkers next to the existing exports', () => {
-    for (const k of ['verify', 'EXIT_CLEAN', 'EXIT_INSTRUMENTED', 'RUNTIME_DIRS', 'STRINGS', 'COMPONENT_MARKER']) expect(verifyMod[k]).toBeDefined()
+    for (const k of ['verify', 'EXIT_CLEAN', 'EXIT_INSTRUMENTED', 'RUNTIME_DIRS', 'STRINGS', 'COMPONENT_MARKER'])
+      expect(verifyMod[k]).toBeDefined()
     expect(typeof verifyMod.entryMarkers).toBe('function')
   })
   it('verify output on a known zip is exactly the existing shape', async () => {
     const v = await viaVerify(makeZip(instrumentedEntries()))
     expect(v).toEqual({
-      exitCode: 3, result: 'instrumented',
+      exitCode: 3,
+      result: 'instrumented',
       markers: [
         { kind: 'component-xml', path: 'components/Scene.xml', detail: 'BT_Agent' },
         { kind: 'manifest-key', path: 'manifest', detail: 'bt_instrumented' },

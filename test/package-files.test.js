@@ -42,7 +42,10 @@ function requiredModules() {
 
 describe('npm pack contents', () => {
   const out = execFileSync('npm', ['pack', '--dry-run', '--json', '--ignore-scripts'], {
-    cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], shell: process.platform === 'win32',
+    cwd: root,
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'ignore'],
+    shell: process.platform === 'win32',
   })
   const packed = new Set(JSON.parse(out)[0].files.map((f) => f.path))
 
@@ -62,12 +65,16 @@ describe('npm pack contents', () => {
   })
 
   it('ships the instrument modules (plugin, build, verify, census, receiver)', () => {
-    for (const m of ['plugin', 'build', 'verify', 'census', 'receiver']) expect(packed.has(`lib/instrument/${m}.js`), m).toBe(true)
+    for (const m of ['plugin', 'build', 'verify', 'census', 'receiver'])
+      expect(packed.has(`lib/instrument/${m}.js`), m).toBe(true)
   })
 
   it('does not ship repo-only folders', () => {
-    const forbidden = [...packed].filter((p) =>
-      /^(design|docs|experiments|examples|test|scripts|\.github|\.claude)\//.test(p) || p.startsWith('lib/studio/web/'))
+    const forbidden = [...packed].filter(
+      (p) =>
+        /^(design|docs|experiments|examples|test|scripts|\.github|\.claude)\//.test(p) ||
+        p.startsWith('lib/studio/web/'),
+    )
     expect(forbidden).toEqual([])
   })
 })

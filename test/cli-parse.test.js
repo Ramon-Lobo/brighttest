@@ -56,10 +56,23 @@ describe('parseFlags', () => {
 })
 
 describe('exitAfterFlush', () => {
-  const stream = () => { const s = { calls: 0 }; s.write = (_c, cb) => { s.calls++; setImmediate(cb) }; return s }
+  const stream = () => {
+    const s = { calls: 0 }
+    s.write = (_c, cb) => {
+      s.calls++
+      setImmediate(cb)
+    }
+    return s
+  }
 
   it('exits with the code only after both streams drained', async () => {
-    const proc = { stdout: stream(), stderr: stream(), exit: (c) => { proc.exited = c } }
+    const proc = {
+      stdout: stream(),
+      stderr: stream(),
+      exit: (c) => {
+        proc.exited = c
+      },
+    }
     exitAfterFlush(3, proc)
     expect(proc.exited).toBeUndefined()
     await new Promise((r) => setTimeout(r, 50))
@@ -71,7 +84,13 @@ describe('exitAfterFlush', () => {
   it('exits once even when a stream never drains (bounded wait)', async () => {
     const stuck = { write: () => {} }
     let exits = 0
-    const proc = { stdout: stuck, stderr: stream(), exit: () => { exits++ } }
+    const proc = {
+      stdout: stuck,
+      stderr: stream(),
+      exit: () => {
+        exits++
+      },
+    }
     exitAfterFlush(0, proc)
     expect(exits).toBe(0)
     await new Promise((r) => setTimeout(r, require('../lib/cli-parse').FLUSH_TIMEOUT_MS + 300))

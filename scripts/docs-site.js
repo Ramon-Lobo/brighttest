@@ -113,7 +113,14 @@ function plan(tags, config = {}, basePrefix = DEFAULT_BASE) {
   builds.push({ id: 'next', ref: 'main', base: `${base}next/`, rel: 'next', channel: 'next' })
   for (const r of releases) {
     if (r.latest) builds.push({ id: r.id, tag: r.tag, base, rel: '', channel: 'release', latest: true })
-    builds.push({ id: r.id, tag: r.tag, base: `${base}v${r.id}/`, rel: `v${r.id}`, channel: 'release', latest: r.latest })
+    builds.push({
+      id: r.id,
+      tag: r.tag,
+      base: `${base}v${r.id}/`,
+      rel: `v${r.id}`,
+      channel: 'release',
+      latest: r.latest,
+    })
   }
   return {
     schema: 1,
@@ -128,19 +135,30 @@ function plan(tags, config = {}, basePrefix = DEFAULT_BASE) {
 
 // Root (rel '') first so later copies are layered on top of it, then the rest by path.
 function orderBuilds(builds) {
-  return [...builds].sort((a, b) => (a.rel === '') === (b.rel === '') ? a.rel.localeCompare(b.rel) : a.rel === '' ? -1 : 1)
+  return [...builds].sort((a, b) =>
+    (a.rel === '') === (b.rel === '') ? a.rel.localeCompare(b.rel) : a.rel === '' ? -1 : 1,
+  )
 }
 
 // First line only, temp paths scrubbed: versions.json is published.
 function shortReason(err) {
-  return String(err || '').split('\n')[0].replace(/\S*docs-site-\S*/g, '<tmp>').trim()
+  return String(err || '')
+    .split('\n')[0]
+    .replace(/\S*docs-site-\S*/g, '<tmp>')
+    .trim()
 }
 
 function versionsJson(p, results, { generated, nextSha } = {}) {
   const ok = (id, rel) => results.some((r) => r.ok && r.build.id === id && r.build.rel === rel)
   const versions = []
   if (ok('next', 'next')) {
-    versions.push({ id: 'next', label: 'next (unreleased)', path: p.next.path, ref: 'main', ...(nextSha ? { sha: nextSha } : {}) })
+    versions.push({
+      id: 'next',
+      label: 'next (unreleased)',
+      path: p.next.path,
+      ref: 'main',
+      ...(nextSha ? { sha: nextSha } : {}),
+    })
   }
   for (const r of p.releases) {
     if (r.latest) {
@@ -155,7 +173,8 @@ function versionsJson(p, results, { generated, nextSha } = {}) {
   for (const res of results) {
     if (res.ok) continue
     const id = res.build.id
-    if (!skipped.some((s) => s.id === id)) skipped.push({ id, ref: res.build.tag || res.build.ref, reason: shortReason(res.error) })
+    if (!skipped.some((s) => s.id === id))
+      skipped.push({ id, ref: res.build.tag || res.build.ref, reason: shortReason(res.error) })
   }
   return {
     schema: 1,
@@ -209,10 +228,23 @@ function assemble(out, items) {
 }
 
 function summaryMarkdown(p, results) {
-  const lines = ['## Docs site build plan', '', `Latest release: ${p.latest ? 'v' + p.latest : '(none)'}`, '', '| Version | Source | Path | Status |', '|---|---|---|---|']
+  const lines = [
+    '## Docs site build plan',
+    '',
+    `Latest release: ${p.latest ? 'v' + p.latest : '(none)'}`,
+    '',
+    '| Version | Source | Path | Status |',
+    '|---|---|---|---|',
+  ]
   for (const b of p.builds) {
     const r = results && results.find((x) => x.build === b)
-    const status = !results ? 'planned' : r ? (r.ok ? `built (${r.seconds}s)` : `FAILED: ${String(r.error).replace(/\r?\n/g, ' ').replace(/\|/g, '\\|')}`) : 'not run'
+    const status = !results
+      ? 'planned'
+      : r
+        ? r.ok
+          ? `built (${r.seconds}s)`
+          : `FAILED: ${String(r.error).replace(/\r?\n/g, ' ').replace(/\|/g, '\\|')}`
+        : 'not run'
     lines.push(`| ${b.id}${b.latest ? ' (latest)' : ''} | ${b.tag || b.ref} | \`${b.base}\` | ${status} |`)
   }
   return lines.join('\n') + '\n'
@@ -233,10 +265,22 @@ function killActive() {
   const c = activeChild
   if (!c || c.exitCode !== null || c.signalCode !== null) return Promise.resolve()
   return new Promise((resolve) => {
-    const hard = setTimeout(() => { try { c.kill('SIGKILL') } catch {} }, 2000)
+    const hard = setTimeout(() => {
+      try {
+        c.kill('SIGKILL')
+      } catch {}
+    }, 2000)
     const done = setTimeout(resolve, 3000)
-    c.once('close', () => { clearTimeout(hard); clearTimeout(done); resolve() })
-    try { c.kill('SIGTERM') } catch { resolve() }
+    c.once('close', () => {
+      clearTimeout(hard)
+      clearTimeout(done)
+      resolve()
+    })
+    try {
+      c.kill('SIGTERM')
+    } catch {
+      resolve()
+    }
   })
 }
 
@@ -245,7 +289,9 @@ function run(cmd, args, opts = {}) {
     const child = spawn(cmd, args, { cwd: opts.cwd, env: opts.env || process.env, stdio: ['ignore', 'pipe', 'pipe'] })
     activeChild = child
     let tail = ''
-    const keep = (d) => { tail = (tail + d).slice(-4000) }
+    const keep = (d) => {
+      tail = (tail + d).slice(-4000)
+    }
     child.stdout.on('data', keep)
     child.stderr.on('data', keep)
     child.on('error', (e) => resolve({ ok: false, output: String(e.message) }))
@@ -273,7 +319,10 @@ function parseArgs(argv) {
   const withVal = new Set(['out', 'only', 'base-prefix', 'tags', 'repo', 'next-ref', 'vitepress-bin'])
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i]
-    if (!a.startsWith('--')) { o._.push(a); continue }
+    if (!a.startsWith('--')) {
+      o._.push(a)
+      continue
+    }
     const k = a.slice(2)
     if (withVal.has(k)) {
       if (i + 1 >= argv.length) throw new Error(`--${k} needs a value`)
@@ -284,11 +333,17 @@ function parseArgs(argv) {
 }
 
 function listTags(repo, override) {
-  if (override) return override.split(',').map((s) => s.trim()).filter(Boolean)
+  if (override)
+    return override
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean)
   return git(repo, ['tag', '--list', 'v*']).split('\n').filter(Boolean)
 }
 
-function say(msg) { process.stderr.write(msg + '\n') }
+function say(msg) {
+  process.stderr.write(msg + '\n')
+}
 
 function resolveNextRef(repo, explicit) {
   let ref = null
@@ -297,7 +352,10 @@ function resolveNextRef(repo, explicit) {
     ref = explicit
   } else {
     for (const r of ['origin/main', 'main', 'HEAD']) {
-      if (spawnSync('git', ['rev-parse', '--verify', '--quiet', r], { cwd: repo }).status === 0) { ref = r; break }
+      if (spawnSync('git', ['rev-parse', '--verify', '--quiet', r], { cwd: repo }).status === 0) {
+        ref = r
+        break
+      }
     }
   }
   ref = ref || 'HEAD'
@@ -328,9 +386,12 @@ async function cmdBuild(o) {
     builds = builds.filter((b) => b.id === want)
     if (!builds.length) throw new Error(`--only ${o.only}: not in the plan`)
   }
-  if (!p.latest && !o.only) throw new Error('no release tags match the config; refusing to publish without a latest release')
+  if (!p.latest && !o.only)
+    throw new Error('no release tags match the config; refusing to publish without a latest release')
 
-  if (spawnSync('git', ['rev-parse', '--is-shallow-repository'], { cwd: repo, encoding: 'utf8' }).stdout.trim() === 'true') {
+  if (
+    spawnSync('git', ['rev-parse', '--is-shallow-repository'], { cwd: repo, encoding: 'utf8' }).stdout.trim() === 'true'
+  ) {
     say('warning: shallow clone; lastUpdated dates will be wrong and tags may be missing. Use fetch-depth 0 in CI.')
   }
   const themeSrc = path.join(repo, 'docs', '.vitepress', 'theme')
@@ -340,7 +401,10 @@ async function cmdBuild(o) {
   if (o['dry-run']) {
     for (const g of groupByRef(builds)) {
       say(`worktree ${g.tag ? 'refs/tags/' + g.tag : nextRef} (tmp)`)
-      for (const b of g.builds) say(`  vitepress ${buildArgs(b, '<tmp>/' + (b.rel || 'root')).join(' ')}  [BRIGHTTEST_DOCS_CHANNEL=${b.channel}${b.latest ? ' BRIGHTTEST_DOCS_LATEST=1' : ''}]`)
+      for (const b of g.builds)
+        say(
+          `  vitepress ${buildArgs(b, '<tmp>/' + (b.rel || 'root')).join(' ')}  [BRIGHTTEST_DOCS_CHANNEL=${b.channel}${b.latest ? ' BRIGHTTEST_DOCS_LATEST=1' : ''}]`,
+        )
     }
     process.stdout.write(JSON.stringify({ ...p, builds }, null, 2) + '\n')
     return 0
@@ -359,8 +423,16 @@ async function cmdBuild(o) {
     if (!o['keep-temp']) fs.rmSync(tmpRoot, { recursive: true, force: true })
     else say(`kept temp dir ${tmpRoot}`)
   }
-  for (const [sig, code] of [['SIGINT', 130], ['SIGTERM', 143]]) {
-    process.on(sig, () => { killActive().then(() => { cleanup(); process.exit(code) }) })
+  for (const [sig, code] of [
+    ['SIGINT', 130],
+    ['SIGTERM', 143],
+  ]) {
+    process.on(sig, () => {
+      killActive().then(() => {
+        cleanup()
+        process.exit(code)
+      })
+    })
   }
 
   const results = []
@@ -369,11 +441,21 @@ async function cmdBuild(o) {
     for (const g of groupByRef(builds)) {
       const wt = path.join(tmpRoot, 'wt-' + (g.tag || 'next'))
       const ref = g.tag ? `refs/tags/${g.tag}` : nextRef
-      const fail = (error) => { for (const b of g.builds) results.push({ build: b, ok: false, error }); say(`FAILED ${g.key}: ${error}`) }
+      const fail = (error) => {
+        for (const b of g.builds) results.push({ build: b, ok: false, error })
+        say(`FAILED ${g.key}: ${error}`)
+      }
       const added = spawnSync('git', ['worktree', 'add', '--detach', wt, ref], { cwd: repo, encoding: 'utf8' })
-      if (added.status !== 0) { fail(`git worktree add failed: ${(added.stderr || '').trim()}`); continue }
+      if (added.status !== 0) {
+        fail(`git worktree add failed: ${(added.stderr || '').trim()}`)
+        continue
+      }
       worktrees.push(wt)
-      if (!g.tag) { try { nextSha = git(repo, ['rev-parse', '--short', ref]) } catch {} }
+      if (!g.tag) {
+        try {
+          nextSha = git(repo, ['rev-parse', '--short', ref])
+        } catch {}
+      }
 
       if (g.tag && haveOverlay && !fs.existsSync(path.join(wt, 'docs', '.vitepress', 'theme'))) {
         fs.cpSync(themeSrc, path.join(wt, 'docs', '.vitepress', 'theme'), { recursive: true })
@@ -382,35 +464,63 @@ async function cmdBuild(o) {
       if (g.tag && needsChangelogOverlay(g.tag, fs.existsSync(path.join(wt, 'docs', 'changelog.md')))) {
         const src = path.join(repo, 'docs', 'changelog.md')
         const dest = path.join(wt, 'docs', 'changelog.md')
-        const sl = spawnSync(process.execPath, [path.join(__dirname, 'changelog.js'), 'slice', '--upto', g.tag, '--tree', wt, '--file', src, '--out', dest], { encoding: 'utf8' })
+        const sl = spawnSync(
+          process.execPath,
+          [path.join(__dirname, 'changelog.js'), 'slice', '--upto', g.tag, '--tree', wt, '--file', src, '--out', dest],
+          { encoding: 'utf8' },
+        )
         if (sl.status === 0) say(`overlaid changelog on ${g.tag} (sliced to ${g.tag})`)
         else say(`warning: changelog overlay failed for ${g.tag}: ${shortReason(sl.stderr)}`)
       }
       if (!o['no-install']) {
         const t0 = Date.now()
-        const inst = await run('npm', g.tag ? ['ci', '--ignore-scripts', '--no-audit', '--no-fund'] : ['ci', '--no-audit', '--no-fund'], { cwd: wt })
-        if (!inst.ok) { fail(`npm ci failed: ${inst.output.split('\n').slice(-3).join(' | ')}`); continue }
+        const inst = await run(
+          'npm',
+          g.tag ? ['ci', '--ignore-scripts', '--no-audit', '--no-fund'] : ['ci', '--no-audit', '--no-fund'],
+          { cwd: wt },
+        )
+        if (!inst.ok) {
+          fail(`npm ci failed: ${inst.output.split('\n').slice(-3).join(' | ')}`)
+          continue
+        }
         say(`installed ${g.key} in ${Math.round((Date.now() - t0) / 1000)}s`)
       }
-      const bin = o['vitepress-bin'] ? path.resolve(o['vitepress-bin']) : path.join(wt, 'node_modules', '.bin', 'vitepress')
+      const bin = o['vitepress-bin']
+        ? path.resolve(o['vitepress-bin'])
+        : path.join(wt, 'node_modules', '.bin', 'vitepress')
       for (const b of g.builds) {
         const dir = path.join(tmpRoot, 'out-' + (b.rel || 'root'))
         const t0 = Date.now()
         const r = await run(bin, buildArgs(b, dir), { cwd: wt, env: buildEnv(b) })
         const seconds = Math.round((Date.now() - t0) / 1000)
-        if (r.ok && fs.existsSync(dir)) { results.push({ build: b, ok: true, dir, seconds }); say(`built ${g.key} at ${b.base} in ${seconds}s`) }
-        else { results.push({ build: b, ok: false, error: `vitepress build failed: ${r.output.split('\n').slice(-3).join(' | ')}` }); say(`FAILED ${g.key} at ${b.base}`) }
+        if (r.ok && fs.existsSync(dir)) {
+          results.push({ build: b, ok: true, dir, seconds })
+          say(`built ${g.key} at ${b.base} in ${seconds}s`)
+        } else {
+          results.push({
+            build: b,
+            ok: false,
+            error: `vitepress build failed: ${r.output.split('\n').slice(-3).join(' | ')}`,
+          })
+          say(`FAILED ${g.key} at ${b.base}`)
+        }
       }
     }
 
     const fatal = fatalFailures(p, results)
     const good = results.filter((r) => r.ok).map((r) => ({ build: r.build, dir: r.dir }))
     assemble(out, good)
-    fs.writeFileSync(path.join(out, 'versions.json'), JSON.stringify(versionsJson(p, results, { nextSha }), null, 2) + '\n')
+    fs.writeFileSync(
+      path.join(out, 'versions.json'),
+      JSON.stringify(versionsJson(p, results, { nextSha }), null, 2) + '\n',
+    )
     const md = summaryMarkdown({ ...p, builds }, results)
     say(md)
     if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, md)
-    if (fatal.length) { say(`error: required build failed (${fatal.map((f) => f.build.id).join(', ')})`); return 1 }
+    if (fatal.length) {
+      say(`error: required build failed (${fatal.map((f) => f.build.id).join(', ')})`)
+      return 1
+    }
     return 0
   } finally {
     cleanup()
@@ -422,15 +532,34 @@ async function main(argv) {
   const cmd = o._[0]
   if (cmd === 'plan') return cmdPlan(o)
   if (cmd === 'build') return cmdBuild(o)
-  say('usage: docs-site.js plan | build --out <dir> [--only <version|next>] [--base-prefix /x/] [--keep-temp] [--dry-run]')
+  say(
+    'usage: docs-site.js plan | build --out <dir> [--only <version|next>] [--base-prefix /x/] [--keep-temp] [--dry-run]',
+  )
   return 2
 }
 
 if (require.main === module) {
   main(process.argv.slice(2)).then(
     (code) => process.exit(code),
-    (e) => { say(`error: ${e.message}`); process.exit(1) },
+    (e) => {
+      say(`error: ${e.message}`)
+      process.exit(1)
+    },
   )
 }
 
-module.exports = { parseTag, needsChangelogOverlay, plan, orderBuilds, versionsJson, groupByRef, buildArgs, buildEnv, fatalFailures, assemble, summaryMarkdown, defaultBase, parseArgs }
+module.exports = {
+  parseTag,
+  needsChangelogOverlay,
+  plan,
+  orderBuilds,
+  versionsJson,
+  groupByRef,
+  buildArgs,
+  buildEnv,
+  fatalFailures,
+  assemble,
+  summaryMarkdown,
+  defaultBase,
+  parseArgs,
+}

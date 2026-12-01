@@ -9,12 +9,30 @@ const { extract, check, proseWarnings } = require('../scripts/docs-lite-check.js
 const root = path.resolve(__dirname, '..')
 
 const GOOD_LITE = [
-  '# Probe', '', '::: info At a glance', 'Short.', ':::', '',
-  '## Run it', '', 'Use `brighttest doctor --json` and EXAMPLE_TOKEN; it exits 2 after 30 s.', '',
-  '## Related', '', '- [Other](/other)', '', '**Full guide:** [Probe](full:/probe)', '',
+  '# Probe',
+  '',
+  '::: info At a glance',
+  'Short.',
+  ':::',
+  '',
+  '## Run it',
+  '',
+  'Use `brighttest doctor --json` and EXAMPLE_TOKEN; it exits 2 after 30 s.',
+  '',
+  '## Related',
+  '',
+  '- [Other](/other)',
+  '',
+  '**Full guide:** [Probe](full:/probe)',
+  '',
 ].join('\n')
 const GOOD_FULL = [
-  '# Probe', '', '## Run it', '', 'Use `brighttest doctor --json` and EXAMPLE_TOKEN; it exits 2 after 30 s.', '',
+  '# Probe',
+  '',
+  '## Run it',
+  '',
+  'Use `brighttest doctor --json` and EXAMPLE_TOKEN; it exits 2 after 30 s.',
+  '',
 ].join('\n')
 
 describe('docs-lite-check (fixtures)', () => {
@@ -25,8 +43,12 @@ describe('docs-lite-check (fixtures)', () => {
     fs.writeFileSync(p, text)
   }
   const run = (extra = {}) => check({ docsDir: dir, liteOnly: [], fullOnly: [], ...extra })
-  beforeEach(() => { dir = fs.mkdtempSync(path.join(os.tmpdir(), 'docs-lite-check-')) })
-  afterEach(() => { fs.rmSync(dir, { recursive: true, force: true }) })
+  beforeEach(() => {
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'docs-lite-check-'))
+  })
+  afterEach(() => {
+    fs.rmSync(dir, { recursive: true, force: true })
+  })
 
   it('passes when every token is present and the structure is complete', () => {
     write('probe.md', GOOD_FULL)
@@ -53,8 +75,13 @@ describe('docs-lite-check (fixtures)', () => {
 
   it('fails on a missing structural element', () => {
     write('probe.md', GOOD_FULL)
-    write('lite/probe.md', GOOD_LITE.replace('::: info At a glance', '::: tip Hint').replace('## Related', '## See also'))
-    const msgs = run().failures.filter((f) => f.kind === 'structure').map((f) => f.message)
+    write(
+      'lite/probe.md',
+      GOOD_LITE.replace('::: info At a glance', '::: tip Hint').replace('## Related', '## See also'),
+    )
+    const msgs = run()
+      .failures.filter((f) => f.kind === 'structure')
+      .map((f) => f.message)
     expect(msgs).toEqual(['no "At a glance" box', 'no "Related" section'])
   })
 

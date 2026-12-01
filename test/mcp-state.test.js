@@ -28,7 +28,13 @@ function hubDeps({ script, helloMs = 20, hello = true } = {}) {
       seen.starts++
       seen.leases.push(lease)
       seen.redactPaths = redactPaths
-      const hub = await hubMod.startHub({ tokens, lease: hubMod.localLease(), tickMs: 20, longPollMs: 60000, stateTimeouts: { received: 500, applied: 800, reflected: 800 } })
+      const hub = await hubMod.startHub({
+        tokens,
+        lease: hubMod.localLease(),
+        tickMs: 20,
+        longPollMs: 60000,
+        stateTimeouts: { received: 500, applied: 800, reflected: 800 },
+      })
       seen.hubs.push(hub)
       hub.events.on('event', (ev) => {
         if (ev.kind !== 'cmd.sent') return
@@ -37,7 +43,15 @@ function hubDeps({ script, helloMs = 20, hello = true } = {}) {
         const r = script ? script(cmd) : { result: {} }
         if (!r) return
         setTimeout(() => {
-          for (const phase of ['received', 'applied']) hub.stateOps.onAck({ id: cmd.id, seq: cmd.seq, phase, session: hub.sessionId, ...(phase === 'applied' && r.error ? { ok: false, error: r.error } : {}), ...(phase === 'applied' && r.result ? { result: r.result } : {}) })
+          for (const phase of ['received', 'applied'])
+            hub.stateOps.onAck({
+              id: cmd.id,
+              seq: cmd.seq,
+              phase,
+              session: hub.sessionId,
+              ...(phase === 'applied' && r.error ? { ok: false, error: r.error } : {}),
+              ...(phase === 'applied' && r.result ? { result: r.result } : {}),
+            })
         }, 5)
       })
       if (hello) {
@@ -46,7 +60,9 @@ function hubDeps({ script, helloMs = 20, hello = true } = {}) {
           try {
             const h = await (await fetch(`${base}/hello`)).json()
             fetch(`${base}/cmd?session=${h.session}&after=${h.seq}`).catch(() => {}) // the long-poll stays open
-          } catch { /* hub stopped */ }
+          } catch {
+            /* hub stopped */
+          }
         }, helloMs)
       }
       return hub
@@ -57,7 +73,12 @@ function hubDeps({ script, helloMs = 20, hello = true } = {}) {
 async function ready(opts = {}, stubExtra = {}, { env = { BRIGHTTEST_HUB_TOKEN: TOKEN }, limits = {} } = {}) {
   const { stub, a } = await bootStub('healthy', { agentText: AGENT, ...stubExtra })
   const h = hubDeps(opts)
-  const c = startMcp({ a, startLanHub: h.startLanHub, env, limits: { queueWaitMs: 5000, stateConnectMs: 1500, ...limits } })
+  const c = startMcp({
+    a,
+    startLanHub: h.startLanHub,
+    env,
+    limits: { queueWaitMs: 5000, stateConnectMs: 1500, ...limits },
+  })
   await c.initialize()
   return { stub, a, c, h }
 }
@@ -109,7 +130,10 @@ describe('app_state_set / app_state_snapshot on the session window', () => {
   })
   it('passes the redact paths to the hub', async () => {
     const cwd = tmpdir()
-    fs.writeFileSync(path.join(cwd, 'brighttest.json'), JSON.stringify({ instrument: { state: { redact: { paths: ['user.token'] } } } }))
+    fs.writeFileSync(
+      path.join(cwd, 'brighttest.json'),
+      JSON.stringify({ instrument: { state: { redact: { paths: ['user.token'] } } } }),
+    )
     const { a } = await bootStub('healthy', { agentText: AGENT })
     const h = hubDeps()
     const c = startMcp({ a, cwd, startLanHub: h.startLanHub, env: { BRIGHTTEST_HUB_TOKEN: TOKEN } })
@@ -118,7 +142,9 @@ describe('app_state_set / app_state_snapshot on the session window', () => {
     expect(h.seen.redactPaths).toEqual(['user.token'])
   })
   it('passes the agent refusal through as a typed error and keeps serving', async () => {
-    const { c } = await ready({ script: (cmd) => (cmd.args.value === 'x' ? { error: 'type mismatch: user.n is an integer' } : { result: {} }) })
+    const { c } = await ready({
+      script: (cmd) => (cmd.args.value === 'x' ? { error: 'type mismatch: user.n is an integer' } : { result: {} }),
+    })
     const bad = payload(await c.tool('app_state_set', { path: 'user.n', value: 'x' }))
     expect(bad.code).toBe('STATE_CMD_FAILED')
     expect(bad.message).toMatch(/type mismatch/)
@@ -127,7 +153,13 @@ describe('app_state_set / app_state_snapshot on the session window', () => {
   it('validates with the flow-step rules before any device, lease or hub call', async () => {
     const { c, h, stub } = await ready()
     const before = stub.log.length
-    for (const args of [{ layer: 'nope', path: 'a', value: 1 }, { layer: 'node', path: 'a', value: 1 }, { path: '..a', value: 1 }, { layer: 'registry', path: 'nodot', value: 1 }, { layer: 'global', node: { id: 'x' }, path: 'a', value: 1 }]) {
+    for (const args of [
+      { layer: 'nope', path: 'a', value: 1 },
+      { layer: 'node', path: 'a', value: 1 },
+      { path: '..a', value: 1 },
+      { layer: 'registry', path: 'nodot', value: 1 },
+      { layer: 'global', node: { id: 'x' }, path: 'a', value: 1 },
+    ]) {
       const r = await c.tool('app_state_set', args)
       expect(isErr(r), JSON.stringify(args)).toBe(true)
       expect(payload(r).code).toBe('INVALID_ARGS')
@@ -146,7 +178,13 @@ describe('app_state_set / app_state_snapshot on the session window', () => {
   })
   it('reports a hub that cannot start as NET_FAILED and releases the window', async () => {
     const { a } = await bootStub('healthy', { agentText: AGENT })
-    const c = startMcp({ a, startLanHub: async () => { throw Object.assign(new Error('in use'), { code: 'EADDRINUSE' }) }, env: { BRIGHTTEST_HUB_TOKEN: TOKEN } })
+    const c = startMcp({
+      a,
+      startLanHub: async () => {
+        throw Object.assign(new Error('in use'), { code: 'EADDRINUSE' })
+      },
+      env: { BRIGHTTEST_HUB_TOKEN: TOKEN },
+    })
     await c.initialize()
     expect(payload(await c.tool('app_state_snapshot', { name: 'x' })).code).toBe('NET_FAILED')
     expect(holders(c.lease)).toEqual([])
@@ -188,7 +226,10 @@ describe('typed setup and connect failures', () => {
   it('STATE_NO_HUB_TOKEN with no lease taken and no device request', async () => {
     const { c, h, stub } = await ready({}, {}, { env: { BRIGHTTEST_HUB_TOKEN: '' } })
     const before = stub.log.length
-    for (const [n, args] of [['app_state_set', { path: 'a', value: 1 }], ['app_state_snapshot', { name: 's' }]]) {
+    for (const [n, args] of [
+      ['app_state_set', { path: 'a', value: 1 }],
+      ['app_state_snapshot', { name: 's' }],
+    ]) {
       expect(payload(await c.tool(n, args)).code, n).toBe('STATE_NO_HUB_TOKEN')
     }
     expect(h.seen.starts).toBe(0)
@@ -229,13 +270,35 @@ describe('lease and secrets', () => {
     const B = startMcp({ a, leaseDir, startLanHub: h.startLanHub, env: { BRIGHTTEST_HUB_TOKEN: TOKEN } })
     await B.initialize()
     const L = require('../lib/device-lease.js')
-    const holder = await L.acquire({ host: '127.0.0.1', port: a.ecpPort, agent: 'other', purpose: 'test', command: ['x'], secrets: [], env: { ...process.env, BRIGHTTEST_LEASE_DIR: leaseDir }, mode: 'command', waitMs: 0, identity: { worktree: null, branch: null }, cwd: process.cwd(), maxHoldMs: 60000, idleMs: 60000, onWait: () => {}, onWarn: () => {} })
+    const holder = await L.acquire({
+      host: '127.0.0.1',
+      port: a.ecpPort,
+      agent: 'other',
+      purpose: 'test',
+      command: ['x'],
+      secrets: [],
+      env: { ...process.env, BRIGHTTEST_LEASE_DIR: leaseDir },
+      mode: 'command',
+      waitMs: 0,
+      identity: { worktree: null, branch: null },
+      cwd: process.cwd(),
+      maxHoldMs: 60000,
+      idleMs: 60000,
+      onWait: () => {},
+      onWarn: () => {},
+    })
     try {
-      for (const [n, args] of [['app_state_get'], ['app_state_set', { path: 'a', value: 1 }], ['app_state_snapshot', { name: 's' }]]) {
+      for (const [n, args] of [
+        ['app_state_get'],
+        ['app_state_set', { path: 'a', value: 1 }],
+        ['app_state_snapshot', { name: 's' }],
+      ]) {
         expect(payload(await B.tool(n, args)).code, n).toBe('DEVICE_BUSY')
       }
       expect(h.seen.starts).toBe(0)
-    } finally { holder.release() }
+    } finally {
+      holder.release()
+    }
   })
   it('never leaks the dev password or the hub token in any output or stderr', async () => {
     const { c } = await ready({ script: () => ({ error: `boom ${PASSWORD}` }) })

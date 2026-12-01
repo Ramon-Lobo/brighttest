@@ -11,7 +11,9 @@ const { resolveFrom } = require('../lib/instrument/from-input')
 const { parseInstrumentArgs } = require('../bin/cli')
 
 let tmp
-beforeAll(() => { tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-from-t-')) })
+beforeAll(() => {
+  tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-from-t-'))
+})
 afterAll(() => fs.rmSync(tmp, { recursive: true, force: true }))
 
 const FILES = {
@@ -66,7 +68,8 @@ describe('resolveFrom', () => {
   })
   it('refuses a missing path and a non-zip file', async () => {
     await expect(resolveFrom(path.join(tmp, 'nope'))).rejects.toThrow(/no such file or directory/)
-    const f = path.join(tmp, 'a.txt'); fs.writeFileSync(f, 'x')
+    const f = path.join(tmp, 'a.txt')
+    fs.writeFileSync(f, 'x')
     await expect(resolveFrom(f)).rejects.toThrow(/expected a directory or a .zip/)
   })
   it('unpacks a zip into a fresh temp dir and cleans it up', async () => {
@@ -93,12 +96,17 @@ describe('resolveFrom', () => {
     const z = await mkzip('big.zip', { ...FILES, 'images/big.bin': 'x'.repeat(5000) })
     await expect(resolveFrom(z, { maxBytes: 1000 })).rejects.toThrow(/cap/)
     await expect(resolveFrom(z, { maxEntries: 2 })).rejects.toThrow(/more than 2 entries/)
-    expect(fs.readdirSync(os.tmpdir()).filter((n) => n.startsWith('bt-from-') && fs.existsSync(path.join(os.tmpdir(), n, 'images/big.bin'))).length).toBe(0)
+    expect(
+      fs
+        .readdirSync(os.tmpdir())
+        .filter((n) => n.startsWith('bt-from-') && fs.existsSync(path.join(os.tmpdir(), n, 'images/big.bin'))).length,
+    ).toBe(0)
   })
   it('refuses a zip whose manifest is in a subfolder, and a corrupt zip', async () => {
     const z = await mkzip('nested.zip', { 'app/manifest': FILES.manifest, 'app/source/main.brs': 'x' })
     await expect(resolveFrom(z)).rejects.toThrow(/no manifest at the top level/)
-    const bad = path.join(tmp, 'bad.zip'); fs.writeFileSync(bad, 'not a zip')
+    const bad = path.join(tmp, 'bad.zip')
+    fs.writeFileSync(bad, 'not a zip')
     await expect(resolveFrom(bad)).rejects.toThrow(/not a readable zip/)
   })
 })

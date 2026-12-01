@@ -10,7 +10,8 @@ const isWin = process.platform === 'win32'
 // Strict arguments and exit codes of the read-only device commands (status, log, watch). Real CLI, temp lease dirs only,
 // documentation addresses (192.0.2.x) that are never contacted (--no-probe / early exit).
 describe('device status/log/watch strict arguments (LMON-CLI-STRICT)', () => {
-  let root; let good
+  let root
+  let good
   const cleanup = []
   beforeAll(() => {
     root = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-strict-'))
@@ -18,14 +19,27 @@ describe('device status/log/watch strict arguments (LMON-CLI-STRICT)', () => {
     fs.mkdirSync(good)
   })
   afterAll(() => {
-    for (const f of cleanup) { try { f() } catch { /* best effort */ } }
+    for (const f of cleanup) {
+      try {
+        f()
+      } catch {
+        /* best effort */
+      }
+    }
     fs.rmSync(root, { recursive: true, force: true })
   })
-  const run = (args, dir = good) => spawnSync(process.execPath, [cli, 'device', ...args], {
-    env: { ...process.env, BRIGHTTEST_LEASE_DIR: dir }, encoding: 'utf8', timeout: 20000,
-  })
+  const run = (args, dir = good) =>
+    spawnSync(process.execPath, [cli, 'device', ...args], {
+      env: { ...process.env, BRIGHTTEST_LEASE_DIR: dir },
+      encoding: 'utf8',
+      timeout: 20000,
+    })
 
-  describe.each([['status', ['--json']], ['log', []], ['watch', ['--once', '--no-probe']]])('%s', (action, extra) => {
+  describe.each([
+    ['status', ['--json']],
+    ['log', []],
+    ['watch', ['--once', '--no-probe']],
+  ])('%s', (action, extra) => {
     it('exits 2 with a usage line on an unknown flag', () => {
       const r = run([action, ...extra, '--bogus'])
       expect(r.status).toBe(2)
@@ -70,7 +84,11 @@ describe('device status/log/watch strict arguments (LMON-CLI-STRICT)', () => {
     }
     expect(run(['status', '--tail=5']).status).toBe(2)
   })
-  it.each([['status', ['--json']], ['log', []], ['watch', ['--once', '--no-probe']]])('%s: --host with no value says it needs a value', (action, extra) => {
+  it.each([
+    ['status', ['--json']],
+    ['log', []],
+    ['watch', ['--once', '--no-probe']],
+  ])('%s: --host with no value says it needs a value', (action, extra) => {
     const r = run([action, ...extra, '--host'])
     expect(r.status).toBe(2)
     expect(r.stderr).toContain('--host needs a value')
@@ -106,8 +124,16 @@ describe('device status/log/watch strict arguments (LMON-CLI-STRICT)', () => {
     cleanup.push(() => fs.chmodSync(d, 0o700))
     try {
       // root can read anything: skip the assertion when the mode is not enforced
-      try { fs.readdirSync(d); return } catch { /* enforced */ }
-      for (const a of [['watch', '--once', '--no-probe'], ['status', '--json'], ['log']]) expect(run(a, d).status).toBe(78)
-    } finally { fs.chmodSync(d, 0o700) }
+      try {
+        fs.readdirSync(d)
+        return
+      } catch {
+        /* enforced */
+      }
+      for (const a of [['watch', '--once', '--no-probe'], ['status', '--json'], ['log']])
+        expect(run(a, d).status).toBe(78)
+    } finally {
+      fs.chmodSync(d, 0o700)
+    }
   })
 })

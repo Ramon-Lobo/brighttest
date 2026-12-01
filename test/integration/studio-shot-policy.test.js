@@ -21,11 +21,17 @@ function delayProxy(target, delayFor) {
     req.on('data', (c) => chunks.push(c))
     req.on('end', async () => {
       await sleep(delayFor(req.method, req.url))
-      const up = http.request({ host: '127.0.0.1', port: target, method: req.method, path: req.url, headers: req.headers }, (r) => {
-        res.writeHead(r.statusCode, r.headers)
-        r.pipe(res)
+      const up = http.request(
+        { host: '127.0.0.1', port: target, method: req.method, path: req.url, headers: req.headers },
+        (r) => {
+          res.writeHead(r.statusCode, r.headers)
+          r.pipe(res)
+        },
+      )
+      up.on('error', () => {
+        res.writeHead(502)
+        res.end()
       })
-      up.on('error', () => { res.writeHead(502); res.end() })
       up.end(Buffer.concat(chunks))
     })
   })
@@ -42,8 +48,12 @@ describe('Studio screenshot policy under simulated device costs', () => {
     const fake = createFakeRoku({ scenario: 'healthy', ecpPort: 0, installerPort: 0, consolePort: 0, debugPort: 0 })
     const ports = await fake.start()
     const SHOT_MS = 120 // scaled: generate 100 + fetch 20
-    const ecpProxy = await delayProxy(ports.ecpPort, (m, u) => (u.startsWith('/query/sgnodes') ? 40 : u.startsWith('/keypress') ? 10 : 0))
-    const instProxy = await delayProxy(ports.installerPort, (m, u) => (m === 'POST' ? 100 : u.includes('/pkgs/') ? 20 : 0))
+    const ecpProxy = await delayProxy(ports.ecpPort, (m, u) =>
+      u.startsWith('/query/sgnodes') ? 40 : u.startsWith('/keypress') ? 10 : 0,
+    )
+    const instProxy = await delayProxy(ports.installerPort, (m, u) =>
+      m === 'POST' ? 100 : u.includes('/pkgs/') ? 20 : 0,
+    )
     process.env.ROKU_ECP_PORT = String(ecpProxy.address().port)
     // Studio reaches the installer on port 80 of a real device; point the device handle at the proxy instead.
     const ecp = require('../../lib/e2e/ecp.js')
@@ -53,18 +63,47 @@ describe('Studio screenshot policy under simulated device costs', () => {
     const rootDir = path.join(tmp, 'project')
     fs.mkdirSync(path.join(rootDir, 'flows'), { recursive: true })
     const server = await studio.start({
-      host: '127.0.0.1', password: 'rokudev-test', port: 0, rootDir, flowsDir: path.join(rootDir, 'flows'),
+      host: '127.0.0.1',
+      password: 'rokudev-test',
+      port: 0,
+      rootDir,
+      flowsDir: path.join(rootDir, 'flows'),
       leaseOpts: { acquireOpts: { dir: process.env.BRIGHTTEST_LEASE_DIR, timers: false, identity: {} }, tickMs: 50 },
     })
     const base = `http://127.0.0.1:${server.address().port}`
-    const cleanup = () => { try { server.close() } catch {} try { ecpProxy.close(); instProxy.close() } catch {} try { fake.stop() } catch {} ecp.createDevice = realCreate; try { fs.rmSync(tmp, { recursive: true, force: true }) } catch {} }
+    const cleanup = () => {
+      try {
+        server.close()
+      } catch {}
+      try {
+        ecpProxy.close()
+        instProxy.close()
+      } catch {}
+      try {
+        fake.stop()
+      } catch {}
+      ecp.createDevice = realCreate
+      try {
+        fs.rmSync(tmp, { recursive: true, force: true })
+      } catch {}
+    }
     try {
       const IDLE = 1500
       const RUN_MS = 9000
       const t0 = Date.now()
-      const treeMs = [], keyMs = [], shotStarts = [], shotEnds = []
-      let shotBusy = false, treeSig = '', dirtyAt = null, dirtySince = null, lastShotAt = 0
-      const markDirty = () => { dirtyAt = Date.now(); dirtySince ??= dirtyAt }
+      const treeMs = [],
+        keyMs = [],
+        shotStarts = [],
+        shotEnds = []
+      let shotBusy = false,
+        treeSig = '',
+        dirtyAt = null,
+        dirtySince = null,
+        lastShotAt = 0
+      const markDirty = () => {
+        dirtyAt = Date.now()
+        dirtySince ??= dirtyAt
+      }
       let stop = false
       let burstDue = Date.now() + 600
 
@@ -94,7 +133,10 @@ describe('Studio screenshot policy under simulated device costs', () => {
             expect(buf.length).toBeGreaterThan(8)
             lastShotAt = Date.now()
             shotEnds.push(lastShotAt - t0)
-            if (dirtyAt != null && dirtyAt <= s) { dirtyAt = null; dirtySince = null }
+            if (dirtyAt != null && dirtyAt <= s) {
+              dirtyAt = null
+              dirtySince = null
+            }
             shotBusy = false
             burstDue = Math.max(burstDue, Date.now() + 200) // a user presses after the picture updated
           }
@@ -108,7 +150,11 @@ describe('Studio screenshot policy under simulated device costs', () => {
           bursts++
           for (let i = 0; i < 3; i++) {
             const s = Date.now()
-            await fetch(`${base}/api/keypress`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key: 'Down' }) })
+            await fetch(`${base}/api/keypress`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ key: 'Down' }),
+            })
             keyMs.push(Date.now() - s)
             markDirty()
             await sleep(120)
@@ -128,9 +174,12 @@ describe('Studio screenshot policy under simulated device costs', () => {
       expect(median(keyMs), `keypress median of ${JSON.stringify(keyMs)}`).toBeLessThan(75)
       // At least one screenshot per idleMs: no gap between consecutive screenshots longer than idleMs plus the shot cost and a loop tick.
       expect(shotStarts.length).toBeGreaterThanOrEqual(Math.floor(RUN_MS / (IDLE + SHOT_MS + 400)))
-      for (let i = 1; i < shotStarts.length; i++) expect(shotStarts[i] - shotEnds[i - 1], `gap before shot ${i}`).toBeLessThanOrEqual(IDLE + 300)
+      for (let i = 1; i < shotStarts.length; i++)
+        expect(shotStarts[i] - shotEnds[i - 1], `gap before shot ${i}`).toBeLessThanOrEqual(IDLE + 300)
       // Each burst is followed by a screenshot well before the idle timer (settle 400 ms plus the shot).
       expect(shotStarts.length).toBeGreaterThan(bursts)
-    } finally { cleanup() }
+    } finally {
+      cleanup()
+    }
   }, 40000)
 })

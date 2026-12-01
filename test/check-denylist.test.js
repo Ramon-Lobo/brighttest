@@ -105,14 +105,19 @@ describe('check-denylist scanning', () => {
     const r = check(['--range', `${firstCommit}..HEAD`, '--json'], env())
     const j = JSON.parse(r.out)
     expect(j.hits.some((h) => h.kind === 'diff' && h.file === 'b.md')).toBe(true)
-    const rootRange = JSON.parse(check(['--range', `${git('rev-list', '--max-parents=0', 'HEAD')}..HEAD`, '--json'], env()).out)
+    const rootRange = JSON.parse(
+      check(['--range', `${git('rev-list', '--max-parents=0', 'HEAD')}..HEAD`, '--json'], env()).out,
+    )
     expect(rootRange.hits.every((h) => h.kind !== 'message')).toBe(true)
     // the first commit message is only in range when the range starts before it
     emptyFile = path.join(tmp, 'empty-input')
     fs.writeFileSync(emptyFile, '')
     const empty = git('hash-object', '-t', 'tree', emptyFile)
     const full = JSON.parse(check(['--range', `${empty}..HEAD`, '--json'], env()).out)
-    expect(full.hits.find((h) => h.kind === 'message')).toMatchObject({ commit: firstCommit.slice(0, 10), masked: 'z*******d' })
+    expect(full.hits.find((h) => h.kind === 'message')).toMatchObject({
+      commit: firstCommit.slice(0, 10),
+      masked: 'z*******d',
+    })
   })
 
   it('--path and positional args scan arbitrary directories', () => {

@@ -14,14 +14,31 @@ const OTHER = fs.readFileSync(new URL('./fixtures/active-app-channel.xml', impor
 let dir, server, port, reqs, body, hang, delayMs, drip, closes
 beforeEach(async () => {
   dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-fg-'))
-  reqs = []; body = DEV; hang = false; delayMs = 0; drip = false; closes = []
+  reqs = []
+  body = DEV
+  hang = false
+  delayMs = 0
+  drip = false
+  closes = []
   server = http.createServer((req, res) => {
     reqs.push(req.url)
     const t0 = Date.now()
     req.socket.on('close', () => closes.push(Date.now() - t0))
     if (hang) return // never answer
-    if (drip) { res.write('<active-app>'); const iv = setInterval(() => res.write(' '), 100); res.on('close', () => clearInterval(iv)); return }
-    if (delayMs) return void setTimeout(() => { try { res.end(body) } catch { /* closed */ } }, delayMs)
+    if (drip) {
+      res.write('<active-app>')
+      const iv = setInterval(() => res.write(' '), 100)
+      res.on('close', () => clearInterval(iv))
+      return
+    }
+    if (delayMs)
+      return void setTimeout(() => {
+        try {
+          res.end(body)
+        } catch {
+          /* closed */
+        }
+      }, delayMs)
     res.end(body)
   })
   await new Promise((r) => server.listen(0, '127.0.0.1', r))
@@ -35,25 +52,44 @@ afterEach(async () => {
 
 const DEV_ID_ONLY = '<active-app><app id="dev" type="appl" ui-location="other">X</app></active-app>'
 const DEV_UI_ONLY = '<active-app><app id="999" type="appl" ui-location="dev">X</app></active-app>'
-const wait = async (cond, ms = 1500) => { const end = Date.now() + ms; while (!cond() && Date.now() < end) await new Promise((r) => setTimeout(r, 10)) }
+const wait = async (cond, ms = 1500) => {
+  const end = Date.now() + ms
+  while (!cond() && Date.now() < end) await new Promise((r) => setTimeout(r, 10))
+}
 // A fixed quiet window, used only where the assertion is that nothing happens (no request, no warning).
 // Where a request was made, wait for its socket to close instead (`answered`).
 const settle = (ms = 150) => new Promise((r) => setTimeout(r, ms))
-const answered = async (n = 1) => { await wait(() => closes.length >= n, 3000); expect(closes.length, 'the probe request never finished').toBeGreaterThanOrEqual(n) }
+const answered = async (n = 1) => {
+  await wait(() => closes.length >= n, 3000)
+  expect(closes.length, 'the probe request never finished').toBeGreaterThanOrEqual(n)
+}
 let alive = true
 const seam = { isAlive: () => alive, pidStart: () => null }
 
 const go = async (extra = {}) => {
   const warns = []
   const l = await acquire({
-    host: '127.0.0.1', port, dir, env: {}, timers: false, waitMs: 0, pid: 3001, serial: 'SERIAL123',
-    identity: { worktree: '/tmp/wt', branch: 'b' }, hostname: 'h', ...seam, onWarn: (m) => warns.push(m), ...extra,
+    host: '127.0.0.1',
+    port,
+    dir,
+    env: {},
+    timers: false,
+    waitMs: 0,
+    pid: 3001,
+    serial: 'SERIAL123',
+    identity: { worktree: '/tmp/wt', branch: 'b' },
+    hostname: 'h',
+    ...seam,
+    onWarn: (m) => warns.push(m),
+    ...extra,
   })
   return { l, warns }
 }
 
 describe('foreground advisory (LSE-T15)', () => {
-  beforeEach(() => { alive = true })
+  beforeEach(() => {
+    alive = true
+  })
 
   it('warns once when the dev channel is in front and the lease is free', async () => {
     const { warns } = await go()
@@ -65,7 +101,8 @@ describe('foreground advisory (LSE-T15)', () => {
     expect(reqs).toEqual(['/query/active-app'])
     for (const f of fs.readdirSync(dir, { recursive: true })) {
       const p = path.join(dir, f)
-      if (fs.statSync(p).isFile() && f.endsWith('holder.json')) expect(fs.readFileSync(p, 'utf8')).not.toMatch(/foreground/)
+      if (fs.statSync(p).isFile() && f.endsWith('holder.json'))
+        expect(fs.readFileSync(p, 'utf8')).not.toMatch(/foreground/)
     }
   })
 
@@ -86,7 +123,8 @@ describe('foreground advisory (LSE-T15)', () => {
   it('stays silent for another foreground app', async () => {
     body = OTHER
     const { warns } = await go()
-    await wait(() => reqs.length > 0); await answered()
+    await wait(() => reqs.length > 0)
+    await answered()
     expect(reqs).toHaveLength(1)
     expect(warns).toEqual([])
   })
@@ -94,7 +132,8 @@ describe('foreground advisory (LSE-T15)', () => {
   it('warns for id=dev alone and for ui-location=dev alone', async () => {
     for (const xml of [DEV_ID_ONLY, DEV_UI_ONLY]) {
       body = xml
-      fs.rmSync(dir, { recursive: true, force: true }); fs.mkdirSync(dir)
+      fs.rmSync(dir, { recursive: true, force: true })
+      fs.mkdirSync(dir)
       const { warns } = await go()
       await wait(() => warns.length > 0)
       expect(warns).toHaveLength(1)
@@ -103,16 +142,23 @@ describe('foreground advisory (LSE-T15)', () => {
 
   it('stays silent on HTTP 500 with a dev body', async () => {
     server.removeAllListeners('request')
-    server.on('request', (req, res) => { reqs.push(req.url); req.socket.on('close', () => closes.push(0)); res.statusCode = 500; res.end(DEV) })
+    server.on('request', (req, res) => {
+      reqs.push(req.url)
+      req.socket.on('close', () => closes.push(0))
+      res.statusCode = 500
+      res.end(DEV)
+    })
     const { warns } = await go()
-    await wait(() => reqs.length > 0); await answered()
+    await wait(() => reqs.length > 0)
+    await answered()
     expect(warns).toEqual([])
   })
 
   it('stays silent on an oversize response', async () => {
     body = DEV + ' '.repeat(70 * 1024)
     const { warns } = await go()
-    await wait(() => reqs.length > 0); await answered()
+    await wait(() => reqs.length > 0)
+    await answered()
     expect(warns).toEqual([])
   })
 
@@ -134,7 +180,9 @@ describe('foreground advisory (LSE-T15)', () => {
 
   it('makes no ECP call when the acquire waited in the queue', async () => {
     await go({ foregroundCheck: false })
-    setTimeout(() => { alive = false }, 200) // the holder dies: the waiter reclaims
+    setTimeout(() => {
+      alive = false
+    }, 200) // the holder dies: the waiter reclaims
     // Hide the event log from the advisory, so the queued flag is the only possible reason for the skip.
     const store = lease.createStore({ dir, env: {}, ...seam, hostname: 'h' })
     store.readEvents = () => []
@@ -155,7 +203,8 @@ describe('foreground advisory (LSE-T15)', () => {
 
   it('makes no ECP call with foregroundCheck false or onWarn null', async () => {
     await (await go({ foregroundCheck: false })).l.release()
-    fs.rmSync(dir, { recursive: true, force: true }); fs.mkdirSync(dir)
+    fs.rmSync(dir, { recursive: true, force: true })
+    fs.mkdirSync(dir)
     await (await go({ onWarn: null })).l.release()
     await settle()
     expect(reqs).toEqual([])
@@ -171,39 +220,60 @@ describe('foreground advisory (LSE-T15)', () => {
     c.l.release()
     // an old release (past 10 min) no longer suppresses
     const f = path.join(dir, '127.0.0.1_p' + port, 'events.log')
-    const old = fs.readFileSync(f, 'utf8').split('\n').filter(Boolean).map((x) => {
-      const e = JSON.parse(x); if (e.ev === 'released') e.t = new Date(Date.now() - 11 * 60000).toISOString(); return JSON.stringify(e)
-    })
+    const old = fs
+      .readFileSync(f, 'utf8')
+      .split('\n')
+      .filter(Boolean)
+      .map((x) => {
+        const e = JSON.parse(x)
+        if (e.ev === 'released') e.t = new Date(Date.now() - 11 * 60000).toISOString()
+        return JSON.stringify(e)
+      })
     fs.writeFileSync(f, old.join('\n') + '\n')
     const d = await go({ pid: 3004 })
     await wait(() => d.warns.length > 0)
     expect(d.warns).toHaveLength(1)
   })
 
-  for (const [label, hangs] of [['hanging', true], ['fast', false]]) {
+  for (const [label, hangs] of [
+    ['hanging', true],
+    ['fast', false],
+  ]) {
     for (const delay of [0, 20]) {
       // Windows has no catchable SIGINT: child.kill() is TerminateProcess, no exit hook runs
-      it.skipIf(process.platform === 'win32')(`leaves nothing behind when SIGINT arrives ${delay} ms after holder.json appears (${label} fake)`, async () => {
-        hang = hangs
-        const lz = path.join(dir, 'lz')
-        const script = path.join(dir, 'child.cjs')
-        fs.writeFileSync(script, `
+      it.skipIf(process.platform === 'win32')(
+        `leaves nothing behind when SIGINT arrives ${delay} ms after holder.json appears (${label} fake)`,
+        async () => {
+          hang = hangs
+          const lz = path.join(dir, 'lz')
+          const script = path.join(dir, 'child.cjs')
+          fs.writeFileSync(
+            script,
+            `
           process.on('SIGINT', () => process.exit(130)); // exits normally, so only the lease's own exit hook can clean up
           const lease = require(${JSON.stringify(path.resolve('lib/device-lease.js'))});
           lease.acquire({ host: '127.0.0.1', port: ${port}, dir: ${JSON.stringify(lz)}, env: {}, waitMs: 0, onWarn: () => {} })
             .then(() => setInterval(() => {}, 1000));
-        `)
-        const child = spawn(process.execPath, [script], { stdio: 'ignore' })
-        const exited = new Promise((r) => child.on('exit', r))
-        const holderAt = () => { try { return fs.readdirSync(lz, { recursive: true }).some((f) => f.endsWith('holder.json')) } catch { return false } }
-        const end = Date.now() + 5000
-        while (!holderAt() && Date.now() < end) await new Promise((r) => setImmediate(r))
-        expect(holderAt()).toBe(true)
-        if (delay) await settle(delay)
-        child.kill('SIGINT')
-        await Promise.race([exited, settle(5000)])
-        expect(holderAt()).toBe(false)
-      })
+        `,
+          )
+          const child = spawn(process.execPath, [script], { stdio: 'ignore' })
+          const exited = new Promise((r) => child.on('exit', r))
+          const holderAt = () => {
+            try {
+              return fs.readdirSync(lz, { recursive: true }).some((f) => f.endsWith('holder.json'))
+            } catch {
+              return false
+            }
+          }
+          const end = Date.now() + 5000
+          while (!holderAt() && Date.now() < end) await new Promise((r) => setImmediate(r))
+          expect(holderAt()).toBe(true)
+          if (delay) await settle(delay)
+          child.kill('SIGINT')
+          await Promise.race([exited, settle(5000)])
+          expect(holderAt()).toBe(false)
+        },
+      )
     }
   }
 
@@ -212,15 +282,28 @@ describe('foreground advisory (LSE-T15)', () => {
     try {
       const warns = []
       const l = await acquirePool({
-        hosts: ['127.0.0.1'], port, dir, env: {}, timers: false, waitMs: 3000, pollMs: 20, pid: 3001,
-        identity: { worktree: '/tmp/wt', branch: 'b' }, hostname: 'h', ...seam, onWarn: (m) => warns.push(m),
+        hosts: ['127.0.0.1'],
+        port,
+        dir,
+        env: {},
+        timers: false,
+        waitMs: 3000,
+        pollMs: 20,
+        pid: 3001,
+        identity: { worktree: '/tmp/wt', branch: 'b' },
+        hostname: 'h',
+        ...seam,
+        onWarn: (m) => warns.push(m),
       })
-      await wait(() => warns.length > 0); await answered()
+      await wait(() => warns.length > 0)
+      await answered()
       expect(spy.mock.calls.map((c) => c[0].host)).toEqual(['127.0.0.1'])
       expect(reqs).toHaveLength(1)
       expect(warns).toHaveLength(1)
       l.release()
-    } finally { spy.mockRestore() }
+    } finally {
+      spy.mockRestore()
+    }
   })
 
   it('prints nothing for a late response once the lease is no longer ours', async () => {
@@ -233,7 +316,20 @@ describe('foreground advisory (LSE-T15)', () => {
     expect(warns).toEqual([])
   })
 
-  for (const [label, set] of [['hanging', () => { hang = true }], ['slow-drip', () => { drip = true }]]) {
+  for (const [label, set] of [
+    [
+      'hanging',
+      () => {
+        hang = true
+      },
+    ],
+    [
+      'slow-drip',
+      () => {
+        drip = true
+      },
+    ],
+  ]) {
     it(`the 1 s timeout closes a ${label} request`, async () => {
       set()
       await go()
@@ -254,19 +350,25 @@ describe('foreground advisory (LSE-T15)', () => {
     expect(closes[0]).toBeLessThan(900) // well under the 1 s advisory timeout: the release closed it, not the timeout
   })
 
-  for (const [label, host, useFake] of [['a never-answering fake', '127.0.0.1', true], ['a blackhole address', '10.255.255.1', false]]) {
+  for (const [label, host, useFake] of [
+    ['a never-answering fake', '127.0.0.1', true],
+    ['a blackhole address', '10.255.255.1', false],
+  ]) {
     it(`a script that acquires and releases exits fast against ${label}`, async () => {
       hang = true
       const script = path.join(dir, 'exit.cjs')
       const stamp = path.join(dir, 'exit.runtime')
       // The child times itself, so spawn latency on a slow runner cannot trip the limit.
-      fs.writeFileSync(script, `
+      fs.writeFileSync(
+        script,
+        `
         const lease = require(${JSON.stringify(path.resolve('lib/device-lease.js'))});
         const t0 = Date.now();
         process.on('exit', () => require('fs').writeFileSync(${JSON.stringify(stamp)}, String(Date.now() - t0)));
         lease.acquire({ host: ${JSON.stringify(host)}, port: ${useFake ? port : 8060}, dir: ${JSON.stringify(path.join(dir, 'lx'))}, env: {}, waitMs: 0, timers: false, onWarn: () => {} })
           .then((l) => l.release());
-      `)
+      `,
+      )
       // Same 900 ms budget; up to three attempts so one slow process start or scheduler stall on a shared Windows
       // runner cannot fail it. A real regression (a ref'd socket held for the 1 s advisory timeout) fails every attempt.
       const runs = []
@@ -280,18 +382,21 @@ describe('foreground advisory (LSE-T15)', () => {
     })
   }
 
-  it('the advisory sockets are unref\'d: a script that never releases still exits fast', async () => {
+  it("the advisory sockets are unref'd: a script that never releases still exits fast", async () => {
     hang = true
     const script = path.join(dir, 'noRelease.cjs')
     const stamp = path.join(dir, 'noRelease.runtime')
     // The child times itself (acquire to exit, after the module loads), so spawn and load latency on a slow runner cannot trip the limit. A ref'd
     // socket would keep it alive for the full 1 s advisory timeout.
-    fs.writeFileSync(script, `
+    fs.writeFileSync(
+      script,
+      `
       const lease = require(${JSON.stringify(path.resolve('lib/device-lease.js'))});
       const t0 = Date.now();
       process.on('exit', () => require('fs').writeFileSync(${JSON.stringify(stamp)}, String(Date.now() - t0)));
       lease.acquire({ host: '127.0.0.1', port: ${port}, dir: ${JSON.stringify(path.join(dir, 'ln'))}, env: {}, waitMs: 0, timers: false, onWarn: () => {} });
-    `)
+    `,
+    )
     const child = spawn(process.execPath, [script], { stdio: 'ignore' })
     await new Promise((r) => child.on('exit', r))
     expect(reqs).toEqual(['/query/active-app']) // the request did go out
@@ -300,16 +405,21 @@ describe('foreground advisory (LSE-T15)', () => {
 
   it('suppresses for reclaimed, forced and lost events, and ignores a literal null line', async () => {
     for (const ev of ['reclaimed', 'forced', 'lost']) {
-      fs.rmSync(dir, { recursive: true, force: true }); fs.mkdirSync(dir)
+      fs.rmSync(dir, { recursive: true, force: true })
+      fs.mkdirSync(dir)
       const kd = path.join(dir, '127.0.0.1_p' + port)
       fs.mkdirSync(kd, { recursive: true })
-      fs.writeFileSync(path.join(kd, 'events.log'), JSON.stringify({ t: new Date().toISOString(), key: 'k', ev }) + '\n')
+      fs.writeFileSync(
+        path.join(kd, 'events.log'),
+        JSON.stringify({ t: new Date().toISOString(), key: 'k', ev }) + '\n',
+      )
       const { warns } = await go()
       await settle()
       expect(warns).toEqual([])
       expect(reqs).toEqual([])
     }
-    fs.rmSync(dir, { recursive: true, force: true }); fs.mkdirSync(dir)
+    fs.rmSync(dir, { recursive: true, force: true })
+    fs.mkdirSync(dir)
     const kd = path.join(dir, '127.0.0.1_p' + port)
     fs.mkdirSync(kd, { recursive: true })
     fs.writeFileSync(path.join(kd, 'events.log'), 'null\n')

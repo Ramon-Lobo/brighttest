@@ -13,7 +13,9 @@ const { loadConfig, writeBsConfig, instrumentFiles } = require('../lib/config')
 const report = require('../lib/instrument/build-report')
 
 let tmp
-beforeAll(() => { tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-ipkg-')) })
+beforeAll(() => {
+  tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-ipkg-'))
+})
 afterAll(() => fs.rmSync(tmp, { recursive: true, force: true }))
 
 const MANIFEST = 'title=t\nmajor_version=1\nminor_version=0\nbuild_version=1\n'
@@ -37,7 +39,15 @@ const SHIPPABLE_BUT_INVALID = [
 
 function mkapp(name, files, config) {
   const dir = path.join(tmp, 'app-' + name)
-  const all = { manifest: MANIFEST, 'source/main.brs': SHIPPABLE_BUT_INVALID, 'images/logo.png': 'png', 'images/b.png': 'png', 'fonts/f.ttf': 'ttf', 'config.json': '{}', ...files }
+  const all = {
+    manifest: MANIFEST,
+    'source/main.brs': SHIPPABLE_BUT_INVALID,
+    'images/logo.png': 'png',
+    'images/b.png': 'png',
+    'fonts/f.ttf': 'ttf',
+    'config.json': '{}',
+    ...files,
+  }
   if (config) all['brighttest.json'] = JSON.stringify(config)
   for (const [rel, text] of Object.entries(all)) {
     fs.mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true })
@@ -52,12 +62,14 @@ const run = async (dir, name, opts = {}, cfgExtra = {}) => {
   const r = await build(cfg, { log: (l) => lines.push(l), out, ...opts })
   return { ...r, log: lines, out }
 }
-const entries = async (zip) => Object.keys((await JSZip.loadAsync(fs.readFileSync(zip))).files).filter((n) => !n.endsWith('/'))
+const entries = async (zip) =>
+  Object.keys((await JSZip.loadAsync(fs.readFileSync(zip))).files).filter((n) => !n.endsWith('/'))
 
 describe('FR-PACKAGE-FILES: package contents', () => {
   it('ships images, fonts, root files and callee files outside source/ and components/', async () => {
     const dir = mkapp('files', {
-      'components/MyScene.xml': '<?xml version="1.0" encoding="utf-8" ?>\n<component name="MyScene" extends="Scene">\n<script type="text/brightscript" uri="pkg:/lib/util.brs" />\n</component>\n',
+      'components/MyScene.xml':
+        '<?xml version="1.0" encoding="utf-8" ?>\n<component name="MyScene" extends="Scene">\n<script type="text/brightscript" uri="pkg:/lib/util.brs" />\n</component>\n',
       'lib/util.brs': 'function utilThing()\n    return 1\nend function\n',
       'source/tests/A.spec.brs': 'sub spec()\nend sub\n',
       '.hidden/x.txt': 'x',
@@ -66,7 +78,16 @@ describe('FR-PACKAGE-FILES: package contents', () => {
     const r = await run(dir, 'files')
     expect(r.exitCode).toBe(0)
     const names = await entries(r.out)
-    for (const n of ['images/logo.png', 'images/b.png', 'fonts/f.ttf', 'config.json', 'lib/util.brs', 'manifest', 'source/main.brs']) expect(names).toContain(n)
+    for (const n of [
+      'images/logo.png',
+      'images/b.png',
+      'fonts/f.ttf',
+      'config.json',
+      'lib/util.brs',
+      'manifest',
+      'source/main.brs',
+    ])
+      expect(names).toContain(n)
     expect(names.filter((n) => /tests\/|\.hidden|DS_Store|brighttest\.json/.test(n))).toEqual([])
     expect(r.log.join('\n')).not.toMatch(/not packaged/)
   })
@@ -146,23 +167,42 @@ describe('FR-BSC-GATE: bsc validation errors', () => {
   it('a plugin error (BT9xxx) still fails the build', async () => {
     const dir = path.join(tmp, 'app-gate-plugin')
     fs.cpSync(path.resolve(__dirname, 'fixtures/instrument-plugin/app'), dir, { recursive: true })
-    const r = await run(dir, 'gate-plugin', { plugins: [path.resolve(__dirname, 'fixtures/instrument-plugin/break-rewrite.js')] }, { diagnosticFilters: [1140, 1009] })
+    const r = await run(
+      dir,
+      'gate-plugin',
+      { plugins: [path.resolve(__dirname, 'fixtures/instrument-plugin/break-rewrite.js')] },
+      { diagnosticFilters: [1140, 1009] },
+    )
     expect(r.exitCode).toBe(1)
     expect(r.log.join('\n')).toMatch(/BT9003/)
   })
 })
 
 describe('build-report helpers', () => {
-  const d = (code, file, line, severity = 1) => ({ code, severity, file: { pkgPath: file }, range: { start: { line: line - 1, character: 0 } }, message: 'm' })
+  const d = (code, file, line, severity = 1) => ({
+    code,
+    severity,
+    file: { pkgPath: file },
+    range: { start: { line: line - 1, character: 0 } },
+    message: 'm',
+  })
   it('dedupes the same file:line:code across scopes and classifies', () => {
-    const { blocking, advisory } = report.classify([d(1140, 'a.brs', 3), d(1140, 'a.brs', 3), d('BT9001', 'b.brs', 1), d(1104, 'a.brs', 4)])
+    const { blocking, advisory } = report.classify([
+      d(1140, 'a.brs', 3),
+      d(1140, 'a.brs', 3),
+      d('BT9001', 'b.brs', 1),
+      d(1104, 'a.brs', 4),
+    ])
     expect(advisory.map((x) => x.code)).toEqual([1140, 1104])
     expect(blocking.map((x) => x.code)).toEqual(['BT9001'])
     expect(report.classify([d(1140, 'a.brs', 3)], { failOnBsc: true }).blocking).toHaveLength(1)
   })
   it('histogram sorts by count and lists codes ascending in the filter line', () => {
     const h = report.histogram([d(1140, 'a', 1), d(1140, 'a', 2), d(1104, 'a', 3), d('BT9001', 'a', 4)])
-    expect(h.codes).toEqual([[1140, 2], [1104, 1]])
+    expect(h.codes).toEqual([
+      [1140, 2],
+      [1104, 1],
+    ])
     expect(h.line).toBe('"diagnosticFilters": [1104, 1140]')
   })
 })

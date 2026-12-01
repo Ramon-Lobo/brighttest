@@ -21,23 +21,43 @@ let dir, fake, server, port, prevPort, hub, realHub, proxy
 
 function req(method, p, body, host = port) {
   return new Promise((resolve, reject) => {
-    const r = http.request({ host: '127.0.0.1', port: host, method, path: p, headers: method !== 'GET' ? { 'Content-Type': 'application/json' } : {} }, (res) => {
-      let b = ''; res.on('data', (c) => (b += c))
-      res.on('end', () => resolve({ status: res.statusCode, text: b }))
-    })
+    const r = http.request(
+      {
+        host: '127.0.0.1',
+        port: host,
+        method,
+        path: p,
+        headers: method !== 'GET' ? { 'Content-Type': 'application/json' } : {},
+      },
+      (res) => {
+        let b = ''
+        res.on('data', (c) => (b += c))
+        res.on('end', () => resolve({ status: res.statusCode, text: b }))
+      },
+    )
     r.on('error', reject)
     if (body !== undefined) r.write(body)
     r.end()
   })
 }
-const events = (text) => text.split('\n\n').filter((l) => l.startsWith('data: ')).map((l) => JSON.parse(l.slice(6)))
+const events = (text) =>
+  text
+    .split('\n\n')
+    .filter((l) => l.startsWith('data: '))
+    .map((l) => JSON.parse(l.slice(6)))
 
 function makeHub(acks) {
   const log = createEventLog({ sessionId: 'sess1' })
   const stateOps = createStateOps({ session: 'sess1' })
   let seq = 0
   const h = {
-    sessionId: 'sess1', hellos: 1, lastHelloAt: 1000, log, stateOps, pushed: [], events: new EventEmitter(),
+    sessionId: 'sess1',
+    hellos: 1,
+    lastHelloAt: 1000,
+    log,
+    stateOps,
+    pushed: [],
+    events: new EventEmitter(),
     push(cmd, { ack } = {}) {
       const full = { v: 1, id: `c-${++seq}`, ...cmd, seq, session: 'sess1' }
       h.stateOps.track(full, { ack, now: Date.now() })
@@ -54,11 +74,20 @@ function makeHub(acks) {
 }
 
 async function start(opts = {}) {
-  server = await studio.start({ host: '127.0.0.1', password: 'rokudev-test', port: 0, rootDir: dir, ...opts,
-    leaseOpts: { acquireOpts: { dir, timers: false, identity: {} }, tickMs: 20 } })
+  server = await studio.start({
+    host: '127.0.0.1',
+    password: 'rokudev-test',
+    port: 0,
+    rootDir: dir,
+    ...opts,
+    leaseOpts: { acquireOpts: { dir, timers: false, identity: {} }, tickMs: 20 },
+  })
   port = server.address().port
 }
-const writeFlow = (name, text) => { fs.mkdirSync(path.join(dir, 'flows'), { recursive: true }); fs.writeFileSync(path.join(dir, 'flows', name), text) }
+const writeFlow = (name, text) => {
+  fs.mkdirSync(path.join(dir, 'flows'), { recursive: true })
+  fs.writeFileSync(path.join(dir, 'flows', name), text)
+}
 
 beforeEach(async () => {
   dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-studio-runstate-'))
@@ -71,10 +100,16 @@ beforeEach(async () => {
   delete process.env.BRIGHTTEST_HUB_TOKEN
 })
 afterEach(async () => {
-  server.close(); await fake.stop()
-  if (realHub) await realHub.stop(); if (proxy) proxy.close(); realHub = null; proxy = null
-  if (prevPort === undefined) delete process.env.ROKU_ECP_PORT; else process.env.ROKU_ECP_PORT = prevPort
-  delete process.env.BRIGHTTEST_LEASE_DIR; delete process.env.BRIGHTTEST_CACHE
+  server.close()
+  await fake.stop()
+  if (realHub) await realHub.stop()
+  if (proxy) proxy.close()
+  realHub = null
+  proxy = null
+  if (prevPort === undefined) delete process.env.ROKU_ECP_PORT
+  else process.env.ROKU_ECP_PORT = prevPort
+  delete process.env.BRIGHTTEST_LEASE_DIR
+  delete process.env.BRIGHTTEST_CACHE
   fs.rmSync(dir, { recursive: true, force: true })
 })
 
@@ -82,7 +117,10 @@ describe('Run with state steps', () => {
   it('runs waitForAgent, setState, snapshot and restore through the hub', async () => {
     hub = makeHub()
     await start({ net: { proxy: {}, hub, events: hub.events, log: hub.log } })
-    writeFlow('s.e2e.yaml', 'appId: dev\nsteps:\n  - waitForAgent\n  - setState: { layer: global, path: user.tier, value: premium }\n  - snapshot: base\n  - restore: base\n')
+    writeFlow(
+      's.e2e.yaml',
+      'appId: dev\nsteps:\n  - waitForAgent\n  - setState: { layer: global, path: user.tier, value: premium }\n  - snapshot: base\n  - restore: base\n',
+    )
     const r = await req('GET', '/api/run?file=s.e2e.yaml')
     const ev = events(r.text)
     expect(ev.find((e) => e.type === 'error')).toBeUndefined()
@@ -128,7 +166,10 @@ describe('Run with network steps', () => {
     realHub = await hubMod.startHub({ tokens: [TOKEN], lease: hubMod.localLease(), netProxy: proxy })
     await start({ net: { proxy, hub: realHub, events: realHub.events, log: realHub.log } })
     expect(proxy.unmatched).toBeUndefined()
-    writeFlow('n.e2e.yaml', 'appId: dev\nconfig:\n  net: { unmatched: fail }\nsteps:\n  - mockHttp: { url: "**/v1/home", status: 200, body: "hi" }\n  - waitForRequest: { url: "**/v1/home", timeout: 8 }\n  - assertRequest: { url: "**/v1/home" }\n')
+    writeFlow(
+      'n.e2e.yaml',
+      'appId: dev\nconfig:\n  net: { unmatched: fail }\nsteps:\n  - mockHttp: { url: "**/v1/home", status: 200, body: "hi" }\n  - waitForRequest: { url: "**/v1/home", timeout: 8 }\n  - assertRequest: { url: "**/v1/home" }\n',
+    )
     const body = []
     let live = true
     const fire = (async () => {
@@ -141,14 +182,16 @@ describe('Run with network steps', () => {
     const sawMode = []
     const poll = setInterval(() => sawMode.push(proxy.unmatched), 10)
     const r = await req('GET', '/api/run?file=n.e2e.yaml')
-    live = false; clearInterval(poll); await fire
+    live = false
+    clearInterval(poll)
+    await fire
     const ev = events(r.text)
     expect(ev.find((e) => e.type === 'error')).toBeUndefined()
     expect(ev.filter((e) => e.type === 'step' && e.status === 'fail')).toEqual([])
     expect(ev[ev.length - 1]).toMatchObject({ type: 'done', ok: true })
     expect(body.length).toBeGreaterThan(0)
-    expect(sawMode).toContain('fail')                 // the flow's mode applied during the run
-    expect(proxy.unmatched).toBeUndefined()           // and the previous one is back
+    expect(sawMode).toContain('fail') // the flow's mode applied during the run
+    expect(proxy.unmatched).toBeUndefined() // and the previous one is back
     expect(proxy.ruleSet.list().filter((x) => x.source === 'rule')).toEqual([]) // flow-scoped rules are gone
   })
 })

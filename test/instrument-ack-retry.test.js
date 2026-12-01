@@ -64,8 +64,18 @@ beforeAll(async () => {
   const child = spawn(process.execPath, [brsCli, '-r', '.', 'a.brs'], { cwd: tmp, stdio: ['ignore', 'pipe', 'pipe'] })
   let out = ''
   const timer = setTimeout(() => child.kill('SIGKILL'), 60000)
-  child.stdout.on('data', (d) => { out += d }); child.stderr.on('data', (d) => { out += d })
-  await new Promise((resolve) => child.on('close', () => { clearTimeout(timer); resolve() }))
+  child.stdout.on('data', (d) => {
+    out += d
+  })
+  child.stderr.on('data', (d) => {
+    out += d
+  })
+  await new Promise((resolve) =>
+    child.on('close', () => {
+      clearTimeout(timer)
+      resolve()
+    }),
+  )
   const line = out.split(/\r?\n/).find((x) => x.startsWith('R:'))
   if (!line) throw new Error('no result line: ' + out)
   res = Object.fromEntries(JSON.parse(line.slice(2)).map((r) => [r.name, r.trace]))
@@ -91,7 +101,9 @@ describe('ack batch retry', () => {
   })
   it('a 409 is not re-queued (the session is re-established instead)', () => {
     expect(res.conflict).toEqual([{ code: 409, queue: [], retried: false }])
-    expect(TASK).toMatch(/if code = 409 then\s+session = ""\s+m\.top\.session = ""\s+retryAt = clock\.TotalMilliseconds\(\)/)
+    expect(TASK).toMatch(
+      /if code = 409 then\s+session = ""\s+m\.top\.session = ""\s+retryAt = clock\.TotalMilliseconds\(\)/,
+    )
   })
   it('the Task remembers the batch it posted and starts with nothing retried', () => {
     expect(TASK).toMatch(/retried = false\n\s+active = 0\n\s+while true/)

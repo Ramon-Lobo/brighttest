@@ -16,12 +16,18 @@ let dir, cfg, hub, session, upstream, upPort
 beforeEach(async () => {
   dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-net-spill-'))
   cfg = loadConfig(dir, null)
-  upstream = http.createServer((req, res) => { res.writeHead(200, { 'content-type': 'application/octet-stream' }); res.end(Buffer.alloc(BIG, 7)) })
+  upstream = http.createServer((req, res) => {
+    res.writeHead(200, { 'content-type': 'application/octet-stream' })
+    res.end(Buffer.alloc(BIG, 7))
+  })
   await new Promise((r) => upstream.listen(0, '127.0.0.1', r))
   upPort = upstream.address().port
 })
 afterEach(async () => {
-  if (hub) await hub.stop(); if (session) session.close(); hub = null; session = null
+  if (hub) await hub.stop()
+  if (session) session.close()
+  hub = null
+  session = null
   upstream.closeAllConnections && upstream.closeAllConnections()
   await new Promise((r) => upstream.close(r))
   fs.rmSync(dir, { recursive: true, force: true })
@@ -41,7 +47,12 @@ describe('e2e net session body spill', () => {
     session = ns.planSession([{ file: 'x' }], cfg, () => flow)
     hub = await hubMod.startHub({ tokens: [TOKEN], lease: hubMod.localLease(), netProxy: session.proxy })
     await new Promise((resolve, reject) => {
-      http.get({ host: '127.0.0.1', port: hub.port, path: `/bt/${TOKEN}/net/;http://127.0.0.1:${upPort}/big` }, (res) => { res.resume(); res.on('end', resolve) }).on('error', reject)
+      http
+        .get({ host: '127.0.0.1', port: hub.port, path: `/bt/${TOKEN}/net/;http://127.0.0.1:${upPort}/big` }, (res) => {
+          res.resume()
+          res.on('end', resolve)
+        })
+        .on('error', reject)
     })
     await spilled(session.proxy)
     const files = session.proxy.bodyFiles()
@@ -62,15 +73,22 @@ describe('e2e net session cleanup', () => {
     session = ns.planSession([{ file: 'x' }], cfg, () => flow)
     hub = await hubMod.startHub({ tokens: [TOKEN], lease: hubMod.localLease(), netProxy: session.proxy })
     await new Promise((resolve, reject) => {
-      http.get({ host: '127.0.0.1', port: hub.port, path: `/bt/${TOKEN}/net/;http://127.0.0.1:${upPort}/big` }, (res) => { res.resume(); res.on('end', resolve) }).on('error', reject)
+      http
+        .get({ host: '127.0.0.1', port: hub.port, path: `/bt/${TOKEN}/net/;http://127.0.0.1:${upPort}/big` }, (res) => {
+          res.resume()
+          res.on('end', resolve)
+        })
+        .on('error', reject)
     })
     await spilled(session.proxy)
     const bodies = path.join(cfg.stagingDir, 'net', 'bodies')
     expect(fs.existsSync(bodies)).toBe(true)
     const keep = path.join(cfg.stagingDir, 'keep.txt')
     fs.writeFileSync(keep, 'x')
-    await hub.stop(); hub = null
-    session.close(); session.close() // closing twice is harmless
+    await hub.stop()
+    hub = null
+    session.close()
+    session.close() // closing twice is harmless
     session = null
     expect(fs.existsSync(bodies)).toBe(false)
     expect(fs.existsSync(keep)).toBe(true)
@@ -85,6 +103,8 @@ describe('e2e net session cleanup', () => {
       const s = ns.planSession([{ file: 'x' }], c2, () => flow)
       s.close()
       expect(fs.existsSync(outside)).toBe(true)
-    } finally { fs.rmSync(outside, { recursive: true, force: true }) }
+    } finally {
+      fs.rmSync(outside, { recursive: true, force: true })
+    }
   })
 })

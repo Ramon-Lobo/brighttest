@@ -14,26 +14,48 @@ function runAsync(dir, args = [], timeoutMs = 110000) {
   return new Promise((resolve, reject) => {
     const child = spawn(process.execPath, [CLI, ...args], { cwd: dir, stdio: ['ignore', 'pipe', 'pipe'] })
     let out = ''
-    child.stdout.on('data', (d) => { out += d })
-    child.stderr.on('data', (d) => { out += d })
+    child.stdout.on('data', (d) => {
+      out += d
+    })
+    child.stderr.on('data', (d) => {
+      out += d
+    })
     const timer = setTimeout(() => child.kill('SIGKILL'), timeoutMs)
     child.on('error', reject)
-    child.on('close', (status) => { clearTimeout(timer); resolve({ status, output: out }) })
+    child.on('close', (status) => {
+      clearTimeout(timer)
+      resolve({ status, output: out })
+    })
   })
 }
 
-const ndjson = (dir) => readFile(dir, '.brighttest/net/last-run.ndjson').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l))
+const ndjson = (dir) =>
+  readFile(dir, '.brighttest/net/last-run.ndjson')
+    .trim()
+    .split('\n')
+    .filter(Boolean)
+    .map((l) => JSON.parse(l))
 
 afterAll(cleanupTemp)
 
 describe('BTNet_ spec suite on the fast lane', () => {
   let res, dir
-  beforeAll(async () => { dir = makeProject('net-spec-api'); res = await runAsync(dir, ['--no-sgnode']) })
+  beforeAll(async () => {
+    dir = makeProject('net-spec-api')
+    res = await runAsync(dir, ['--no-sgnode'])
+  })
 
   it('passes every per-test API case', () => {
     expect(res.status).toBe(0)
     expect(res.output).toContain('8 passed, 0 failed')
-    for (const name of ['mocks a JSON response', 'plays a response sequence', 'times limits', 'injects a status fault', 'logs requests since the reset', 'loads a rules file']) {
+    for (const name of [
+      'mocks a JSON response',
+      'plays a response sequence',
+      'times limits',
+      'injects a status fault',
+      'logs requests since the reset',
+      'loads a rules file',
+    ]) {
       expect(res.output).toContain(`✓ BTNet_ per-test API > ${name}`)
     }
   })
@@ -58,38 +80,46 @@ describe('BTNet_ spec suite on the scene lane (--coverage)', () => {
 describe('a BTNet_ rule can send one request upstream to a loopback fake and the log shows it', () => {
   let origin, port
   beforeAll(async () => {
-    origin = http.createServer((req, res) => { res.writeHead(201, { 'content-type': 'text/plain' }); res.end('upstream-ok') })
+    origin = http.createServer((req, res) => {
+      res.writeHead(201, { 'content-type': 'text/plain' })
+      res.end('upstream-ok')
+    })
     await new Promise((r) => origin.listen(0, '127.0.0.1', r))
     port = origin.address().port
   })
-  afterAll(async () => { await new Promise((r) => origin.close(r)) })
+  afterAll(async () => {
+    await new Promise((r) => origin.close(r))
+  })
 
   it('passthrough rule reaches the fake, status and source are logged', async () => {
     const dir = makeProject('net-spec-api')
     fs.rmSync(path.join(dir, 'source/tests/NetApi.spec.bs'))
     const url = `http://127.0.0.1:${port}/v1/live`
-    fs.writeFileSync(path.join(dir, 'source/tests/Live.spec.bs'), [
-      'namespace tests',
-      '  @suite("live")',
-      '  class LiveTests extends rooibos.BaseTestSuite',
-      '    @describe("passthrough")',
-      '    @beforeEach',
-      '    function reset()',
-      '      BTNet_reset()',
-      '    end function',
-      '    @it("reaches the loopback fake")',
-      '    function _()',
-      `      BTNet_mock({ url: "${url}", passthrough: true })`,
-      `      m.assertEqual(fetchText("${url}"), "upstream-ok")`,
-      '      reqs = BTNet_requests()',
-      '      m.assertEqual(reqs.count(), 1)',
-      '      m.assertEqual(reqs[0].status, 201)',
-      '      m.assertEqual(reqs[0].source, "passthrough")',
-      '    end function',
-      '  end class',
-      'end namespace',
-      '',
-    ].join('\n'))
+    fs.writeFileSync(
+      path.join(dir, 'source/tests/Live.spec.bs'),
+      [
+        'namespace tests',
+        '  @suite("live")',
+        '  class LiveTests extends rooibos.BaseTestSuite',
+        '    @describe("passthrough")',
+        '    @beforeEach',
+        '    function reset()',
+        '      BTNet_reset()',
+        '    end function',
+        '    @it("reaches the loopback fake")',
+        '    function _()',
+        `      BTNet_mock({ url: "${url}", passthrough: true })`,
+        `      m.assertEqual(fetchText("${url}"), "upstream-ok")`,
+        '      reqs = BTNet_requests()',
+        '      m.assertEqual(reqs.count(), 1)',
+        '      m.assertEqual(reqs[0].status, 201)',
+        '      m.assertEqual(reqs[0].source, "passthrough")',
+        '    end function',
+        '  end class',
+        'end namespace',
+        '',
+      ].join('\n'),
+    )
     const cfg = JSON.parse(readFile(dir, 'brighttest.json'))
     cfg.instrument.net.upstreamHosts = [`127.0.0.1:${port}`]
     fs.writeFileSync(path.join(dir, 'brighttest.json'), JSON.stringify(cfg))

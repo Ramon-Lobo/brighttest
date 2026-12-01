@@ -10,10 +10,25 @@ const { PerfettoCapture } = require('../lib/studio/perfetto.js')
 // Fake WebSocket the test opens by hand, so open timing is deterministic.
 class FakeWS {
   static instances = []
-  constructor(url) { this.url = url; this.readyState = 0; this.closed = false; FakeWS.instances.push(this) }
-  open() { this.readyState = 1; this.onopen && this.onopen() }
-  close() { this.closed = true; this.readyState = 3; this.onclose && this.onclose() }
-  drop() { this.readyState = 3; this.onclose && this.onclose() }
+  constructor(url) {
+    this.url = url
+    this.readyState = 0
+    this.closed = false
+    FakeWS.instances.push(this)
+  }
+  open() {
+    this.readyState = 1
+    this.onopen && this.onopen()
+  }
+  close() {
+    this.closed = true
+    this.readyState = 3
+    this.onclose && this.onclose()
+  }
+  drop() {
+    this.readyState = 3
+    this.onclose && this.onclose()
+  }
 }
 FakeWS.OPEN = 1
 
@@ -27,17 +42,40 @@ describe('Perfetto generation counter', () => {
     dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-pf-gen-'))
     streams = []
     realCreate = fs.createWriteStream
-    fs.createWriteStream = (...a) => { const s = realCreate.apply(fs, a); streams.push(s); return s }
+    fs.createWriteStream = (...a) => {
+      const s = realCreate.apply(fs, a)
+      streams.push(s)
+      return s
+    }
     posts = []
-    cap = new PerfettoCapture({ host: '127.0.0.1', dir, autoRestart: true, restartAttempts: 3, restartDelayMs: 2000, restartDeadlineMs: 60000 })
-    cap._post = async (p) => { posts.push(p); return { ok: true, status: 200, text: '<channel>dev</channel>' } }
+    cap = new PerfettoCapture({
+      host: '127.0.0.1',
+      dir,
+      autoRestart: true,
+      restartAttempts: 3,
+      restartDelayMs: 2000,
+      restartDeadlineMs: 60000,
+    })
+    cap._post = async (p) => {
+      posts.push(p)
+      return { ok: true, status: 200, text: '<channel>dev</channel>' }
+    }
   })
   afterEach(async () => {
     await cap.stop()
     fs.createWriteStream = realCreate
     globalThis.WebSocket = savedWS
     vi.useRealTimers()
-    await Promise.all(streams.map((s) => s.closed || s.destroyed ? null : new Promise((r) => { s.once('close', r); s.destroy() })))
+    await Promise.all(
+      streams.map((s) =>
+        s.closed || s.destroyed
+          ? null
+          : new Promise((r) => {
+              s.once('close', r)
+              s.destroy()
+            }),
+      ),
+    )
     fs.rmSync(dir, { recursive: true, force: true })
   })
 
@@ -69,7 +107,12 @@ describe('Perfetto generation counter', () => {
 
   it('stop while the restart enable is in flight does not reopen the stream', async () => {
     let release
-    cap._post = (p) => { posts.push(p); return new Promise((r) => { release = () => r({ ok: true, status: 200, text: '<channel>dev</channel>' }) }) }
+    cap._post = (p) => {
+      posts.push(p)
+      return new Promise((r) => {
+        release = () => r({ ok: true, status: 200, text: '<channel>dev</channel>' })
+      })
+    }
     await startAndDrop()
     await vi.advanceTimersByTimeAsync(2000)
     expect(posts.length).toBe(1)

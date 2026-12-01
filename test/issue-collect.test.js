@@ -26,31 +26,53 @@ beforeEach(() => {
   fs.writeFileSync(path.join(proj, 'source', 'main.brs'), 'sub main()\nend sub\n')
   fs.writeFileSync(path.join(proj, 'source', 'main.spec.brs'), 'sub x()\nend sub\n')
 })
-afterEach(() => { for (const d of [proj, home, leaseDir]) fs.rmSync(d, { recursive: true, force: true }) })
+afterEach(() => {
+  for (const d of [proj, home, leaseDir]) fs.rmSync(d, { recursive: true, force: true })
+})
 
 const baseEnv = (extra = {}) => ({
-  PATH: process.env.PATH, HOME: home, USERPROFILE: home, BRIGHTTEST_CACHE: path.join(home, 'devices.json'),
-  BRIGHTTEST_LEASE_DIR: leaseDir, ROKU_PASSWORD: PASSWORD, ...extra,
+  PATH: process.env.PATH,
+  HOME: home,
+  USERPROFILE: home,
+  BRIGHTTEST_CACHE: path.join(home, 'devices.json'),
+  BRIGHTTEST_LEASE_DIR: leaseDir,
+  ROKU_PASSWORD: PASSWORD,
+  ...extra,
 })
-const bt = (args, { preload = false, env = {} } = {}) => spawnSync(process.execPath, [...(preload ? ['-r', PRELOAD] : []), CLI, 'issue', ...args], {
-  cwd: proj, encoding: 'utf8', env: baseEnv(env),
-})
+const bt = (args, { preload = false, env = {} } = {}) =>
+  spawnSync(process.execPath, [...(preload ? ['-r', PRELOAD] : []), CLI, 'issue', ...args], {
+    cwd: proj,
+    encoding: 'utf8',
+    env: baseEnv(env),
+  })
 // Async variant: the fake device lives in this process, so a sync spawn would deadlock.
-const btAsync = (args, env = {}) => new Promise((resolve) => {
-  const c = spawn(process.execPath, [CLI, 'issue', ...args], { cwd: proj, env: baseEnv(env) })
-  let stdout = '', stderr = ''
-  c.stdout.on('data', (d) => { stdout += d })
-  c.stderr.on('data', (d) => { stderr += d })
-  c.on('close', (status) => resolve({ status, stdout, stderr }))
-})
-const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)]))
+const btAsync = (args, env = {}) =>
+  new Promise((resolve) => {
+    const c = spawn(process.execPath, [CLI, 'issue', ...args], { cwd: proj, env: baseEnv(env) })
+    let stdout = '',
+      stderr = ''
+    c.stdout.on('data', (d) => {
+      stdout += d
+    })
+    c.stderr.on('data', (d) => {
+      stderr += d
+    })
+    c.on('close', (status) => resolve({ status, stdout, stderr }))
+  })
+const walk = (d) =>
+  fs
+    .readdirSync(d, { withFileTypes: true })
+    .flatMap((e) => (e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)]))
 const outDir = () => {
   const root = path.join(proj, '.brighttest', 'issue')
   const [stamp] = fs.readdirSync(root)
   expect(stamp).toMatch(/^\d{8}-\d{6}$/)
   return path.join(root, stamp)
 }
-const allText = (d) => walk(d).map((f) => fs.readFileSync(f, 'utf8')).join('\n')
+const allText = (d) =>
+  walk(d)
+    .map((f) => fs.readFileSync(f, 'utf8'))
+    .join('\n')
 
 describe('issue collect', () => {
   test('a clean run writes the folder, no network, exit 0', () => {
@@ -67,7 +89,16 @@ describe('issue collect', () => {
     expect(env.project.brs).toBe(2)
     expect(env.device).toBeUndefined()
     const md = fs.readFileSync(path.join(d, 'ISSUE.md'), 'utf8')
-    for (const h of ['Summary', 'Severity', 'Area', 'Environment', 'Steps to reproduce', 'Actual behavior', 'Before filing']) expect(md).toContain(`### ${h}`)
+    for (const h of [
+      'Summary',
+      'Severity',
+      'Area',
+      'Environment',
+      'Steps to reproduce',
+      'Actual behavior',
+      'Before filing',
+    ])
+      expect(md).toContain(`### ${h}`)
     expect(allText(d)).not.toContain(PASSWORD)
     expect(allText(d)).not.toContain('tester') // value of an env var is never written, only the name
     expect(r.stderr).not.toMatch(/not in \.gitignore/)
@@ -82,7 +113,10 @@ describe('issue collect', () => {
 
   test('seeded secrets in --include files never reach stdout, stderr or files', () => {
     const log = path.join(proj, 'run.log')
-    fs.writeFileSync(log, `connecting to 192.0.2.77 failed\nAuthorization: Bearer ${SECRET_TOKEN}\npassword=${PASSWORD}\nExamplecorp build ok\n`)
+    fs.writeFileSync(
+      log,
+      `connecting to 192.0.2.77 failed\nAuthorization: Bearer ${SECRET_TOKEN}\npassword=${PASSWORD}\nExamplecorp build ok\n`,
+    )
     fs.mkdirSync(path.join(proj, '.brighttest'), { recursive: true })
     fs.writeFileSync(path.join(proj, '.brighttest', 'issue-deny.txt'), 'Examplecorp\n')
     const r = bt(['collect', '--include', log])
@@ -109,20 +143,46 @@ describe('issue collect', () => {
     const r = bt(['collect', '--include', b])
     expect(r.status).toBe(0)
     const d = outDir()
-    expect(walk(path.join(d, 'attachments')).map((f) => path.relative(d, f).split(path.sep).join('/')).sort()).toEqual([
-      'attachments/failure-bundle-1/error.json', 'attachments/failure-bundle-1/log-tail.txt', 'attachments/failure-bundle-1/net-refused.txt',
+    expect(
+      walk(path.join(d, 'attachments'))
+        .map((f) => path.relative(d, f).split(path.sep).join('/'))
+        .sort(),
+    ).toEqual([
+      'attachments/failure-bundle-1/error.json',
+      'attachments/failure-bundle-1/log-tail.txt',
+      'attachments/failure-bundle-1/net-refused.txt',
     ])
     expect(r.stderr).toMatch(/tree\.xml and screenshots left out on purpose/)
   })
 
   test('size caps, binaries and plain directories are left out with a reason', () => {
-    const big = path.join(proj, 'big.log'); fs.writeFileSync(big, 'a'.repeat(1024 * 1024 + 1)) // never read through the redactor: refused on size
-    const bin = path.join(proj, 'blob.bin'); fs.writeFileSync(bin, Buffer.from([1, 2, 0, 3]))
-    const long = path.join(proj, 'long.log'); fs.writeFileSync(long, 'z'.repeat(70 * 1024))
-    const dir = path.join(proj, 'plain'); fs.mkdirSync(dir); fs.writeFileSync(path.join(dir, 'a.txt'), 'x')
+    const big = path.join(proj, 'big.log')
+    fs.writeFileSync(big, 'a'.repeat(1024 * 1024 + 1)) // never read through the redactor: refused on size
+    const bin = path.join(proj, 'blob.bin')
+    fs.writeFileSync(bin, Buffer.from([1, 2, 0, 3]))
+    const long = path.join(proj, 'long.log')
+    fs.writeFileSync(long, 'z'.repeat(70 * 1024))
+    const dir = path.join(proj, 'plain')
+    fs.mkdirSync(dir)
+    fs.writeFileSync(path.join(dir, 'a.txt'), 'x')
     const ok = []
-    for (let i = 0; i < 6; i++) { const f = path.join(proj, `m${i}.log`); fs.writeFileSync(f, 'build step ok\n'.repeat(Math.floor(1000 * 1000 / 14))); ok.push(f) }
-    const r = bt(['collect', '--include', long, '--include', big, '--include', bin, '--include', dir, ...ok.flatMap((f) => ['--include', f])])
+    for (let i = 0; i < 6; i++) {
+      const f = path.join(proj, `m${i}.log`)
+      fs.writeFileSync(f, 'build step ok\n'.repeat(Math.floor((1000 * 1000) / 14)))
+      ok.push(f)
+    }
+    const r = bt([
+      'collect',
+      '--include',
+      long,
+      '--include',
+      big,
+      '--include',
+      bin,
+      '--include',
+      dir,
+      ...ok.flatMap((f) => ['--include', f]),
+    ])
     expect(r.status).toBe(0)
     const d = outDir()
     const red = JSON.parse(fs.readFileSync(path.join(d, 'redaction.json'), 'utf8'))
@@ -155,7 +215,9 @@ describe('issue collect', () => {
       expect(Object.keys(env.device)).not.toContain('serial')
       expect(fs.readdirSync(leaseDir)).toEqual([])
       expect(fs.existsSync(path.join(home, 'devices.json'))).toBe(false)
-    } finally { await stub.stop() }
+    } finally {
+      await stub.stop()
+    }
   })
 
   test('an unreachable --host still writes the folder', () => {
@@ -170,7 +232,9 @@ describe('issue collect', () => {
     expect(bt(['collect', '--include']).status).toBe(2)
     expect(bt(['collect', 'file.txt']).status).toBe(2)
     expect(bt(['collect', '--bogus']).status).toBe(2)
-    const out = path.join(proj, 'o'); fs.mkdirSync(out); fs.writeFileSync(path.join(out, 'x'), '1')
+    const out = path.join(proj, 'o')
+    fs.mkdirSync(out)
+    fs.writeFileSync(path.join(out, 'x'), '1')
     expect(bt(['collect', '--out', out]).status).toBe(2)
   })
 

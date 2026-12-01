@@ -14,18 +14,28 @@ const { createFakeRoku } = require('./fixtures/fake-roku/server.js')
 // device queue. Concurrent requests must never overlap device calls and per-endpoint gaps must hold.
 describe('Studio shares the device queue (ROB-01b)', () => {
   let dir, fake, server, port, ecpPort, jobs, realRun, saved
-  const call = (method, p, body) => new Promise((resolve, reject) => {
-    const r = http.request({ host: '127.0.0.1', port, method, path: p, headers: body ? { 'Content-Type': 'application/json' } : {} }, (res) => {
-      let b = ''; res.on('data', (c) => (b += c)); res.on('end', () => resolve({ status: res.statusCode, body: b }))
+  const call = (method, p, body) =>
+    new Promise((resolve, reject) => {
+      const r = http.request(
+        { host: '127.0.0.1', port, method, path: p, headers: body ? { 'Content-Type': 'application/json' } : {} },
+        (res) => {
+          let b = ''
+          res.on('data', (c) => (b += c))
+          res.on('end', () => resolve({ status: res.statusCode, body: b }))
+        },
+      )
+      r.on('error', reject)
+      if (body) r.write(JSON.stringify(body))
+      r.end()
     })
-    r.on('error', reject)
-    if (body) r.write(JSON.stringify(body))
-    r.end()
-  })
 
   beforeEach(async () => {
     dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-studio-queue-'))
-    saved = { port: process.env.ROKU_ECP_PORT, lease: process.env.BRIGHTTEST_LEASE_DIR, cache: process.env.BRIGHTTEST_CACHE }
+    saved = {
+      port: process.env.ROKU_ECP_PORT,
+      lease: process.env.BRIGHTTEST_LEASE_DIR,
+      cache: process.env.BRIGHTTEST_CACHE,
+    }
     fake = createFakeRoku({ scenario: 'healthy', ecpPort: 0, installerPort: 0, consolePort: 0, debugPort: 0 })
     ecpPort = (await fake.start()).ecpPort
     process.env.ROKU_ECP_PORT = String(ecpPort)
@@ -34,25 +44,50 @@ describe('Studio shares the device queue (ROB-01b)', () => {
     // Record every job that goes through the shared queue (start/end), without changing behaviour.
     jobs = []
     realRun = defaultQueue.run
-    defaultQueue.run = (host, kind, fn, o) => realRun.call(defaultQueue, host, kind, async () => {
-      const j = { host, kind, start: Date.now() }
-      try { return await fn() } finally { j.end = Date.now(); jobs.push(j) }
-    }, o)
-    server = await studio.start({ host: '127.0.0.1', password: 'rokudev-test', port: 0, rootDir: dir, leaseOpts: { acquireOpts: { dir: path.join(dir, 'lease'), timers: false, identity: {} } } })
+    defaultQueue.run = (host, kind, fn, o) =>
+      realRun.call(
+        defaultQueue,
+        host,
+        kind,
+        async () => {
+          const j = { host, kind, start: Date.now() }
+          try {
+            return await fn()
+          } finally {
+            j.end = Date.now()
+            jobs.push(j)
+          }
+        },
+        o,
+      )
+    server = await studio.start({
+      host: '127.0.0.1',
+      password: 'rokudev-test',
+      port: 0,
+      rootDir: dir,
+      leaseOpts: { acquireOpts: { dir: path.join(dir, 'lease'), timers: false, identity: {} } },
+    })
     port = server.address().port
   })
   afterEach(async () => {
     defaultQueue.run = realRun
-    server.close(); await fake.stop()
-    for (const [k, v] of [['ROKU_ECP_PORT', saved.port], ['BRIGHTTEST_LEASE_DIR', saved.lease], ['BRIGHTTEST_CACHE', saved.cache]]) {
-      if (v === undefined) delete process.env[k]; else process.env[k] = v
+    server.close()
+    await fake.stop()
+    for (const [k, v] of [
+      ['ROKU_ECP_PORT', saved.port],
+      ['BRIGHTTEST_LEASE_DIR', saved.lease],
+      ['BRIGHTTEST_CACHE', saved.cache],
+    ]) {
+      if (v === undefined) delete process.env[k]
+      else process.env[k] = v
     }
     fs.rmSync(dir, { recursive: true, force: true })
   })
 
   it('concurrent tree, screenshot, device, perf, console, keypress and perfetto calls never overlap on the device', async () => {
     const reqs = []
-    for (let i = 0; i < 3; i++) reqs.push(call('GET', '/api/tree'), call('GET', '/api/device'), call('GET', '/api/screenshot'))
+    for (let i = 0; i < 3; i++)
+      reqs.push(call('GET', '/api/tree'), call('GET', '/api/device'), call('GET', '/api/screenshot'))
     reqs.push(call('POST', '/api/perf/start', { intervalMs: 100 }))
     reqs.push(call('POST', '/api/perf/console', { command: 'chanperf' }))
     reqs.push(call('GET', '/api/perf/textures'))
@@ -60,7 +95,12 @@ describe('Studio shares the device queue (ROB-01b)', () => {
     reqs.push(call('POST', '/api/perf/perfetto/enable', {}))
     reqs.push(call('GET', '/api/perf/bsprof-pull'))
     // Second wave after the first settles, so uncoalesced tree reads (sgnodes) hit the 200 ms spacing.
-    const wave = async () => { for (let i = 0; i < 3; i++) { await call('GET', '/api/tree'); await new Promise((r) => setTimeout(r, 30)) } }
+    const wave = async () => {
+      for (let i = 0; i < 3; i++) {
+        await call('GET', '/api/tree')
+        await new Promise((r) => setTimeout(r, 30))
+      }
+    }
     reqs.push(wave())
     await Promise.race([
       Promise.allSettled(reqs),
@@ -70,7 +110,9 @@ describe('Studio shares the device queue (ROB-01b)', () => {
     await call('POST', '/api/perf/stop', {})
 
     // 1) every queued job on this host: strictly sequential, in one lane.
-    const mine = jobs.filter((j) => j.host === `127.0.0.1:${ecpPort}` || j.host === '127.0.0.1').sort((a, b) => a.start - b.start)
+    const mine = jobs
+      .filter((j) => j.host === `127.0.0.1:${ecpPort}` || j.host === '127.0.0.1')
+      .sort((a, b) => a.start - b.start)
     expect(mine.length).toBeGreaterThan(10)
     expect(new Set(mine.map((j) => j.host)).size).toBe(1)
     for (let i = 1; i < mine.length; i++) expect(mine[i].start).toBeGreaterThanOrEqual(mine[i - 1].end)

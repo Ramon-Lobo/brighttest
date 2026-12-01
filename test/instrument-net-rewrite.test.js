@@ -20,7 +20,9 @@ const brsCli = path.resolve(__dirname, '../node_modules/@ramonlobo/brs-node/bin/
 const NET_BRS = path.resolve(__dirname, '../lib/instrument/runtime/source/bt/BT_net.brs')
 
 let tmp
-beforeAll(() => { tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-netrw-')) })
+beforeAll(() => {
+  tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-netrw-'))
+})
 afterAll(() => fs.rmSync(tmp, { recursive: true, force: true }))
 
 function mkapp(name, files) {
@@ -36,9 +38,17 @@ async function build(dir, name, plugins, extra = {}) {
   const out = path.join(tmp, 'out-' + name)
   const pb = new ProgramBuilder()
   await pb.run({
-    cwd: dir, rootDir: dir, stagingDir: path.join(out, 'staging'), createPackage: false, copyToStaging: true,
-    files: ['manifest', 'source/**/*', 'components/**/*', 'roku_modules/**/*'], plugins, logLevel: 'error',
-    autoImportComponentScript: false, diagnosticFilters: [1107, 1140, 1009], ...extra,
+    cwd: dir,
+    rootDir: dir,
+    stagingDir: path.join(out, 'staging'),
+    createPackage: false,
+    copyToStaging: true,
+    files: ['manifest', 'source/**/*', 'components/**/*', 'roku_modules/**/*'],
+    plugins,
+    logLevel: 'error',
+    autoImportComponentScript: false,
+    diagnosticFilters: [1107, 1140, 1009],
+    ...extra,
   })
   const errors = pb.program.getDiagnostics().filter((d) => d.severity === 1)
   return { staging: path.join(out, 'staging'), errors, result: createPlugin.lastInstance.getResult() }
@@ -68,7 +78,11 @@ const SITES = [
 
 describe('rewrite-net: receivers (TP-NET-01)', () => {
   let b
-  beforeAll(async () => { b = await build(mkapp('recv', { 'source/main.brs': 'sub main()\nend sub\n', 'source/net.brs': SITES }), 'recv', [pluginPath]) })
+  beforeAll(async () => {
+    b = await build(mkapp('recv', { 'source/main.brs': 'sub main()\nend sub\n', 'source/net.brs': SITES }), 'recv', [
+      pluginPath,
+    ])
+  })
 
   it('wraps setUrl for receivers of any expression shape and any case', () => {
     const out = read(b, 'source/net.brs')
@@ -80,7 +94,8 @@ describe('rewrite-net: receivers (TP-NET-01)', () => {
       'xs[0].setUrl(BT_url("https://api.example.test/d"))',
       'getXfer().setUrl(BT_url("https://api.example.test/e"))',
       '.setUrl(BT_url("https://api.example.test/g"))',
-    ]) expect(out).toContain(want)
+    ])
+      expect(out).toContain(want)
     expect(b.result.stats.setUrl).toBe(8)
   })
   it('wraps getUrl where the result is used', () => {
@@ -112,7 +127,11 @@ describe('rewrite-net: receivers (TP-NET-01)', () => {
       'end sub',
       '',
     ].join('\n')
-    const o = await build(mkapp('other', { 'source/main.brs': 'sub main()\nend sub\n', 'source/o.brs': src }), 'other', [pluginPath])
+    const o = await build(
+      mkapp('other', { 'source/main.brs': 'sub main()\nend sub\n', 'source/o.brs': src }),
+      'other',
+      [pluginPath],
+    )
     const out = read(o, 'source/o.brs')
     expect(out).not.toMatch(/BT_url|BT_unurl/)
     expect(out).toContain('v.content.url = "https://media.example.test/v.m3u8"')
@@ -123,7 +142,8 @@ describe('rewrite-net: receivers (TP-NET-01)', () => {
 })
 
 describe('rewrite-net: exclusions (TP-NET-01)', () => {
-  const mk = (n) => `sub ${n}()\n    x = CreateObject("roUrlTransfer")\n    x.setUrl("https://api.example.test/z")\n    print x.getUrl()\nend sub\n`
+  const mk = (n) =>
+    `sub ${n}()\n    x = CreateObject("roUrlTransfer")\n    x.setUrl("https://api.example.test/z")\n    print x.getUrl()\nend sub\n`
   const NET = mk('n_app')
   let b
   let base
@@ -136,22 +156,39 @@ describe('rewrite-net: exclusions (TP-NET-01)', () => {
     'source/lib/legacy.brs': mk('n_l'),
     'source/a.spec.brs': mk('n_s'),
     'roku_modules/pkg/p.brs': mk('n_p'),
-    'source/recv.brs': 'sub r()\n    cfg = {}\n    cfg.setUrl("https://api.example.test/aa")\n    d = CreateObject("roUrlTransfer")\n    d.setUrl("https://api.example.test/dd")\nend sub\n',
+    'source/recv.brs':
+      'sub r()\n    cfg = {}\n    cfg.setUrl("https://api.example.test/aa")\n    d = CreateObject("roUrlTransfer")\n    d.setUrl("https://api.example.test/dd")\nend sub\n',
   }
   beforeAll(async () => {
     const dir = mkapp('excl', files)
     base = await build(dir, 'excl-base', [forceTranspile])
-    b = await build(dir, 'excl', [pluginPath], { instrument: { exclude: ['source/lib/**'], net: { receivers: { deny: ['d'] } } } })
+    b = await build(dir, 'excl', [pluginPath], {
+      instrument: { exclude: ['source/lib/**'], net: { receivers: { deny: ['d'] } } },
+    })
   })
-  it('rewrites user files', () => { expect(read(b, 'source/app.brs')).toContain('x.setUrl(BT_url(') })
-  it.each(['source/vendor/v.brs', 'source/rooibos/r.brs', 'source/bt/own.brs', 'source/lib/legacy.brs', 'source/a.spec.brs', 'roku_modules/pkg/p.brs'])('%s is untouched', (rel) => {
+  it('rewrites user files', () => {
+    expect(read(b, 'source/app.brs')).toContain('x.setUrl(BT_url(')
+  })
+  it.each([
+    'source/vendor/v.brs',
+    'source/rooibos/r.brs',
+    'source/bt/own.brs',
+    'source/lib/legacy.brs',
+    'source/a.spec.brs',
+    'roku_modules/pkg/p.brs',
+  ])('%s is untouched', (rel) => {
     expect(read(b, rel)).toBe(files[rel])
   })
   it('does not rewrite an excluded receiver type or a denied receiver, and says so', () => {
     const out = read(b, 'source/recv.brs')
     expect(out).toContain('cfg.setUrl("https://api.example.test/aa")')
     expect(out).toContain('d.setUrl("https://api.example.test/dd")')
-    expect(b.result.skipped.filter((s) => s.kind === 'net-receiver-excluded').map((s) => s.reason.split('.')[0]).sort()).toEqual(['cfg', 'd'])
+    expect(
+      b.result.skipped
+        .filter((s) => s.kind === 'net-receiver-excluded')
+        .map((s) => s.reason.split('.')[0])
+        .sort(),
+    ).toEqual(['cfg', 'd'])
   })
   it('instrument.net=false rewrites nothing', async () => {
     const o = await build(mkapp('off', files), 'off', [pluginPath], { instrument: { net: false } })
@@ -174,7 +211,9 @@ describe('rewrite-net: idempotence (TP-NET-01 edge)', () => {
       'end sub',
       '',
     ].join('\n')
-    const b = await build(mkapp('idem', { 'source/main.brs': 'sub main()\nend sub\n', 'source/n.brs': src }), 'idem', [pluginPath])
+    const b = await build(mkapp('idem', { 'source/main.brs': 'sub main()\nend sub\n', 'source/n.brs': src }), 'idem', [
+      pluginPath,
+    ])
     const out = read(b, 'source/n.brs')
     expect(out).not.toMatch(/BT_url\(BT_url|BT_unurl\(BT_unurl/)
     expect(out.match(/BT_url\(/g)).toHaveLength(2)
@@ -183,14 +222,29 @@ describe('rewrite-net: idempotence (TP-NET-01 edge)', () => {
     expect(b.result.stats.getUrl).toBe(0)
   })
   it('building the rewritten output again changes nothing', async () => {
-    const first = await build(mkapp('idem1', { 'source/main.brs': 'sub main()\nend sub\n', 'source/net.brs': SITES }), 'idem1', [pluginPath])
+    const first = await build(
+      mkapp('idem1', { 'source/main.brs': 'sub main()\nend sub\n', 'source/net.brs': SITES }),
+      'idem1',
+      [pluginPath],
+    )
     const out1 = read(first, 'source/net.brs')
-    const second = await build(mkapp('idem2', { 'source/main.brs': 'sub main()\nend sub\n', 'source/net.brs': out1 }), 'idem2', [pluginPath])
+    const second = await build(
+      mkapp('idem2', { 'source/main.brs': 'sub main()\nend sub\n', 'source/net.brs': out1 }),
+      'idem2',
+      [pluginPath],
+    )
     expect(second.result.stats.setUrl + second.result.stats.getUrl).toBe(0)
     expect(read(second, 'source/net.brs').replace(/\n+$/, '')).toBe(out1.replace(/\n+$/, ''))
   })
   it('one plugin run wraps a getUrl exactly once even though the walk descends into the new node', async () => {
-    const b = await build(mkapp('once', { 'source/main.brs': 'sub main()\nend sub\n', 'source/n.brs': 'function f(x as object)\n    return x.getUrl()\nend function\n' }), 'once', [pluginPath])
+    const b = await build(
+      mkapp('once', {
+        'source/main.brs': 'sub main()\nend sub\n',
+        'source/n.brs': 'function f(x as object)\n    return x.getUrl()\nend function\n',
+      }),
+      'once',
+      [pluginPath],
+    )
     expect(read(b, 'source/n.brs').match(/BT_unurl\(/g)).toHaveLength(1)
   })
 })
@@ -200,7 +254,8 @@ describe('rewrite-net: line stability (TP-NET-01)', () => {
     const dir = mkapp('lines', { 'source/main.brs': 'sub main()\nend sub\n', 'source/net.brs': SITES })
     const all = await build(dir, 'lines-all', [forceTranspile])
     const on = await build(dir, 'lines-on', [pluginPath])
-    const unwrap = (s) => s.replace(/BT_unurl\((\w+\.getUrl\(\))\)/gi, '$1').replace(/BT_url\(((?:[^()]|\([^()]*\))*)\)/g, '$1')
+    const unwrap = (s) =>
+      s.replace(/BT_unurl\((\w+\.getUrl\(\))\)/gi, '$1').replace(/BT_url\(((?:[^()]|\([^()]*\))*)\)/g, '$1')
     expect(unwrap(read(on, 'source/net.brs'))).toBe(read(all, 'source/net.brs'))
     expect(nlines(read(on, 'source/net.brs'))).toBe(nlines(read(all, 'source/net.brs')))
   })
@@ -219,8 +274,10 @@ describe('rewrite-net: line stability (TP-NET-01)', () => {
 })
 
 describe('BT_net runtime selection', () => {
-  const NETSRC = 'sub main()\n    x = CreateObject("roUrlTransfer")\n    x.setUrl("https://api.example.test/a")\nend sub\n'
-  const CONFIG = '#if BT_AGENT\nfunction BT_config() as object\n    return { token: "t", hub: { host: "auto", port: 8790 }, features: {}, caps: {} }\nend function\n#end if\n'
+  const NETSRC =
+    'sub main()\n    x = CreateObject("roUrlTransfer")\n    x.setUrl("https://api.example.test/a")\nend sub\n'
+  const CONFIG =
+    '#if BT_AGENT\nfunction BT_config() as object\n    return { token: "t", hub: { host: "auto", port: 8790 }, features: {}, caps: {} }\nend function\n#end if\n'
   it('without BT_config the identity stubs stay', async () => {
     const b = await build(mkapp('rt-stub', { 'source/main.brs': NETSRC }), 'rt-stub', [pluginPath])
     const rt = read(b, 'source/bt/BT_runtime.brs')
@@ -232,8 +289,10 @@ describe('BT_net runtime selection', () => {
     const files = {
       'source/main.brs': NETSRC,
       'source/bt/BT_config.brs': CONFIG,
-      'components/Scn.xml': '<?xml version="1.0" encoding="utf-8" ?>\n<component name="Scn" extends="Scene"><script type="text/brightscript" uri="pkg:/components/Scn.brs"/></component>\n',
-      'components/Scn.brs': 'sub init()\n    x = CreateObject("roUrlTransfer")\n    x.setUrl("https://api.example.test/b")\nend sub\n',
+      'components/Scn.xml':
+        '<?xml version="1.0" encoding="utf-8" ?>\n<component name="Scn" extends="Scene"><script type="text/brightscript" uri="pkg:/components/Scn.brs"/></component>\n',
+      'components/Scn.brs':
+        'sub init()\n    x = CreateObject("roUrlTransfer")\n    x.setUrl("https://api.example.test/b")\nend sub\n',
     }
     const b = await build(mkapp('rt-real', files), 'rt-real', [pluginPath], { diagnosticFilters: [1107, 1009] })
     const rt = read(b, 'source/bt/BT_runtime.brs')
@@ -245,11 +304,23 @@ describe('BT_net runtime selection', () => {
     expect(b.errors.map((e) => `${e.code} ${e.message}`)).toEqual([])
   })
   it('instrument.net=false keeps the stubs even with BT_config', async () => {
-    const b = await build(mkapp('rt-off', { 'source/main.brs': NETSRC, 'source/bt/BT_config.brs': CONFIG }), 'rt-off', [pluginPath], { instrument: { net: false } })
+    const b = await build(
+      mkapp('rt-off', { 'source/main.brs': NETSRC, 'source/bt/BT_config.brs': CONFIG }),
+      'rt-off',
+      [pluginPath],
+      { instrument: { net: false } },
+    )
     expect(read(b, 'source/bt/BT_runtime.brs')).not.toContain('BT_netBase')
   })
   it('the helper names are reserved (BT9001)', async () => {
-    const b = await build(mkapp('rt-res', { 'source/main.brs': NETSRC, 'source/u.brs': 'function BT_netBase() as string\n    return ""\nend function\n' }), 'rt-res', [pluginPath])
+    const b = await build(
+      mkapp('rt-res', {
+        'source/main.brs': NETSRC,
+        'source/u.brs': 'function BT_netBase() as string\n    return ""\nend function\n',
+      }),
+      'rt-res',
+      [pluginPath],
+    )
     expect(b.errors.some((e) => e.code === 'BT9001')).toBe(true)
   })
 })
@@ -260,18 +331,31 @@ function runBrs(file) {
     const child = spawn(process.execPath, [brsCli, file], { stdio: ['ignore', 'pipe', 'pipe'] })
     let out = ''
     const timer = setTimeout(() => child.kill('SIGKILL'), 20000)
-    child.stdout.on('data', (d) => { out += d })
-    child.stderr.on('data', (d) => { out += d })
-    child.on('close', () => { clearTimeout(timer); resolve(out) })
+    child.stdout.on('data', (d) => {
+      out += d
+    })
+    child.stderr.on('data', (d) => {
+      out += d
+    })
+    child.on('close', () => {
+      clearTimeout(timer)
+      resolve(out)
+    })
   })
 }
 function brsProgram(host, port, body) {
-  const net = fs.readFileSync(NET_BRS, 'utf8').split('\n').filter((l) => !l.startsWith('#')).join('\n')
+  const net = fs
+    .readFileSync(NET_BRS, 'utf8')
+    .split('\n')
+    .filter((l) => !l.startsWith('#'))
+    .join('\n')
   return [
     'function BT_config() as object',
     `    return { token: "tok0123456789abcdef", hub: { host: "${host}", port: ${port} }, features: {}, caps: {} }`,
     'end function',
-    require(pluginPath).runtimeSource(false, false).match(/function BT_wHelloBackoff[\s\S]*?end function/)[0], // the shared ladder lives in the runtime head
+    require(pluginPath)
+      .runtimeSource(false, false)
+      .match(/function BT_wHelloBackoff[\s\S]*?end function/)[0], // the shared ladder lives in the runtime head
     net,
     'sub main()',
     body,
@@ -283,24 +367,40 @@ function brsProgram(host, port, body) {
 describe('BT_url / BT_unurl identity rules (TP-NET-02, fork engine)', () => {
   let hub
   beforeAll(async () => {
-    hub = await startHub({ host: '127.0.0.1', port: 0, mode: 'headless', lease: localLease(), tokens: ['tok0123456789abcdef'], netProxy: { handle() {} } }) // net hello is active only with a proxy (STA-S-T15)
+    hub = await startHub({
+      host: '127.0.0.1',
+      port: 0,
+      mode: 'headless',
+      lease: localLease(),
+      tokens: ['tok0123456789abcdef'],
+      netProxy: { handle() {} },
+    }) // net hello is active only with a proxy (STA-S-T15)
   })
-  afterAll(async () => { await hub.stop() })
+  afterAll(async () => {
+    await hub.stop()
+  })
   const TOKEN_BASE = () => `http://127.0.0.1:${hub.port}/bt/tok0123456789abcdef/net/;`
 
   it('rewrites https with a session, leaves everything else unchanged, and BT_unurl restores', async () => {
     const f = path.join(tmp, 'identity.brs')
-    fs.writeFileSync(f, brsProgram('127.0.0.1', hub.port, [
-      '    print "1:" + type(BT_url(5))',
-      '    print "2:" + BT_url("pkg:/x")',
-      '    print "3:" + BT_url("tmp:/x")',
-      '    print "4:" + BT_url("file:///x")',
-      '    print "5:" + BT_url("https://h.example/x?a=1")',
-      '    print "6:" + BT_url(BT_url("https://h.example/x"))',
-      '    print "7:" + BT_unurl(BT_url("https://h.example/x?a=1"))',
-      '    print "8:" + type(BT_unurl(invalid))',
-      '    print "9:" + BT_unurl("https://h.example/plain")',
-    ].join('\n')))
+    fs.writeFileSync(
+      f,
+      brsProgram(
+        '127.0.0.1',
+        hub.port,
+        [
+          '    print "1:" + type(BT_url(5))',
+          '    print "2:" + BT_url("pkg:/x")',
+          '    print "3:" + BT_url("tmp:/x")',
+          '    print "4:" + BT_url("file:///x")',
+          '    print "5:" + BT_url("https://h.example/x?a=1")',
+          '    print "6:" + BT_url(BT_url("https://h.example/x"))',
+          '    print "7:" + BT_unurl(BT_url("https://h.example/x?a=1"))',
+          '    print "8:" + type(BT_unurl(invalid))',
+          '    print "9:" + BT_unurl("https://h.example/plain")',
+        ].join('\n'),
+      ),
+    )
     const out = await runBrs(f)
     const base = TOKEN_BASE()
     expect(out).toContain('1:Integer')
@@ -316,19 +416,27 @@ describe('BT_url / BT_unurl identity rules (TP-NET-02, fork engine)', () => {
   }, 30000)
 
   it('is the identity function with no hub, with host "auto", and with a wrong token', async () => {
-    const dead = http.createServer(); await new Promise((r) => dead.listen(0, '127.0.0.1', r))
-    const deadPort = dead.address().port; await new Promise((r) => dead.close(r))
+    const dead = http.createServer()
+    await new Promise((r) => dead.listen(0, '127.0.0.1', r))
+    const deadPort = dead.address().port
+    await new Promise((r) => dead.close(r))
     const body = '    print "r:" + BT_url("http://h.example/x")\n    print "r2:" + BT_url("http://h.example/y")'
     const f = path.join(tmp, 'nohub.brs')
-    fs.writeFileSync(f, brsProgram('127.0.0.1', deadPort, body)); expect(await runBrs(f)).toContain('r:http://h.example/x')
-    fs.writeFileSync(f, brsProgram('auto', 8790, body)); expect(await runBrs(f)).toContain('r:http://h.example/x')
-    fs.writeFileSync(f, brsProgram('127.0.0.1', hub.port, body).replace('tok0123456789abcdef', 'wrongtoken')); expect(await runBrs(f)).toContain('r:http://h.example/x')
+    fs.writeFileSync(f, brsProgram('127.0.0.1', deadPort, body))
+    expect(await runBrs(f)).toContain('r:http://h.example/x')
+    fs.writeFileSync(f, brsProgram('auto', 8790, body))
+    expect(await runBrs(f)).toContain('r:http://h.example/x')
+    fs.writeFileSync(f, brsProgram('127.0.0.1', hub.port, body).replace('tok0123456789abcdef', 'wrongtoken'))
+    expect(await runBrs(f)).toContain('r:http://h.example/x')
   }, 40000)
 
   it('does not crash and stays the identity when CreateObject("roUrlTransfer") returns invalid (render thread, fw 16.0.4)', async () => {
     const f = path.join(tmp, 'invalid-xfer.brs')
-    const src = brsProgram('127.0.0.1', hub.port, '    print "r:" + BT_url("http://h.example/x")\n    print "r2:" + BT_url("http://h.example/y")')
-      .replace('CreateObject("roUrlTransfer")', 'invalid')
+    const src = brsProgram(
+      '127.0.0.1',
+      hub.port,
+      '    print "r:" + BT_url("http://h.example/x")\n    print "r2:" + BT_url("http://h.example/y")',
+    ).replace('CreateObject("roUrlTransfer")', 'invalid')
     expect(src).not.toContain('CreateObject("roUrlTransfer")')
     fs.writeFileSync(f, src)
     const out = await runBrs(f)

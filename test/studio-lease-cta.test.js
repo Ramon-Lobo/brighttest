@@ -25,7 +25,9 @@ describe('Studio lease call to action', () => {
     const { heldText } = await load()
     const l = { lease: { holder: { agent: 'e2e-run#1', purpose: 'e2e run', since: 1000, mine: false } } }
     expect(heldText(l, 126000)).toBe('e2e-run#1 has the device (e2e run), held for 2m 05s')
-    expect(heldText({ lease: { holder: { agent: 'a', purpose: '', since: new Date(1000).toISOString() } } }, 61000)).toBe('a has the device, held for 1m 00s')
+    expect(
+      heldText({ lease: { holder: { agent: 'a', purpose: '', since: new Date(1000).toISOString() } } }, 61000),
+    ).toBe('a has the device, held for 1m 00s')
     expect(heldText({ lease: { text: 'All 2 pool devices are busy', pool: true } })).toBe('All 2 pool devices are busy')
     expect(heldText({ error: 'x' })).toBe('x')
   })

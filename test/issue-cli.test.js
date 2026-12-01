@@ -18,16 +18,28 @@ beforeAll(() => {
   proj = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-issue-proj-'))
   home = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-issue-home-'))
   fs.mkdirSync(path.join(proj, '.brighttest'))
-  fs.writeFileSync(path.join(proj, '.brighttest', 'issue-deny.txt'), '# generic deny terms\nExamplecorp\nSample Channel\n')
+  fs.writeFileSync(
+    path.join(proj, '.brighttest', 'issue-deny.txt'),
+    '# generic deny terms\nExamplecorp\nSample Channel\n',
+  )
 })
-afterAll(() => { for (const d of [proj, home]) fs.rmSync(d, { recursive: true, force: true }) })
+afterAll(() => {
+  for (const d of [proj, home]) fs.rmSync(d, { recursive: true, force: true })
+})
 
-const bt = (args, input) => spawnSync(process.execPath, ['-r', PRELOAD, CLI, 'issue', ...args], {
-  cwd: proj,
-  input,
-  encoding: 'utf8',
-  env: { PATH: process.env.PATH, HOME: home, USERPROFILE: home, BRIGHTTEST_CACHE: path.join(home, 'devices.json'), ROKU_PASSWORD: 'SEEDED-PASSWORD-0001' },
-})
+const bt = (args, input) =>
+  spawnSync(process.execPath, ['-r', PRELOAD, CLI, 'issue', ...args], {
+    cwd: proj,
+    input,
+    encoding: 'utf8',
+    env: {
+      PATH: process.env.PATH,
+      HOME: home,
+      USERPROFILE: home,
+      BRIGHTTEST_CACHE: path.join(home, 'devices.json'),
+      ROKU_PASSWORD: 'SEEDED-PASSWORD-0001',
+    },
+  })
 const both = (r) => r.stdout + r.stderr
 const rawPaths = files.map((f) => path.join(RAW, f))
 
@@ -73,7 +85,9 @@ describe('issue check', () => {
     expect(bt(['check', path.join(proj, 'missing.txt')]).status).toBe(2)
     expect(bt(['redact', '-o']).status).toBe(2)
   })
-  test('--help exits 0', () => { expect(bt(['--help']).status).toBe(0) })
+  test('--help exits 0', () => {
+    expect(bt(['--help']).status).toBe(0)
+  })
 })
 
 describe('issue redact', () => {

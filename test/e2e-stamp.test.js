@@ -22,7 +22,7 @@ describe('stampComponentXml', () => {
     expect(count).toBe(4) // Label, Poster, RowList, nested Label — the pre-id'd Poster is skipped
     expect(xml).toContain('<Label id="e2e_Label_1" text="Hi" />')
     expect(xml).toContain('<Poster id="e2e_Poster_1" uri="a.png" />')
-    expect(xml).toContain('<Poster id="keepMe" uri="b.png" />')   // untouched
+    expect(xml).toContain('<Poster id="keepMe" uri="b.png" />') // untouched
     expect(xml).toContain('<RowList id="e2e_RowList_1">')
     expect(xml).toContain('<Label id="e2e_Label_2" text="row" />') // nested, counter continues
   })
@@ -41,12 +41,15 @@ describe('stampComponentXml', () => {
   })
 
   it('honors a custom prefix', () => {
-    const { xml } = stampComponentXml('<component name="X"><children><Group /></children></component>', { prefix: 'qa_' })
+    const { xml } = stampComponentXml('<component name="X"><children><Group /></children></component>', {
+      prefix: 'qa_',
+    })
     expect(xml).toContain('<Group id="qa_Group_1" />')
   })
 
   it('leaves a component with no <children> unchanged', () => {
-    const src = '<component name="Widget" extends="Group"><interface><field id="a" type="int" /></interface></component>'
+    const src =
+      '<component name="Widget" extends="Group"><interface><field id="a" type="int" /></interface></component>'
     expect(stampComponentXml(src)).toEqual({ xml: src, count: 0 })
   })
 

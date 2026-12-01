@@ -16,32 +16,64 @@ const ESN = 'TESTESN0002'
 class FakeWS {
   static instances = []
   constructor(url) {
-    this.url = url; this.readyState = 0
+    this.url = url
+    this.readyState = 0
     FakeWS.instances.push(this)
-    setTimeout(() => { this.readyState = 1; this.onopen && this.onopen() }, 1)
+    setTimeout(() => {
+      this.readyState = 1
+      this.onopen && this.onopen()
+    }, 1)
   }
-  close() { this.readyState = 3; setTimeout(() => this.onclose && this.onclose(), 1) }
-  drop() { this.readyState = 3; this.onclose && this.onclose() }
+  close() {
+    this.readyState = 3
+    setTimeout(() => this.onclose && this.onclose(), 1)
+  }
+  drop() {
+    this.readyState = 3
+    this.onclose && this.onclose()
+  }
 }
 FakeWS.OPEN = 1
 
 const until = async (cond, ms = 4000) => {
   const end = Date.now() + ms
-  while (!cond()) { if (Date.now() > end) throw new Error('timeout'); await new Promise((r) => setTimeout(r, 5)) }
+  while (!cond()) {
+    if (Date.now() > end) throw new Error('timeout')
+    await new Promise((r) => setTimeout(r, 5))
+  }
 }
 
 // PRF-01b: the Studio server builds PerfettoCapture with the device ESN and autoRestart.
 describe('Studio server Perfetto wiring (PRF-01b)', () => {
   let ecp, server, port, root, home, posts, savedWS, enableOk
-  const call = (action, method = 'POST') => new Promise((resolve, reject) => {
-    const r = http.request({ host: '127.0.0.1', port, method, path: `/api/perf/perfetto/${action}`, headers: { 'Content-Type': 'application/json' } },
-      (res) => { let b = ''; res.on('data', (c) => (b += c)); res.on('end', () => resolve({ status: res.statusCode, json: JSON.parse(b) })) })
-    r.on('error', reject); r.end(method === 'POST' ? '{}' : undefined)
-  })
+  const call = (action, method = 'POST') =>
+    new Promise((resolve, reject) => {
+      const r = http.request(
+        {
+          host: '127.0.0.1',
+          port,
+          method,
+          path: `/api/perf/perfetto/${action}`,
+          headers: { 'Content-Type': 'application/json' },
+        },
+        (res) => {
+          let b = ''
+          res.on('data', (c) => (b += c))
+          res.on('end', () => resolve({ status: res.statusCode, json: JSON.parse(b) }))
+        },
+      )
+      r.on('error', reject)
+      r.end(method === 'POST' ? '{}' : undefined)
+    })
   const boot = async (perfettoOpts = {}) => {
     server = await studio.start({
-      host: '127.0.0.1', password: 'rokudev-test', port: 0, rootDir: root,
-      leaseOpts: { acquireOpts: { dir: path.join(root, 'lease'), timers: false, identity: {}, foregroundCheck: false } },
+      host: '127.0.0.1',
+      password: 'rokudev-test',
+      port: 0,
+      rootDir: root,
+      leaseOpts: {
+        acquireOpts: { dir: path.join(root, 'lease'), timers: false, identity: {}, foregroundCheck: false },
+      },
       perfettoOpts: { stateDir: home, restartDelayMs: 5, ...perfettoOpts },
     })
     port = server.address().port
@@ -49,11 +81,19 @@ describe('Studio server Perfetto wiring (PRF-01b)', () => {
   beforeEach(async () => {
     root = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-pfs-root-'))
     home = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-pfs-home-'))
-    posts = []; enableOk = true
+    posts = []
+    enableOk = true
     ecp = http.createServer((req, res) => {
-      if (req.url === '/query/device-info') return res.end(`<device-info><serial-number>${ESN}</serial-number><software-version>15.2.0</software-version></device-info>`)
+      if (req.url === '/query/device-info')
+        return res.end(
+          `<device-info><serial-number>${ESN}</serial-number><software-version>15.2.0</software-version></device-info>`,
+        )
       posts.push(req.url)
-      res.end(enableOk ? '<enabled-channels><channel>dev</channel></enabled-channels>' : '<enabled-channels></enabled-channels>')
+      res.end(
+        enableOk
+          ? '<enabled-channels><channel>dev</channel></enabled-channels>'
+          : '<enabled-channels></enabled-channels>',
+      )
     })
     await new Promise((r) => ecp.listen(0, '127.0.0.1', r))
     process.env.ROKU_ECP_PORT = String(ecp.address().port)
@@ -123,7 +163,9 @@ describe('Studio server Perfetto wiring (PRF-01b)', () => {
     state.writeState(ESN, ['dev'], { dir: home, now: Date.now() - 30 * 60 * 60 * 1000 })
     await boot()
     const st = await call('status', 'GET')
-    expect(st.json.brighttestRecord).toMatch(/^enabled by brighttest at \d{4}-\d\d-\d\d \d\d:\d\d, device state not queryable$/)
+    expect(st.json.brighttestRecord).toMatch(
+      /^enabled by brighttest at \d{4}-\d\d-\d\d \d\d:\d\d, device state not queryable$/,
+    )
     expect(JSON.stringify(st.json)).not.toContain(ESN)
   })
 

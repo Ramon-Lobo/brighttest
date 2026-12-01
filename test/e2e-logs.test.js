@@ -8,14 +8,23 @@ import { parseFlow } from '../lib/e2e/flow.js'
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 const cleanup = []
-afterEach(() => { while (cleanup.length) cleanup.pop()() })
+afterEach(() => {
+  while (cleanup.length) cleanup.pop()()
+})
 
 // Fake 8085: writes `greeting` on connect; `sockets` lets a test push more bytes.
 async function fakeConsole(greeting = '') {
   const sockets = []
-  const server = net.createServer((s) => { sockets.push(s); s.on('error', () => {}); if (greeting) s.write(greeting) })
+  const server = net.createServer((s) => {
+    sockets.push(s)
+    s.on('error', () => {})
+    if (greeting) s.write(greeting)
+  })
   await new Promise((r) => server.listen(0, '127.0.0.1', r))
-  cleanup.push(() => { sockets.forEach((s) => s.destroy()); server.close() })
+  cleanup.push(() => {
+    sockets.forEach((s) => s.destroy())
+    server.close()
+  })
   return { port: server.address().port, write: (t) => sockets.forEach((s) => s.write(t)), sockets }
 }
 
@@ -99,7 +108,11 @@ describe('log reader', () => {
     const logs = await reader(f)
     await sleep(100)
     logs.beginFlow()
-    f.write('hel'); await sleep(20); f.write('lo\r\nwor'); await sleep(20); f.write('ld\r\n')
+    f.write('hel')
+    await sleep(20)
+    f.write('lo\r\nwor')
+    await sleep(20)
+    f.write('ld\r\n')
     await sleep(40)
     expect(logs.lines().map((l) => l.text)).toEqual(['hello', 'world'])
   })
@@ -109,11 +122,15 @@ describe('log reader', () => {
     const logs = await reader(f)
     await sleep(100)
     logs.beginFlow()
-    f.write([
-      '------ Runtime Error: Type Mismatch. (runtime error &h18) in pkg:/components/Home.brs(42)',
-      'Backtrace:', '#0  Function onKey(key as String) As Boolean', '   file/line: pkg:/components/Home.brs(42)',
-      'Brightscript Debugger> ',
-    ].join('\r\n'))
+    f.write(
+      [
+        '------ Runtime Error: Type Mismatch. (runtime error &h18) in pkg:/components/Home.brs(42)',
+        'Backtrace:',
+        '#0  Function onKey(key as String) As Boolean',
+        '   file/line: pkg:/components/Home.brs(42)',
+        'Brightscript Debugger> ',
+      ].join('\r\n'),
+    )
     await sleep(40) // far below the 250 ms flush: the prompt is recognized immediately
     const c = logs.crash()
     expect(c.backtrace.location).toBe('pkg:/components/Home.brs(42)')
@@ -129,9 +146,13 @@ describe('log reader', () => {
   })
 
   it('connect failure resolves with an error instead of hanging', async () => {
-    const f = await fakeConsole(); const port = f.port
+    const f = await fakeConsole()
+    const port = f.port
     f.sockets.length = 0
-    const dead = net.createServer(); await new Promise((r) => dead.listen(0, '127.0.0.1', r)); const p = dead.address().port; dead.close()
+    const dead = net.createServer()
+    await new Promise((r) => dead.listen(0, '127.0.0.1', r))
+    const p = dead.address().port
+    dead.close()
     const logs = createLogs('127.0.0.1', { port: p, connectTimeoutMs: 500 })
     const r = await logs.connect()
     expect(r.ok).toBe(false)
@@ -158,9 +179,11 @@ describe('assertLog / expectNoLog', () => {
     const logs = await reader(f)
     await sleep(100)
     logs.beginFlow()
-    f.write('fine\r\n'); await sleep(40)
+    f.write('fine\r\n')
+    await sleep(40)
     expectNoLog(logs, 'ERROR')
-    f.write('ERROR: bad\r\n'); await sleep(40)
+    f.write('ERROR: bad\r\n')
+    await sleep(40)
     expect(() => expectNoLog(logs, 'ERROR')).toThrow(/expectNoLog.*matched seq \d+.*ERROR: bad/)
   })
 
@@ -175,12 +198,18 @@ describe('assertLog / expectNoLog', () => {
 })
 
 describe('parseBacktrace', () => {
-  it('returns null without an error', () => { expect(parseBacktrace(['hello', 'world'])).toBeNull() })
+  it('returns null without an error', () => {
+    expect(parseBacktrace(['hello', 'world'])).toBeNull()
+  })
   it('parses frames, message, code and location', () => {
     const bt = parseBacktrace([
       'BRIGHTSCRIPT: ERROR: roSGNode.setField: Type Mismatch. (runtime error &h18) in pkg:/components/Home.brs(42)',
       '------ Runtime Error: Type Mismatch. (runtime error &h18) in pkg:/components/Home.brs(42)',
-      'Backtrace:', '#1  Function inner() As Void', '   file/line: pkg:/a.brs(7)', '#0  Function onKey(key as String) As Boolean', '   file/line: pkg:/components/Home.brs(42)',
+      'Backtrace:',
+      '#1  Function inner() As Void',
+      '   file/line: pkg:/a.brs(7)',
+      '#0  Function onKey(key as String) As Boolean',
+      '   file/line: pkg:/components/Home.brs(42)',
       'Local Variables:',
     ])
     expect(bt).toMatchObject({ message: 'Type Mismatch', code: '&h18', file: 'pkg:/components/Home.brs', line: 42 })
@@ -190,15 +219,29 @@ describe('parseBacktrace', () => {
     ])
   })
   it('keeps a clean message when the banner has a period before the code (no "&hec)" garble)', () => {
-    const bt = parseBacktrace(['BRIGHTSCRIPT: ERROR: Runtime Error. (runtime error &hec) in pkg:/components/scenes/LegacyScene.brs(95)'])
+    const bt = parseBacktrace([
+      'BRIGHTSCRIPT: ERROR: Runtime Error. (runtime error &hec) in pkg:/components/scenes/LegacyScene.brs(95)',
+    ])
     expect(bt.code).toBe('&hec')
     expect(bt.summary).toBe('Runtime Error (runtime error &hec) at pkg:/components/scenes/LegacyScene.brs(95)')
     expect(bt.summary).not.toMatch(/^&hec\)/)
     const bt2 = parseBacktrace(['------ Runtime Error. (runtime error &hec) in pkg:/a.brs(95)'])
     expect(bt2.summary).toMatch(/^runtime error \(runtime error &hec\) at pkg:\/a\.brs\(95\)$/)
   })
-  const fw16NoPrefixBanner = "'Dot' Operator attempted with invalid BrightScript Component or interface reference. (runtime error &hec) in pkg:/components/scenes/LegacyScene.brs(95)"
-  const fw16Tail = ['Source Digest(s): ', 'pkg:    dev 2.3.417 7e2b2239 Legacy Sample', '', fw16NoPrefixBanner, 'Backtrace:', '#0  Function onkeyevent(key As String, press As Boolean) As Boolean', '   file/line: pkg:/components/scenes/LegacyScene.brs(95)', 'Local Variables:', 'key              roString (2.1 was String) refcnt=3 val:"down"', 'Brightscript Debugger> ']
+  const fw16NoPrefixBanner =
+    "'Dot' Operator attempted with invalid BrightScript Component or interface reference. (runtime error &hec) in pkg:/components/scenes/LegacyScene.brs(95)"
+  const fw16Tail = [
+    'Source Digest(s): ',
+    'pkg:    dev 2.3.417 7e2b2239 Legacy Sample',
+    '',
+    fw16NoPrefixBanner,
+    'Backtrace:',
+    '#0  Function onkeyevent(key As String, press As Boolean) As Boolean',
+    '   file/line: pkg:/components/scenes/LegacyScene.brs(95)',
+    'Local Variables:',
+    'key              roString (2.1 was String) refcnt=3 val:"down"',
+    'Brightscript Debugger> ',
+  ]
   it('parses the fw 16 banner with no "Runtime Error" prefix', () => {
     for (const input of [[fw16NoPrefixBanner], fw16Tail, fw16Tail.map((l) => ({ text: l }))]) {
       const bt = parseBacktrace(input)
@@ -210,18 +253,27 @@ describe('parseBacktrace', () => {
     }
   })
   it('does not let an inner lowercase "runtime error" in the message match the tag', () => {
-    const bt = parseBacktrace(['A runtime error happened in the widget. (runtime error &h02) in pkg:/components/a/B.brs(7)'])
+    const bt = parseBacktrace([
+      'A runtime error happened in the widget. (runtime error &h02) in pkg:/components/a/B.brs(7)',
+    ])
     expect(bt.message).toBe('A runtime error happened in the widget.')
     expect(bt.message).not.toContain('&h')
     expect(bt).toMatchObject({ code: '&h02', file: 'pkg:/components/a/B.brs', line: 7 })
   })
   it('keeps the old "Runtime Error." form message and location', () => {
-    const bt = parseBacktrace(['BRIGHTSCRIPT: ERROR: roSGNode.setField: Type Mismatch. (runtime error &h18) in pkg:/components/Home.brs(42)'])
+    const bt = parseBacktrace([
+      'BRIGHTSCRIPT: ERROR: roSGNode.setField: Type Mismatch. (runtime error &h18) in pkg:/components/Home.brs(42)',
+    ])
     expect(bt).toMatchObject({ message: 'Type Mismatch', code: '&h18', file: 'pkg:/components/Home.brs', line: 42 })
     expect(bt.message).not.toContain('&h')
   })
   it('without an in-pkg clause takes file and line from the backtrace frame', () => {
-    const bt = parseBacktrace(['Runtime Error: Type Mismatch. (runtime error &h18)', 'Backtrace:', '#0  Function f() As Void', '   file/line: pkg:/components/z/Y.brs(3)'])
+    const bt = parseBacktrace([
+      'Runtime Error: Type Mismatch. (runtime error &h18)',
+      'Backtrace:',
+      '#0  Function f() As Void',
+      '   file/line: pkg:/components/z/Y.brs(3)',
+    ])
     expect(bt).toMatchObject({ message: 'Type Mismatch', file: 'pkg:/components/z/Y.brs', line: 3 })
   })
 })
@@ -233,8 +285,20 @@ describe('failure bundle and flow parsing', () => {
     await sleep(100)
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-bundle-'))
     cleanup.push(() => fs.rmSync(dir, { recursive: true, force: true }))
-    await writeFailureBundle(path.join(dir, 'b'), { flow: 'x', step: { op: 'assertVisible', line: 3 }, error: new Error('boom'), logs, shot: { error: 'no shot' }, tailLines: 2 })
-    expect(fs.readFileSync(path.join(dir, 'b', 'log-tail.txt'), 'utf8').trim().split('\n')).toEqual(['2\tb', '3\tc'])
+    await writeFailureBundle(path.join(dir, 'b'), {
+      flow: 'x',
+      step: { op: 'assertVisible', line: 3 },
+      error: new Error('boom'),
+      logs,
+      shot: { error: 'no shot' },
+      tailLines: 2,
+    })
+    expect(
+      fs
+        .readFileSync(path.join(dir, 'b', 'log-tail.txt'), 'utf8')
+        .trim()
+        .split('\n'),
+    ).toEqual(['2\tb', '3\tc'])
     expect(JSON.parse(fs.readFileSync(path.join(dir, 'b', 'error.json'), 'utf8')).message).toBe('boom')
     expect(JSON.parse(fs.readFileSync(path.join(dir, 'b', 'screenshot-error.json'), 'utf8')).error).toBe('no shot')
     logs.writeArtifact(path.join(dir, 'flow.log'))
@@ -242,9 +306,13 @@ describe('failure bundle and flow parsing', () => {
   })
 
   it('parses assertLog / expectNoLog steps', () => {
-    const flow = parseFlow('steps:\n  - assertLog: "live line 3"\n  - assertLog: { pattern: "/ok/", timeout: 4 }\n  - expectNoLog: ERROR\n')
+    const flow = parseFlow(
+      'steps:\n  - assertLog: "live line 3"\n  - assertLog: { pattern: "/ok/", timeout: 4 }\n  - expectNoLog: ERROR\n',
+    )
     expect(flow.steps).toMatchObject([
-      { op: 'assertLog', pattern: 'live line 3' }, { op: 'assertLog', pattern: '/ok/', timeout: 4 }, { op: 'expectNoLog', pattern: 'ERROR' },
+      { op: 'assertLog', pattern: 'live line 3' },
+      { op: 'assertLog', pattern: '/ok/', timeout: 4 },
+      { op: 'expectNoLog', pattern: 'ERROR' },
     ])
     expect(() => parseFlow('steps:\n  - assertLog\n')).toThrow(/unknown step/)
     expect(() => parseFlow('steps:\n  - expectNoLog: ""\n')).toThrow(/needs a pattern/)
@@ -252,7 +320,9 @@ describe('failure bundle and flow parsing', () => {
 })
 
 describe('capture lost', () => {
-  const settle = async (cond) => { for (let i = 0; i < 200 && !cond(); i++) await sleep(10) }
+  const settle = async (cond) => {
+    for (let i = 0; i < 200 && !cond(); i++) await sleep(10)
+  }
   const open = async () => {
     const f = await fakeConsole()
     const logs = await reader(f)

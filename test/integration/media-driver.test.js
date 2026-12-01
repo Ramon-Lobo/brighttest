@@ -24,7 +24,10 @@ describe('BTMedia_ driver on the scene lanes', () => {
   it('a deliberate wrong expectation fails with the expected message', () => {
     const dir = makeProject('media-driver')
     const f = path.join(dir, 'source', 'tests', 'Media.spec.bs')
-    fs.writeFileSync(f, fs.readFileSync(f, 'utf8').replace('m.assertEqual(r.state, "playing")', 'm.assertEqual(r.state, "paused")'))
+    fs.writeFileSync(
+      f,
+      fs.readFileSync(f, 'utf8').replace('m.assertEqual(r.state, "playing")', 'm.assertEqual(r.state, "paused")'),
+    )
     const res = runCli(dir)
     expect(res.status).not.toBe(0)
     expect(res.output).toContain('answers the app')

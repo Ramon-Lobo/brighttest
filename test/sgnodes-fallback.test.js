@@ -23,7 +23,10 @@ async function boot(scenario) {
   stubs.push(stub)
   return { stub, a }
 }
-afterEach(async () => { vi.restoreAllMocks(); await Promise.all(stubs.splice(0).map((s) => s.stop())) })
+afterEach(async () => {
+  vi.restoreAllMocks()
+  await Promise.all(stubs.splice(0).map((s) => s.stop()))
+})
 
 describe('app-ui fixture parse (TP-ROB-19 unit row)', () => {
   const xml = fs.readFileSync(path.join(here, 'fixtures/app-ui/q-app-ui.xml'), 'utf8')
@@ -35,10 +38,16 @@ describe('app-ui fixture parse (TP-ROB-19 unit row)', () => {
     expect(all.every((n) => !('parent' in n))).toBe(true)
   })
   it('keeps nodes after a raw > inside an attribute value', () => {
-    const raw = '<app-ui><status>OK</status><topscreen><plugin id="dev" name="X" /><screen type="SGScreen">' +
+    const raw =
+      '<app-ui><status>OK</status><topscreen><plugin id="dev" name="X" /><screen type="SGScreen">' +
       '<Scene><Label name="a" text="Home > Settings" /><Label name="b" text="after" /></Scene></screen></topscreen></app-ui>'
     const t = sg.parseAppUi(raw)
-    expect(sg.flatten(t.roots).map((n) => n.id || n.name).filter(Boolean)).toEqual(expect.arrayContaining(['a', 'b']))
+    expect(
+      sg
+        .flatten(t.roots)
+        .map((n) => n.id || n.name)
+        .filter(Boolean),
+    ).toEqual(expect.arrayContaining(['a', 'b']))
     expect(t.parentLinks).toBe(false)
   })
 })
@@ -58,9 +67,26 @@ describe('fake sgnodes-fails: app-ui fallback (TP-ROB-19 fake rows)', () => {
     const { stub, a } = await boot('sgnodes-fails')
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-appui-'))
     let out = ''
-    vi.spyOn(process.stdout, 'write').mockImplementation((s) => { out += s; return true })
-    vi.spyOn(process.stderr, 'write').mockImplementation((s) => { out += s; return true })
-    const code = await e2e.run(loadConfig(dir, null), { e2eAction: 'run', flows: [smoke], host: '127.0.0.1', ecpPort: a.ecpPort, password: 'rokudev-test', screenshotsMode: 'off' }, { acquireForLane: async () => ({ lease: null }) })
+    vi.spyOn(process.stdout, 'write').mockImplementation((s) => {
+      out += s
+      return true
+    })
+    vi.spyOn(process.stderr, 'write').mockImplementation((s) => {
+      out += s
+      return true
+    })
+    const code = await e2e.run(
+      loadConfig(dir, null),
+      {
+        e2eAction: 'run',
+        flows: [smoke],
+        host: '127.0.0.1',
+        ecpPort: a.ecpPort,
+        password: 'rokudev-test',
+        screenshotsMode: 'off',
+      },
+      { acquireForLane: async () => ({ lease: null }) },
+    )
     fs.rmSync(dir, { recursive: true, force: true })
     expect(code, out).toBe(0)
     const eps = stub.log.map((l) => l.endpoint)

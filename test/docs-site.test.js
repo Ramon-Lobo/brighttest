@@ -9,8 +9,14 @@ const require = createRequire(import.meta.url)
 const ds = require('../scripts/docs-site')
 const SCRIPT = path.resolve(__dirname, '../scripts/docs-site.js')
 const made = []
-const tmp = () => { const d = fs.mkdtempSync(path.join(os.tmpdir(), 'docs-site-test-')); made.push(d); return d }
-afterAll(() => { for (const d of made) fs.rmSync(d, { recursive: true, force: true }) })
+const tmp = () => {
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'docs-site-test-'))
+  made.push(d)
+  return d
+}
+afterAll(() => {
+  for (const d of made) fs.rmSync(d, { recursive: true, force: true })
+})
 
 describe('plan', () => {
   const tags = ['v0.3.0', 'v0.6.0', 'v0.7.0', 'v0.7.2', 'v0.7.1', 'v0.8.0-rc.1', 'v0.9.0', 'foo', 'v1.0', 'v0.8.1']
@@ -130,15 +136,26 @@ describe('ordering and F1 guard', () => {
   })
 
   test('a root build that already contains next/ cannot be silently overwritten', () => {
-    const root = tmp(); fs.mkdirSync(path.join(root, 'next')); fs.writeFileSync(path.join(root, 'next', 'index.html'), 'x')
-    const nxt = tmp(); fs.writeFileSync(path.join(nxt, 'index.html'), 'n')
-    const items = [{ build: { rel: 'next' }, dir: nxt }, { build: { rel: '' }, dir: root }]
+    const root = tmp()
+    fs.mkdirSync(path.join(root, 'next'))
+    fs.writeFileSync(path.join(root, 'next', 'index.html'), 'x')
+    const nxt = tmp()
+    fs.writeFileSync(path.join(nxt, 'index.html'), 'n')
+    const items = [
+      { build: { rel: 'next' }, dir: nxt },
+      { build: { rel: '' }, dir: root },
+    ]
     expect(() => ds.assemble(path.join(tmp(), 's'), items)).toThrow(/refusing to overwrite/)
   })
 
   test('refuses to overwrite a path already placed', () => {
     const d = tmp()
-    expect(() => ds.assemble(path.join(tmp(), 's'), [{ build: { rel: 'next' }, dir: d }, { build: { rel: 'next' }, dir: d }])).toThrow(/refusing/)
+    expect(() =>
+      ds.assemble(path.join(tmp(), 's'), [
+        { build: { rel: 'next' }, dir: d },
+        { build: { rel: 'next' }, dir: d },
+      ]),
+    ).toThrow(/refusing/)
   })
 })
 
@@ -204,10 +221,22 @@ describe.skipIf(process.platform === 'win32')('real script path on a fixture rep
     return r.stdout
   }
   const CHANGELOG = [
-    '# Changelog', '', 'Intro.', '',
-    '## Unreleased {#unreleased}', '', '- new thing [new page](./guide-new.md)', '',
-    '## v0.7.0 - 2026-01-02 {#v0-7-0}', '', '- seven [old page](./index.md) and [new page](./guide-new.md)', '',
-    '## v0.6.0 - 2026-01-01 {#v0-6-0}', '', '- six', '',
+    '# Changelog',
+    '',
+    'Intro.',
+    '',
+    '## Unreleased {#unreleased}',
+    '',
+    '- new thing [new page](./guide-new.md)',
+    '',
+    '## v0.7.0 - 2026-01-02 {#v0-7-0}',
+    '',
+    '- seven [old page](./index.md) and [new page](./guide-new.md)',
+    '',
+    '## v0.6.0 - 2026-01-01 {#v0-6-0}',
+    '',
+    '- six',
+    '',
   ].join('\n')
   function fixture({ breakTag } = {}) {
     const repo = tmp()
@@ -215,18 +244,23 @@ describe.skipIf(process.platform === 'win32')('real script path on a fixture rep
     fs.mkdirSync(path.join(repo, 'docs/.vitepress/theme'), { recursive: true })
     fs.writeFileSync(path.join(repo, 'docs/.vitepress/versions.config.json'), JSON.stringify({ floor: '0.6', keep: 4 }))
     fs.writeFileSync(path.join(repo, 'docs/index.md'), 'v1')
-    git(repo, 'add', '-A'); git(repo, 'commit', '-qm', 'one')
+    git(repo, 'add', '-A')
+    git(repo, 'commit', '-qm', 'one')
     git(repo, 'tag', 'v0.6.0')
     fs.writeFileSync(path.join(repo, 'docs/index.md'), breakTag ? 'BREAK' : 'v2')
-    git(repo, 'add', '-A'); git(repo, 'commit', '-qm', 'two')
+    git(repo, 'add', '-A')
+    git(repo, 'commit', '-qm', 'two')
     git(repo, 'tag', 'v0.7.0')
     fs.writeFileSync(path.join(repo, 'docs/.vitepress/theme/index.ts'), 'export default {}')
     fs.writeFileSync(path.join(repo, 'docs/guide-new.md'), 'x')
     fs.writeFileSync(path.join(repo, 'docs/changelog.md'), CHANGELOG)
     fs.writeFileSync(path.join(repo, 'docs/index.md'), 'main')
-    git(repo, 'add', '-A'); git(repo, 'commit', '-qm', 'three')
+    git(repo, 'add', '-A')
+    git(repo, 'commit', '-qm', 'three')
     const bin = path.join(tmp(), 'vp.js')
-    fs.writeFileSync(bin, `#!/usr/bin/env node
+    fs.writeFileSync(
+      bin,
+      `#!/usr/bin/env node
 const fs = require('fs'), path = require('path')
 const a = process.argv, base = a[a.indexOf('--base') + 1], out = a[a.indexOf('--outDir') + 1]
 const md = fs.readFileSync('docs/index.md', 'utf8')
@@ -236,12 +270,30 @@ const theme = fs.existsSync('docs/.vitepress/theme/index.ts')
 if (fs.existsSync('docs/changelog.md')) fs.writeFileSync(path.join(out, 'changelog.txt'), fs.readFileSync('docs/changelog.md', 'utf8'))
 fs.writeFileSync(path.join(out, 'latest.txt'), String(process.env.BRIGHTTEST_DOCS_LATEST))
 fs.writeFileSync(path.join(out, 'index.html'), [md, base, process.env.BRIGHTTEST_DOCS_CHANNEL, 'theme=' + theme].join('|'))
-`)
+`,
+    )
     fs.chmodSync(bin, 0o755)
     return { repo, bin }
   }
   const runScript = (repo, bin, out, extra = []) =>
-    spawnSync('node', [SCRIPT, 'build', '--repo', repo, '--out', out, '--no-install', '--vitepress-bin', bin, '--next-ref', 'main', ...extra], { encoding: 'utf8' })
+    spawnSync(
+      'node',
+      [
+        SCRIPT,
+        'build',
+        '--repo',
+        repo,
+        '--out',
+        out,
+        '--no-install',
+        '--vitepress-bin',
+        bin,
+        '--next-ref',
+        'main',
+        ...extra,
+      ],
+      { encoding: 'utf8' },
+    )
   const read = (...p) => fs.readFileSync(path.join(...p), 'utf8')
 
   test('builds root, alias, older minor and next without clobbering; versions.json last; worktrees removed', () => {
@@ -289,7 +341,9 @@ fs.writeFileSync(path.join(out, 'index.html'), [md, base, process.env.BRIGHTTEST
     // break v0.6 only: rewrite its tag content
     git(ok.repo, 'checkout', '-q', 'v0.6.0')
     fs.writeFileSync(path.join(ok.repo, 'docs/index.md'), 'BREAK')
-    git(ok.repo, 'commit', '-qam', 'break'); git(ok.repo, 'tag', '-f', 'v0.6.0'); git(ok.repo, 'checkout', '-q', 'main')
+    git(ok.repo, 'commit', '-qam', 'break')
+    git(ok.repo, 'tag', '-f', 'v0.6.0')
+    git(ok.repo, 'checkout', '-q', 'main')
     const out = path.join(tmp(), 'site')
     const r = runScript(ok.repo, ok.bin, out)
     expect(r.status).toBe(0)
@@ -314,7 +368,8 @@ fs.writeFileSync(path.join(out, 'index.html'), [md, base, process.env.BRIGHTTEST
 
   test('missing theme overlay only warns', () => {
     const { repo, bin } = fixture()
-    git(repo, 'rm', '-rq', 'docs/.vitepress/theme'); git(repo, 'commit', '-qm', 'rm theme')
+    git(repo, 'rm', '-rq', 'docs/.vitepress/theme')
+    git(repo, 'commit', '-qm', 'rm theme')
     const r = runScript(repo, bin, path.join(tmp(), 'site'))
     expect(r.status).toBe(0)
     expect(r.stderr).toMatch(/no theme overlay/)
@@ -325,19 +380,27 @@ fs.writeFileSync(path.join(out, 'index.html'), [md, base, process.env.BRIGHTTEST
     const dir = tmp()
     const log = path.join(dir, 'npm.log')
     const npm = path.join(dir, 'npm')
-    fs.writeFileSync(npm, `#!/usr/bin/env node
+    fs.writeFileSync(
+      npm,
+      `#!/usr/bin/env node
 const fs = require('fs'), path = require('path')
 fs.appendFileSync(${JSON.stringify(log)}, JSON.stringify({ argv: process.argv.slice(2), wt: path.basename(process.cwd()) }) + '\\n')
 fs.mkdirSync('node_modules/.bin', { recursive: true })
 fs.copyFileSync(${JSON.stringify(bin)}, 'node_modules/.bin/vitepress'); fs.chmodSync('node_modules/.bin/vitepress', 0o755)
-`)
+`,
+    )
     fs.chmodSync(npm, 0o755)
     const out = path.join(tmp(), 'site')
     const r = spawnSync('node', [SCRIPT, 'build', '--repo', repo, '--out', out, '--next-ref', 'main'], {
-      encoding: 'utf8', env: { ...process.env, PATH: `${dir}${path.delimiter}${process.env.PATH}` },
+      encoding: 'utf8',
+      env: { ...process.env, PATH: `${dir}${path.delimiter}${process.env.PATH}` },
     })
     expect(r.status).toBe(0)
-    const calls = fs.readFileSync(log, 'utf8').trim().split('\n').map((l) => JSON.parse(l))
+    const calls = fs
+      .readFileSync(log, 'utf8')
+      .trim()
+      .split('\n')
+      .map((l) => JSON.parse(l))
     const by = Object.fromEntries(calls.map((c) => [c.wt, c.argv]))
     expect(by['wt-v0.7.0']).toEqual(['ci', '--ignore-scripts', '--no-audit', '--no-fund'])
     expect(by['wt-v0.6.0']).toEqual(['ci', '--ignore-scripts', '--no-audit', '--no-fund'])
@@ -356,15 +419,35 @@ fs.copyFileSync(${JSON.stringify(bin)}, 'node_modules/.bin/vitepress'); fs.chmod
     const work = tmp()
     const pidFile = path.join(work, 'pid')
     const bin = path.join(work, 'sleepy.js')
-    fs.writeFileSync(bin, `#!/usr/bin/env node
+    fs.writeFileSync(
+      bin,
+      `#!/usr/bin/env node
 require('fs').writeFileSync(${JSON.stringify(pidFile)}, String(process.pid))
 setTimeout(() => {}, 60000)
-`)
+`,
+    )
     fs.chmodSync(bin, 0o755)
     const tmpdir = tmp()
-    const child = spawn('node', [SCRIPT, 'build', '--repo', repo, '--out', path.join(work, 'site'), '--no-install', '--vitepress-bin', bin, '--next-ref', 'main'], {
-      env: { ...process.env, TMPDIR: tmpdir }, stdio: 'ignore',
-    })
+    const child = spawn(
+      'node',
+      [
+        SCRIPT,
+        'build',
+        '--repo',
+        repo,
+        '--out',
+        path.join(work, 'site'),
+        '--no-install',
+        '--vitepress-bin',
+        bin,
+        '--next-ref',
+        'main',
+      ],
+      {
+        env: { ...process.env, TMPDIR: tmpdir },
+        stdio: 'ignore',
+      },
+    )
     const exited = new Promise((resolve) => child.on('close', (code) => resolve(code)))
     const deadline = Date.now() + 15000
     while (!fs.existsSync(pidFile) && Date.now() < deadline) await new Promise((r) => setTimeout(r, 50))
@@ -382,7 +465,10 @@ setTimeout(() => {}, 60000)
   test('plan subcommand prints JSON and writes the step summary', () => {
     const { repo } = fixture()
     const sum = path.join(tmp(), 'sum.md')
-    const r = spawnSync('node', [SCRIPT, 'plan', '--repo', repo], { encoding: 'utf8', env: { ...process.env, GITHUB_STEP_SUMMARY: sum } })
+    const r = spawnSync('node', [SCRIPT, 'plan', '--repo', repo], {
+      encoding: 'utf8',
+      env: { ...process.env, GITHUB_STEP_SUMMARY: sum },
+    })
     expect(r.status).toBe(0)
     expect(JSON.parse(r.stdout).latest).toBe('0.7')
     expect(fs.readFileSync(sum, 'utf8')).toContain('Docs site build plan')

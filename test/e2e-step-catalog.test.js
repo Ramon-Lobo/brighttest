@@ -11,7 +11,8 @@ const stateSteps = require('../lib/e2e/state-steps.js')
 const read = (p) => fs.readFileSync(new URL(p, import.meta.url), 'utf8')
 const parse = (line) => parseFlow(`appId: dev\nsteps:\n  ${line}\n`)
 // keys of a top-level `const NAME = { key: handler, … };` dispatch table in a source file
-const tableKeys = (src, name) => [...new RegExp(`const ${name} = \\{([^}]*)\\}`).exec(src)[1].matchAll(/^\s*([A-Za-z]+):/gm)].map((m) => m[1])
+const tableKeys = (src, name) =>
+  [...new RegExp(`const ${name} = \\{([^}]*)\\}`).exec(src)[1].matchAll(/^\s*([A-Za-z]+):/gm)].map((m) => m[1])
 
 describe('step catalog (ADR 0047)', () => {
   it('has unique keys, valid groups and a lookup', () => {
@@ -54,13 +55,18 @@ describe('step catalog (ADR 0047)', () => {
     const handled = new Set([
       ...tableKeys(flowSrc, 'NORMALIZERS'),
       ...tableKeys(runSrc, 'EXEC_HANDLERS'),
-      ...netSteps.NET_OPS, ...stateSteps.STATE_OPS,
+      ...netSteps.NET_OPS,
+      ...stateSteps.STATE_OPS,
       ...Object.keys(eval('(' + /const BARE_OPS = (\{[^}]*\})/.exec(flowSrc)[1] + ')')),
     ])
     const missing = [...handled].filter((k) => !known.has(k))
-    expect(missing, `steps handled by the parser or runner but missing from lib/e2e/step-catalog.js: ${missing.join(', ')}`).toEqual([])
+    expect(
+      missing,
+      `steps handled by the parser or runner but missing from lib/e2e/step-catalog.js: ${missing.join(', ')}`,
+    ).toEqual([])
     // and the reverse: a catalog key the parser does not know is dead weight
-    for (const k of stepKeys()) expect(handled.has(k), `${k} is in the catalog but the parser does not handle it`).toBe(true)
+    for (const k of stepKeys())
+      expect(handled.has(k), `${k} is in the catalog but the parser does not handle it`).toBe(true)
   })
 
   it('every catalog key appears in the flows doc and the flow-reference skill', () => {
@@ -92,7 +98,9 @@ describe('step catalog (ADR 0047)', () => {
     it(`${op}: catalog keys equal the keys the normalizer accepts`, () => {
       expect(() => run(op, { ...base, zzzUnknown: 1 })).toThrow(/unknown key "zzzUnknown"/)
       for (const k of entry(op).keys) {
-        try { run(op, { ...base, [k]: base[k] === undefined ? 1 : base[k] }) } catch (e) {
+        try {
+          run(op, { ...base, [k]: base[k] === undefined ? 1 : base[k] })
+        } catch (e) {
           expect(String(e.message), `${op}.${k}`).not.toMatch(/unknown key/)
         }
       }

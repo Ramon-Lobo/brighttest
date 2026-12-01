@@ -10,10 +10,15 @@ const { buildSkeleton } = require('../lib/features/digest')
 const render = require('../lib/features/render')
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const APP = path.join(ROOT, 'examples', 'feature-tree-app')
-const FIXED = { version: '0.0.0-test', ci: { systems: [], nodeVersions: [], nodeOk: null, selfHosted: false, runsBrighttest: false }, assess: { path: 'brownfield', blockers: [] } }
+const FIXED = {
+  version: '0.0.0-test',
+  ci: { systems: [], nodeVersions: [], nodeOk: null, selfHosted: false, runsBrighttest: false },
+  assess: { path: 'brownfield', blockers: [] },
+}
 
 describe('report edge index', () => {
-  let graph; let skeleton
+  let graph
+  let skeleton
   beforeAll(async () => {
     graph = await buildGraph(APP)
     skeleton = buildSkeleton(graph, suggest(graph))
@@ -22,7 +27,12 @@ describe('report edge index', () => {
   it('walks the edge list once per report, however many features there are', () => {
     expect(skeleton.features.length).toBeGreaterThan(1)
     let walks = 0
-    class SpyEdges extends Array { [Symbol.iterator]() { walks++; return super[Symbol.iterator]() } }
+    class SpyEdges extends Array {
+      [Symbol.iterator]() {
+        walks++
+        return super[Symbol.iterator]()
+      }
+    }
     const spied = { ...graph, edges: SpyEdges.from(graph.edges) }
     walks = 0
     const out = render.renderReport(skeleton, spied, FIXED)

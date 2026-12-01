@@ -14,7 +14,12 @@ describe('runBsc', () => {
   })
   it('surfaces the spawn error text (output over the buffer limit)', () => {
     let opts
-    const r = runBsc('c.js', 'b.json', { spawn: (_n, _a, o) => { opts = o; return { status: null, stdout: 'part', stderr: '', error: new Error('spawnSync ENOBUFS') } } })
+    const r = runBsc('c.js', 'b.json', {
+      spawn: (_n, _a, o) => {
+        opts = o
+        return { status: null, stdout: 'part', stderr: '', error: new Error('spawnSync ENOBUFS') }
+      },
+    })
     expect(r.ok).toBe(false)
     expect(r.stderr).toContain('build error: spawnSync ENOBUFS')
     expect(opts.maxBuffer).toBe(MAX_BUFFER)

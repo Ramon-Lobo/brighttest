@@ -40,7 +40,16 @@ function run(out, { didTimeout = false, didIdle = false, junit = true } = {}) {
   try {
     sp.push(out)
     sp.flush()
-    code = finishDevice({ cfg, opts: junit ? { junit: file, timeout: 30 } : {}, out, state: rep.state, color: false, didTimeout, coverageDir: null, didIdle })
+    code = finishDevice({
+      cfg,
+      opts: junit ? { junit: file, timeout: 30 } : {},
+      out,
+      state: rep.state,
+      color: false,
+      didTimeout,
+      coverageDir: null,
+      didIdle,
+    })
   } finally {
     process.stdout.write = w
     process.stderr.write = we

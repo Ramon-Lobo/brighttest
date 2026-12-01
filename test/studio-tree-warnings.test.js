@@ -15,10 +15,13 @@ const { createFakeRoku } = require('./fixtures/fake-roku/server.js')
 let dir, fake, server, port, prevPort, origFetch, extra
 function get(p) {
   return new Promise((resolve, reject) => {
-    http.get({ host: '127.0.0.1', port, path: p }, (res) => {
-      let b = ''; res.on('data', (c) => (b += c))
-      res.on('end', () => resolve({ status: res.statusCode, json: JSON.parse(b) }))
-    }).on('error', reject)
+    http
+      .get({ host: '127.0.0.1', port, path: p }, (res) => {
+        let b = ''
+        res.on('data', (c) => (b += c))
+        res.on('end', () => resolve({ status: res.statusCode, json: JSON.parse(b) }))
+      })
+      .on('error', reject)
   })
 }
 
@@ -32,15 +35,27 @@ beforeEach(async () => {
   process.env.BRIGHTTEST_CACHE = path.join(dir, 'devices.json')
   origFetch = sg.fetchTree
   extra = undefined
-  sg.fetchTree = async (...args) => { const t = await origFetch(...args); return extra ? { ...t, warnings: extra } : t }
-  server = await studio.start({ host: '127.0.0.1', password: 'rokudev-test', port: 0, rootDir: dir, leaseOpts: { acquireOpts: { dir, timers: false, identity: {} }, tickMs: 20 } })
+  sg.fetchTree = async (...args) => {
+    const t = await origFetch(...args)
+    return extra ? { ...t, warnings: extra } : t
+  }
+  server = await studio.start({
+    host: '127.0.0.1',
+    password: 'rokudev-test',
+    port: 0,
+    rootDir: dir,
+    leaseOpts: { acquireOpts: { dir, timers: false, identity: {} }, tickMs: 20 },
+  })
   port = server.address().port
 })
 afterEach(async () => {
   sg.fetchTree = origFetch
-  server.close(); await fake.stop()
-  if (prevPort === undefined) delete process.env.ROKU_ECP_PORT; else process.env.ROKU_ECP_PORT = prevPort
-  delete process.env.BRIGHTTEST_LEASE_DIR; delete process.env.BRIGHTTEST_CACHE
+  server.close()
+  await fake.stop()
+  if (prevPort === undefined) delete process.env.ROKU_ECP_PORT
+  else process.env.ROKU_ECP_PORT = prevPort
+  delete process.env.BRIGHTTEST_LEASE_DIR
+  delete process.env.BRIGHTTEST_CACHE
   fs.rmSync(dir, { recursive: true, force: true })
 })
 

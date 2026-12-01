@@ -25,7 +25,16 @@ function fakeDevice(n) {
     },
   }
 }
-const clock = () => { let t = 1000; return { now: () => t, sleepFn: async (ms) => { t += ms; clock.slept.push(ms) } } }
+const clock = () => {
+  let t = 1000
+  return {
+    now: () => t,
+    sleepFn: async (ms) => {
+      t += ms
+      clock.slept.push(ms)
+    },
+  }
+}
 clock.slept = []
 
 describe('large-tree policy (ROB-11)', () => {
@@ -52,7 +61,10 @@ describe('large-tree policy (ROB-11)', () => {
   })
 
   it('an id selector that needs descendants or the whole tree falls back to sgnodes/all', async () => {
-    for (const sel of [{ id: 'n100', focused: true }, { id: 'n100', index: 0 }]) {
+    for (const sel of [
+      { id: 'n100', focused: true },
+      { id: 'n100', index: 0 },
+    ]) {
       const d = fakeDevice(10)
       const t = await sg.fetchTreeFor(d, sel)
       expect(d.calls).toEqual(['/query/sgnodes/all'])
@@ -72,7 +84,8 @@ describe('large-tree policy (ROB-11)', () => {
 
   it('rate-limits full reads of trees above 3,000 nodes', async () => {
     const d = fakeDevice(3001)
-    const c = clock(); clock.slept = []
+    const c = clock()
+    clock.slept = []
     await sg.fetchTree(d, c)
     await sg.fetchTree(d, c)
     expect(d.calls).toHaveLength(2)
@@ -81,7 +94,8 @@ describe('large-tree policy (ROB-11)', () => {
 
   it('does not limit trees at or below 3,000 nodes', async () => {
     const d = fakeDevice(3000)
-    const c = clock(); clock.slept = []
+    const c = clock()
+    clock.slept = []
     await sg.fetchTree(d, c)
     await sg.fetchTree(d, c)
     expect(clock.slept).toEqual([])
@@ -90,7 +104,13 @@ describe('large-tree policy (ROB-11)', () => {
   it('serveCached returns the last large tree inside the interval, refetches after', async () => {
     const d = fakeDevice(3500)
     let t = 5000
-    const o = { now: () => t, sleepFn: async () => { throw new Error('should not sleep') }, serveCached: true }
+    const o = {
+      now: () => t,
+      sleepFn: async () => {
+        throw new Error('should not sleep')
+      },
+      serveCached: true,
+    }
     const a = await sg.fetchTree(d, o)
     t += 300
     const b = await sg.fetchTree(d, o)

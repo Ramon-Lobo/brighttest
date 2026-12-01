@@ -12,22 +12,46 @@ const studio = require('../lib/studio/server.js')
 // The profiling routes keep their methods, statuses, headers and bare {error} bodies.
 describe('perf routes', () => {
   let server, port, root
-  const call = (method, p, body) => new Promise((resolve, reject) => {
-    const req = http.request({ host: '127.0.0.1', port, path: p, method, timeout: 5000, headers: body ? { 'content-type': 'application/json' } : {} }, (res) => {
-      const bufs = []; res.on('data', (c) => bufs.push(c)); res.on('end', () => resolve({ status: res.statusCode, headers: res.headers, text: Buffer.concat(bufs).toString() }))
+  const call = (method, p, body) =>
+    new Promise((resolve, reject) => {
+      const req = http.request(
+        {
+          host: '127.0.0.1',
+          port,
+          path: p,
+          method,
+          timeout: 5000,
+          headers: body ? { 'content-type': 'application/json' } : {},
+        },
+        (res) => {
+          const bufs = []
+          res.on('data', (c) => bufs.push(c))
+          res.on('end', () =>
+            resolve({ status: res.statusCode, headers: res.headers, text: Buffer.concat(bufs).toString() }),
+          )
+        },
+      )
+      req.on('error', reject)
+      req.end(body ? JSON.stringify(body) : undefined)
     })
-    req.on('error', reject)
-    req.end(body ? JSON.stringify(body) : undefined)
-  })
   beforeEach(async () => {
     root = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-prt-root-'))
     server = await studio.start({
-      host: '127.0.0.1', password: 'rokudev-test', port: 0, rootDir: root,
-      leaseOpts: { acquireOpts: { dir: path.join(root, 'lease'), timers: false, identity: {}, foregroundCheck: false } },
+      host: '127.0.0.1',
+      password: 'rokudev-test',
+      port: 0,
+      rootDir: root,
+      leaseOpts: {
+        acquireOpts: { dir: path.join(root, 'lease'), timers: false, identity: {}, foregroundCheck: false },
+      },
     })
     port = server.address().port
   })
-  afterEach(async () => { await call('POST', '/api/perf/stop', {}).catch(() => {}); await new Promise((r) => server.close(r)); fs.rmSync(root, { recursive: true, force: true }) })
+  afterEach(async () => {
+    await call('POST', '/api/perf/stop', {}).catch(() => {})
+    await new Promise((r) => server.close(r))
+    fs.rmSync(root, { recursive: true, force: true })
+  })
 
   it('export with no session answers 400 {error} for any method', async () => {
     for (const method of ['GET', 'POST']) {

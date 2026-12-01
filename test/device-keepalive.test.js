@@ -5,7 +5,16 @@ import path from 'node:path'
 import KA from '../lib/device-keepalive.js'
 import deviceCommand from '../lib/device-command.js'
 
-const mkDev = (impl) => { const calls = []; const dev = { keypress: vi.fn(async (k) => { calls.push(k); if (impl) await impl(calls.length) }) }; return { dev, calls, createDevice: () => dev } }
+const mkDev = (impl) => {
+  const calls = []
+  const dev = {
+    keypress: vi.fn(async (k) => {
+      calls.push(k)
+      if (impl) await impl(calls.length)
+    }),
+  }
+  return { dev, calls, createDevice: () => dev }
+}
 
 describe('device-keepalive helper', () => {
   beforeEach(() => vi.useFakeTimers())
@@ -20,7 +29,8 @@ describe('device-keepalive helper', () => {
   })
 
   it('sends exactly one Fwd per interval, first at 240 s, logs each', async () => {
-    const m = mkDev(); const log = []
+    const m = mkDev()
+    const log = []
     const stop = KA.start('h', KA.KEEPALIVE_KEY, 240, { createDevice: m.createDevice, log: (l) => log.push(l) })
     await vi.advanceTimersByTimeAsync(239_000)
     expect(m.calls).toEqual([])
@@ -38,28 +48,40 @@ describe('device-keepalive helper', () => {
     const m = mkDev()
     const stop = KA.start('h', 'Fwd', 60, { createDevice: m.createDevice })
     expect(vi.getTimerCount()).toBe(1)
-    stop(); stop()
+    stop()
+    stop()
     expect(vi.getTimerCount()).toBe(0)
     await vi.advanceTimersByTimeAsync(300_000)
     expect(m.calls).toEqual([])
   })
 
-  it('timer is unref\'d', () => {
-    const unref = vi.fn(); const clear = vi.fn()
-    const stop = KA.start('h', 'Fwd', 60, { createDevice: mkDev().createDevice, setInterval: () => ({ unref }), clearInterval: clear })
+  it("timer is unref'd", () => {
+    const unref = vi.fn()
+    const clear = vi.fn()
+    const stop = KA.start('h', 'Fwd', 60, {
+      createDevice: mkDev().createDevice,
+      setInterval: () => ({ unref }),
+      clearInterval: clear,
+    })
     expect(unref).toHaveBeenCalled()
-    stop(); expect(clear).toHaveBeenCalledTimes(1)
+    stop()
+    expect(clear).toHaveBeenCalledTimes(1)
   })
 
   it('3 consecutive failures stop the helper with one warning; a success resets the counter', async () => {
-    const fail = mkDev(() => { throw new Error('boom') }); const log = []
+    const fail = mkDev(() => {
+      throw new Error('boom')
+    })
+    const log = []
     KA.start('h', 'Fwd', 60, { createDevice: fail.createDevice, log: (l) => log.push(l) })
     await vi.advanceTimersByTimeAsync(600_000)
     expect(fail.calls).toHaveLength(3)
     expect(log.filter((l) => /warning/.test(l))).toHaveLength(1)
     expect(vi.getTimerCount()).toBe(0)
 
-    const mixed = mkDev((n) => { if (n !== 3) throw new Error('x') }) // fail, fail, ok, fail, fail, fail
+    const mixed = mkDev((n) => {
+      if (n !== 3) throw new Error('x')
+    }) // fail, fail, ok, fail, fail, fail
     KA.start('h', 'Fwd', 60, { createDevice: mixed.createDevice })
     await vi.advanceTimersByTimeAsync(600_000)
     expect(mixed.calls).toHaveLength(6)
@@ -68,7 +90,8 @@ describe('device-keepalive helper', () => {
 
   it('never sends Home, Back or Select, and rejects keys outside the list', async () => {
     const m = mkDev()
-    for (const k of ['Home', 'Back', 'Select', 'Up']) expect(() => KA.start('h', k, 60, { createDevice: m.createDevice })).toThrow(/not allowed/)
+    for (const k of ['Home', 'Back', 'Select', 'Up'])
+      expect(() => KA.start('h', k, 60, { createDevice: m.createDevice })).toThrow(/not allowed/)
     const stop = KA.start('h', 'Fwd', 60, { createDevice: m.createDevice })
     await vi.advanceTimersByTimeAsync(600_000)
     stop()
@@ -97,10 +120,18 @@ describe('device with --keepalive wiring', () => {
   })
   afterEach(() => {
     vi.restoreAllMocks()
-    if (saved === undefined) delete process.env.BRIGHTTEST_LEASE_DIR; else process.env.BRIGHTTEST_LEASE_DIR = saved
+    if (saved === undefined) delete process.env.BRIGHTTEST_LEASE_DIR
+    else process.env.BRIGHTTEST_LEASE_DIR = saved
     fs.rmSync(dir, { recursive: true, force: true })
   })
-  const base = { deviceAction: 'with', host: '127.0.0.1', noHygiene: true, wait: '0', cmd: [process.execPath, '-e', 'process.exit(3)'], unknown: [] }
+  const base = {
+    deviceAction: 'with',
+    host: '127.0.0.1',
+    noHygiene: true,
+    wait: '0',
+    cmd: [process.execPath, '-e', 'process.exit(3)'],
+    unknown: [],
+  }
 
   it('rejects a bad interval before running anything', async () => {
     const start = vi.fn()
@@ -116,7 +147,8 @@ describe('device with --keepalive wiring', () => {
   })
 
   it('starts with Fwd/240 and stops on wrapped-command exit, and removes signal listeners', async () => {
-    const stop = vi.fn(); const start = vi.fn(() => stop)
+    const stop = vi.fn()
+    const start = vi.fn(() => stop)
     const before = process.listenerCount('SIGINT')
     expect(await deviceCommand.run({ ...base, keepalive: '' }, {}, { keepalive: { ...KA, start } })).toBe(3)
     expect(start.mock.calls[0].slice(0, 3)).toEqual(['127.0.0.1', 'Fwd', 240])
@@ -125,8 +157,13 @@ describe('device with --keepalive wiring', () => {
   })
 
   it('SIGINT stops the keep-alive', async () => {
-    const stop = vi.fn(); const start = vi.fn(() => stop)
-    const p = deviceCommand.run({ ...base, keepalive: '60', cmd: [process.execPath, '-e', 'setTimeout(()=>{},400)'] }, {}, { keepalive: { ...KA, start } })
+    const stop = vi.fn()
+    const start = vi.fn(() => stop)
+    const p = deviceCommand.run(
+      { ...base, keepalive: '60', cmd: [process.execPath, '-e', 'setTimeout(()=>{},400)'] },
+      {},
+      { keepalive: { ...KA, start } },
+    )
     await new Promise((r) => setTimeout(r, 150))
     process.emit('SIGINT')
     expect(stop).toHaveBeenCalled()
@@ -141,6 +178,7 @@ describe('parseDeviceArgs --keepalive', () => {
     expect(parseDeviceArgs(['with', '--keepalive', '--', 'x']).keepalive).toBe('')
     expect(parseDeviceArgs(['with', '--keepalive=90', '--', 'x']).keepalive).toBe('90')
     const r = parseDeviceArgs(['with', '--keepalive', '120', '--', 'x'])
-    expect(r.keepalive).toBe('120'); expect(r.cmd).toEqual(['x'])
+    expect(r.keepalive).toBe('120')
+    expect(r.cmd).toEqual(['x'])
   })
 })

@@ -10,7 +10,9 @@ const { build } = require('../lib/instrument/build')
 const { loadConfig } = require('../lib/config')
 
 let tmp
-beforeAll(() => { tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-readonce-')) })
+beforeAll(() => {
+  tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-readonce-'))
+})
 afterAll(() => fs.rmSync(tmp, { recursive: true, force: true }))
 
 describe('build reads the package once', () => {
@@ -22,11 +24,22 @@ describe('build reads the package once', () => {
     const cfg = { ...loadConfig(dir), rootDir: dir, stagingDir: path.join(tmp, 'stage') }
     const out = path.join(dir, 'out.zip')
     const adds = []
-    const store = { add: async (buf, o) => { adds.push({ buf, o }); return { created: true, record: { id: 'abcd1234' } } } }
+    const store = {
+      add: async (buf, o) => {
+        adds.push({ buf, o })
+        return { created: true, record: { id: 'abcd1234' } }
+      },
+    }
     const spy = vi.spyOn(fs, 'readFileSync')
     let r, calls
     process.env.BRIGHTTEST_HUB_TOKEN = 'a'.repeat(32)
-    try { r = await build(cfg, { out, net: true, store, storeRootDir: tmp, log: () => {} }) } finally { calls = spy.mock.calls.slice(); spy.mockRestore(); delete process.env.BRIGHTTEST_HUB_TOKEN }
+    try {
+      r = await build(cfg, { out, net: true, store, storeRootDir: tmp, log: () => {} })
+    } finally {
+      calls = spy.mock.calls.slice()
+      spy.mockRestore()
+      delete process.env.BRIGHTTEST_HUB_TOKEN
+    }
     expect(r.exitCode).toBe(0)
     const zipReads = calls.filter((c) => typeof c[0] === 'string' && /\.zip$/.test(c[0])).length
     expect(zipReads).toBe(1)

@@ -9,12 +9,18 @@ const require = createRequire(import.meta.url)
 const { parseInstrumentArgs } = require('../bin/cli')
 const cli = path.resolve(__dirname, '../bin/cli.js')
 let tmp
-beforeAll(() => { tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-icli-')) })
+beforeAll(() => {
+  tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-icli-'))
+})
 afterAll(() => fs.rmSync(tmp, { recursive: true, force: true }))
 
 function mkapp(name, files, config) {
   const dir = path.join(tmp, name)
-  const all = { manifest: 'title=t\nmajor_version=1\nminor_version=0\nbuild_version=1\n', 'source/main.brs': 'sub main()\nend sub\n', ...files }
+  const all = {
+    manifest: 'title=t\nmajor_version=1\nminor_version=0\nbuild_version=1\n',
+    'source/main.brs': 'sub main()\nend sub\n',
+    ...files,
+  }
   if (config) all['brighttest.json'] = JSON.stringify(config)
   for (const [rel, text] of Object.entries(all)) {
     fs.mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true })
@@ -26,10 +32,18 @@ const run = (cwd, args) => spawnSync(process.execPath, [cli, 'instrument', ...ar
 
 describe('parseInstrumentArgs', () => {
   it('parses the action and flags', () => {
-    expect(parseInstrumentArgs(['build', '--out', 'a.zip', '--strict', '--verbose'])).toMatchObject({ instrumentAction: 'build', out: 'a.zip', strict: true, verbose: true })
+    expect(parseInstrumentArgs(['build', '--out', 'a.zip', '--strict', '--verbose'])).toMatchObject({
+      instrumentAction: 'build',
+      out: 'a.zip',
+      strict: true,
+      verbose: true,
+    })
     expect(parseInstrumentArgs(['build', '--no-strict', '--out=b.zip'])).toMatchObject({ strict: false, out: 'b.zip' })
     expect(parseInstrumentArgs(['build'])).toMatchObject({ strict: null, out: null, sideload: false })
-    expect(parseInstrumentArgs(['build', '--sideload', '--host', '192.0.2.5', '--wait=5m'])).toMatchObject({ sideload: true, host: '192.0.2.5' })
+    expect(parseInstrumentArgs(['build', '--sideload', '--host', '192.0.2.5', '--wait=5m'])).toMatchObject({
+      sideload: true,
+      host: '192.0.2.5',
+    })
     expect(parseInstrumentArgs(['build', '--bogus']).unknown).toEqual(['--bogus'])
   })
 })

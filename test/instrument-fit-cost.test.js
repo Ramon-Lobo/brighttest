@@ -10,7 +10,11 @@ import { execFileSync } from 'node:child_process'
 // engine (brs-cli, run through its js entry so it also works on Windows). No timing assert: ms are printed only.
 const brsCli = path.resolve(__dirname, '../node_modules/@ramonlobo/brs-node/bin/brs.cli.js')
 const SRC = path.resolve(__dirname, '../lib/instrument/runtime/source/bt')
-const CORE = fs.readFileSync(path.join(SRC, 'BT_core.brs'), 'utf8').split('\n').filter((l) => !l.startsWith('#')).join('\n')
+const CORE = fs
+  .readFileSync(path.join(SRC, 'BT_core.brs'), 'utf8')
+  .split('\n')
+  .filter((l) => !l.startsWith('#'))
+  .join('\n')
 
 // Each case: [name, fields, string length per field, maxBytes]. Field i has length len + (i % 7) * 3, so sizes tie often.
 const CASES = [
@@ -49,9 +53,15 @@ function run() {
   const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'bt-fit-')), 'fit.brs')
   fs.writeFileSync(file, `${CORE}\nsub main()\n${lines.join('\n')}\nend sub\n`)
   try {
-    const out = execFileSync(process.execPath, [brsCli, file], { encoding: 'utf8', timeout: 120000, maxBuffer: 64 * 1024 * 1024 })
+    const out = execFileSync(process.execPath, [brsCli, file], {
+      encoding: 'utf8',
+      timeout: 120000,
+      maxBuffer: 64 * 1024 * 1024,
+    })
     return out.split(/\r?\n/)
-  } finally { fs.rmSync(path.dirname(file), { recursive: true, force: true }) }
+  } finally {
+    fs.rmSync(path.dirname(file), { recursive: true, force: true })
+  }
 }
 
 describe('BT_fit over-cap output (STA-SP7)', () => {
@@ -72,7 +82,7 @@ describe('BT_fit over-cap output (STA-SP7)', () => {
 
   // Hashes captured from the build before the cost fix (main 381ebc7); the output must stay byte-identical.
   const PIN = {
-    'fits': 'bf0c2e27efd98e62',
+    fits: 'bf0c2e27efd98e62',
     '64KB-at-64KB': '9304818283bebef5',
     '256KB-at-64KB': '578d6b572646384c',
     '256KB-raised': '8c79f82d00eb7c52',
@@ -110,7 +120,11 @@ function runEdges() {
   const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'bt-fit-edge-')), 'edge.brs')
   fs.writeFileSync(file, `${CORE}\n${body}\n`)
   try {
-    const out = execFileSync(process.execPath, [brsCli, file], { encoding: 'utf8', timeout: 120000, maxBuffer: 8 * 1024 * 1024 })
+    const out = execFileSync(process.execPath, [brsCli, file], {
+      encoding: 'utf8',
+      timeout: 120000,
+      maxBuffer: 8 * 1024 * 1024,
+    })
     const lines = out.split(/\r?\n/)
     const res = []
     lines.forEach((l, i) => {
@@ -118,7 +132,9 @@ function runEdges() {
       if (m) res.push({ cap: +m[1], at: lines[i + 2], under: lines[i + 4] })
     })
     return res
-  } finally { fs.rmSync(path.dirname(file), { recursive: true, force: true }) }
+  } finally {
+    fs.rmSync(path.dirname(file), { recursive: true, force: true })
+  }
 }
 
 describe('BT_fit cap edges (STA-SP7-FU)', () => {
@@ -134,7 +150,8 @@ describe('BT_fit cap edges (STA-SP7-FU)', () => {
   })
 
   it('cap minus 1 byte replaces the largest entry with the 18 B marker and records it', () => {
-    const doc = '{"seq":1,"snapshot":{"layers":{"global":{"big":"$truncated:bytes","z":"zz"}}},"truncated":["global.big:bytes"],"v":1}'
+    const doc =
+      '{"seq":1,"snapshot":{"layers":{"global":{"big":"$truncated:bytes","z":"zz"}}},"truncated":["global.big:bytes"],"v":1}'
     expect(ascii.under).toBe(doc)
     expect(Buffer.byteLength(ascii.under)).toBeLessThanOrEqual(ascii.cap - 1)
   })

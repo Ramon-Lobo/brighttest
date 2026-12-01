@@ -11,15 +11,23 @@ import { createRequire } from 'node:module'
 const require = createRequire(import.meta.url)
 const { renderBtConfig } = require('../../lib/instrument/build')
 const brsCli = path.resolve(__dirname, '../../node_modules/.bin/brs-cli')
-const CORE = fs.readFileSync(path.resolve(__dirname, '../../lib/instrument/runtime/source/bt/BT_core.brs'), 'utf8')
-  .split('\n').filter((l) => !l.startsWith('#')).join('\n')
+const CORE = fs
+  .readFileSync(path.resolve(__dirname, '../../lib/instrument/runtime/source/bt/BT_core.brs'), 'utf8')
+  .split('\n')
+  .filter((l) => !l.startsWith('#'))
+  .join('\n')
 
 let tmp
-beforeAll(() => { tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-state-')) })
+beforeAll(() => {
+  tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-state-'))
+})
 afterAll(() => fs.rmSync(tmp, { recursive: true, force: true }))
 
-const configBody = (instrument) => renderBtConfig('0'.repeat(32), instrument)
-  .split('\n').filter((l) => !l.startsWith('#')).join('\n')
+const configBody = (instrument) =>
+  renderBtConfig('0'.repeat(32), instrument)
+    .split('\n')
+    .filter((l) => !l.startsWith('#'))
+    .join('\n')
 
 function run(name, instrument, writes) {
   const main = [
@@ -34,7 +42,12 @@ function run(name, instrument, writes) {
     const child = spawn(process.execPath, [brsCli, file], { stdio: ['ignore', 'pipe', 'pipe'] })
     let out = ''
     const timer = setTimeout(() => child.kill('SIGKILL'), 30000)
-    child.stdout.on('data', (d) => { out += d }); child.stderr.on('data', (d) => { out += d })
+    child.stdout.on('data', (d) => {
+      out += d
+    })
+    child.stderr.on('data', (d) => {
+      out += d
+    })
     child.on('close', () => {
       clearTimeout(timer)
       const line = out.split(/\r?\n/).find((l) => l.startsWith('J:'))
@@ -42,12 +55,15 @@ function run(name, instrument, writes) {
     })
   })
 }
-const W = (sec, key, val) => `    s = CreateObject("roRegistrySection", "${sec}") : s.Write("${key}", ${val}) : s.Flush()`
+const W = (sec, key, val) =>
+  `    s = CreateObject("roRegistrySection", "${sec}") : s.Write("${key}", ${val}) : s.Flush()`
 
 describe('registry layer (headless)', () => {
   it('publishes configured sections as registry.<section>.<key>, structured when the value is JSON', async () => {
     const r = await run('ok', { state: { registrySections: ['prefs'] } }, [
-      W('prefs', 'theme', '"dark"'), W('prefs', 'list', '"[1,2]"'), W('other', 'x', '"hidden"'),
+      W('prefs', 'theme', '"dark"'),
+      W('prefs', 'list', '"[1,2]"'),
+      W('other', 'x', '"hidden"'),
     ])
     expect(r.doc).not.toBeNull()
     expect(r.doc.snapshot.layers.registry).toEqual({ prefs: { list: [1, 2], theme: 'dark' } })
@@ -55,7 +71,10 @@ describe('registry layer (headless)', () => {
   })
 
   it('redacts a sensitive key as <redacted:key>', async () => {
-    const r = await run('redact', { state: { registrySections: ['auth'] } }, [W('auth', 'access_token', '"abc123"'), W('auth', 'user', '"u1"')])
+    const r = await run('redact', { state: { registrySections: ['auth'] } }, [
+      W('auth', 'access_token', '"abc123"'),
+      W('auth', 'user', '"u1"'),
+    ])
     const reg = r.doc.snapshot.layers.registry
     expect(reg.auth.access_token).toBe('<redacted:access_token>')
     expect(reg.auth.user).toBe('u1')

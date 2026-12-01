@@ -12,24 +12,42 @@ const { collectFacts } = require('../lib/device-installed')
 let tmp, zip
 const buffer = Buffer.from('PK-fake-package')
 const hash = crypto.createHash('sha256').update(buffer).digest('hex')
-beforeAll(() => { tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-pkgbuf-')); zip = path.join(tmp, 'app.zip'); fs.writeFileSync(zip, buffer) })
+beforeAll(() => {
+  tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-pkgbuf-'))
+  zip = path.join(tmp, 'app.zip')
+  fs.writeFileSync(zip, buffer)
+})
 afterAll(() => fs.rmSync(tmp, { recursive: true, force: true }))
 
 const ok = { status: 200, headers: { get: () => null } }
 function run(opts) {
   const seen = { facts: null, installs: [] }
   const fetch = async (url, init) => {
-    if (/query\/active-app$/.test(url)) return { ...ok, text: async () => '<active-app><app id="dev">S</app></active-app>' }
+    if (/query\/active-app$/.test(url))
+      return { ...ok, text: async () => '<active-app><app id="dev">S</app></active-app>' }
     if (/launch\/dev$/.test(url)) return { ...ok, text: async () => '' }
-    if (init.headers && init.headers.Authorization) { seen.installs.push(init.body); return { ...ok, text: async () => 'Install Success' } }
+    if (init.headers && init.headers.Authorization) {
+      seen.installs.push(init.body)
+      return { ...ok, text: async () => 'Install Success' }
+    }
     return { status: 401, headers: { get: () => 'Digest realm="r", nonce="n", qop="auth"' }, text: async () => '' }
   }
   const deps = {
-    fetch, log: () => {}, tcpProbe: async () => true, sleep: async () => {}, activeTries: 2,
-    collectFacts: async (a) => { seen.facts = a; return { sha256: hash, size: buffer.length, manifest: {}, git: {} } },
+    fetch,
+    log: () => {},
+    tcpProbe: async () => true,
+    sleep: async () => {},
+    activeTries: 2,
+    collectFacts: async (a) => {
+      seen.facts = a
+      return { sha256: hash, size: buffer.length, manifest: {}, git: {} }
+    },
     acquireForLane: async () => ({ lease: { release() {} } }),
   }
-  return sideload({ rootDir: tmp }, { host: '192.0.2.5', password: 'pw', ...opts }, deps).then((code) => ({ code, seen }))
+  return sideload({ rootDir: tmp }, { host: '192.0.2.5', password: 'pw', ...opts }, deps).then((code) => ({
+    code,
+    seen,
+  }))
 }
 const packageReads = (spy) => spy.mock.calls.filter((c) => c[0] === zip).length
 
@@ -43,7 +61,9 @@ describe('sideload package buffer', () => {
       expect(r.seen.facts.zipData).toBe(buffer)
       expect(r.seen.facts.sha256).toBe(hash)
       expect(r.seen.installs).toHaveLength(1)
-    } finally { spy.mockRestore() }
+    } finally {
+      spy.mockRestore()
+    }
   })
   it('given { buffer, hash }, does not need the file to exist', async () => {
     const r = await run({ zip: path.join(tmp, 'gone.zip'), pkg: { buffer, hash } })
@@ -56,7 +76,9 @@ describe('sideload package buffer', () => {
       expect(r.code).toBe(0)
       expect(packageReads(spy)).toBe(1)
       expect(r.seen.facts.sha256).toBeUndefined()
-    } finally { spy.mockRestore() }
+    } finally {
+      spy.mockRestore()
+    }
   })
 })
 
@@ -70,6 +92,8 @@ describe('collectFacts with a known hash', () => {
       const b = await collectFacts({ zipData: buffer, cwd: tmp })
       expect(b.sha256).toBe(hash)
       expect(spy).toHaveBeenCalled()
-    } finally { spy.mockRestore() }
+    } finally {
+      spy.mockRestore()
+    }
   })
 })

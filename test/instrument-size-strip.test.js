@@ -18,12 +18,20 @@ const unindent = (l) => l.replace(/^[ \t]+/, '')
 const lines = (t) => t.replace(/\n$/, '').split('\n')
 
 let tmp
-beforeAll(() => { tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-inssize-')) })
+beforeAll(() => {
+  tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-inssize-'))
+})
 afterAll(() => fs.rmSync(tmp, { recursive: true, force: true }))
 
 describe('staged runtime strip (ADR 0020 D3)', () => {
   it('stripped output has no full-line comment or blank line and keeps every other line identical after removing leading whitespace', () => {
-    for (const args of [[true, true, false], [true, true, true], [true, false, false], [false, true, false], [false, false, false]]) {
+    for (const args of [
+      [true, true, false],
+      [true, true, true],
+      [true, false, false],
+      [false, true, false],
+      [false, false, false],
+    ]) {
       const raw = runtimeSourceRaw(...args)
       const out = runtimeSource(...args)
       expect(lines(out).some((l) => isFullLineComment(l) || isBlank(l))).toBe(false)
@@ -44,8 +52,22 @@ describe('staged runtime strip (ADR 0020 D3)', () => {
   })
 
   it('strips only leading spaces and tabs: strings, trailing comments, #if lines and line count are kept', () => {
-    const src = ['sub A()', '    s = "  a"', '\t\tt = "\tb"   \' keep  ', "  ' gone", '  #if BT_AGENT', '        x = 1', '  #end if', '\t \ty = "q"', 'end sub'].join('\n')
-    expect(stripForStaging(src)).toBe(['sub A()', 's = "  a"', 't = "\tb"   \' keep  ', '#if BT_AGENT', 'x = 1', '#end if', 'y = "q"', 'end sub'].join('\n') + '\n')
+    const src = [
+      'sub A()',
+      '    s = "  a"',
+      '\t\tt = "\tb"   \' keep  ',
+      "  ' gone",
+      '  #if BT_AGENT',
+      '        x = 1',
+      '  #end if',
+      '\t \ty = "q"',
+      'end sub',
+    ].join('\n')
+    expect(stripForStaging(src)).toBe(
+      ['sub A()', 's = "  a"', 't = "\tb"   \' keep  ', '#if BT_AGENT', 'x = 1', '#end if', 'y = "q"', 'end sub'].join(
+        '\n',
+      ) + '\n',
+    )
     // the strip never joins or splits lines: kept lines map one to one
     const raw = runtimeSourceRaw(true, true, false)
     expect(lines(runtimeSource(true, true, false)).length).toBe(kept(raw).length)
@@ -60,7 +82,10 @@ describe('staged runtime strip (ADR 0020 D3)', () => {
   it('TP-INS-16: the real built zip has at most 1512 lines and 61200 bytes under source/bt + components/bt', async () => {
     // Same measure as the test pack: every file (XML and BT_config.brs included), `unzip -p ... | wc -l` for lines.
     const out = path.join(tmp, 'legacy.bt-instrumented.zip')
-    const cfg = { ...loadConfig(path.resolve(__dirname, '../examples/legacy-app')), stagingDir: path.join(tmp, 'stage') }
+    const cfg = {
+      ...loadConfig(path.resolve(__dirname, '../examples/legacy-app')),
+      stagingDir: path.join(tmp, 'stage'),
+    }
     const r = await build(cfg, { log: () => {}, out })
     expect(r.exitCode).toBe(0)
     const z = await JSZip.loadAsync(fs.readFileSync(out))
@@ -74,7 +99,8 @@ describe('staged runtime strip (ADR 0020 D3)', () => {
     }
     console.log(`TP-INS-16 built zip: ${names.length} files, ${nl} lines, ${bytes} bytes`)
     // Wiring: the agent assets and the runtime in the zip are the stripped ones (fails if setFile used the raw text).
-    for (const a of AGENT_ASSETS.filter((x) => x.dest.endsWith('.brs'))) expect(await z.file(a.dest).async('string')).toBe(stagedAsset(a))
+    for (const a of AGENT_ASSETS.filter((x) => x.dest.endsWith('.brs')))
+      expect(await z.file(a.dest).async('string')).toBe(stagedAsset(a))
     expect(await z.file('source/bt/BT_runtime.brs').async('string')).toBe(runtimeSource(true, true, false))
     console.log(`TP-INS-16 headroom: ${61200 - bytes} bytes under 61200, ${1512 - nl} lines under 1512`)
     expect(nl).toBeLessThanOrEqual(1512)
