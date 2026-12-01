@@ -49,6 +49,7 @@
     "test:coverage": "vitest run --coverage",
     "test:integration": "vitest run --config vitest.integration.config.mjs",
     "test:watch": "vitest",
+    "bench": "node scripts/bench.js",
     "check:denylist": "node scripts/check-denylist.js",
     "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.strict.json",
     "skills:manifest": "node scripts/gen-skills-manifest.js",

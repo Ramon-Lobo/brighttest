@@ -1,6 +1,6 @@
 # Benchmark
 
-`node scripts/bench.js` records a small table of numbers, with no device. It writes `bench.json` and `bench.md`
+`npm run bench` (or `node scripts/bench.js`) records a small table of numbers, with no device. It writes `bench.json` and `bench.md`
 to `scripts/bench-out/` (gitignored), or to the directory given by `--out`. The `Bench` workflow runs it on every
 release tag and on demand, and uploads the output as an artifact. It is a record, not a gate: compare the table
 from one release with the table from the next.
@@ -16,6 +16,19 @@ Flags: `--out <dir>`, `--only lane,e2e,studio,proxy`, `--runs`, `--steps`, `--ti
 
 Numbers depend on the machine. Compare runs from the same runner type, and read a change that is large and
 repeated, not a single run.
+
+## Recorded baseline
+
+One local run on a 12-core macOS arm64 machine, Node 22, version 0.8.0, under load (about 14). Treat it as a
+reference for order of magnitude; the release table from the `Bench` workflow is the one to compare against.
+
+| Metric | Value |
+|---|---|
+| greenfield-app default lane (median of 3) | 3410 ms |
+| legacy-app default lane (median of 3) | 4411 ms |
+| e2e time per step, 6k-node tree | 290.9 ms |
+| Studio idle CPU, 6k-node tree | 0.2 % of one core |
+| proxy heap + buffers, before / after 300 x 64 KB requests | 24.5 / 55.7 MB |
 
 ## Device section (run by hand)
 

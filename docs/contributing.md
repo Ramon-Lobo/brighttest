@@ -67,7 +67,8 @@ real Roku project. Run `npm unlink -g brighttest` when you're done.
    ```
    Unit tests are in `test/`; integration tests and their fixture live in `test/integration/` and
    `test/fixtures/`. CI runs unit on Node 22 and 24 and integration on Node 22. Add or update tests for
-   behaviour you change.
+   behaviour you change. `npm run bench` records a small, no-device benchmark table (see `scripts/BENCH.md`);
+   the `Bench` workflow uploads it as an artifact on release tags. It is a record, not a gate.
 4. **For device-lane changes, also verify on hardware** — the integration suite covers everything that
    runs without a device; `--device` / `--cross-check` can only be confirmed on a real Roku. Note what
    you ran in your PR:
