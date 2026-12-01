@@ -105,8 +105,8 @@ instrumented build the tile says no layers were published; see [Instrumented bui
 
 ### Editing
 
-Editing needs the instrument hub: Studio starts it itself while it holds the lease, only when started with a device host,
-and the build must have connected to it (an `agent.hello`). Click a value in `global`, `scene` or `registry` to edit it.
+Editing needs the instrument hub: Studio starts it itself while it holds the lease, when started with a device host or after you connect one on the
+Devices page, and the build must have connected to it (an `agent.hello`). Click a value in `global`, `scene` or `registry` to edit it.
 The value keeps its type (a string stays a string). The edit is validated like a `setState` flow step and sent to the app
 as a command; an ack chip then walks **received**, **applied**, **reflected**, or shows the error. **+ setState step**
 adds the edit to the open flow, and **+** on a leaf adds an `assertState`. Registry values are edited as a whole
@@ -161,7 +161,7 @@ there is no hub, the device is held elsewhere, or the routes are unreachable.
 | Message or code | Meaning |
 | --- | --- |
 | `Device is held elsewhere; edit not sent.` (HTTP 423) | Another session holds the device; nothing was written. |
-| 503 `NO_HUB` | No instrument hub (no device host, or no valid `BRIGHTTEST_HUB_TOKEN`); the panel falls back to read only. |
+| 503 `NO_HUB` | No instrument hub (no device connected yet, a device pool, or no valid `BRIGHTTEST_HUB_TOKEN`); the panel falls back to read only. |
 | 409 `STATE_NOT_INSTRUMENTED` | No `agent.hello` yet: the build is not instrumented or has not reached the hub. |
 | 400 `REDACTED_VALUE` | The value is a mask marker, not a real value. |
 | 413 `STATE_TOO_LARGE`, 409 `STORE_FULL` | Request body over 256 KB or state payload over 64 KB, or 20 snapshots already stored. |
@@ -317,7 +317,7 @@ An install runs under the device lease (the same 423 and Take the device back fl
 ## Other pages
 
 **Runs** (run flows and step through a time-travel trace; each run frame carries the app state snapshot), **Record**
-(capture remote presses into a flow), **Devices** (discover and switch Rokus) and **Settings** (a read-mostly page of the effective settings, below). **Run** executes state and network steps too (`setState`, `snapshot`, `restore`, `callFunc`, `waitForAgent`, `mockHttp`, `assertRequest` and the rest) through Studio's own hub, the same way `brighttest e2e run` does; with no hub (no `BRIGHTTEST_HUB_TOKEN`, pool mode) such a flow fails before step 1 with the hub's message. `assertLog` and `expectNoLog` still need `e2e run`. **Stop** (`POST /api/run/stop` with the `runId` from the stream's `start` event; 200, or 409 `NOT_RUNNING`) ends a run between steps or mid-step: a polling step stops within about 250 ms, at most one device request is still in flight, and the stream sends `stopped` then `done` with `stopped: true`. The run is saved as **stopped**, the end-of-run cleanup (network rules, flow snapshots, unmatched mode) runs as for any end, and Studio keeps the device lease. A `setState`, `snapshot`, `restore` or `callFunc` already queued on the hub is not recalled and may still apply. Closing the page also stops the run, and only one run is active at a time (a second `/api/run` answers 409 `RUN_IN_PROGRESS`). The **Network** tile shows the hub's HTTP traffic; see [E2E: Network panel](/e2e/#network-panel).
+(capture remote presses into a flow), **Devices** (discover and switch Rokus) and **Settings** (a read-mostly page of the effective settings, below). **Run** executes state and network steps too (`setState`, `snapshot`, `restore`, `callFunc`, `waitForAgent`, `mockHttp`, `assertRequest` and the rest) through Studio's own hub, the same way `brighttest e2e run` does; with no hub (no `BRIGHTTEST_HUB_TOKEN`, pool mode) such a flow fails before step 1 with the hub's message. `assertLog` and `expectNoLog` still need `e2e run`. **Stop** (`POST /api/run/stop` with the `runId` from the stream's `start` event; 200, or 409 `NOT_RUNNING`) ends a run between steps or mid-step: a polling step stops within about 250 ms, at most one device request is still in flight, and the stream sends `stopped` then `done` with `stopped: true`. The run is saved as **stopped**, the end-of-run cleanup (network rules, flow snapshots, unmatched mode) runs as for any end, and Studio keeps the device lease. A `setState`, `snapshot`, `restore` or `callFunc` already queued on the hub is not recalled and may still apply. Closing the page also stops the run, and only one run is active at a time (a second `/api/run` answers 409 `RUN_IN_PROGRESS`). Connecting to a device from the Devices page (`POST /api/connect`) while a run is in flight answers 409 `RUN_IN_PROGRESS` (409 `INSTALL_IN_PROGRESS` during a build install) and changes nothing; the page shows the message. A successful connect creates the instrument hub for the new device, or replaces the one bound to the previous device. The **Network** tile shows the hub's HTTP traffic; see [E2E: Network panel](/e2e/#network-panel).
 ### Settings page
 
 Settings shows what Studio is using and where each value came from; it changes only two things, both on request: **Save as project default** and **Reset Studio preferences in this

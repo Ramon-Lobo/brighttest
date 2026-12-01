@@ -29,6 +29,10 @@ Versions follow semver; while on 0.x, a minor release may contain breaking chang
   set. A bad value exits 2 on the headless lanes.
 
 ### Fixes
+- **Studio:** connecting a device from the Devices page now creates the instrument hub for it (a Studio started with no
+  device had none) or replaces the one bound to the previous device, so the State and Network panels work after the
+  connect. A connect during a run or a build install is refused with 409 `RUN_IN_PROGRESS` or `INSTALL_IN_PROGRESS`
+  and leaves the run alone.
 - **Instrument:** the agent keeps a batch of state acks until the hub answers 200. After a failed POST (a transport
   error or any status other than 200 and 409) the batch is put back once, ahead of newer acks, so one failed request no
   longer loses an ack. The network rewrite's hello now backs off the same way as the agent's hello (2 s, 5 s, then 30 s)

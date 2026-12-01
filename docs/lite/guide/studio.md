@@ -56,9 +56,10 @@ Studio prints one line about its instrument hub.
 | Line | Meaning |
 |---|---|
 | `hub: on (port 8790, passthrough to 2 hosts)` | Hub running. |
-| `hub: off (<why>)` | `BRIGHTTEST_HUB_TOKEN not set`, malformed token (must be 32 lowercase hex characters), no device, or a device pool. |
+| `hub: off (<why>)` | `BRIGHTTEST_HUB_TOKEN not set`, malformed token (must be 32 lowercase hex characters), no device, or a device pool. Connecting a device on the Devices page starts the hub afterwards (not in pool mode). |
 
 - Warns when the passthrough allow-list (`instrument.net.upstreamHosts`) is empty and `unmatched` is not `fail`.
+- Connecting from the Devices page during a run answers 409 `RUN_IN_PROGRESS` (409 `INSTALL_IN_PROGRESS` during an install) and changes nothing. A connect replaces the hub bound to the previous device.
 - For a flow run from Studio, the hub's net config is `instrument.net` merged with the flow's `config.net` (flow wins per key), as in `e2e run`.
 
 ## Security model
@@ -136,7 +137,7 @@ Screenshot: see the full guide. (State tile from the scripted stand-in app; `nam
 
 ### Editing
 
-Editing needs the instrument hub. Studio starts it itself while it holds the lease, only with a device host, and the build must have connected (an `agent.hello`).
+Editing needs the instrument hub. Studio starts it itself while it holds the lease, with a device host or after you connect one on the Devices page, and the build must have connected (an `agent.hello`).
 
 1. Click a value in `global`, `scene` or `registry`. It keeps its type (a string stays a string).
 2. The edit is validated like a `setState` step and sent as a command.
@@ -190,7 +191,7 @@ Lists the app's `state.action` log (seq, type, hash before and after), refreshed
 | Message or code | Meaning |
 | --- | --- |
 | `Device is held elsewhere; edit not sent.` (HTTP 423) | Another session holds the device; nothing written. |
-| 503 `NO_HUB` | No hub (no device host, or no valid `BRIGHTTEST_HUB_TOKEN`); panel falls back to read only. |
+| 503 `NO_HUB` | No hub (no device connected yet, pool mode, or no valid `BRIGHTTEST_HUB_TOKEN`); panel falls back to read only. |
 | 409 `STATE_NOT_INSTRUMENTED` | No `agent.hello` yet: not instrumented or not reached the hub. |
 | 400 `REDACTED_VALUE` | The value is a mask marker. |
 | 413 `STATE_TOO_LARGE`, 409 `STORE_FULL` | Body over 256 KB or state over 64 KB, or 20 snapshots already stored. |
