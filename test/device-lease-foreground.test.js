@@ -36,7 +36,10 @@ afterEach(async () => {
 const DEV_ID_ONLY = '<active-app><app id="dev" type="appl" ui-location="other">X</app></active-app>'
 const DEV_UI_ONLY = '<active-app><app id="999" type="appl" ui-location="dev">X</app></active-app>'
 const wait = async (cond, ms = 1500) => { const end = Date.now() + ms; while (!cond() && Date.now() < end) await new Promise((r) => setTimeout(r, 10)) }
+// A fixed quiet window, used only where the assertion is that nothing happens (no request, no warning).
+// Where a request was made, wait for its socket to close instead (`answered`).
 const settle = (ms = 150) => new Promise((r) => setTimeout(r, ms))
+const answered = async (n = 1) => { await wait(() => closes.length >= n, 3000); expect(closes.length, 'the probe request never finished').toBeGreaterThanOrEqual(n) }
 let alive = true
 const seam = { isAlive: () => alive, pidStart: () => null }
 
@@ -55,7 +58,7 @@ describe('foreground advisory (LSE-T15)', () => {
   it('warns once when the dev channel is in front and the lease is free', async () => {
     const { warns } = await go()
     await wait(() => warns.length > 0)
-    await settle()
+    await answered()
     expect(warns).toHaveLength(1)
     expect(warns[0]).toMatch(/dev channel in the foreground but no brighttest lease holder/)
     expect(warns[0]).not.toMatch(/SERIAL123/)
@@ -83,7 +86,7 @@ describe('foreground advisory (LSE-T15)', () => {
   it('stays silent for another foreground app', async () => {
     body = OTHER
     const { warns } = await go()
-    await wait(() => reqs.length > 0); await settle()
+    await wait(() => reqs.length > 0); await answered()
     expect(reqs).toHaveLength(1)
     expect(warns).toEqual([])
   })
@@ -100,16 +103,16 @@ describe('foreground advisory (LSE-T15)', () => {
 
   it('stays silent on HTTP 500 with a dev body', async () => {
     server.removeAllListeners('request')
-    server.on('request', (req, res) => { reqs.push(req.url); res.statusCode = 500; res.end(DEV) })
+    server.on('request', (req, res) => { reqs.push(req.url); req.socket.on('close', () => closes.push(0)); res.statusCode = 500; res.end(DEV) })
     const { warns } = await go()
-    await wait(() => reqs.length > 0); await settle()
+    await wait(() => reqs.length > 0); await answered()
     expect(warns).toEqual([])
   })
 
   it('stays silent on an oversize response', async () => {
     body = DEV + ' '.repeat(70 * 1024)
     const { warns } = await go()
-    await wait(() => reqs.length > 0); await settle(300)
+    await wait(() => reqs.length > 0); await answered()
     expect(warns).toEqual([])
   })
 
@@ -212,7 +215,7 @@ describe('foreground advisory (LSE-T15)', () => {
         hosts: ['127.0.0.1'], port, dir, env: {}, timers: false, waitMs: 3000, pollMs: 20, pid: 3001,
         identity: { worktree: '/tmp/wt', branch: 'b' }, hostname: 'h', ...seam, onWarn: (m) => warns.push(m),
       })
-      await wait(() => warns.length > 0); await settle()
+      await wait(() => warns.length > 0); await answered()
       expect(spy.mock.calls.map((c) => c[0].host)).toEqual(['127.0.0.1'])
       expect(reqs).toHaveLength(1)
       expect(warns).toHaveLength(1)
