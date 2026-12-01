@@ -120,7 +120,8 @@ describe('POST /api/run/stop', () => {
     // No device request after the stop, beyond the one in flight when it arrived.
     const total = fake.log.filter((e) => e.endpoint).length
     const after = fake.log.filter((e) => e.service && e.startMs > t0 + 5 && e.endpoint)
-    await stays(() => fake.log.filter((e) => e.endpoint).length === total, 600, 'device request count')
+    // The one request in flight when the stop arrived may still be logged; nothing else may follow it.
+    await stays(() => fake.log.filter((e) => e.endpoint).length <= total + 1, 600, 'device request count')
     const later = fake.log.filter((e) => e.startMs > t0 + 300 && e.endpoint)
     expect(later.length).toBe(0)
     expect(after.length).toBeLessThanOrEqual(2)
