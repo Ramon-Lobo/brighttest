@@ -38,6 +38,7 @@
   "scripts": {
     "test": "npm run test:unit && npm run test:integration",
     "test:unit": "vitest run",
+    "test:docs": "vitest run --config vitest.docs.config.mjs",
     "test:coverage": "vitest run --coverage",
     "test:integration": "vitest run --config vitest.integration.config.mjs",
     "test:watch": "vitest",

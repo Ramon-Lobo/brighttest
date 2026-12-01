@@ -36,7 +36,12 @@ jobs:
       # goes to the job summary. The other matrix leg runs the plain suite.
       - run: npm run test:unit
         if: matrix.node-version != '22'
+      # Documentation and generated-facts tests, kept out of the default unit loop.
+      - run: npm run test:docs
+        if: matrix.node-version != '22'
       - run: npm run test:coverage
+        if: matrix.node-version == '22'
+      - run: npm run test:docs
         if: matrix.node-version == '22'
       - name: Coverage floor and per-file table
         if: matrix.node-version == '22'
