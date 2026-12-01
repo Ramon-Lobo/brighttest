@@ -299,7 +299,9 @@ Studio can list the capture devices on its own machine (first step toward a serv
 - macOS and Windows ask ffmpeg (optional); Linux reads `/sys/class/video4linux`.
 - `brighttest.json` `studio.feed`: `device` (name or `index:<n>`), `fps` 1-30 (15), `width` 320-1920 (1280), `quality` 2-15 (5). A bad block warns and is ignored. The name must match exactly; no fallback.
 
-Only the listing and config key exist so far; the capture process, stream routes and flags come later.
+- Flags: `studio --feed-list` prints the names and exits; `studio --feed <device>` sets `studio.feed.device` for that run.
+
+Only the listing, config key and flags exist so far; the capture process and stream routes come later.
 
 ## Builds page
 

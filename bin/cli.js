@@ -356,6 +356,16 @@ function studioStartOptions(o, extra) {
   }
 }
 
+// --feed <spec> sets studio.feed.device for this run only (never written to brighttest.json); the other feed keys
+// come from the config or the defaults. The spec is already validated.
+function studioConfigWithFeed(cfg, spec) {
+  if (spec === null || spec === undefined) return cfg
+  const base = (cfg && cfg.studio && cfg.studio.feed) || require('../lib/config').resolveStudioFeed({}).feed
+  const studio = { ...((cfg && cfg.studio) || {}), feed: { ...base, device: spec } }
+  delete studio.feedWarning
+  return { ...cfg, studio }
+}
+
 // Studio start failure -> exit code: usage mistakes and a missing UI bundle are 2, everything else 1.
 function studioExitCode(e) {
   return e && (e.code === 'USAGE' || e.code === 'UI_NOT_BUILT') ? 2 : 1
@@ -726,6 +736,8 @@ const STUDIO_SPEC = {
   flowsDir: { flags: ['--flows-dir'], type: 'string' },
   as: { flags: ['--as'], type: 'string' },
   simulator: { flags: ['--simulator'], type: 'boolean' },
+  feed: { flags: ['--feed'], type: 'string' },
+  feedList: { flags: ['--feed-list'], type: 'boolean' },
   open: { flags: ['--open', '-o'], type: 'boolean' },
   help: { flags: ['--help', '-h'], type: 'boolean' },
 }
@@ -740,6 +752,8 @@ function parseStudioArgs(rest) {
     open: false,
     simulator: false,
     as: null,
+    feed: null,
+    feedList: false,
     help: false,
     errors: [],
   }
@@ -769,6 +783,7 @@ Usage:
   brighttest studio --host <ip> [--port 8700] [--app dev] [--as <agent>] [--flows-dir flows] [--open]
   brighttest studio --host                (no value: pick from cached + discovered devices)
   brighttest studio --simulator [--port 8700] [--flows-dir flows] [--open]
+  brighttest studio --feed-list           (print the local capture devices and exit)
 
 Options:
   --host <ip>        Roku device IP (or ROKU_HOST). Without one: the only cached device; several cached
@@ -785,6 +800,11 @@ Options:
                      engine (the patched engine when installed, else the stock brs-node that ships with brighttest)
                      unless engines.brsNode or BRIGHTTEST_ENGINES picks another one.
                      Takes no value; cannot be combined with --host or a device pool.
+  --feed <device>    Capture device for the live feed in this Studio run: its exact name, or index:<n>.
+                     Overrides studio.feed.device in brighttest.json; no fallback to another device.
+  --feed-list        Print the capture devices Studio can see (labels only, one per line) and exit.
+                     Needs no --host and does not touch a Roku. Uses ffmpeg on macOS and Windows
+                     (without it the list is empty and a note goes to stderr).
   -o, --open         Open the studio in your browser
   -h, --help         Show this help
 
@@ -1143,6 +1163,18 @@ async function runCommand(argv) {
       return 0
     }
     if (o.errors.length) return usageErrors('studio', o.errors)
+    if (o.feedList) {
+      const { devices, note } = await require('../lib/studio/feed-devices').listDevices()
+      for (const d of devices) console.log(d.label)
+      if (note) console.error(`[brighttest studio] ${note}`)
+      return 0
+    }
+    if (o.feed !== null && !require('../lib/studio/feed-devices').validateSpec(o.feed).ok) {
+      console.error(
+        '[brighttest studio] --feed needs a capture device name (no quotes, colon or URL) or index:<n>; run --feed-list to see the names',
+      )
+      return 2
+    }
     if (o.badSimulator) {
       console.error(`[brighttest studio] ${o.badSimulator}: --simulator is a flag and takes no value`)
       return 2
@@ -1185,7 +1217,7 @@ async function runCommand(argv) {
           port: o.port || 8700,
           portFallback: fallback,
           rootDir: process.cwd(),
-          cfg: loadConfig(process.cwd(), null),
+          cfg: studioConfigWithFeed(loadConfig(process.cwd(), null), o.feed),
           simLog: (m) => console.error(m),
         }),
       )
@@ -1494,6 +1526,7 @@ module.exports = {
   run,
   parseNetArgs,
   studioStartOptions,
+  studioConfigWithFeed,
   parseArgs,
   parseInstrumentArgs,
   INSTRUMENT_ACTIONS,
