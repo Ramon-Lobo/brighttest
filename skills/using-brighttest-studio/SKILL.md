@@ -35,8 +35,8 @@ brighttest studio --host <ip> [--password <pw>] [--port 8700] [--app dev] [--flo
   redacted by default (the app's agent masks secret-looking keys itself; Studio adds `instrument.state.redact.paths`), and
   "show raw" reveals only what Studio masks on top of that, behind a banner. A `<redacted:...>` marker is not a real value:
   Studio always refuses to write one, and a restore skips masked values (it reports how many). Registry values are edited
-  one `<section>.<key>` at a time; a structured value is read only.
-  A snapshot holds at most 64 KB and the store keeps 20. Without an instrumented build the tab stays read-only (see
+  one `<section>.<key>` at a time; a structured value is read only. `GET /api/state` may reuse a tree read up to 1 s
+  earlier (`treeAgeMs`): add `?fresh=1` to assert right after a write. A snapshot holds at most 64 KB and the store keeps 20. Without an instrumented build the tab stays read-only (see
   `testing-app-state`).
 
 ## Simulator target (no device)
