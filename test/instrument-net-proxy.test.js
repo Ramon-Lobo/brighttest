@@ -286,6 +286,21 @@ describe('SSRF guard table (TP-NET-06)', () => {
     expect(loop.status).toBe(502);
     expect(loop.body).toMatch(/too many redirects/);
   });
+  it('redirects keep credential headers on the same origin and drop them when leaving it', async () => {
+    const seen = [];
+    const other = http.createServer((req, res) => { seen.push({ authorization: req.headers.authorization, cookie: req.headers.cookie, other: req.headers['x-keep'] }); res.end('ok'); });
+    await new Promise((r) => other.listen(0, '127.0.0.1', r));
+    cleanups.push(() => new Promise((r) => other.close(r)));
+    const otherPort = other.address().port;
+    const o = await origin();
+    const h = await harness({ upstreamHosts: [`127.0.0.1:${o.port}`, `127.0.0.1:${otherPort}`], unmatched: 'passthrough' });
+    const headers = { authorization: 'Bearer t', cookie: 'a=b', 'x-keep': 'yes' };
+    const same = await request(`${h.base}${o.url}/redirect?to=/auth`, { headers });
+    expect(same.status).toBe(200);
+    const cross = await request(`${h.base}${o.url}/redirect?to=${encodeURIComponent(`http://127.0.0.1:${otherPort}/x`)}`, { headers });
+    expect(cross.status).toBe(200);
+    expect(seen).toEqual([{ authorization: undefined, cookie: undefined, other: 'yes' }]);
+  });
   it('a bad target is a 400 and CONNECT through handle is refused', async () => {
     const h = await harness();
     expect((await request(`${h.base}not-a-url`)).status).toBe(400);
