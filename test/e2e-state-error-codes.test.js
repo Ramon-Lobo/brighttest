@@ -38,6 +38,10 @@ afterEach(() => {
 })
 
 const acquire = async () => ({ lease: { release() {} } })
+// State steps need the instrument hub. The step is stubbed, so the hub is a stand-in: a real one binds the fixed
+// port 8790, and when another process on the machine already holds it the run reports "hub not started" and fails
+// before any step runs, hiding the typed error under test.
+const startLanHub = async () => ({ hellos: 0, stop: async () => {} })
 async function runFlow(steps) {
   const stub = createFakeRoku({ scenario: 'replay-then-live' })
   const a = await stub.start()
@@ -55,7 +59,7 @@ async function runFlow(steps) {
         screenshots: path.join(dir, 'shots'),
         screenshotsMode: 'off',
       },
-      { acquireForLane: acquire },
+      { acquireForLane: acquire, startLanHub },
     )
     return code
   } finally {
