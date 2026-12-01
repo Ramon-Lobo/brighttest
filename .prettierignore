@@ -1,0 +1,3 @@
+lib/studio/public/
+**/fixtures/
+coverage/

@@ -184,3 +184,4 @@ published; the sections above carry their reasoning, and each cited number is li
 - **0058** Nested callers accept a live command lease instead of renewing it.
 - **0060** Docs toolchain: VitePress 1.x on a patched vite 6 through a `$vite` override.
 - **0061** Docs in two tiers: lite pages at the usual URLs, full pages under `/full/`, agents read the full tier.
+- **0062** Dev-only ESLint and Prettier: correctness rules as errors with a suppressions file, size ceilings ratcheted down, one format commit.

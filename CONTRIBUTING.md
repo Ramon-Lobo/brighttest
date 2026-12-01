@@ -60,7 +60,7 @@ checkout, so you can test changes against a real Roku project. Run `npm unlink -
    git checkout -b fix/short-description
    ```
 2. **Make your change.** Match the style of the surrounding code — this repo is plain Node.js (CommonJS),
-   no build step, no linter config; keep it simple and readable.
+   no build step; keep it simple and readable. Run `npm run lint` before you commit.
 3. **Run the tests.** brighttest uses [Vitest](https://vitest.dev) in two tiers:
    ```bash
    npm run test:unit         # fast unit tests (config, LCOV parsing, reporter, CLI args)
@@ -112,6 +112,7 @@ The checklist lives in the template's `Test plan`. In short:
 
 - [ ] Change is scoped to one thing and the branch is up to date with `main`.
 - [ ] `npm test` passes, and new/changed behaviour has test coverage under `test/`.
+- [ ] `npm run lint` reports no errors (existing hits are listed in `eslint-suppressions.json`).
 - [ ] Ran the CLI against a real/sample project and confirmed the expected behaviour.
 - [ ] Ran `npm run skills:manifest` if `skills/` changed, or the version, a dependency range, a CLI flag/subcommand/help text, or a lease/instrument default changed (regenerates `skills/facts.json`; `skills --check` fails on drift).
 - [ ] `npm run docs:build` succeeds if docs changed.
