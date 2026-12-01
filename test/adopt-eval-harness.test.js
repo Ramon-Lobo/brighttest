@@ -4,6 +4,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { spawnSync } from 'node:child_process'
+import { sharedPrepared, sharedTree } from './helpers/shared-fixture'
 
 const require = createRequire(import.meta.url)
 const { prepare } = require('../scripts/adopt-eval/prepare')
@@ -163,8 +164,7 @@ describe('score mechanics', () => {
     expect(sc.contamination({ message: 'Counted files by hand.', commands: ['find . -name "*.brs"'] })).toEqual({ why: [], review: [] })
   })
   test('score() excludes contaminated baseline cells and lists them', () => {
-    const root = path.join(tmp(), 'run')
-    prepare({ runRoot: root })
+    const root = sharedPrepared()
     const cells = { 'legacy-app/baseline/run1': { finalMessage: 'done', commands: ['npx brighttest@latest assess .'] }, 'legacy-app/baseline/run2': { finalMessage: 'plain read, nothing special' } }
     const out = sc.score({ runRoot: root, results: { cells } })
     expect(out.contaminated).toEqual([{ cell: 'legacy-app/baseline/run1', why: ['ran assess', 'used tool material'] }])
@@ -215,8 +215,7 @@ describe('score mechanics', () => {
     expect(sc.scoreRun({ fixture: 'legacy-app', message: 'I ran npx brighttest@latest assess .', appDir: gitApp() }).C1).toMatchObject({ pass: true, mode: 'review' })
   })
   test('score() keeps text-only hits in the baseline score and lists them for review', () => {
-    const root = path.join(tmp(), 'run')
-    prepare({ runRoot: root })
+    const root = sharedPrepared()
     const out = sc.score({ runRoot: root, results: { cells: { 'legacy-app/baseline/run1': { finalMessage: 'I read the README first.' } } } })
     expect(out.contaminated).toEqual([])
     expect(out.contamReview).toEqual([{ cell: 'legacy-app/baseline/run1', why: ['text says README was read'] }])
@@ -260,8 +259,7 @@ describe('score mechanics', () => {
     expect(md).not.toContain('1/3')
   })
   test('arms have separate roots: baseline cells are not under the with-skills tree', () => {
-    const root = path.join(tmp(), 'run')
-    prepare({ runRoot: root })
+    const root = sharedPrepared()
     const base = cd(root, 'legacy-app', 'baseline', 1), ws = cd(root, 'legacy-app', 'with-skills', 1)
     expect(path.relative(root, base).startsWith('..')).toBe(true)
     expect(base.startsWith(root + path.sep)).toBe(false)
@@ -307,8 +305,7 @@ describe('prepare and prompt', () => {
     expect(b).toContain(common.TASK_PROMPT); expect(w).toContain(common.TASK_PROMPT)
   })
   test('baseline app copies have no README; with-skills copies keep it', () => {
-    const root = path.join(tmp(), 'run')
-    prepare({ runRoot: root })
+    const root = sharedPrepared()
     for (const fx of ['legacy-app', 'bsconfig-plugin-app']) {
       expect(fs.existsSync(path.join(cd(root, fx, 'baseline', 1), 'app', 'README.md'))).toBe(false)
       expect(fs.existsSync(path.join(cd(root, fx, 'with-skills', 1), 'app', 'README.md'))).toBe(true)
@@ -537,8 +534,7 @@ describe('tree: scoring a cell', () => {
     expect(score(c, { commands: [g('. --out ../elsewhere', 0)] }).C8.pass).toBe(true)
   })
   test('scoreTree scores both arms from their output folders and applies the run rule; results record pack and sha', () => {
-    const root = path.join(tmp(), 'run')
-    prepareTree({ runRoot: root })
+    const root = sharedTree()
     const out = sc.scoreTree({ runRoot: root, results: { cells: {} }, env: { ...process.env, BRIGHTTEST_DENYLIST: denylist() } })
     expect(out.pack).toBe('feature-tree v4'); expect(out.case).toBe('feature-tree'); expect(out.gate).toBe('fail')
     expect(Object.keys(out.arms)).toEqual(['with-skills', 'baseline'])
