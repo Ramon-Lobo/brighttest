@@ -271,6 +271,7 @@ function brsProgram(host, port, body) {
     'function BT_config() as object',
     `    return { token: "tok0123456789abcdef", hub: { host: "${host}", port: ${port} }, features: {}, caps: {} }`,
     'end function',
+    require(pluginPath).runtimeSource(false, false).match(/function BT_wHelloBackoff[\s\S]*?end function/)[0], // the shared ladder lives in the runtime head
     net,
     'sub main()',
     body,
@@ -344,7 +345,7 @@ describe('BT_url / BT_unurl identity rules (TP-NET-02, fork engine)', () => {
     expect(src).toMatch(/SetMinimumTransferRate\(1, 1\)/)
     expect(src).toMatch(/left = 1500 - clock\.TotalMilliseconds\(\)/)
     expect(src).toMatch(/x\.AsyncCancel\(\)/)
-    expect(src).toMatch(/retryAt = now \+ 3000\b/)
+    expect(src).toMatch(/retryAt = now \+ BT_wHelloBackoff\(st\.fails\)/)
   })
 
   it('the hello URL carries role=net so the hub does not resync the agent session', () => {

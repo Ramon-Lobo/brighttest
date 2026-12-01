@@ -11,7 +11,8 @@ const require = createRequire(import.meta.url)
 const { renderBtConfig } = require('../../lib/instrument/build')
 const brsCli = path.resolve(__dirname, '../../node_modules/.bin/brs-cli')
 const strip = (t) => t.split('\n').filter((l) => !l.startsWith('#')).join('\n')
-const NET = strip(fs.readFileSync(path.resolve(__dirname, '../../lib/instrument/runtime/source/bt/BT_net.brs'), 'utf8'))
+const LADDER = require('../../lib/instrument/plugin').runtimeSource(false, false).match(/function BT_wHelloBackoff[\s\S]*?end function/)[0]
+const NET = LADDER + '\n' + strip(fs.readFileSync(path.resolve(__dirname, '../../lib/instrument/runtime/source/bt/BT_net.brs'), 'utf8'))
 // The line format, as documented in BT_net.brs.
 const CRUMB = /^\[bt:net\] url=(\S*)$/
 
