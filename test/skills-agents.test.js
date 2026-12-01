@@ -26,7 +26,7 @@ beforeEach(() => {
 })
 afterEach(() => { fs.rmSync(cwd, { recursive: true, force: true }); fs.rmSync(root, { recursive: true, force: true }) })
 
-describe('agents target (ADOPT-08)', () => {
+describe('agents target', () => {
   test('install renders .claude/agents/<name>.md with marker, without hosts', async () => {
     expect(await go('install')).toBe(0)
     const t = fs.readFileSync(p('.claude', 'agents', 'fixture-helper.md'), 'utf8')
@@ -90,7 +90,7 @@ describe('agents target (ADOPT-08)', () => {
   })
 })
 
-describe('bundled agent definitions (ADOPT-18)', () => {
+describe('bundled agent definitions', () => {
   const NAMES = ['adoption-assessor', 'ci-integrator', 'device-debugger', 'test-author']
   const dir = path.join(__dirname, '..', 'skills', '_agents')
   const manifest = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'skills', 'manifest.json'), 'utf8'))

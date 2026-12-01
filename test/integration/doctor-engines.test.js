@@ -30,14 +30,14 @@ describe('doctor --engines', () => {
   // The installed engine must be the stamped build: BRS-02 (Label.forceUpperCase) exists only in the patched brs-node,
   // so a stock install has no such row. The tests below use fake engines and clear BRIGHTTEST_ENGINES so they
   // exercise the same code on every flavor.
-  it.skipIf(!enginesArePatched())(patchedOnly('real installed engine: runs the probe app and exits 0 (TP-ENG-05 headless rows)'), () => {
+  it.skipIf(!enginesArePatched())(patchedOnly('real installed engine: runs the probe app and exits 0'), () => {
     const r = doctor(makeEmptyDir())
     expect(r.status).toBe(0)
     expect(r.out).toMatch(/BRS-02\s+\S+\s+yes\s+.*NON-DEVICE/)
     expect(r.out).toContain('probe: ok')
   })
 
-  it('patched flavor: table shows BRS-02 non-device (TP-ENG-06), exit 0', () => {
+  it('patched flavor: table shows BRS-02 non-device, exit 0', () => {
     const dir = makeEmptyDir()
     fakeEngine(dir, '@ramonlobo/brs-node', { stamp: STAMP, caps: PATCHED })
     const r = doctor(dir)
@@ -47,7 +47,7 @@ describe('doctor --engines', () => {
     expect(r.out).toContain('metadata and probe agree')
   })
 
-  it('stock flavor: BRS-02 absent, exit 0 (TP-ENG-06/08)', () => {
+  it('stock flavor: BRS-02 absent, exit 0', () => {
     const dir = makeEmptyDir()
     fakeEngine(dir, 'brs-node', { caps: { ...PATCHED, 'BRS-01': 0, 'BRS-02': 0, 'BRS-03': 0, 'BRS-04': 0, 'BRS-06': 0 } })
     const roo = path.join(dir, 'node_modules', 'rooibos-roku')
@@ -71,7 +71,7 @@ describe('doctor --engines', () => {
     expect(r.out).toContain('metadata and probe agree')
   })
 
-  it('metadata claims a patch the probe lacks: hard failure naming both values (TP-ENG-11)', () => {
+  it('metadata claims a patch the probe lacks: hard failure naming both values', () => {
     const dir = makeEmptyDir()
     fakeEngine(dir, '@ramonlobo/brs-node', { stamp: { ...STAMP, patches: { ...STAMP.patches, 'BRS-06': 1 } }, caps: { ...PATCHED, 'BRS-06': 0 } })
     const r = doctor(dir)
@@ -79,7 +79,7 @@ describe('doctor --engines', () => {
     expect(r.err).toContain('MISMATCH BRS-06: metadata says yes, probe says absent')
   })
 
-  it('code lost a patch the metadata still claims: hard failure (TP-ENG-11)', () => {
+  it('code lost a patch the metadata still claims: hard failure', () => {
     const dir = makeEmptyDir()
     fakeEngine(dir, '@ramonlobo/brs-node', { stamp: STAMP, caps: { ...PATCHED, 'BRS-03': 0 } })
     const r = doctor(dir)
@@ -98,7 +98,7 @@ describe('doctor --engines', () => {
   })
 })
 
-describe('run-time non-device warning (TP-ENG-09)', () => {
+describe('run-time non-device warning', () => {
   function runWith(env, extra) {
     const dir = makeProject()
     fs.mkdirSync(path.join(dir, 'source', 'tests'), { recursive: true })

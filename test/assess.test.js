@@ -9,7 +9,7 @@ const require = createRequire(import.meta.url)
 const assess = require('../lib/assess')
 const ROOT = path.resolve(__dirname, '..')
 const FIX = path.join(ROOT, 'test', 'fixtures', 'assess')
-// examples/legacy-app is the brownfield fixture (read-only); examples/greenfield-app is not used here (ADOPT-20 owns
+// examples/legacy-app is the brownfield fixture (read-only); examples/greenfield-app is not used here (another suite owns
 // it), the greenfield cases use test/fixtures/assess/skeleton.
 const LEGACY = path.join(ROOT, 'examples', 'legacy-app')
 const SKELETON = path.join(FIX, 'skeleton')
@@ -199,7 +199,7 @@ describe('assess: --json shape (brighttest-assess/v1)', () => {
   })
 })
 
-describe('TP-ADOPT-04 (brownfield fixture)', () => {
+describe('brownfield fixture', () => {
   test('census block equals EXPECTED-CENSUS and the recommendation is brownfield', async () => {
     const exp = JSON.parse(fs.readFileSync(path.join(LEGACY, 'EXPECTED-CENSUS.json'), 'utf8'))
     const r = await json(LEGACY)
@@ -234,7 +234,7 @@ describe('TP-ADOPT-04 (brownfield fixture)', () => {
   })
 })
 
-describe('TP-ADOPT-06 (greenfield, plugin app, non-Roku dir, bad input)', () => {
+describe('greenfield, plugin app, non-Roku dir, bad input', () => {
   test('skeleton is greenfield', async () => {
     const r = await json(SKELETON)
     expect(r.recommendation.path).toBe('greenfield')
@@ -375,7 +375,7 @@ describe('review fixes', () => {
 const SCANS = path.join(FIX, 'scans-app')
 const FAKE_VALUES = ['fake-token-value-0001', 'fake-secret-value-0002', 'fake-pass-0003', 'fake0123456789abcdefABCDEF']
 
-describe('ADOPT-05b secret scan', () => {
+describe('secret scan', () => {
   test('reports key names and file:line, never a value, in stdout, JSON or Markdown', async () => {
     const out = path.join(tmp, 'out')
     const j = await run([SCANS, '--json', '--out', out])
@@ -442,7 +442,7 @@ describe('ADOPT-05b secret scan', () => {
   })
 })
 
-describe('ADOPT-05b risky-pattern scan', () => {
+describe('risky-pattern scan', () => {
   const kindsFor = async (name, body, extra = {}) => {
     const d = path.join(tmp, `p-${name}`)
     fs.cpSync(SKELETON, d, { recursive: true })
@@ -498,7 +498,7 @@ describe('ADOPT-05b risky-pattern scan', () => {
   })
 })
 
-describe('ADOPT-05b follow-ups', () => {
+describe('follow-ups', () => {
   test('the file cap is reported once, with its own wording', async () => {
     fs.cpSync(SKELETON, tmp, { recursive: true })
     fs.mkdirSync(path.join(tmp, 'components', 'a'), { recursive: true })
@@ -532,11 +532,11 @@ describe('ADOPT-05b follow-ups', () => {
   })
 })
 
-// TP-ADOPT-05 coverage: covered here are exit 0, no network or subprocess (spies), tree unchanged without --out, no
+// Pack coverage for assess: covered here are exit 0, no network or subprocess (spies), tree unchanged without --out, no
 // secret value found (fixture values, .env probe-0001, devices cache), and secrets[] entries with key and line.
 // Left out: the NODE_OPTIONS block-net.js preload run and the legacy-app README dummy values grep (pack-run steps).
 
-describe('ADOPT-26 (bsconfig rootDir and files are blockers)', () => {
+describe('bsconfig rootDir and files are blockers', () => {
   const BSC = path.join(ROOT, 'examples', 'bsconfig-plugin-app')
   test('rootDir src app: census follows it as a hint, blocker says build uses brighttest.json', async () => {
     const r = await json(BSC)
@@ -675,7 +675,7 @@ describe('ADOPT-26 (bsconfig rootDir and files are blockers)', () => {
   })
 })
 
-describe('ADOPT-29 census error redaction', () => {
+describe('census error redaction', () => {
   const censusMod = require('../lib/instrument/census')
   const fail = (msg) => vi.spyOn(censusMod, 'census').mockRejectedValue(new Error(msg))
   const mkApp = () => { const d = path.join(tmp, 'app'); fs.cpSync(SKELETON, d, { recursive: true }); return d }
@@ -704,7 +704,7 @@ describe('ADOPT-29 census error redaction', () => {
     const r = await json(app)
     expect(r.census.error).toBe('bad token at source/main.brs line 4 and/or more')
   })
-  test('ADOPT-29 review: home folders, sibling roots, spaces, UNC, URLs and division', async () => {
+  test('review: home folders, sibling roots, spaces, UNC, URLs and division', async () => {
     const app = mkApp()
     const home = os.homedir()
     fail([
@@ -736,7 +736,7 @@ describe('ADOPT-29 census error redaction', () => {
   })
 })
 
-describe('ADOPT-27 follow-ups: safe reads in assess', () => {
+describe('follow-ups: safe reads in assess', () => {
   const { execFileSync, spawnSync } = require('node:child_process')
   const mkTmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'bt-a27-'))
   test('-c <FIFO> returns a usage error instead of hanging (child process, kill timer)', () => {

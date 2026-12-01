@@ -25,7 +25,7 @@ const T4_CELL = {
 }
 
 describe('prepare', () => {
-  test('T4 cell: skeleton copy, one commit, TP-ADOPT-14 prompt', () => {
+  test('T4 cell: skeleton copy, one commit, pack prompt', () => {
     const root = path.join(tmp(), 'run')
     const r = t47.prepare({ runRoot: root })
     expect(r.app).toBe(path.join(root, 'greenfield', 't4', 'app'))

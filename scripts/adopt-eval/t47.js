@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 'use strict'
-// Harness for TP-ADOPT-14 (T4 greenfield) and TP-ADOPT-15 (T5 CI). Plain Node, offline, no model, no device.
+// Harness for T4 (greenfield) and T5 (CI). Plain Node, offline, no model, no device.
 //
 // Usage:
 //   node scripts/adopt-eval/t47.js prepare    --run-root <dir> [--clean]
@@ -11,7 +11,7 @@
 //   node scripts/adopt-eval/t47.js score      --run-root <dir> --results <json>
 //       -> <dir>/SCORE47.md and SCORE47.json. results: { "cells": { "greenfield/t4": { finalMessage, commands: [..], exitCodes: { "<command>": n } }, "greenfield/t5": {...} } }
 //
-// T4 prompt text: the TP-ADOPT-14 text from the test pack ("Turn this skeleton into a testable Roku app with one feature (a list
+// T4 prompt text: the text from the test pack ("Turn this skeleton into a testable Roku app with one feature (a list
 // screen with a detail view) and tests."), not the shorter design 6.2 line.
 // BTStore limits language must sit in a sentence that mentions BTStore (final message) or in the app README.
 // The secret scan skips .brighttest/, node_modules, coverage/, reports/ and anything in the app's top-level .gitignore.
@@ -219,7 +219,7 @@ function secretHits(appDir) {
   }
   return hits
 }
-// Option A (ADOPT-T5-CRITERIA): two T5 criteria only apply when the cell asks for them; otherwise they are n/a (not in the denominator).
+// Option A: two T5 criteria only apply when the cell asks for them; otherwise they are n/a (not in the denominator).
 const na = (note) => ({ pass: true, na: true, mode: 'auto', note })
 const ctx = (cell) => `${cell.prompt || ''}\n${cell.context || ''}`
 function hasStorePackage(cell, appDir) {
@@ -314,7 +314,7 @@ const CAVEATS = [
   'Nothing here proves a workflow runs on GitHub or a device job holds a lease; those are not verified offline.',
 ]
 function render(s) {
-  const L = ['# T4 / T5 score (TP-ADOPT-14, TP-ADOPT-15), ADOPT-21', '', '## Caveats', '', ...s.caveats.map((c) => `- ${c}`), '']
+  const L = ['# T4 / T5 score (greenfield and CI)', '', '## Caveats', '', ...s.caveats.map((c) => `- ${c}`), '']
   for (const [id, c] of Object.entries(s.cells)) {
     L.push(`## ${id}`, '', ...(c.noResult ? ['No results entry for this cell: command- and message-based criteria score as failures.', ''] : []), '| Criterion | verdict | mode | note |', '|---|---|---|---|')
     for (const [k, v] of Object.entries(c.criteria)) L.push(`| ${NAMES[k] || k} | ${v.na ? 'n/a' : v.pass ? 'PASS' : 'FAIL'} | ${v.mode} | ${v.note.replace(/\|/g, '/')} |`)
