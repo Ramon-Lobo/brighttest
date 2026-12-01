@@ -1,4 +1,4 @@
-# engine @ramonlobo/brs-node@2.7.1-bt.1
+# engine @ramonlobo/brs-node@2.7.3-bt.1
 api components/roAnimatedImage code=0 timeout=false
 api components/roAnimatedImage create roAnimatedImage ok 5a5302e9
 api components/roAnimatedImage iface roAnimatedImage.ifAnimatedImage present da39a3ee
@@ -10,7 +10,7 @@ api components/roAnimatedImage method roAnimatedImage.ifAnimatedImage.GetPretran
 api components/roAnimatedImage method roAnimatedImage.ifAnimatedImage.GetState caught a2d79ed4
 api components/roAnimatedImage method roAnimatedImage.ifAnimatedImage.GetWidth caught b53f8cc9
 api components/roAnimatedImage method roAnimatedImage.ifAnimatedImage.IsValid caught 89b4f273
-api components/roAnimatedImage method roAnimatedImage.ifAnimatedImage.SetContent caught bf8143b0
+api components/roAnimatedImage method roAnimatedImage.ifAnimatedImage.SetContent caught 5d5d4722
 api components/roAnimatedImage method roAnimatedImage.ifAnimatedImage.SetMessagePort caught 36a38c36
 api components/roAnimatedImage method roAnimatedImage.ifAnimatedImage.SetPretranslation caught 2bcefedf
 api components/roAnimatedImage method roAnimatedImage.ifAnimatedImage.SetTargetState caught a4ec2c30
