@@ -1,11 +1,11 @@
-import { describe, it, expect, beforeAll, afterAll } from 'vitest'
+import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { createRequire } from 'node:module'
 
 const require = createRequire(import.meta.url)
-const { sideload, installPackage, parseInstallerReply } = require('../lib/instrument/sideload')
+const { sideload, installPackage, installLastBuild, parseInstallerReply } = require('../lib/instrument/sideload')
 const { fakeInstaller, toLocal } = require('./fixtures/fake-installer')
 
 const PW = 'sekrit-pw'
@@ -286,5 +286,73 @@ describe('installPackage (lease-free core, never throws)', () => {
       fetch: s.f, log: () => {}, tcpProbe: async () => true, sleep: async () => {}, activeTries: 1, acquireForLane: async () => ({ lease }),
     })
     expect(code).toBe(77)
+  })
+})
+
+describe('instrument sideload package reads', () => {
+  const OK = '<root><body><font color="red">Install Success.</font></body></root>'
+  const readsOf = (spy, file) => spy.mock.calls.filter((c) => String(c[0]) === file).length
+  const sideloadWith = async (opts, extra = {}) => {
+    const s = stub([{ html: OK }])
+    const facts = []
+    const deps = {
+      fetch: s.f, log: () => {}, tcpProbe: async () => true, sleep: async () => {}, activeTries: 3,
+      acquireForLane: async () => ({ lease: mkLease() }),
+      collectFacts: async (a) => { facts.push(a); return null },
+      ...extra,
+    }
+    const code = await sideload({ rootDir: tmp }, { host: '192.0.2.5', password: PW, ...opts }, deps)
+    return { code, facts }
+  }
+
+  it('reads the package file once and uses the same bytes for the record facts and the install', async () => {
+    const spy = vi.spyOn(fs, 'readFileSync')
+    try {
+      const posted = []
+      const s = stub([{ html: OK }])
+      const f = async (url, init) => { if (init && init.body) posted.push(init.body); return s.f(url, init) }
+      const { code, facts } = await sideloadWith({ zip }, { fetch: f })
+      expect(code).toBe(0)
+      expect(readsOf(spy, zip)).toBe(1)
+      expect(facts).toHaveLength(1)
+      expect(Buffer.isBuffer(facts[0].zipData)).toBe(true)
+      expect(facts[0].zipData.toString()).toBe('PK')
+      expect(Buffer.from(posted[0]).includes(facts[0].zipData)).toBe(true)
+    } finally { spy.mockRestore() }
+  })
+
+  it('does not read the file when the caller hands over the buffer and its hash', async () => {
+    const spy = vi.spyOn(fs, 'readFileSync')
+    try {
+      const buffer = Buffer.from('PKbuf'); const hash = 'a'.repeat(64)
+      const { code, facts } = await sideloadWith({ zip, pkg: { buffer, hash } })
+      expect(code).toBe(0)
+      expect(readsOf(spy, zip)).toBe(0)
+      expect(facts[0].zipData).toBe(buffer)
+      expect(facts[0].sha256).toBe(hash)
+    } finally { spy.mockRestore() }
+  })
+
+  it('installLastBuild takes the buffer from the store once and passes the stored hash on', async () => {
+    const buffer = Buffer.from('PKstored'); const sha = 'b'.repeat(64)
+    let blobCalls = 0
+    const store = {
+      list: () => ({ builds: [{ id: 'b1', label: 'x', sha256: sha, lastInstall: { ok: true, host: '192.0.2.5', at: '2026-01-01T00:00:00Z' } }] }),
+      get: () => ({ id: 'b1', sha256: sha }),
+      blob: () => { blobCalls++; return buffer },
+      recordInstall: async () => {},
+    }
+    const spy = vi.spyOn(fs, 'readFileSync')
+    const installed = require('../lib/device-installed')
+    const cf = vi.spyOn(installed, 'collectFacts').mockResolvedValue(null)
+    try {
+      const s = stub([{ html: OK }])
+      const res = await installLastBuild({ store, host: '192.0.2.5', password: PW, fetchFn: s.f, tcpProbe: async () => true, sleep: async () => {}, activeTries: 3 })
+      expect(res.ok).toBe(true)
+      expect(blobCalls).toBe(1)
+      expect(cf).toHaveBeenCalledTimes(1)
+      expect(cf.mock.calls[0][0].zipData).toBe(buffer)
+      expect(cf.mock.calls[0][0].sha256).toBe(sha)
+    } finally { spy.mockRestore(); cf.mockRestore() }
   })
 })
