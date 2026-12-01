@@ -85,7 +85,7 @@
 
   let treeBusy = false, shotBusy = false;
   // Screenshots on demand: dirtyAt is the newest press or tree change not yet covered by a shot.
-  let dirtyAt = null, dirtySince = null, lastTreeSig = '', lastPayloadSig = null;
+  let dirtyAt = null, dirtySince = null, lastTreeSig = '', lastPayloadSig = null, lastTreeRev = null;
   const markDirty = () => { dirtyAt = Date.now(); dirtySince ??= dirtyAt; };
 
   // Simulator target: Studio runs the app in the local engine, no device. Device-only panels say so.
@@ -103,13 +103,17 @@
     if (treeBusy || shotBusy || !treeNeeded({ overlay: studio.overlay, page: studio.page, visiblePanels: panels, monitor: monitorOpen, stateFallback: studio.stateFallback, live: studio.live, sim, lease: studio.lease })) return;
     treeBusy = true;
     try {
-      const d = await api.tree();
+      let d = await api.tree(lastTreeRev);
+      // The server holds the same payload: reuse the one in the store (no assignment, no reactive work).
+      if (d.unchanged && lastTreeRev && d.rev === lastTreeRev) d = { unchanged: true, nodes: treeStore.nodes, rev: d.rev };
       if (d.code === 'LOCKED') { studio.lease = d; studio.status = 'paused'; return; }
       if (d.error) { studio.status = d.error; return; }
       treeAt = Date.now();
       // Signature first: an unchanged answer (the idle case) assigns nothing and wakes no reactive work.
-      const r = applyTree(lastPayloadSig, d, (t) => { studio.scene = t.scene; treeStore.nodes = t.nodes; studio.appState = t.appState; studio.agent = t.agent || null; studio.status = `${t.nodes.length} nodes`; });
+      const r = d.unchanged ? { sig: lastPayloadSig, changed: false } : applyTree(lastPayloadSig, d, (t) => { studio.scene = t.scene; treeStore.nodes = t.nodes; studio.appState = t.appState; studio.agent = t.agent || null; studio.status = `${t.nodes.length} nodes`; });
       lastPayloadSig = r.sig;
+      // A stale answer is not the payload the revision names, so it is never used for "unchanged".
+      lastTreeRev = d.stale ? null : (d.rev || null);
       // Settling still advances on an unchanged answer: two equal focus signatures in a row is what ends it.
       settleState = { ...settleState, ...settleStep(settleState, focusSig(d.nodes), treeAt) };
       if (settling !== settleState.settling) settling = settleState.settling;
