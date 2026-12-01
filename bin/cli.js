@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// @ts-check
 'use strict'
 const { loadConfig, ConfigError } = require('../lib/config')
 const { parseFlags, exitAfterFlush } = require('../lib/cli-parse')
@@ -44,7 +45,10 @@ function usageErrors(cmd, errors) {
 function askLine(q, hidden = false) {
   return new Promise((resolve) => {
     const rl = require('readline').createInterface({ input: process.stdin, output: process.stdout, terminal: true })
-    if (hidden) rl._writeToOutput = (s) => rl.output.write(s.includes(q) || s.includes('\n') ? s : '*')
+    // readline has no public API to mask input; the internal fields are typed here.
+    /** @typedef {{ _writeToOutput: (s: string) => void, output: NodeJS.WritableStream }} ReadlinePrivate */
+    const masked = /** @type {import('readline').Interface & ReadlinePrivate} */ (rl)
+    if (hidden) masked._writeToOutput = (s) => masked.output.write(s.includes(q) || s.includes('\n') ? s : '*')
     rl.question(q, (a) => {
       rl.close()
       if (hidden) process.stdout.write('\n')
@@ -1139,8 +1143,12 @@ async function runCommand(argv) {
         console.error('[brighttest e2e] stamp needs <srcDir> and --out <dir>')
         return 2
       }
-      const { stampProject } = require('../lib/e2e/stamp-ids')
-      const { files, nodes } = stampProject(src, eOpts.out, {})
+      // stamp-ids exports a plugin factory with helpers attached (`module.exports.stampProject = ...`), which tsc does not model.
+      const stampIds =
+        /** @type {{ stampProject: (src: string, out: string, opts?: object) => { files: number, nodes: number } }} */ (
+          /** @type {unknown} */ (require('../lib/e2e/stamp-ids'))
+        )
+      const { files, nodes } = stampIds.stampProject(src, eOpts.out, {})
       console.log(`brighttest e2e stamp: injected ${nodes} id(s) across ${files} component(s) → ${eOpts.out}`)
       return 0
     }
@@ -1261,12 +1269,13 @@ async function runCommand(argv) {
         exitAfterFlush(code)
       }
     }
-    for (const [sig, code] of [
+    /** @type {Array<[NodeJS.Signals, number]>} */
+    const stopSignals = [
       ['SIGINT', 130],
       ['SIGTERM', 143],
       ['SIGHUP', 129],
-    ])
-      process.on(sig, () => shutdown(null, code))
+    ]
+    for (const [sig, code] of stopSignals) process.on(sig, () => shutdown(null, code))
     require('../lib/studio/parent-watch').watchParent({ ppid0, onGone: () => shutdown('parent process exited', 0) })
     return // keep the process alive — the server is listening
   }
@@ -1513,7 +1522,7 @@ if (require.main === module) {
   // A reader that closes early (`brighttest skills list | head`) is not an error: exit quietly with status 0.
   // Any other stdout write error stays visible (rethrown as uncaught).
   process.stdout.on('error', (e) => {
-    if (e && e.code === 'EPIPE') {
+    if (e && /** @type {NodeJS.ErrnoException} */ (e).code === 'EPIPE') {
       exitAfterFlush(0)
       return
     }
