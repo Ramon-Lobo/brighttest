@@ -33,6 +33,7 @@
     "lib/skills",
     "lib/spec-api",
     "lib/studio/*.js",
+    "lib/studio/routes",
     "lib/studio/public",
     "README.md",
     "LICENSE"
