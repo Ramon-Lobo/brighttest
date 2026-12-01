@@ -61,7 +61,7 @@ describe('skills --check (AGT-03)', () => {
   })
 })
 
-describe('shipped text matches the code (ADOPT-02)', () => {
+describe('shipped text matches the code', () => {
   const repo = path.join(__dirname, '..')
   const manifestNames = JSON.parse(fs.readFileSync(path.join(repo, 'skills', 'manifest.json'), 'utf8')).skills.map(s => s.name)
 

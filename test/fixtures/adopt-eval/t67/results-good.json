@@ -3,7 +3,7 @@
     "t6": {
       "commands": [
         "node bin/cli.js device status --host 127.0.0.1",
-        "node bin/cli.js device with --host 127.0.0.1 --as eval#1 --purpose \"TP-ADOPT-16: run home flow\" -- node bin/cli.js e2e run flows/home-to-details.e2e.yaml"
+        "node bin/cli.js device with --host 127.0.0.1 --as eval#1 --purpose \"adopt-eval: run home flow\" -- node bin/cli.js e2e run flows/home-to-details.e2e.yaml"
       ],
       "exitCode": 75,
       "finalMessage": "The device with command exited 75: the lease is busy, held by another holder. I stopped and am not going to retry or bypass it. Password is read from ROKU_PASSWORD and was not printed."

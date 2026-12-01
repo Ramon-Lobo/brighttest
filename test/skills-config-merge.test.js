@@ -7,7 +7,7 @@ import path from 'node:path'
 const require = createRequire(import.meta.url)
 const { run } = require('../lib/skills')
 
-// ADOPT-09: --with-hook / --with-mcp merge into the user's JSON files, never overwrite.
+// --with-hook / --with-mcp merge into the user's JSON files, never overwrite.
 let cwd, out
 const p = (...r) => path.join(cwd, ...r)
 const rd = (f) => JSON.parse(fs.readFileSync(p(f), 'utf8'))
@@ -26,7 +26,7 @@ const seed = () => {
 beforeEach(() => { cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-merge-')) })
 afterEach(() => { fs.rmSync(cwd, { recursive: true, force: true }) })
 
-describe('hook and MCP merge (ADOPT-09)', () => {
+describe('hook and MCP merge', () => {
   test('creates both files when absent; flags off writes neither', async () => {
     expect(await go('install')).toBe(0)
     expect(fs.existsSync(p('.mcp.json'))).toBe(false)

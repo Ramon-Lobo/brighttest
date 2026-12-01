@@ -5,7 +5,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-// ADOPT-09: the hook entry that `skills install --with-hook` writes really denies a raw device curl.
+// the hook entry that `skills install --with-hook` writes really denies a raw device curl.
 // The installed command points at node_modules/brighttest; the temp project gets a symlink to this checkout.
 const here = path.dirname(fileURLToPath(import.meta.url))
 const ROOT = path.resolve(here, '..', '..')

@@ -120,7 +120,7 @@ describe('init --brownfield', () => {
   })
 })
 
-describe('census config handling (ADOPT-28)', () => {
+describe('census config handling', () => {
   const app = (name, cfgText) => mkdir(name, { manifest: MANIFEST, 'source/main.brs': 'sub main()\n  x = CreateObject("roUrlTransfer")\nend sub\n', 'source/vendor/V.brs': 'sub v()\n  x = CreateObject("roUrlTransfer")\nend sub\n', ...(cfgText == null ? {} : { 'brighttest.json': cfgText }) })
 
   it('--config <path> is honoured (a non-default exclude changes the output)', () => {

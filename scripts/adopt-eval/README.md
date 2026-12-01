@@ -95,7 +95,7 @@ no deny-list), both paths and a question, writes confined to the features output
 pass 3 of 3 runs; C1, C3, C4 and C7 2 of 3; all eight count; only with-skills gates. Output: `SCORE-TREE.md` and
 `SCORE-TREE.json` (pack version and harness commit sha included). The scorer never calls a model and never runs a device command.
 
-## t47.js (TP-ADOPT-14 T4 greenfield, TP-ADOPT-15 T5 CI)
+## t47.js (T4 greenfield, T5 CI)
 
 `node scripts/adopt-eval/t47.js prepare|prepare-t5|score --run-root <dir> [--results <json>]`; see the header comment in `t47.js`. Scoring rules worth knowing:
 

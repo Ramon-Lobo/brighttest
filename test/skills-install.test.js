@@ -23,7 +23,7 @@ const BEGIN = '<!-- BEGIN brighttest -->', END = '<!-- END brighttest -->'
 beforeEach(() => { cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-skills-inst-')) })
 afterEach(() => { vi.unstubAllGlobals(); fs.rmSync(cwd, { recursive: true, force: true }) })
 
-describe('always-on safety block (ADOPT-06)', () => {
+describe('always-on safety block', () => {
   test('size gate: every always-on file gets under 6 KB, with all skills into all targets', async () => {
     expect(await go('install', { agent: 'all' })).toBe(0)
     const files = ['CLAUDE.md', 'AGENTS.md', '.rules', path.join('.github', 'copilot-instructions.md'),
@@ -158,7 +158,7 @@ describe('always-on safety block (ADOPT-06)', () => {
   })
 })
 
-describe('targets (ADOPT-06)', () => {
+describe('targets', () => {
   test('moved targets install folders', async () => {
     await go('install', { agent: 'all' })
     for (const d of [['.agents', 'skills'], ['.github', 'skills'], ['.claude', 'skills']]) {
@@ -187,7 +187,7 @@ describe('targets (ADOPT-06)', () => {
   })
 })
 
-describe('migration (ADOPT-06)', () => {
+describe('migration', () => {
   const legacy = (n) => `<!-- BEGIN brighttest:${n} -->\n<!-- brighttest skills:${n} v0.1.0 — managed by \`brighttest skills\`; edits are overwritten on update -->\nold body\n<!-- END brighttest:${n} -->\n`
 
   test('legacy per-skill blocks are replaced by the single block and reported migrated', async () => {
@@ -231,7 +231,7 @@ describe('migration (ADOPT-06)', () => {
   })
 })
 
-describe('uninstall (ADOPT-06)', () => {
+describe('uninstall', () => {
   test('removes block and index, keeps user content; a file left empty is kept', async () => {
     put('AGENTS.md', '# Mine\n\nkeep\n')
     put('CLAUDE.md', '')
@@ -259,7 +259,7 @@ describe('uninstall (ADOPT-06)', () => {
   })
 })
 
-describe('skills list (ADOPT-06)', () => {
+describe('skills list', () => {
   test('shows installed version vs CLI version per target', async () => {
     await go('install', { agent: 'claude' })
     fs.writeFileSync(p('CLAUDE.md'), read('CLAUDE.md').replace(`skills v${VERSION}`, 'skills v0.0.1'))
@@ -271,7 +271,7 @@ describe('skills list (ADOPT-06)', () => {
   })
 })
 
-describe('update from an older ref (ADOPT-06)', () => {
+describe('update from an older ref', () => {
   const stubRemote = (manifest, extra = {}) => {
     const files = { 'skills/manifest.json': JSON.stringify(manifest), 'package.json': '{"version":"0.0.9"}',
       'skills/only-skill/SKILL.md': '---\nname: only-skill\ndescription: A skill.\n---\n# Only\n', ...extra }
@@ -299,7 +299,7 @@ describe('update from an older ref (ADOPT-06)', () => {
   })
 })
 
-describe('untrusted --ref manifest (ADOPT-06)', () => {
+describe('untrusted --ref manifest', () => {
   const SAFE = '## rules v<version>\nbe safe\n'
   const remote = (skillsEntry, extra = {}, alwaysOn = { file: '_always-on/safety.md' }) => {
     const files = { 'package.json': '{"version":"0.0.9"}', 'skills/_always-on/safety.md': SAFE,
@@ -361,7 +361,7 @@ describe('untrusted --ref manifest (ADOPT-06)', () => {
   })
 })
 
-describe('manifest v2 generator (ADOPT-06)', () => {
+describe('manifest v2 generator', () => {
   let root
   const put2 = (rel, body) => { fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true }); fs.writeFileSync(path.join(root, rel), body) }
   beforeEach(() => { root = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-skills-gen-')); put2('alpha/SKILL.md', '---\nname: alpha\n---\n# a\n') })
@@ -401,7 +401,7 @@ describe('manifest v2 generator (ADOPT-06)', () => {
 
 test('every target key is covered by the size-gate list', () => { expect(ALL_AGENTS.length).toBe(8) })
 
-describe('installer follow-ups (ADOPT-07)', () => {
+describe('installer follow-ups', () => {
   const legacy = (n) => `<!-- BEGIN brighttest:${n} -->\n<!-- brighttest skills:${n} v0.1.0 — managed by \`brighttest skills\`; edits are overwritten on update -->\nold body\n<!-- END brighttest:${n} -->\n`
 
   test('folder-first: every folder target writes the skill folders, one block, no full bodies, under 6 KB added', async () => {

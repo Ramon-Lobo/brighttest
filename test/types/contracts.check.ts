@@ -11,10 +11,10 @@ declare const holder: HolderRead;
 
 // instrument.net.redact is the config path (net-headless reads instrument.net.redact).
 export const redact = cfg.instrument.net?.redact;
-// @ts-expect-error there is no top-level cfg.net.redact (the E-2140 era mistake).
+// @ts-expect-error there is no top-level cfg.net.redact (an easy mistake).
 export const wrongRedact = cfg.net.redact;
 
-// E-2140: Studio's hubCtl is nullable. Calling it without a null check must not compile.
+// Studio's hubCtl is nullable. Calling it without a null check must not compile.
 // @ts-expect-error hubCtl may be null.
 export const unguarded = hubCtl.ready();
 export const guarded = hubCtl ? hubCtl.ready() : undefined;
