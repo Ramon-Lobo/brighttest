@@ -256,6 +256,10 @@ describe.skipIf(!chrome || !built)('Studio capture-card feed (headless Chrome, f
       await until(`${q('monitor-video')}.videoWidth > 0`, 'the feed after reload')
       expect(await js(`${q('monitor-video')}.style.transform`)).toBe(manual)
       await shot('04-feed-calibration-after-reload.png')
+      // The restored feed must be live and past its first screenshot-loop ticks, so the unplug below is a real switch
+      // back to screenshots and not the reloaded page's own first picture.
+      await until(`${q('feed-status')}.textContent.includes('live')`, 'the restored feed to settle', 40)
+      await sleep(600)
 
       // Unplug: the track ends, Studio says so and screenshots come back.
       const before = shots
