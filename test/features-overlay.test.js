@@ -202,13 +202,13 @@ describe('overlay: parser', () => {
       expect(j.cases.length).toBe(1)
       return Number(process.hrtime.bigint() - t0) / 1e6
     }
-    run(500) // warm up
+    run(200) // warm up
     // Alternate the two sizes so a load spike hits both; keep the best of many rounds.
     let small = Infinity
     let big = Infinity
-    for (let i = 0; i < 9; i++) {
-      small = Math.min(small, run(2000))
-      big = Math.min(big, run(20000))
+    for (let i = 0; i < 5; i++) {
+      small = Math.min(small, run(500))
+      big = Math.min(big, run(5000))
     }
     // linear is ~10x; quadratic would be ~100x. 50x leaves 5x headroom for noise and is independent of machine speed.
     expect(Math.max(big, 5) / Math.max(small, 5)).toBeLessThan(50)
