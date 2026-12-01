@@ -6,6 +6,9 @@ Versions follow semver; while on 0.x, a minor release may contain breaking chang
 ## Unreleased {#unreleased}
 
 ### Features
+- **Studio:** server capture: one bounded ffmpeg process on the Studio machine serves a capture device as an MJPEG
+  stream (`/api/feed.mjpg`) and a latest-frame JPEG (`/api/feed/latest.jpg`), with `/api/feed/status`, `select` and
+  `restart`. No lease, no Roku call, stopped when the last viewer leaves or Studio exits.
 - **Studio:** `brighttest studio --feed-list` prints the capture devices Studio can see (names only, no `--host`, no
   Roku call) and `--feed <device>` sets `studio.feed.device` for that run. A bad device value exits 2.
 - **Instrument:** with no hub session and no hub or `/input` activity for 60 s the app agent publishes every four times

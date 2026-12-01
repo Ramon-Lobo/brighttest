@@ -300,8 +300,35 @@ Studio can list the capture devices on its own machine, as the first step toward
 - **Flags:** `brighttest studio --feed-list` prints the device names and exits; `brighttest studio --feed <device>`
   sets `studio.feed.device` for that run (see the [CLI reference](/guide/cli-reference#brighttest-studio)).
 
-This part adds the listing, the config key and the flags only. The capture process and the stream routes come in later
-parts.
+### Server capture (ffmpeg)
+
+Studio can run one ffmpeg process on its own machine that reads a capture device and serves the frames over its
+loopback server. Use it when the browser is on another machine than the card (for example over `ssh -L`), or when a tool
+wants a current frame of the real screen. It needs ffmpeg on `PATH` and a device (`studio.feed.device`, `--feed`, or
+one picked by `POST /api/feed/select`). It takes no device lease and never contacts the Roku.
+
+| Route | Answer |
+| --- | --- |
+| `GET /api/feed/status` | `{ state, code?, device, viewers, since, enabled }`; `state` is `off`, `starting`, `live`, `no-signal` or `failed`. |
+| `GET /api/feed.mjpg` | An MJPEG stream (`multipart/x-mixed-replace`, usable as an `<img src>`). Up to 4 viewers, then `429` with `FEED_BUSY`. |
+| `GET /api/feed/latest.jpg` | The latest frame as a JPEG (`X-Frame-Age-Ms` header); starts the capture and waits up to 5 s for it. |
+| `POST /api/feed/select` | `{ "device": "<label from /api/feed/devices>" }` for this session only; `400` or `404` with a code if invalid or absent. |
+| `POST /api/feed/restart` | Clears a `failed` state and starts again if someone is waiting. |
+
+- **Lifecycle:** nothing runs until a viewer or a `latest.jpg` request arrives. The process stops 15 s after the last
+  one leaves (a `latest.jpg` request counts for 15 s) and whenever Studio closes. The first 1.5 s of frames (the card's
+  splash) are dropped.
+- **Errors:** every failure answers with a code and no host, path or process detail: `FEED_NO_FFMPEG`,
+  `FEED_NOT_CONFIGURED`, `FEED_SPEC_INVALID`, `FEED_DEVICE_NOT_FOUND`, `FEED_DEVICE_BUSY`, `FEED_PERMISSION` (on macOS
+  allow camera access for the app that started Studio), `FEED_MODE_UNSUPPORTED`, `FEED_NO_SIGNAL` (no frame in 15 s; the
+  next request retries), `FEED_STALLED`, `FEED_EXITED`. Retryable failures restart up to 3 times in 60 s, then the
+  state stays `failed` until `POST /api/feed/restart`.
+- **No orphans:** ffmpeg runs under a small guard process that stops it when Studio exits for any reason, including a
+  kill. A leftover from a Studio and guard that were both killed is stopped at the next Studio start on macOS and Linux (only a process
+  named exactly `ffmpeg` that started before its record was written is touched).
+- **Safety:** the process gets only `PATH`, `HOME`, `TMPDIR`, `SystemRoot`, `PATHEXT` and `LANG` (no passwords or
+  tokens), only a local device (no network inputs), and every buffer and restart count has a cap. The stream can show
+  account details when the device shows a Settings screen. Protected (HDCP) playback may show black.
 
 ## Builds page
 
