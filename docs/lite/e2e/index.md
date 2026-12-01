@@ -136,7 +136,7 @@ value (such as an invalid `unmatched`) stops the hub: routes answer 503 `NO_HUB`
 - **Mock this** is disabled on rows with no completed exchange (unmatched, refused passthrough, failed); the endpoint
   answers `404 NOT_FOUND`. Bodies over the limit are refused: export the HAR and use `net convert`.
 - Empty list: no hello yet (check the build has `--net` and the same token); after a hello, the hello time shows.
-- Source: `lib/studio/server.js:536` (`handleNet`), `lib/studio/web/src/lib/Network.svelte`, `App.svelte`
+- Source: `lib/studio/routes/net.js` (`handleNet`), `lib/studio/web/src/lib/Network.svelte`, `App.svelte`
   (`Placeholder`), and `bin/cli.js` checks `lib/studio/public/index.html`.
 :::
 

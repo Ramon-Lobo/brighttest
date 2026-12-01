@@ -106,8 +106,8 @@ describe('feature graph: same-line sites', () => {
   })
   it('keeps the hash independent of the derived sites tally', async () => {
     const x = await build('sub init()\n  kid = m.top.findNode("kid")\n  kid.callFunc("doIt", 1)\nend sub\n')
-    const { hash, app, ...rest } = x // eslint-disable-line no-unused-vars
-    const { sites, ...res } = rest.resolution // eslint-disable-line no-unused-vars
+    const { hash, app, ...rest } = x
+    const { sites, ...res } = rest.resolution
     expect(hashGraph(x)).toBe(hashGraph({ ...rest, resolution: res }))
     expect(hashGraph({ ...rest, resolution: { ...res, sites: { bogus: 1 } } })).toBe(x.hash)
   })

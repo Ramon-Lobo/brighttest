@@ -201,7 +201,6 @@ function broadcast(frame) {
 async function captureLoop(device, intervalMs) {
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   let loggedError = null; // last error message printed, so we don't spam identical failures each ~1s
-  // eslint-disable-next-line no-constant-condition
   while (true) {
     try {
       const { buffer, ext } = await device.screenshot();

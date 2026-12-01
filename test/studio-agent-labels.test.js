@@ -86,7 +86,7 @@ describe('Studio agent labels', () => {
   }
   it('the tile ids match the registry', () => {
     const reg = read('lib/tiles.js');
-    const ids = [...reg.matchAll(/^\s{4}(\w+): \{ title:/gm)].map((m) => m[1]);
+    const ids = [...reg.matchAll(/^\s{4}(\w+): \{\s*title:/gm)].map((m) => m[1]);
     expect(ids).toEqual(TILES);
   });
   it('the nav ids match the page list', () => {

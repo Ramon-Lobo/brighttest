@@ -1,0 +1,843 @@
+{
+  "lib/assess.js": {
+    "no-unused-vars": {
+      "count": 14
+    },
+    "no-useless-assignment": {
+      "count": 4
+    }
+  },
+  "lib/builds/cli.js": {
+    "no-unused-vars": {
+      "count": 7
+    },
+    "no-useless-assignment": {
+      "count": 1
+    }
+  },
+  "lib/builds/inspect.js": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "lib/builds/store.js": {
+    "no-control-regex": {
+      "count": 3
+    },
+    "no-unused-vars": {
+      "count": 22
+    },
+    "no-useless-assignment": {
+      "count": 1
+    }
+  },
+  "lib/builds/zipinfo.js": {
+    "no-control-regex": {
+      "count": 1
+    }
+  },
+  "lib/config.js": {
+    "no-unused-vars": {
+      "count": 5
+    },
+    "no-useless-assignment": {
+      "count": 2
+    }
+  },
+  "lib/coverage-headless.js": {
+    "no-unused-vars": {
+      "count": 4
+    }
+  },
+  "lib/device-installed.js": {
+    "no-control-regex": {
+      "count": 1
+    }
+  },
+  "lib/device-lease-view.js": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "lib/device-lease.js": {
+    "no-unused-vars": {
+      "count": 6
+    }
+  },
+  "lib/device-watch.js": {
+    "no-unused-vars": {
+      "count": 3
+    },
+    "no-useless-assignment": {
+      "count": 1
+    }
+  },
+  "lib/devices.js": {
+    "no-empty": {
+      "count": 3
+    }
+  },
+  "lib/doctor.js": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "lib/e2e/flow.js": {
+    "no-unused-vars": {
+      "count": 20
+    }
+  },
+  "lib/e2e/junit.js": {
+    "no-control-regex": {
+      "count": 1
+    }
+  },
+  "lib/e2e/logs.js": {
+    "no-control-regex": {
+      "count": 1
+    },
+    "no-unused-vars": {
+      "count": 1
+    },
+    "preserve-caught-error": {
+      "count": 1
+    }
+  },
+  "lib/e2e/net-steps.js": {
+    "no-useless-assignment": {
+      "count": 1
+    },
+    "preserve-caught-error": {
+      "count": 2
+    }
+  },
+  "lib/e2e/record.js": {
+    "no-unused-vars": {
+      "count": 2
+    },
+    "no-useless-escape": {
+      "count": 1
+    }
+  },
+  "lib/e2e/run.js": {
+    "no-ex-assign": {
+      "count": 1
+    },
+    "no-unused-vars": {
+      "count": 10
+    },
+    "no-useless-assignment": {
+      "count": 2
+    },
+    "preserve-caught-error": {
+      "count": 1
+    }
+  },
+  "lib/e2e/video.js": {
+    "no-unused-vars": {
+      "count": 4
+    }
+  },
+  "lib/features/bsconfig.js": {
+    "no-control-regex": {
+      "count": 1
+    },
+    "no-unused-vars": {
+      "count": 5
+    }
+  },
+  "lib/features/check.js": {
+    "no-control-regex": {
+      "count": 3
+    },
+    "no-unused-vars": {
+      "count": 2
+    }
+  },
+  "lib/features/graph.js": {
+    "no-unused-vars": {
+      "count": 8
+    }
+  },
+  "lib/features/index.js": {
+    "no-unused-vars": {
+      "count": 7
+    }
+  },
+  "lib/features/nested.js": {
+    "no-control-regex": {
+      "count": 1
+    }
+  },
+  "lib/features/render.js": {
+    "no-control-regex": {
+      "count": 2
+    },
+    "no-unused-vars": {
+      "count": 6
+    }
+  },
+  "lib/headless.js": {
+    "no-unused-vars": {
+      "count": 2
+    }
+  },
+  "lib/init.js": {
+    "no-unused-vars": {
+      "count": 3
+    },
+    "preserve-caught-error": {
+      "count": 1
+    }
+  },
+  "lib/instrument/brs-literal.js": {
+    "no-control-regex": {
+      "count": 1
+    }
+  },
+  "lib/instrument/build-report.js": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "lib/instrument/build.js": {
+    "no-unused-vars": {
+      "count": 1
+    },
+    "no-useless-assignment": {
+      "count": 1
+    }
+  },
+  "lib/instrument/census.js": {
+    "no-unused-vars": {
+      "count": 13
+    },
+    "preserve-caught-error": {
+      "count": 1
+    }
+  },
+  "lib/instrument/from-input.js": {
+    "no-unused-vars": {
+      "count": 3
+    }
+  },
+  "lib/instrument/hub.js": {
+    "no-unused-vars": {
+      "count": 1
+    },
+    "no-useless-assignment": {
+      "count": 1
+    }
+  },
+  "lib/instrument/linemap.js": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "lib/instrument/net-convert.js": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "lib/instrument/net-ctl.js": {
+    "no-unused-vars": {
+      "count": 2
+    }
+  },
+  "lib/instrument/net-headless.js": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "lib/instrument/net-proxy.js": {
+    "no-unused-vars": {
+      "count": 5
+    },
+    "no-useless-assignment": {
+      "count": 1
+    }
+  },
+  "lib/instrument/net-rules.js": {
+    "no-unused-vars": {
+      "count": 11
+    }
+  },
+  "lib/instrument/plugin.js": {
+    "no-unused-vars": {
+      "count": 10
+    },
+    "no-useless-assignment": {
+      "count": 1
+    }
+  },
+  "lib/instrument/sideload.js": {
+    "no-useless-assignment": {
+      "count": 1
+    }
+  },
+  "lib/instrument/verify.js": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "lib/issue.js": {
+    "no-unused-vars": {
+      "count": 1
+    },
+    "no-useless-assignment": {
+      "count": 2
+    }
+  },
+  "lib/lease/acquire.js": {
+    "no-useless-assignment": {
+      "count": 1
+    }
+  },
+  "lib/lease/store.js": {
+    "no-useless-assignment": {
+      "count": 3
+    }
+  },
+  "lib/mcp/builds-tools.js": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "lib/mcp/device-tools.js": {
+    "no-unused-vars": {
+      "count": 4
+    }
+  },
+  "lib/mcp/flow-path.js": {
+    "no-unused-vars": {
+      "count": 3
+    }
+  },
+  "lib/mcp/perf-tools.js": {
+    "no-control-regex": {
+      "count": 1
+    }
+  },
+  "lib/mcp/session.js": {
+    "no-useless-assignment": {
+      "count": 1
+    }
+  },
+  "lib/proc.js": {
+    "no-unused-vars": {
+      "count": 2
+    }
+  },
+  "lib/project-scan.js": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "lib/redact.js": {
+    "no-unused-vars": {
+      "count": 2
+    },
+    "no-useless-escape": {
+      "count": 1
+    }
+  },
+  "lib/reporter.js": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "lib/rooibos-output.js": {
+    "no-control-regex": {
+      "count": 1
+    }
+  },
+  "lib/skills/common.js": {
+    "no-useless-escape": {
+      "count": 1
+    }
+  },
+  "lib/skills/facts.js": {
+    "no-unused-vars": {
+      "count": 3
+    }
+  },
+  "lib/skills/installer.js": {
+    "no-irregular-whitespace": {
+      "count": 1
+    },
+    "no-unused-vars": {
+      "count": 16
+    },
+    "no-useless-assignment": {
+      "count": 2
+    }
+  },
+  "lib/skills/manifest.js": {
+    "no-unused-vars": {
+      "count": 6
+    }
+  },
+  "lib/studio/bsprof.js": {
+    "no-unused-vars": {
+      "count": 2
+    },
+    "no-useless-assignment": {
+      "count": 1
+    }
+  },
+  "lib/studio/builds-routes.js": {
+    "no-useless-assignment": {
+      "count": 1
+    }
+  },
+  "lib/studio/host-picker.js": {
+    "no-useless-assignment": {
+      "count": 1
+    }
+  },
+  "lib/studio/net-detail.js": {
+    "no-useless-assignment": {
+      "count": 1
+    }
+  },
+  "lib/studio/perfetto-summary-run.js": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "lib/studio/server.js": {
+    "no-empty": {
+      "count": 6
+    },
+    "no-unused-vars": {
+      "count": 1
+    },
+    "no-useless-assignment": {
+      "count": 1
+    },
+    "preserve-caught-error": {
+      "count": 1
+    }
+  },
+  "lib/studio/web/src/lib/api.js": {
+    "no-empty": {
+      "count": 1
+    }
+  },
+  "lib/studio/web/src/lib/feed.js": {
+    "no-empty": {
+      "count": 1
+    }
+  },
+  "lib/studio/web/src/lib/layout.js": {
+    "no-unused-vars": {
+      "count": 2
+    },
+    "no-useless-assignment": {
+      "count": 1
+    }
+  },
+  "lib/studio/web/src/lib/leaseRoles.js": {
+    "no-control-regex": {
+      "count": 1
+    },
+    "no-irregular-whitespace": {
+      "count": 2
+    }
+  },
+  "lib/studio/web/test/network.test.js": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "lib/studio/web/test/runs.test.js": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "lib/task-detect.js": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "lib/tui.js": {
+    "no-control-regex": {
+      "count": 5
+    },
+    "no-irregular-whitespace": {
+      "count": 2
+    },
+    "no-useless-assignment": {
+      "count": 1
+    }
+  },
+  "scripts/adopt-eval/score.js": {
+    "no-control-regex": {
+      "count": 1
+    },
+    "no-unused-vars": {
+      "count": 6
+    },
+    "no-useless-assignment": {
+      "count": 1
+    },
+    "no-useless-escape": {
+      "count": 1
+    }
+  },
+  "scripts/adopt-eval/t23.js": {
+    "no-unused-vars": {
+      "count": 2
+    },
+    "no-useless-assignment": {
+      "count": 2
+    }
+  },
+  "scripts/adopt-eval/t47.js": {
+    "no-control-regex": {
+      "count": 1
+    },
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "scripts/audit-gate.js": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "scripts/bench.js": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "scripts/changelog.js": {
+    "no-unused-vars": {
+      "count": 2
+    }
+  },
+  "scripts/docs-agent-files.js": {
+    "no-control-regex": {
+      "count": 1
+    }
+  },
+  "scripts/docs-screenshots.js": {
+    "no-empty": {
+      "count": 6
+    }
+  },
+  "scripts/docs-site.js": {
+    "no-empty": {
+      "count": 3
+    }
+  },
+  "scripts/release-check.js": {
+    "no-unused-vars": {
+      "count": 2
+    },
+    "no-useless-assignment": {
+      "count": 1
+    }
+  },
+  "scripts/roku-live-view.js": {
+    "no-empty": {
+      "count": 2
+    }
+  },
+  "test/assess.test.js": {
+    "no-unused-vars": {
+      "count": 3
+    }
+  },
+  "test/builds-zipinfo.test.js": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "test/changelog.test.js": {
+    "no-regex-spaces": {
+      "count": 1
+    }
+  },
+  "test/device-installed.test.js": {
+    "no-control-regex": {
+      "count": 1
+    }
+  },
+  "test/device-lane-lease.test.js": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "test/device-lease-pid-reuse.test.js": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "test/device-lease.test.js": {
+    "no-empty": {
+      "count": 1
+    }
+  },
+  "test/device-pool.test.js": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "test/device-text-sanitize.test.js": {
+    "no-control-regex": {
+      "count": 1
+    }
+  },
+  "test/device-watch-ink.test.js": {
+    "no-control-regex": {
+      "count": 5
+    }
+  },
+  "test/device-watch.test.js": {
+    "no-control-regex": {
+      "count": 5
+    }
+  },
+  "test/e2e-flow-parser-strict.test.js": {
+    "preserve-caught-error": {
+      "count": 1
+    }
+  },
+  "test/e2e-large-tree-run.test.js": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "test/e2e-lease.test.js": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "test/e2e-reset.test.js": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "test/e2e.test.js": {
+    "no-regex-spaces": {
+      "count": 2
+    },
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "test/engine-probes/probe-behavior.js": {
+    "no-empty": {
+      "count": 2
+    },
+    "no-unused-vars": {
+      "count": 3
+    }
+  },
+  "test/features-bsconfig.test.js": {
+    "no-control-regex": {
+      "count": 1
+    }
+  },
+  "test/features-check.test.js": {
+    "no-control-regex": {
+      "count": 1
+    }
+  },
+  "test/features-graph.test.js": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "test/features-nested.test.js": {
+    "no-control-regex": {
+      "count": 3
+    }
+  },
+  "test/features-overlay.test.js": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "test/features-testability.test.js": {
+    "no-unused-vars": {
+      "count": 3
+    }
+  },
+  "test/headless-instrument-wire.test.js": {
+    "no-empty": {
+      "count": 2
+    }
+  },
+  "test/instrument-agent.test.js": {
+    "no-useless-escape": {
+      "count": 2
+    }
+  },
+  "test/instrument-net-rules.test.js": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "test/integration/device-lease.test.js": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "test/integration/device-pool.test.js": {
+    "no-empty": {
+      "count": 1
+    }
+  },
+  "test/integration/headless.test.js": {
+    "no-regex-spaces": {
+      "count": 1
+    }
+  },
+  "test/integration/media-driver.test.js": {
+    "no-useless-escape": {
+      "count": 4
+    }
+  },
+  "test/integration/studio-builds-browser.test.js": {
+    "no-empty": {
+      "count": 5
+    },
+    "no-unused-vars": {
+      "count": 2
+    }
+  },
+  "test/integration/studio-feed-chrome.test.js": {
+    "no-empty": {
+      "count": 5
+    }
+  },
+  "test/integration/studio-layout-browser.test.js": {
+    "no-empty": {
+      "count": 5
+    }
+  },
+  "test/integration/studio-lease-cta-browser.test.js": {
+    "no-empty": {
+      "count": 6
+    }
+  },
+  "test/integration/studio-netdetail-browser.test.js": {
+    "no-empty": {
+      "count": 6
+    }
+  },
+  "test/integration/studio-popout-browser.test.js": {
+    "no-empty": {
+      "count": 5
+    },
+    "no-unused-vars": {
+      "count": 4
+    }
+  },
+  "test/integration/studio-record-layout-browser.test.js": {
+    "no-empty": {
+      "count": 5
+    },
+    "no-unused-vars": {
+      "count": 5
+    }
+  },
+  "test/integration/studio-route-browser.test.js": {
+    "no-empty": {
+      "count": 5
+    }
+  },
+  "test/integration/studio-shot-policy-browser.test.js": {
+    "no-empty": {
+      "count": 5
+    }
+  },
+  "test/integration/studio-shot-policy.test.js": {
+    "no-empty": {
+      "count": 4
+    }
+  },
+  "test/mcp-net.test.js": {
+    "no-unused-vars": {
+      "count": 4
+    }
+  },
+  "test/mcp-perf.test.js": {
+    "no-control-regex": {
+      "count": 1
+    }
+  },
+  "test/mcp-session-window.test.js": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "test/net-lan-hub.test.js": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "test/proc-signal-reap.test.js": {
+    "no-unused-vars": {
+      "count": 2
+    }
+  },
+  "test/skills-facts.test.js": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "test/skills-mcp.test.js": {
+    "no-regex-spaces": {
+      "count": 1
+    }
+  },
+  "test/state-steps.test.js": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "test/studio-lease.test.js": {
+    "no-empty": {
+      "count": 2
+    },
+    "no-unused-vars": {
+      "count": 2
+    }
+  },
+  "test/studio-perfetto-state.test.js": {
+    "no-loss-of-precision": {
+      "count": 1
+    },
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "test/studio-run-state.test.js": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "test/studio-server.test.js": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "test/studio-state-node.test.js": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "test/support/docs-build-lock.js": {
+    "preserve-caught-error": {
+      "count": 1
+    }
+  },
+  "test/tui.test.js": {
+    "no-control-regex": {
+      "count": 2
+    }
+  }
+}

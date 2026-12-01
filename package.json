@@ -40,6 +40,9 @@
   ],
   "scripts": {
     "test": "npm run test:unit && npm run test:integration",
+    "lint": "eslint .",
+    "format": "prettier --write \"{bin,lib,scripts,test}/**/*.{js,mjs,cjs}\" \"*.{js,mjs}\"",
+    "format:check": "prettier --check \"{bin,lib,scripts,test}/**/*.{js,mjs,cjs}\" \"*.{js,mjs}\"",
     "test:unit": "vitest run",
     "test:docs": "vitest run --config vitest.docs.config.mjs",
     "test:studio": "npm --prefix lib/studio/web test",
@@ -68,9 +71,13 @@
     "jszip": "^3.10.2"
   },
   "devDependencies": {
+    "@eslint/js": "10.0.1",
     "@types/node": "26.6.11",
     "@vitest/coverage-v8": "^5.1.2",
+    "eslint": "10.15.0",
+    "globals": "17.14.0",
     "mermaid": "11.17.0",
+    "prettier": "3.10.1",
     "typescript": "7.0.2",
     "vite": "^6.4.4",
     "vitepress": "1.6.4",

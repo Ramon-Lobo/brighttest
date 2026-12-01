@@ -443,6 +443,24 @@ devDependencies, nothing is emitted, and nothing changes at runtime or in the pu
   covers all of them).
 - CI runs the `typecheck` job on Node 22. It is non-required until the rollout reaches phase A3.
 
+## Lint and format
+
+ESLint (flat config, `eslint.config.mjs`) and Prettier (`.prettierrc.json`) are dev-only tools: they are
+devDependencies, nothing runs at runtime and nothing joins the published package. ESLint 10 needs Node 22.13 or later.
+
+- `npm run lint` runs ESLint over `bin/`, `lib/`, `scripts/`, `test/` and the root config files (JS only; fixtures,
+  examples, docs and the generated Studio bundle are ignored).
+- `npm run format` writes Prettier's output; `npm run format:check` only reports. The style is 120 columns, single
+  quotes, no semicolons, trailing commas.
+- Correctness rules (`eslint:recommended`) are errors. The hits that existed when the linter was added are listed in
+  `eslint-suppressions.json`. Fix one, then run `npx eslint --prune-suppressions` in the same change so the file only
+  shrinks. A new violation fails.
+- Size rules (`max-lines-per-function`, `complexity`, `max-params`, `max-len`) are warnings with a ceiling per area
+  (default, `scripts/`, `test/`, Studio web) set at the worst value in the tree. Lower a ceiling in the change that
+  splits the function that set it; never raise one.
+- The `lint (node 22)` CI job is non-required for now (errors fail it, warnings do not).
+- Prettier formatting of the whole tree has not happened yet; it lands later in one commit.
+
 ## Studio web component tests (`lib/studio/web/test/`) {#studio-web-component-tests}
 
 The Studio UI is a Svelte 5 app in `lib/studio/web` (a private package; only its build in `lib/studio/public` ships).

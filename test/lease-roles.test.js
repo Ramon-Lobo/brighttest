@@ -37,7 +37,7 @@ describe('lease roles (Studio copy of lib/tui.js ROLES)', () => {
     expect(R.clean('two\nlines\there')).toBe('two lines here');
     expect(R.clean(null)).toBe('');
     const src = fs.readFileSync(path.join(import.meta.dirname, '..', 'lib', 'tui.js'), 'utf8');
-    expect(src).toContain(`const RE_CTRL = ${R.RE_CTRL.toString()};`);
-    expect(src).toContain(`const RE_INVISIBLE = ${R.RE_INVISIBLE.toString()};`);
+    expect(src).toContain(`const RE_CTRL = ${R.RE_CTRL.toString()}`);
+    expect(src).toContain(`const RE_INVISIBLE = ${R.RE_INVISIBLE.toString()}`);
   });
 });
