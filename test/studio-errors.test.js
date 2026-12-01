@@ -75,4 +75,16 @@ describe('route table', () => {
     expect(await dispatch({ method: 'POST' }, {}, url('/n'), gate)).toBe(false)
     expect(await dispatch({ method: 'GET' }, {}, url('/other'), gate)).toBe(false)
   })
+  it('matches a prefix route after the exact ones and hands the handler the gate', async () => {
+    const seen = []
+    const exact = table.defineRoute({ method: 'GET', path: '/runs', handler: () => seen.push('list') })
+    const one = table.defineRoute({ method: 'GET', path: '/runs/', prefix: true, handler: (_q, _s, u, g) => seen.push([u.pathname, typeof g]) })
+    const dispatch = table.createDispatcher([one, exact])
+    const gate = async () => true
+    expect(await dispatch({ method: 'GET' }, {}, url('/runs'), gate)).toBe(true)
+    expect(await dispatch({ method: 'GET' }, {}, url('/runs/7'), gate)).toBe(true)
+    expect(await dispatch({ method: 'POST' }, {}, url('/runs/7'), gate)).toBe(false)
+    expect(await dispatch({ method: 'GET' }, {}, url('/run'), gate)).toBe(false)
+    expect(seen).toEqual(['list', ['/runs/7', 'function']])
+  })
 })
