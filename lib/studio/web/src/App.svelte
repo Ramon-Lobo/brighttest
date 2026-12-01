@@ -112,7 +112,7 @@
       if (d.error) { studio.status = d.error; return; }
       treeAt = Date.now();
       // Signature first: an unchanged answer (the idle case) assigns nothing and wakes no reactive work.
-      const r = d.unchanged ? { sig: lastPayloadSig, changed: false } : applyTree(lastPayloadSig, d, (t) => { studio.scene = t.scene; treeStore.nodes = t.nodes; studio.appState = t.appState; studio.agent = t.agent || null; studio.status = `${t.nodes.length} nodes`; });
+      const r = d.unchanged ? { sig: lastPayloadSig, changed: false } : applyTree(lastPayloadSig, d, (t) => { studio.scene = t.scene; treeStore.nodes = t.nodes; treeStore.warnings = Array.isArray(t.warnings) ? t.warnings : []; studio.appState = t.appState; studio.agent = t.agent || null; studio.status = `${t.nodes.length} nodes`; });
       lastPayloadSig = r.sig;
       // A stale answer is not the payload the revision names, so it is never used for "unchanged".
       lastTreeRev = d.stale ? null : (d.rev || null);
