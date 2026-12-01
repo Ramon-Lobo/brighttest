@@ -133,4 +133,20 @@ describe('e2e run: Home hygiene under a session (re-entrant) lease', () => {
     await run(true, { lanHub: false }, [flow])
     expect(log).not.toContain('home')
   })
+
+  it('assembles the session video after the lease is released, not while it is held', async () => {
+    const good = path.join(dir, 'shot.e2e.yaml')
+    fs.writeFileSync(good, 'appId: dev\nconfig: { timeout: 3 }\nsteps:\n  - screenshot: one\n')
+    const device = (host) => ({
+      hasPassword: true,
+      deviceInfo: async () => ({ model: 'Stub', developerEnabled: true }),
+      screenshot: async () => ({ buffer: Buffer.from('x'), ext: 'png' }),
+    })
+    const assembleVideo = async (frames) => { log.push(`video ${frames.length}`); return { ok: true } }
+    await e2e.run(cfg, { e2eAction: 'run', flows: [good], host: '10.0.0.1', video: 'mp4', logs: false, screenshots: path.join(dir, 'shots') },
+      { createDevice: ({ host }) => device(host), acquireForLane: acquireForLane(), assembleVideo })
+    const rel = log.indexOf('release 10.0.0.1')
+    expect(rel).toBeGreaterThan(-1)
+    expect(log.indexOf('video 1')).toBeGreaterThan(rel)
+  })
 })
