@@ -14,9 +14,9 @@
   function commit(next) {
     layout = next;
     clearTimeout(timer);
-    timer = setTimeout(() => { timer = null; if (store) save(store, RECORD_KEY, layout, recordRegistry); }, 300);
+    timer = setTimeout(() => { timer = null; if (store) save({ storage: store, key: RECORD_KEY, layout, registry: recordRegistry }); }, 300);
   }
-  onDestroy(() => { if (timer) { clearTimeout(timer); if (store) save(store, RECORD_KEY, layout, recordRegistry); } }); // flush a pending save when leaving the page
+  onDestroy(() => { if (timer) { clearTimeout(timer); if (store) save({ storage: store, key: RECORD_KEY, layout, registry: recordRegistry }); } }); // flush a pending save when leaving the page
   $effect(() => { recText; if (pre) pre.scrollTop = pre.scrollHeight; });
 </script>
 

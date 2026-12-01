@@ -44,7 +44,7 @@ describe('studio layout engine', () => {
   it('move snaps to whole cells, clamps x at the right edge and y at the top', async () => {
     const L = await load(); const R = mini()
     const l = L.defaultLayout(R)
-    const m = L.move(l, 'a', 99.4, -5, R)
+    const m = L.move({ layout: l, id: 'a', x: 99.4, y: -5, registry: R })
     expect(by(m, 'a')).toMatchObject({ x: 6, y: 0 })
     expect(l).toEqual(L.defaultLayout(R)) // input untouched
   })
@@ -52,7 +52,7 @@ describe('studio layout engine', () => {
   it('move pushes overlapped tiles down and cascades, then compacts', async () => {
     const L = await load(); const R = mini()
     const l = L.defaultLayout(R) // a,b on row 0..4, c at 4..7
-    const m = L.move(l, 'a', 6, 0, R) // lands on b
+    const m = L.move({ layout: l, id: 'a', x: 6, y: 0, registry: R }) // lands on b
     expect(by(m, 'a')).toMatchObject({ x: 6, y: 0 })
     expect(by(m, 'b').y).toBe(4) // pushed under a
     expect(by(m, 'c').y).toBe(8) // cascaded below b
@@ -62,19 +62,19 @@ describe('studio layout engine', () => {
   it('compaction pulls tiles up when space opens', async () => {
     const L = await load(); const R = mini()
     const l = L.defaultLayout(R)
-    const m = L.move(l, 'b', 6, 20, R)
+    const m = L.move({ layout: l, id: 'b', x: 6, y: 20, registry: R })
     expect(by(m, 'b').y).toBe(7) // compacted up until it rests under the full-width c (rows 4..7)
   })
 
   it('resize clamps to min sizes and to the right edge, and pushes down', async () => {
     const L = await load(); const R = mini()
     const l = L.defaultLayout(R)
-    const small = L.resize(l, 'a', 1, 1, R)
+    const small = L.resize({ layout: l, id: 'a', w: 1, h: 1, registry: R })
     expect(by(small, 'a')).toMatchObject({ w: 2, h: 2 })
-    const wide = L.resize(l, 'b', 20, 4, R)
+    const wide = L.resize({ layout: l, id: 'b', w: 20, h: 4, registry: R })
     expect(by(wide, 'b')).toMatchObject({ x: 0, w: 12 })
     expect(overlap(wide)).toBe(false)
-    const grown = L.resize(l, 'a', 6, 8, R)
+    const grown = L.resize({ layout: l, id: 'a', w: 6, h: 8, registry: R })
     expect(by(grown, 'c').y).toBe(8)
   })
 
@@ -116,7 +116,7 @@ describe('studio layout engine', () => {
   it('restore takes the first free slot of the last size when the old place is taken', async () => {
     const L = await load(); const R = mini()
     let l = L.setState(L.defaultLayout(R), 'a', 'hidden', R)
-    l = L.move(l, 'b', 0, 0, R) // b takes a's old place
+    l = L.move({ layout: l, id: 'b', x: 0, y: 0, registry: R }) // b takes a's old place
     const back = L.setState(l, 'a', 'open', R)
     expect(by(back, 'a')).toMatchObject({ w: 6, h: 4, x: 6, y: 0 })
     expect(overlap(back)).toBe(false)
@@ -167,15 +167,15 @@ describe('studio layout engine', () => {
   it('save then load round trips; an older registry version is migrated and re-saved', async () => {
     const L = await load(); const R = mini()
     const st = fake()
-    const l = L.move(L.defaultLayout(R), 'a', 6, 0, R)
-    expect(L.save(st, 'k', l, R)).toBe(true)
+    const l = L.move({ layout: L.defaultLayout(R), id: 'a', x: 6, y: 0, registry: R })
+    expect(L.save({ storage: st, key: 'k', layout: l, registry: R })).toBe(true)
     expect(JSON.parse(st.m.get('k'))).toMatchObject({ v: 2, reg: 1 })
     expect(L.load(st, 'k', R)).toEqual(l)
     const R2 = mini(2, { d: { title: 'D', minW: 2, minH: 2, default: { x: 0, y: 9, w: 4, h: 3 }, newState: 'open' } })
     const got = L.load(st, 'k', R2)
     expect(got.map((t) => t.id).sort()).toEqual(['a', 'b', 'c', 'd'])
     expect(JSON.parse(st.m.get('k')).reg).toBe(2)
-    expect(L.save({ setItem() { throw new Error('quota') } }, 'k', l, R)).toBe(false)
+    expect(L.save({ storage: { setItem() { throw new Error('quota') } }, key: 'k', layout: l, registry: R })).toBe(false)
   })
 
   it('load drops unknown tile ids even when the registry version matches', async () => {
@@ -187,7 +187,7 @@ describe('studio layout engine', () => {
 
   it('v1 documents migrate to v2 on load without moving a tile, and are re-saved as v2', async () => {
     const L = await load(); const R = mini()
-    const moved = L.move(L.defaultLayout(R), 'a', 6, 0, R)
+    const moved = L.move({ layout: L.defaultLayout(R), id: 'a', x: 6, y: 0, registry: R })
     const st = fake({ k: JSON.stringify({ v: 1, reg: 1, tiles: moved }) })
     const got = L.load(st, 'k', R)
     expect(got).toEqual(moved)
@@ -209,9 +209,9 @@ describe('studio layout engine', () => {
     const known = ['a', 'b', 'c']
     const st = fake()
     expect(L.loadPanelOrder(st, 'k', known)).toEqual(known)
-    expect(L.save(st, 'k', L.defaultLayout(R), R, { order: ['c', 'a', 'x', 'a'] })).toBe(true)
+    expect(L.save({ storage: st, key: 'k', layout: L.defaultLayout(R), registry: R, panels: { order: ['c', 'a', 'x', 'a'] } })).toBe(true)
     expect(L.loadPanelOrder(st, 'k', known)).toEqual(['c', 'a', 'b'])
-    L.save(st, 'k', L.move(L.defaultLayout(R), 'a', 6, 0, R), R) // a layout commit does not drop the order
+    L.save({ storage: st, key: 'k', layout: L.move({ layout: L.defaultLayout(R), id: 'a', x: 6, y: 0, registry: R }), registry: R }) // a layout commit does not drop the order
     expect(JSON.parse(st.m.get('k')).panels).toEqual({ order: ['c', 'a', 'x', 'a'] })
     expect(L.loadPanelOrder(st, 'k', known)).toEqual(['c', 'a', 'b'])
     expect(L.loadPanelOrder(fake({ k: '{nope' }), 'k', known)).toEqual(known)
@@ -230,7 +230,7 @@ describe('studio layout engine', () => {
     const back = L.setState(docked, 'b', 'open', R)
     expect(by(back, 'b')).toMatchObject({ x: 6, y: 0, state: 'open' })
     // the old slot is taken while docked: a moves onto it; b returns to the next free slot, never overlapping
-    const taken = L.move(docked, 'a', 6, 0, R)
+    const taken = L.move({ layout: docked, id: 'a', x: 6, y: 0, registry: R })
     const back2 = L.setState(taken, 'b', 'open', R)
     expect(overlap(back2)).toBe(false)
     expect(by(back2, 'b').state).toBe('open')
@@ -292,8 +292,8 @@ describe('studio Record page layout', () => {
   it('saves and loads independently of the Inspect layout', async () => {
     const L = await load(); const { recordRegistry: R, inspectRegistry: I, RECORD_KEY, INSPECT_KEY } = await reg()
     const st = fake()
-    const moved = L.move(L.defaultLayout(R), 'rec-steps', 6, 0, R)
-    expect(L.save(st, RECORD_KEY, moved, R)).toBe(true)
+    const moved = L.move({ layout: L.defaultLayout(R), id: 'rec-steps', x: 6, y: 0, registry: R })
+    expect(L.save({ storage: st, key: RECORD_KEY, layout: moved, registry: R })).toBe(true)
     expect(st.m.has(INSPECT_KEY)).toBe(false)
     expect(L.load(st, RECORD_KEY, R)).toEqual(moved)
     expect(L.load(st, INSPECT_KEY, I)).toEqual(L.defaultLayout(I))

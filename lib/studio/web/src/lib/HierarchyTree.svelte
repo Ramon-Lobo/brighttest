@@ -19,7 +19,7 @@
   const rows = $derived(
     matches ? matches.map((n) => ({ node: n, depth: 0, kids: false, collapsed: false })) : flattenVisible(treeStore.nodes, hasKids, overrides),
   );
-  const win = $derived(windowRange(scrollTop, viewH, rows.length));
+  const win = $derived(windowRange({ scrollTop, viewportH: viewH, total: rows.length }));
   const shown = $derived(rows.slice(win.start, win.end));
 
   const pick = (n) => (studio.selectedPath = n.path);
