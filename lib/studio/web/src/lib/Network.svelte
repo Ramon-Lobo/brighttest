@@ -53,20 +53,32 @@
     else if (ev.kind === 'net.error') upsert(d.id, { error: d.kind, status: null });
   }
 
+  // A plain GET tells locked / no hub apart before opening the stream (EventSource hides the status). Returns the
+  // outcome instead of setting it, so connect() can drop the answer of a superseded attempt.
   async function probe() {
-    // A plain GET tells locked / no hub apart before opening the stream (EventSource hides the status).
     try {
       const r = await fetch('/api/net/rules');
-      if (r.status === 423) { state = 'locked'; return false; }
-      if (r.status === 503) { noHub = noHubMessage(await r.json().catch(() => null)); state = 'none'; return false; }
-      return r.ok;
-    } catch { state = 'down'; return false; }
+      if (r.status === 423) return { state: 'locked' };
+      if (r.status === 503) return { state: 'none', noHub: noHubMessage(await r.json().catch(() => null)) };
+      return { state: r.ok ? 'ok' : null }; // any other status: stay as is, as before
+    } catch { return { state: 'down' }; }
   }
+  // Each call takes a generation; after every await an older call (a retry started, or the panel unmounted) stops
+  // without touching state or opening a stream, so at most one EventSource stays open.
+  let generation = 0;
   async function connect() {
-    if (es) es.close();
+    const mine = ++generation;
+    if (es) { es.close(); es = null; }
     state = 'connecting';
-    if (!(await probe())) return;
+    const p = await probe();
+    if (mine !== generation) return;
+    if (p.state !== 'ok') {
+      if (p.noHub !== undefined) noHub = p.noHub;
+      if (p.state) state = p.state;
+      return;
+    }
     await reload();
+    if (mine !== generation) return;
     es = new EventSource(api.btStreamUrl(lastSeq));
     es.onopen = () => { state = 'live'; };
     es.onmessage = (m) => { try { onEvent(JSON.parse(m.data)); } catch { /* ignore a malformed frame */ } };
@@ -160,7 +172,7 @@
     connect();
     // While nothing has arrived, refresh so the hello hint updates once the device dials in.
     const t = setInterval(() => { if (state === 'live' && !rows.length) reload(); }, 3000);
-    return () => { clearInterval(t); if (es) es.close(); };
+    return () => { generation++; clearInterval(t); if (es) es.close(); };
   });
 </script>
 

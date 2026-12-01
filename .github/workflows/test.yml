@@ -103,6 +103,23 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
 
+  # Studio web component tests (Svelte mount on happy-dom, dev-only dependencies of lib/studio/web). Non-required
+  # (continue-on-error) while it settles; the root jobs do not install or run it.
+  studio-web:
+    runs-on: ubuntu-latest
+    name: studio web (node 22)
+    continue-on-error: true
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "22"
+      - run: npm ci --prefix lib/studio/web
+      - run: npm --prefix lib/studio/web test
+
   # Dependency security gate.
   #
   # Scoped to --omit=dev on purpose. Auditing the full tree would pin this job permanently red on

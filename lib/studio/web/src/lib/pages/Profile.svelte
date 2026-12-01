@@ -1,4 +1,5 @@
 <script>
+  import { untrack } from 'svelte';
   import { api } from '../api.js';
 
   // ── live session state ────────────────────────────────────────────────────────────────────────
@@ -12,14 +13,22 @@
   let sessErr = $state('');
   let pollTimer = null;
 
+  // Only the newest refresh applies: an older answer that arrives later (a marker or the poll timer started another
+  // meanwhile) would otherwise append the same samples twice. `since` also drops an answer for a session that was
+  // restarted (samples cleared) while it was in flight.
+  let refreshToken = 0;
   async function refresh() {
-    const s = await api.perfSession(samples.length);
+    const mine = ++refreshToken;
+    const since = samples.length;
+    const s = await api.perfSession(since);
+    if (mine !== refreshToken || since !== samples.length) return;
     if (!s.exists) { exists = false; running = false; return; }
     exists = true; running = s.running; sessErr = s.error || '';
     if (s.samples.length) samples = [...samples, ...s.samples];
     markers = s.markers;
   }
   async function start() {
+    refreshToken++;
     samples = []; markers = [];
     await api.perfStart(intervalMs);
     running = true; exists = true;
@@ -31,7 +40,7 @@
     clearTimeout(pollTimer);
     pollTimer = setTimeout(async () => { await refresh().catch(() => {}); if (running) poll(); }, Math.max(500, intervalMs));
   }
-  $effect(() => { refresh().then(() => { if (running) poll(); }).catch(() => {}); return () => clearTimeout(pollTimer); });
+  $effect(() => { untrack(() => refresh()).then(() => { if (running) poll(); }).catch(() => {}); return () => clearTimeout(pollTimer); });
 
   const MB = 1024 * 1024;
   const last = $derived(samples.length ? samples[samples.length - 1] : null);
