@@ -81,6 +81,20 @@ Assertions **poll** until satisfied or the step timeout (`config.timeout`, `--ti
 run fails this (or has a bad `requires:` / `holdKey`), the run stops before the first device request.
 :::
 
+## Step value checks
+
+A bad value fails parsing, `e2e lint` and `e2e run` with a line-referenced error, before any device request.
+
+- **Map keys:** `press`, `holdKey`, `wait`, `assertPlaying`, `assertLog`, `expectNoLog` and the selector steps accept
+  only the keys their step-catalog entry lists. Others fail with `unknown key "<name>" (valid keys: …)`.
+- **Counts** (`press` `count`, `pressUntil` `max`, `focus` `maxPresses`): whole numbers 1 to 1000. `0`, negatives,
+  fractions and larger values are errors; omit the key for the default.
+- **Timeouts** (`waitFor`, `assertPlaying`, `assertMedia`, `assertState`, `assertLog`, `expectNoLog`): whole seconds 1
+  to 3600. `timeout: 1.5` is rejected (use `2`), as are `0` and negatives.
+- **`wait`** is 0 to 3600000 ms; `holdKey` `ms` is 1 to 30000.
+- **Text stays text:** `text`, selector fields, `equals`, `contains`, `field` and `pattern` are strings; a number or
+  boolean becomes its text, a map, list or `null` is an error, and `007` is read as text, not a number.
+
 ## holdKey
 
 `holdKey: { key, ms }` sends `keydown`, waits `ms` (1 to 30000), then `keyup`.
