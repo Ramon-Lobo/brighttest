@@ -27,6 +27,15 @@ describe('parsers', () => {
       '采集卡 Pro  2',
     ])
   })
+  it('avfoundation: a trailing [uid:...] suffix is dropped, video block only', () => {
+    expect(fd.parseAvfoundation(fx('avfoundation-uid.txt'))).toEqual([
+      { label: 'FaceTime HD Camera', ref: '0', index: 0 },
+      { label: 'Example Phone Camera', ref: '1', index: 1 },
+      { label: 'Example Phone Desk View Camera', ref: '2', index: 2 },
+      { label: 'Example Capture Card HD', ref: '3', index: 3 },
+      { label: 'Capture screen 0', ref: '4', index: 4 },
+    ])
+  })
   it('dshow: heading style, alternative names skipped, audio excluded', () => {
     expect(fd.parseDshow(fx('dshow.txt')).map((d) => d.label)).toEqual(['Integrated Camera', 'Example Capture Card HD'])
   })
@@ -88,6 +97,20 @@ describe('resolveDevice', () => {
       code: 'FEED_DEVICE_AMBIGUOUS',
     })
   })
+  it('a clean label from a uid-suffixed listing resolves; the printed suffix form does not', () => {
+    const l = fd.parseAvfoundation(fx('avfoundation-uid.txt'))
+    expect(fd.resolveDevice('FaceTime HD Camera', l)).toEqual({ ref: '0', label: 'FaceTime HD Camera' })
+    expect(fd.resolveDevice('FaceTime', l)).toEqual({ code: 'FEED_DEVICE_NOT_FOUND' })
+    expect(fd.resolveDevice('FaceTime HD Camera  [uid:1FD4B3A2-0000-4C11-9E55-AAAAAAAAAAAA]', l)).toEqual({
+      code: 'FEED_SPEC_INVALID',
+    })
+  })
+  it('duplicate clean labels stay ambiguous (index still works)', () => {
+    const l = fd.parseAvfoundation(fx('avfoundation-uid-dup.txt'))
+    expect(l.map((d) => d.label)).toEqual(['Example Capture Card HD', 'Example Capture Card HD'])
+    expect(fd.resolveDevice('Example Capture Card HD', l)).toEqual({ code: 'FEED_DEVICE_AMBIGUOUS' })
+    expect(fd.resolveDevice('index:1', l).ref).toBe('1')
+  })
   it('invalid spec and empty list', () => {
     expect(fd.resolveDevice('a://b', list)).toEqual({ code: 'FEED_SPEC_INVALID' })
     expect(fd.resolveDevice('x', [])).toEqual({ code: 'FEED_DEVICE_NOT_FOUND' })
@@ -116,6 +139,21 @@ describe('listDevices', () => {
     expect(w.devices).toHaveLength(2)
     expect(calls[1]).toContain('dshow')
   })
+  // The fake ffmpeg is a shell shim and Windows cannot ignore a termination request, so this is a POSIX-only check.
+  it.skipIf(process.platform === 'win32')(
+    'an ffmpeg that ignores SIGTERM is killed and the listing returns with a note',
+    async () => {
+      const bin = path.join(__dirname, 'fixtures', 'fake-ffmpeg', 'ffmpeg')
+      const t0 = Date.now()
+      const r = await fd.listDevices({
+        platform: 'darwin',
+        run: (a) => fd.defaultRun([...a, '--mode', 'hang'], { bin, timeoutMs: 800 }),
+      })
+      expect(r).toEqual({ devices: [], note: 'ffmpeg did not answer in time' })
+      expect(Date.now() - t0).toBeLessThan(4000)
+    },
+    8000,
+  )
   it('linux reads sysfs and does not run ffmpeg', async () => {
     const fsImpl = {
       readdirSync: () => ['video0', 'video2', 'v4l-subdev0'],

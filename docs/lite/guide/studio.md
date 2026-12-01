@@ -319,7 +319,7 @@ One ffmpeg process on the Studio machine serves a capture device over the loopba
 - `GET /api/feed.mjpg`: MJPEG stream for an `<img>`; 4 viewers, then `429` `FEED_BUSY`.
 - `GET /api/feed/latest.jpg`: latest frame (`X-Frame-Age-Ms`); starts the capture, waits up to 5 s.
 - `POST /api/feed/select` (`{ "device": "<label>" }`, session only) and `POST /api/feed/restart` (clears `failed`).
-- Runs only while someone watches: stops 15 s after the last viewer (a `latest.jpg` call counts 15 s) and when Studio exits, even by a kill. The card's first 1.5 s of splash is dropped.
+- Runs only while someone watches (first frames take a few seconds): stops 15 s after the last viewer (a `latest.jpg` call counts 15 s) and when Studio exits, even by a kill. The card's first 1.5 s of splash is dropped.
 - Codes: `FEED_NO_FFMPEG`, `FEED_NOT_CONFIGURED`, `FEED_SPEC_INVALID`, `FEED_DEVICE_NOT_FOUND`, `FEED_DEVICE_BUSY`, `FEED_PERMISSION` (macOS: allow camera for the app that started Studio), `FEED_MODE_UNSUPPORTED`, `FEED_NO_SIGNAL`, `FEED_STALLED`, `FEED_EXITED`. Up to 3 restarts in 60 s, then `failed` until restart.
 - The child gets no passwords or tokens, only local devices, and every buffer has a cap. The picture may show account details. HDCP playback may show black.
 
