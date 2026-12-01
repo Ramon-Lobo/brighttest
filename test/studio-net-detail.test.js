@@ -240,6 +240,7 @@ describe('body spill dir', () => {
     const ph = http.createServer((q, r) => { proxy.handle(q, r, 'https://h.example.test/big').catch(() => r.destroy()) })
     await new Promise((r) => ph.listen(0, '127.0.0.1', r))
     await req('GET', '/', undefined, ph.address().port)
+    await proxy.settled()
     expect(proxy.bodyFiles()).toHaveLength(1)
     expect(proxy.bodyFiles()[0].startsWith(spill)).toBe(true)
     await new Promise((r) => ph.close(r))

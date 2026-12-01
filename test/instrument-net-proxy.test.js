@@ -375,6 +375,7 @@ describe('ring buffer and body spill (TP-NET-15 harness part)', () => {
     const h = await harness({ upstreamHosts: [`127.0.0.1:${o.port}`], unmatched: 'passthrough', bodyDir, ringMax: 50 });
     const big = await request(`${h.base}${o.url}/large?kb=2048`);
     expect(big.body.length).toBe(2048 * 1024);
+    await h.proxy.settled();
     const files = h.proxy.bodyFiles();
     expect(files).toHaveLength(1);
     expect(files[0].startsWith(bodyDir)).toBe(true);
@@ -382,6 +383,7 @@ describe('ring buffer and body spill (TP-NET-15 harness part)', () => {
     h.proxy.ruleSet.addConfig([{ url: 'https://h.test/**', status: 200 }]);
     for (let i = 0; i < 70; i++) await request(`${h.base}https://h.test/n${i}`);
     expect(h.proxy.size).toBe(50);
+    await h.proxy.settled();
     expect(h.proxy.bodyFiles()).toHaveLength(0);
     expect(fs.readdirSync(bodyDir)).toHaveLength(0);
   });
