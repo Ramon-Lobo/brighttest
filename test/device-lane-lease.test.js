@@ -165,7 +165,7 @@ describe('device with: the exit code is recorded on released', () => {
     process.env.BRIGHTTEST_LEASE_DIR = path.join(dir, 'leases')
     try {
       const code = await deviceCommand.run({ deviceAction: 'with', host: '127.0.0.1', noHygiene: true, wait: '0', cmd }, cfg)
-      const evs = fs.readdirSync(path.join(dir, 'leases')).flatMap((k) => fs.readFileSync(path.join(dir, 'leases', k, 'events.log'), 'utf8').trim().split('\n').map((l) => JSON.parse(l)))
+      const evs = fs.readdirSync(path.join(dir, 'leases')).filter((k) => k !== 'machine.id').flatMap((k) => fs.readFileSync(path.join(dir, 'leases', k, 'events.log'), 'utf8').trim().split('\n').map((l) => JSON.parse(l)))
       return { code, released: evs.filter((e) => e.ev === 'released') }
     } finally {
       if (prev === undefined) delete process.env.BRIGHTTEST_LEASE_DIR; else process.env.BRIGHTTEST_LEASE_DIR = prev
@@ -209,7 +209,7 @@ describe('device with: the child command is not written to the lease', () => {
     const rec = JSON.parse(text)
     expect(rec.holder.purpose).toBe(`with ${path.basename(process.execPath)}`)
     expect(text).not.toMatch(/Tr0ub4dor|opaqueSecretValue/)
-    const events = fs.readdirSync(path.join(dir, 'leases')).flatMap((k) => fs.readFileSync(path.join(dir, 'leases', k, 'events.log'), 'utf8'))
+    const events = fs.readdirSync(path.join(dir, 'leases')).filter((k) => k !== 'machine.id').flatMap((k) => fs.readFileSync(path.join(dir, 'leases', k, 'events.log'), 'utf8'))
     expect(events.join('')).not.toMatch(/Tr0ub4dor|opaqueSecretValue/)
   })
 })

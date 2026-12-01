@@ -383,7 +383,7 @@ describe('staleness and reclaim (D8, D9)', () => {
   it('F6: a lease from another hostname is alive until its deadline', async () => {
     await acquire(opts({ maxHoldMs: 5000 }))
     liveSet.delete(1001)
-    const other = createStore(seams({ hostname: 'another-host' }))
+    const other = createStore(seams({ hostname: 'another-host', machineId: 'f'.repeat(32) }))
     expect(other.staleReason(other.readHolder(KEY))).toBeNull()
     clock.t += 6000
     expect(other.staleReason(other.readHolder(KEY))).toBe('deadline')
@@ -526,7 +526,7 @@ describe('status and events', () => {
     const a = await acquire(opts({ agent: 'dev#1', expectMs: 300000 }))
     const p = acquire(opts({ pid: 1002, waitMs: 1500, agent: 'dev#2' })).catch(() => null)
     await p
-    const [st] = lease.status({ dir, key: KEY })
+    const [st] = lease.status({ dir, key: KEY, isAlive: (pid) => liveSet.has(pid), pidStart: (pid) => starts.get(pid) || null })
     expect(st.holder.leaseId).toBe(a.leaseId)
     expect(st.stale).toBe(false)
     expect(st.etaMs).toBeGreaterThan(0)
