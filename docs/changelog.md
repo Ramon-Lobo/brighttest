@@ -29,7 +29,8 @@ Versions follow semver; while on 0.x, a minor release may contain breaking chang
   set. A bad value exits 2 on the headless lanes.
 - **Studio:** on a device, `GET /api/state` reuses a full tree read made up to 1 s earlier (by the Tree mirror or a
   previous State poll) unless a Studio write, a hub event or a run happened since, which cuts the render-thread reads
-  while the State panel is open. The payload gains `treeAgeMs`; `?fresh=1` forces a new read.
+  while the State panel is open. The payload gains `treeAgeMs`; `?fresh=1` forces a new read. For 1.5 s after a Studio write
+  every call reads and none is stored, so a screen change is not hidden by a tree read before the redraw.
 
 ### Fixes
 - **Studio:** connecting a device from the Devices page now creates the instrument hub for it (a Studio started with no

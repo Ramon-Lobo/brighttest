@@ -9,6 +9,7 @@ import { EventEmitter } from 'node:events'
 const require = createRequire(import.meta.url)
 const studio = require('../lib/studio/server.js')
 const sg = require('../lib/e2e/sgnodes.js')
+const { SETTLE_WINDOW_MS } = require('../lib/studio/tree-freshness.js')
 const { createEventLog } = require('../lib/instrument/events.js')
 const { createStateOps } = require('../lib/instrument/state-ops.js')
 const { createFakeRoku } = require('./fixtures/fake-roku/server.js')
@@ -103,6 +104,8 @@ beforeEach(async () => {
     leaseOpts: { acquireOpts: { dir, timers: false, identity: {} }, tickMs: 20, log: (m) => lines.push(String(m)) },
   })
   port = server.address().port
+  await req('POST', '/api/lease', { action: 'acquire' }) // take the lease now, then let its settle window pass
+  clock += SETTLE_WINDOW_MS
 })
 afterEach(async () => {
   for (const s of streams) s.destroy()
@@ -217,6 +220,7 @@ describe('GET /api/state tree reuse', () => {
   })
   it('?id= makes no tree read, and ?raw=1 on a reused tree still masks per request', async () => {
     await req('POST', '/api/state/snapshots', { action: 'save', name: 'before' })
+    clock += SETTLE_WINDOW_MS
     const n = reads()
     expect((await req('GET', '/api/state?id=c-1')).status).toBe(200)
     expect(reads()).toBe(n)
@@ -225,6 +229,38 @@ describe('GET /api/state tree reuse', () => {
     expect(reads()).toBe(n + 1)
     expect(masked.json.layers.global.state.user.nickname).toBe('<redacted:nickname>')
     expect(raw.json.layers.global.state.user.nickname).toBe('Zed')
+  })
+})
+
+describe('GET /api/state tree reuse: settle window after a write', () => {
+  it('reads every poll inside the window, then reuse resumes', async () => {
+    const w = await req('POST', '/api/keypress', { key: 'Down' })
+    expect(w.status).toBeLessThan(300)
+    const n = reads()
+    await req('GET', '/api/state')
+    clock += 400
+    await req('GET', '/api/state')
+    clock += 400
+    await req('GET', '/api/state')
+    expect(reads()).toBe(n + 3)
+    clock += SETTLE_WINDOW_MS // past the window since the write
+    const a = await req('GET', '/api/state')
+    expect(reads()).toBe(n + 4)
+    expect(a.json.treeAgeMs).toBe(0)
+    clock += 100
+    const b = await req('GET', '/api/state')
+    expect(reads()).toBe(n + 4)
+    expect(b.json.treeAgeMs).toBe(100)
+  })
+  it('a second write extends the window', async () => {
+    await req('POST', '/api/keypress', { key: 'Down' })
+    clock += 1000
+    await req('POST', '/api/keypress', { key: 'Down' })
+    clock += 1000 // 2000 ms after the first write, 1000 after the second
+    const n = reads()
+    await req('GET', '/api/state')
+    await req('GET', '/api/state')
+    expect(reads()).toBe(n + 2)
   })
 })
 
