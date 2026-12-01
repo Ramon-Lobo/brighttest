@@ -29,6 +29,8 @@ Versions follow semver; while on 0.x, a minor release may contain breaking chang
   error or any status other than 200 and 409) the batch is put back once, ahead of newer acks, so one failed request no
   longer loses an ack. The network rewrite's hello now backs off the same way as the agent's hello (2 s, 5 s, then 30 s)
   instead of retrying every 3 s. The injected runtime's line limit is 1,512 for this change.
+- **Engines:** the patched Rooibos is now pinned to `@ramonlobo/rooibos-roku` 5.17.0-bt.2. It writes the coverage
+  hits to `tmp:/rooibos-coverage-hits.json` and fixes the stage workflow ordering.
 - **Headless coverage:** when every test passes and the engine then crashes while Rooibos hands over the coverage results
   (for example `Rendezvous timeout ... set task.coverageresults` on a slow runner with a large project), the run now ends
   with `COVERAGE STEP FAILED: all N test(s) passed`, the crash line and the engine log path, and keeps the passed-test
