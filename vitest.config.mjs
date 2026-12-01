@@ -1,9 +1,14 @@
 import { defineConfig } from 'vitest/config'
+import { svelteForTests } from './test/support/svelte-plugin.mjs'
 
 // Unit tests for brighttest's own logic (config, coverage parsing, reporter, CLI args).
 // The lib/ modules are CommonJS; Vitest imports them via interop. Fast, no compile/simulator.
 // Integration tests live under test/integration/ and run via vitest.integration.config.mjs.
 export default defineConfig({
+  plugins: [svelteForTests()],
+  // Svelte resolves to its server build under Node; mounting needs the browser build (only the files that ask for
+  // `// @vitest-environment happy-dom` run in a DOM).
+  resolve: { conditions: ['browser'] },
   test: {
     include: ['test/*.test.js'],
     // Documentation and generated-facts tests run through `npm run test:docs` (vitest.docs.config.mjs).
