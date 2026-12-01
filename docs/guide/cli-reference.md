@@ -66,6 +66,12 @@ timeout or idle abort), `2` usage or engine-resolution error (an unreadable `bri
 ([device lease](/guide/device-lease#exit-codes)). The engine build is chosen by `BRIGHTTEST_ENGINES`
 (`auto|patched|stock|<package>`) or `engines` in `brighttest.json`; the environment wins. A package name of the other engine kind picks the same flavor of this kind.
 
+Engine heap: the headless scene, coverage and cross-check lanes start the engine with `--max-old-space-size` set to
+`engineHeapMb` (integer MB, at least 256) from `brighttest.json`. Unset, the default is the smaller of 8192 and
+three quarters of the machine's memory (the container limit when one applies), never below 512. The fast headless
+lane (no `@SGNode` specs) keeps the engine's own default heap unless the key is set. A bad value exits 2 on the
+headless lanes only; a value above the machine's memory is used with one warning line.
+
 Device-lane header: the device lane prints `building, deploying to <host>, and running…` and never prints the serial number.
 
 ## `brighttest init`

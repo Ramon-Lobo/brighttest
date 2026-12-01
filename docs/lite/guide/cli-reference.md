@@ -60,6 +60,7 @@ The two net flags or `--instrument` with `--device` or `--cross-check` exit 2. `
 **Exit codes:** `0` all passed · `1` a failure (crashed test, device run with no result line, timeout, idle abort; also an unreadable `brighttest.json`) · `2` usage or engine-resolution error (a `--config` path that does not exist is ignored, defaults used) · `75`, `77`, `78` [lease codes](/guide/device-lease#exit-codes).
 
 - **Engines:** `BRIGHTTEST_ENGINES` (`auto|patched|stock|<package>`) or `engines` in `brighttest.json`; the environment wins. A package of the other engine kind picks the same flavor of this kind.
+- **Engine heap:** `engineHeapMb` (integer MB, at least 256) sets `--max-old-space-size` for headless scene, coverage and cross-check. Default: min(8192, 3/4 of memory), floor 512. The fast headless lane keeps the engine default unless set. Bad value: exit 2 (headless only).
 - **Device header:** prints `building, deploying to <host>, and running…`, never the serial number.
 
 ## `brighttest init`

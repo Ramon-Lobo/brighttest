@@ -373,3 +373,12 @@ describe('stock-engine warnings (ROO-04 globalFields, ROO-05 bare @deviceOnly)',
     })
   })
 })
+
+describe('engineHeapMb', () => {
+  const load = (o) => { fs.writeFileSync(path.join(tmp, 'brighttest.json'), JSON.stringify(o)); return loadConfig(tmp) }
+  it('is unset by default', () => { expect(loadConfig(tmp, null).engineHeapMb).toBeUndefined() })
+  it('is kept as written', () => { expect(load({ engineHeapMb: 4096 }).engineHeapMb).toBe(4096) })
+  it('a bad value does not break loadConfig (the headless lanes validate it)', () => {
+    expect(load({ engineHeapMb: 'lots' }).engineHeapMb).toBe('lots')
+  })
+})

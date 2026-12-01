@@ -58,6 +58,8 @@ export interface BrighttestConfig {
   instrument: InstrumentConfig;
   builds: BuildsConfig;
   deviceIdleTimeout?: number;
+  /** Heap (MB) of the headless engine child; integer, at least 256. Default: min(8192, 3/4 of memory), floor 512. */
+  engineHeapMb?: number;
   deviceInfo?: DeviceInfoConfig;
   instrumentExclude?: string[];
   [key: string]: unknown;
