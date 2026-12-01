@@ -266,7 +266,24 @@ describe('PerfSession.lastR2d2', () => {
     expect(s.lastR2d2.ok).toBe(true);
     expect(s.lastR2d2.bitmapCount).toBe(2);
     fail = true;
+    s._sampleCount = 0; // next sample is a bitmap-fetch sample
     await s.sampleOnce();
     expect(s.lastR2d2).toBeNull();
+  });
+});
+
+describe('PerfSession bitmap sampling', () => {
+  it('fetches the bitmap listing every Nth sample and carries the last listing forward', async () => {
+    const calls = [];
+    const dev = { ecpGet: async (p) => { calls.push(p); return { text: p.includes('chanperf') ? CHANPERF : R2D2 }; } };
+    const s = new perf.PerfSession(dev);
+    const total = perf.R2D2_EVERY_N_SAMPLES * 2 + 1;
+    for (let i = 0; i < total; i++) await s.sampleOnce();
+    const r2d2Calls = calls.filter((p) => p.includes('r2d2')).length;
+    expect(r2d2Calls).toBe(3); // samples 0, N and 2N
+    expect(calls.filter((p) => p.includes('chanperf')).length).toBe(total);
+    expect(s.samples).toHaveLength(total);
+    for (const smp of s.samples) expect(smp.bitmaps).toBe(2);
+    expect(s.lastR2d2.ok).toBe(true);
   });
 });
