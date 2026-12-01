@@ -201,36 +201,30 @@ function parseSkillsArgs(rest) { return skillsFlags(rest).o; }
 
 // `brighttest instrument build [--out <zip>] [--strict|--no-strict] [--verbose] [--config <path>]`
 const INSTRUMENT_ACTIONS = ['build', 'verify', 'census'];
+const INSTRUMENT_SPEC = {
+  json: { flags: ['--json'], type: 'boolean' }, out: { flags: ['--out', '-o'], type: 'string' },
+  strictOn: { flags: ['--strict'], type: 'boolean' }, strictOff: { flags: ['--no-strict'], type: 'boolean' },
+  failOnBsc: { flags: ['--fail-on-bsc-errors'], type: 'boolean' }, verbose: { flags: ['--verbose'], type: 'boolean' },
+  config: { flags: ['--config', '-c'], type: 'string' }, sideload: { flags: ['--sideload'], type: 'boolean' },
+  reuse: { flags: ['--reuse'], type: 'boolean' }, net: { flags: ['--net'], type: 'boolean' },
+  from: { flags: ['--from'], type: 'string' }, host: { flags: ['--host'], type: 'string' },
+  wait: { flags: ['--wait'], type: 'string' }, max: { flags: ['--max'], type: 'string' },
+  expect: { flags: ['--expect'], type: 'string' }, as: { flags: ['--as'], type: 'string' },
+  purpose: { flags: ['--purpose'], type: 'string' }, help: { flags: ['--help', '-h'], type: 'boolean' },
+};
 function parseInstrumentArgs(rest) {
   const o = { instrumentAction: null, out: null, strict: null, failOnBsc: false, verbose: false, config: null, sideload: false, reuse: false, net: false, from: null, host: null, wait: null, max: null, expect: null, as: null, purpose: null, json: false, target: null, help: false, unknown: [] };
-  for (let i = 0; i < rest.length; i++) {
-    const a = rest[i];
-    if (i === 0 && !a.startsWith('-')) { o.instrumentAction = a; continue; }
-    if (!a.startsWith('-') && o.target === null && (o.instrumentAction === 'verify')) { o.target = a; continue; }
-    if (a === '--json') o.json = true;
-    else if (a === '--out' || a === '-o') o.out = rest[++i];
-    else if (a.startsWith('--out=')) o.out = a.slice(6);
-    else if (a === '--strict') o.strict = true;
-    else if (a === '--no-strict') o.strict = false;
-    else if (a === '--fail-on-bsc-errors') o.failOnBsc = true;
-    else if (a === '--verbose') o.verbose = true;
-    else if (a === '--config' || a === '-c') { o.config = rest[++i]; if (o.config === undefined) o.unknown.push(`${a} (needs a value)`); }
-    else if (a.startsWith('--config=')) o.config = a.slice(9);
-    else if (a === '--sideload') o.sideload = true;
-    else if (a === '--reuse') o.reuse = true;
-    else if (a === '--net') o.net = true;
-    else if (a === '--from') { o.from = rest[++i]; if (o.from === undefined) o.unknown.push('--from (needs a value)'); }
-    else if (a.startsWith('--from=')) o.from = a.slice(7);
-    else if (a === '--host') o.host = rest[++i];
-    else if (a.startsWith('--host=')) o.host = a.slice(7);
-    else if (a === '--wait') o.wait = rest[++i];
-    else if (a === '--max') o.max = rest[++i];
-    else if (a === '--expect') o.expect = rest[++i];
-    else if (a === '--as') o.as = rest[++i];
-    else if (a === '--purpose') o.purpose = rest[++i];
-    else if (a === '--help' || a === '-h') o.help = true;
-    else o.unknown.push(a);
-  }
+  // The action is the first token when it is not a flag.
+  const action = rest.length && !rest[0].startsWith('-') ? rest[0] : null;
+  const r = parseFlags(INSTRUMENT_SPEC, action === null ? rest : rest.slice(1), { onUnknown: 'collect' });
+  o.instrumentAction = action;
+  const { strictOn, strictOff, ...v } = r.values;
+  Object.assign(o, v);
+  if (strictOn) o.strict = true;
+  if (strictOff) o.strict = false; // a later flag wins in the old parser; --no-strict after --strict is the common case
+  const pos = r.positionals.slice();
+  if (action === 'verify' && pos.length) o.target = pos.shift();
+  o.unknown = [...r.unknown, ...r.errors, ...pos];
   return o;
 }
 
@@ -313,6 +307,26 @@ stderr on failure: one line per blocking item (with --fail-on-bsc-errors, every 
 // `brighttest e2e [run|inspect] <flow…> [options]` — the on-device UI test lane.
 const E2E_ACTIONS = ['run', 'inspect', 'record', 'stamp', 'lint'];
 const SCREENSHOT_MODES = ['all', 'failure', 'off'];
+const E2E_SPEC = {
+  host: { flags: ['--host'], type: 'string' }, ecpPort: { flags: ['--ecp-port'], type: 'string' },
+  password: { flags: ['--password', '--pass'], type: 'string' }, app: { flags: ['--app'], type: 'string' },
+  timeout: { flags: ['--timeout'], type: 'string' }, screenshots: { flags: ['--screenshots'], type: 'string' },
+  resetDevice: { flags: ['--reset-device'], type: 'boolean' }, screenshotsMode: { flags: ['--screenshots-mode'], type: 'string' },
+  out: { flags: ['--out', '-o'], type: 'string' }, contentIds: { flags: ['--content-id'], type: 'string' },
+  mediaType: { flags: ['--media-type'], type: 'string' }, video: { flags: ['--video'], type: 'string', optionalValue: true },
+  selId: { flags: ['--id'], type: 'string' }, selSubtype: { flags: ['--subtype'], type: 'string' },
+  selTextContains: { flags: ['--text-contains', '--textContains'], type: 'string' }, selText: { flags: ['--text'], type: 'string' },
+  selUri: { flags: ['--uri'], type: 'string' }, selIndex: { flags: ['--index'], type: 'string' },
+  selFocused: { flags: ['--focused'], type: 'boolean' }, assert: { flags: ['--assert'], type: 'string' },
+  field: { flags: ['--field'], type: 'string' }, wait: { flags: ['--wait'], type: 'string' },
+  max: { flags: ['--max'], type: 'string' }, expect: { flags: ['--expect'], type: 'string' },
+  as: { flags: ['--as'], type: 'string' }, purpose: { flags: ['--purpose'], type: 'string' },
+  noLease: { flags: ['--no-lease'], type: 'boolean' }, noHygiene: { flags: ['--no-hygiene'], type: 'boolean' },
+  failOnSkip: { flags: ['--fail-on-skip'], type: 'boolean' }, junit: { flags: ['--junit'], type: 'string' },
+  help: { flags: ['--help', '-h'], type: 'boolean' },
+};
+// An unknown `--flag value` consumes the value unless it looks like a flow (a *.yaml/*.yml file or a directory).
+const looksLikeFlow = (n) => /\.ya?ml$/i.test(n) || (require('fs').existsSync(n) && require('fs').statSync(n).isDirectory());
 function parseE2eArgs(rest) {
   const opts = {
     e2eAction: 'run', flows: [], host: null, password: null, ecpPort: null, app: null,
@@ -321,77 +335,28 @@ function parseE2eArgs(rest) {
     sel: {}, assert: null, field: null,
   };
   const splitList = (v) => String(v).split(',').map((s) => s.trim()).filter(Boolean);
-  for (let i = 0; i < rest.length; i++) {
-    const a = rest[i];
-    if (i === 0 && E2E_ACTIONS.includes(a)) opts.e2eAction = a;
-    else if (a === '--host') opts.host = rest[++i];
-    else if (a.startsWith('--host=')) opts.host = a.slice(7);
-    else if (a === '--ecp-port') opts.ecpPort = rest[++i];
-    else if (a.startsWith('--ecp-port=')) opts.ecpPort = a.slice(11);
-    else if (a === '--password' || a === '--pass') opts.password = rest[++i];
-    else if (a.startsWith('--password=')) opts.password = a.slice(11);
-    else if (a === '--app') opts.app = rest[++i];
-    else if (a.startsWith('--app=')) opts.app = a.slice(6);
-    else if (a === '--timeout') opts.timeout = parseInt(rest[++i], 10) || undefined;
-    else if (a.startsWith('--timeout=')) opts.timeout = parseInt(a.slice(10), 10) || undefined;
-    else if (a === '--screenshots') opts.screenshots = rest[++i];
-    else if (a.startsWith('--screenshots=')) opts.screenshots = a.slice(14);
-    else if (a === '--reset-device') opts.resetDevice = true;
-    else if (a === '--screenshots-mode') opts.screenshotsMode = rest[++i];
-    else if (a.startsWith('--screenshots-mode=')) opts.screenshotsMode = a.slice(19);
-    else if (a === '--out' || a === '-o') opts.out = rest[++i];
-    else if (a.startsWith('--out=')) opts.out = a.slice(6);
-    else if (a === '--content-id') opts.contentIds = splitList(rest[++i]);
-    else if (a.startsWith('--content-id=')) opts.contentIds = splitList(a.slice(13));
-    else if (a === '--media-type') opts.mediaType = rest[++i];
-    else if (a.startsWith('--media-type=')) opts.mediaType = a.slice(13);
-    else if (a === '--video') { const n = rest[i + 1]; opts.video = (n && !n.startsWith('-')) ? rest[++i] : 'mp4'; }
-    else if (a.startsWith('--video=')) opts.video = a.slice(8);
-    // inspect node-detail selector (targets one node so its fields/assertions can be shown)
-    else if (a === '--id') opts.sel.id = rest[++i];
-    else if (a.startsWith('--id=')) opts.sel.id = a.slice(5);
-    else if (a === '--subtype') opts.sel.subtype = rest[++i];
-    else if (a.startsWith('--subtype=')) opts.sel.subtype = a.slice(10);
-    else if (a === '--text-contains' || a === '--textContains') opts.sel.textContains = rest[++i];
-    else if (a.startsWith('--text-contains=')) opts.sel.textContains = a.slice(16);
-    else if (a === '--text') opts.sel.text = rest[++i];
-    else if (a.startsWith('--text=')) opts.sel.text = a.slice(7);
-    else if (a === '--uri') opts.sel.uri = rest[++i];
-    else if (a.startsWith('--uri=')) opts.sel.uri = a.slice(6);
-    else if (a === '--index') opts.sel.index = parseInt(rest[++i], 10);
-    else if (a.startsWith('--index=')) opts.sel.index = parseInt(a.slice(8), 10);
-    else if (a === '--focused') opts.sel.focused = true;
-    else if (a === '--assert') opts.assert = rest[++i];
-    else if (a.startsWith('--assert=')) opts.assert = a.slice(9);
-    else if (a === '--field') opts.field = rest[++i];
-    else if (a.startsWith('--field=')) opts.field = a.slice(8);
-    // device lease
-    else if (a === '--wait') opts.wait = rest[++i];
-    else if (a.startsWith('--wait=')) opts.wait = a.slice(7);
-    else if (a === '--max') opts.max = rest[++i];
-    else if (a.startsWith('--max=')) opts.max = a.slice(6);
-    else if (a === '--expect') opts.expect = rest[++i];
-    else if (a.startsWith('--expect=')) opts.expect = a.slice(9);
-    else if (a === '--as') opts.as = rest[++i];
-    else if (a.startsWith('--as=')) opts.as = a.slice(5);
-    else if (a === '--purpose') opts.purpose = rest[++i];
-    else if (a.startsWith('--purpose=')) opts.purpose = a.slice(10);
-    else if (a === '--no-lease') opts.noLease = true;
-    else if (a === '--no-hygiene') opts.noHygiene = true;
-    else if (a === '--fail-on-skip') opts.failOnSkip = true;
-    else if (a === '--junit') opts.junit = rest[++i];
-    else if (a.startsWith('--junit=')) opts.junit = a.slice(8);
-    else if (a === '--help' || a === '-h') opts.help = true;
-    else if (a.startsWith('-')) {
-      console.error(`[brighttest e2e] unknown option ${a.split('=')[0]} for e2e ${opts.e2eAction}; ignored`);
-      // Space form (`--unknown value flow`): the value is not a flow path. Skip the next token unless it
-      // looks like a flow (a *.yaml/*.yml file or an existing directory) so `--unknown flow.e2e.yaml` still works.
-      const n = rest[i + 1];
-      if (!a.includes('=') && n !== undefined && !n.startsWith('-') && !/\.ya?ml$/i.test(n)
-        && !(require('fs').existsSync(n) && require('fs').statSync(n).isDirectory())) i++;
-    }
-    else opts.flows.push(a);
+  let args = rest;
+  if (rest.length && E2E_ACTIONS.includes(rest[0])) { opts.e2eAction = rest[0]; args = rest.slice(1); }
+  const r = parseFlags(E2E_SPEC, args, { onUnknown: 'warn', skipValue: (n) => !looksLikeFlow(n) });
+  const { timeout, contentIds, video, selId, selSubtype, selTextContains, selText, selUri, selIndex, selFocused, ...v } = r.values;
+  Object.assign(opts, v);
+  if (timeout !== undefined) opts.timeout = parseInt(timeout, 10) || undefined;
+  if (contentIds !== undefined) opts.contentIds = splitList(contentIds);
+  if (video !== undefined) opts.video = video === true ? 'mp4' : video;
+  if (selId !== undefined) opts.sel.id = selId;
+  if (selSubtype !== undefined) opts.sel.subtype = selSubtype;
+  if (selTextContains !== undefined) opts.sel.textContains = selTextContains;
+  if (selText !== undefined) opts.sel.text = selText;
+  if (selUri !== undefined) opts.sel.uri = selUri;
+  if (selIndex !== undefined) opts.sel.index = parseInt(selIndex, 10);
+  if (selFocused) opts.sel.focused = true;
+  opts.flows.push(...r.positionals);
+  // Explicit mode: an unknown option warns and is ignored (existing behavior); a flag missing its value is an error.
+  for (const u of r.unknown) {
+    if (u.endsWith(' (needs a value)')) (opts.parseErrors = opts.parseErrors || []).push(u.replace(' (needs a value)', ' needs a value'));
+    else console.error(`[brighttest e2e] unknown option ${u.split('=')[0]} for e2e ${opts.e2eAction}; ignored`);
   }
+  if (r.errors.length) opts.parseErrors = [...(opts.parseErrors || []), ...r.errors];
   return opts;
 }
 
@@ -446,47 +411,48 @@ Options:
 
 // `brighttest device <action> [options] [-- <cmd…>]` — the cross-process device lease.
 const DEVICE_ACTIONS = ['status', 'with', 'unlock', 'log', 'lock', 'renew', 'hook', 'reset', 'watch'];
+const DEVICE_SPEC = {
+  host: { flags: ['--host'], type: 'string' }, password: { flags: ['--password', '--pass'], type: 'string' },
+  ecpPort: { flags: ['--ecp-port'], type: 'string' }, as: { flags: ['--as'], type: 'string' },
+  purpose: { flags: ['--purpose'], type: 'string' }, wait: { flags: ['--wait'], type: 'string' },
+  max: { flags: ['--max'], type: 'string' }, expect: { flags: ['--expect'], type: 'string' },
+  idle: { flags: ['--idle'], type: 'string' }, keepalive: { flags: ['--keepalive'], type: 'string', optionalValue: /^\d+$/ },
+  tail: { flags: ['--tail'], type: 'string' }, reason: { flags: ['--reason'], type: 'string' },
+  lease: { flags: ['--lease'], type: 'string' }, noHygiene: { flags: ['--no-hygiene'], type: 'boolean' },
+  interval: { flags: ['--interval'], type: 'string', optionalValue: true }, for: { flags: ['--for'], type: 'string' },
+  once: { flags: ['--once'], type: 'boolean' }, plain: { flags: ['--plain'], type: 'boolean' },
+  all: { flags: ['--all'], type: 'boolean' }, noProbe: { flags: ['--no-probe'], type: 'boolean' },
+  json: { flags: ['--json'], type: 'boolean' }, force: { flags: ['--force', '-f'], type: 'boolean' },
+  kill: { flags: ['--kill'], type: 'boolean' }, help: { flags: ['--help', '-h'], type: 'boolean' },
+};
 function parseDeviceArgs(rest) {
   const o = {
     deviceAction: null, host: null, password: null, ecpPort: null, as: null, purpose: null, wait: null, max: null, idle: null,
     expect: null, keepalive: null, noHygiene: false, json: false, tail: null, force: false, reason: null, kill: false, lease: null,
     cmd: [], help: false, unknown: [], once: false, plain: false, all: false, noProbe: false, interval: null, for: null, tailRaw: null,
   };
-  for (let i = 0; i < rest.length; i++) {
-    const a = rest[i];
-    const val = (name) => (a === name ? rest[++i] : a.startsWith(name + '=') ? a.slice(name.length + 1) : undefined);
-    let v;
-    if (a === '--') { o.cmd = rest.slice(i + 1); break; }
-    if (i === 0 && DEVICE_ACTIONS.includes(a)) { o.deviceAction = a; continue; }
-    if (((a === '--device' || a === '-d') && rest[i + 1] === 'any') || a === '--device=any') { o.devicePool = true; if (a !== '--device=any') i++; continue; } // pool: with
-    if ((v = val('--host')) !== undefined) o.host = v;
-    else if ((v = val('--password')) !== undefined || (v = val('--pass')) !== undefined) o.password = v;
-    else if ((v = val('--ecp-port')) !== undefined) o.ecpPort = v;
-    else if ((v = val('--as')) !== undefined) o.as = v;
-    else if ((v = val('--purpose')) !== undefined) o.purpose = v;
-    else if ((v = val('--wait')) !== undefined) o.wait = v;
-    else if ((v = val('--max')) !== undefined) o.max = v;
-    else if ((v = val('--expect')) !== undefined) o.expect = v;
-    else if ((v = val('--idle')) !== undefined) o.idle = v;
-    else if (a === '--keepalive') o.keepalive = rest[i + 1] !== undefined && /^\d+$/.test(rest[i + 1]) ? rest[++i] : '';
-    else if (a.startsWith('--keepalive=')) o.keepalive = a.slice(12);
-    else if ((v = val('--tail')) !== undefined) { o.tail = parseInt(v, 10) || null; o.tailRaw = v; }
-    else if ((v = val('--reason')) !== undefined) o.reason = v;
-    else if ((v = val('--lease')) !== undefined) o.lease = v;
-    else if (a === '--no-hygiene') o.noHygiene = true;
-    else if ((v = val('--interval')) !== undefined) o.interval = v;
-    else if (a === '--interval') o.interval = ''; // no value after it: cmdWatch rejects it
-    else if ((v = val('--for')) !== undefined) o.for = v;
-    else if (a === '--once') o.once = true;
-    else if (a === '--plain') o.plain = true;
-    else if (a === '--all') o.all = true;
-    else if (a === '--no-probe') o.noProbe = true;
-    else if (a === '--json') o.json = true;
-    else if (a === '--force' || a === '-f') o.force = true;
-    else if (a === '--kill') o.kill = true;
-    else if (a === '--help' || a === '-h') o.help = true;
-    else o.unknown.push(a);
+  // Everything after the first `--` is the wrapped command.
+  const dd = rest.indexOf('--');
+  const head = dd < 0 ? rest : rest.slice(0, dd);
+  if (dd >= 0) o.cmd = rest.slice(dd + 1);
+  const args = head.slice();
+  if (args.length && DEVICE_ACTIONS.includes(args[0])) { o.deviceAction = args[0]; args.shift(); }
+  // Device pool: `--device any`, `-d any` and `--device=any` (only the pool form exists).
+  const rem = [];
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i];
+    if (a === '--device=any') o.devicePool = true;
+    else if ((a === '--device' || a === '-d') && args[i + 1] === 'any') { o.devicePool = true; i++; }
+    else rem.push(a);
   }
+  const r = parseFlags(DEVICE_SPEC, rem, { onUnknown: 'collect' });
+  const { tail, keepalive, interval, ...v } = r.values;
+  Object.assign(o, v);
+  if (keepalive !== undefined) o.keepalive = keepalive === true ? '' : keepalive;
+  if (interval !== undefined) o.interval = interval === true ? '' : interval; // no value after it: cmdWatch rejects it
+  if (tail !== undefined) { o.tail = parseInt(tail, 10) || null; o.tailRaw = tail; }
+  // device-command reports a bare trailing value flag in `unknown` as "needs a value"
+  o.unknown = [...r.unknown.map((u) => u.replace(/ \(needs a value\)$/, '')), ...r.errors, ...r.positionals];
   return o;
 }
 
@@ -531,29 +497,23 @@ Exit codes: the command's own code · 75 busy / wait timed out · 77 lease lost,
 `;
 
 // `brighttest studio` — visual studio (web app) for authoring & debugging e2e flows on a device.
+const STUDIO_SPEC = {
+  host: { flags: ['--host'], type: 'string', optionalValue: true }, // bare --host opens the device picker
+  password: { flags: ['--password', '--pass'], type: 'string' }, port: { flags: ['--port'], type: 'string' },
+  app: { flags: ['--app'], type: 'string' }, flowsDir: { flags: ['--flows-dir'], type: 'string' },
+  as: { flags: ['--as'], type: 'string' }, simulator: { flags: ['--simulator'], type: 'boolean' },
+  open: { flags: ['--open', '-o'], type: 'boolean' }, help: { flags: ['--help', '-h'], type: 'boolean' },
+};
 function parseStudioArgs(rest) {
-  const o = { host: null, pickHost: false, password: null, port: null, app: 'dev', flowsDir: null, open: false, simulator: false, as: null, help: false };
-  for (let i = 0; i < rest.length; i++) {
-    const a = rest[i];
-    if (a === '--simulator') o.simulator = true;
-    else if (a.startsWith('--simulator=')) o.badSimulator = a;
-    else if (a === '--host') { // bare --host (end of args, or another flag next) asks for the device picker
-      if (rest[i + 1] === undefined || String(rest[i + 1]).startsWith('-')) o.pickHost = true; else o.host = rest[++i];
-    }
-    else if (a.startsWith('--host=')) { o.host = a.slice(7); if (!o.host) { o.host = null; o.pickHost = true; } }
-    else if (a === '--password' || a === '--pass') o.password = rest[++i];
-    else if (a.startsWith('--password=')) o.password = a.slice(11);
-    else if (a === '--port') o.port = parseInt(rest[++i], 10) || null;
-    else if (a.startsWith('--port=')) o.port = parseInt(a.slice(7), 10) || null;
-    else if (a === '--app') o.app = rest[++i];
-    else if (a.startsWith('--app=')) o.app = a.slice(6);
-    else if (a === '--flows-dir') o.flowsDir = rest[++i];
-    else if (a.startsWith('--flows-dir=')) o.flowsDir = a.slice(12);
-    else if (a === '--as') o.as = rest[++i];
-    else if (a.startsWith('--as=')) o.as = a.slice(5);
-    else if (a === '--open' || a === '-o') o.open = true;
-    else if (a === '--help' || a === '-h') o.help = true;
-  }
+  const o = { host: null, pickHost: false, password: null, port: null, app: 'dev', flowsDir: null, open: false, simulator: false, as: null, help: false, errors: [] };
+  const bad = rest.find((a) => a.startsWith('--simulator='));
+  if (bad) o.badSimulator = bad;
+  const r = parseFlags(STUDIO_SPEC, rest.filter((a) => a !== bad));
+  const { host, port, ...v } = r.values;
+  Object.assign(o, v);
+  if (host === true || host === '') o.pickHost = true; else if (host !== undefined) o.host = host;
+  if (port !== undefined) o.port = parseInt(port, 10) || null;
+  o.errors = r.errors;
   return o;
 }
 
@@ -817,6 +777,7 @@ async function run(argv) {
   if (argv[0] === 'e2e') {
     const eOpts = parseE2eArgs(argv.slice(1));
     if (eOpts.help) { console.log(E2E_HELP); return 0; }
+    if (eOpts.parseErrors) return usageErrors('e2e', eOpts.parseErrors);
     if (!SCREENSHOT_MODES.includes(eOpts.screenshotsMode)) {
       console.error(`[brighttest e2e] --screenshots-mode must be one of: ${SCREENSHOT_MODES.join(', ')}`);
       return 2;
@@ -841,6 +802,7 @@ async function run(argv) {
   if (argv[0] === 'studio') {
     const o = parseStudioArgs(argv.slice(1));
     if (o.help) { console.log(STUDIO_HELP); return 0; }
+    if (o.errors.length) return usageErrors('studio', o.errors);
     if (o.badSimulator) { console.error(`[brighttest studio] ${o.badSimulator}: --simulator is a flag and takes no value`); return 2; }
     if (o.as !== null && !String(o.as || '').trim()) { console.error('[brighttest studio] --as needs an agent name, e.g. --as dev#2'); return 2; }
     if (o.simulator && o.password) console.error('[brighttest studio] warning: --password is ignored with --simulator');
