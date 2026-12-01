@@ -54,6 +54,9 @@
       ⤓ selected
     </button>
   </div>
+  {#if treeStore.warnings.length}
+    <p class="warn" data-testid="tree-warnings" title={treeStore.warnings.join('\n')}>{treeStore.warnings.length} unparsed {treeStore.warnings.length === 1 ? 'tag' : 'tags'} dropped from this tree</p>
+  {/if}
   <div class="scroll" bind:this={scroller} bind:clientHeight={viewH}
     onscroll={(e) => (scrollTop = e.currentTarget.scrollTop)}>
     {#if matches && !matches.length}<p class="empty">no matches</p>{/if}
@@ -99,6 +102,7 @@
   .tree { display: flex; flex-direction: column; height: 100%; min-height: 0; gap: 8px; }
   .head { display: flex; gap: 6px; align-items: stretch; }
   .search { flex: 1; min-width: 0; background: #10131c; color: var(--color-text); border: 1px solid var(--color-line2); border-radius: 8px; padding: 6px 10px; font-size: 12px; font-family: var(--font-mono); }
+  .warn { margin: 0; font-size: 11px; color: #e0b050; }
   .search:focus { outline: none; border-color: var(--color-violet); }
   .reveal {
     flex: none; background: var(--color-panel2); color: var(--color-text); border: 1px solid var(--color-line2);
