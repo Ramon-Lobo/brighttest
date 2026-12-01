@@ -11,6 +11,12 @@ Versions follow semver; while on 0.x, a minor release may contain breaking chang
   choice. The last entry starts without a device. Without a terminal it starts without a device and says so; Ctrl-C
   exits 130. Not allowed with `--simulator`.
 
+### Improvements
+- **Headless:** new `engineHeapMb` config key sets the heap of the headless engine. The scene, coverage and cross-check
+  lanes now default to the smaller of 8192 MB and three quarters of the machine's memory (the container limit when
+  one applies, never below 512) instead of a fixed 8192 MB; the fast lane keeps the engine default unless the key is
+  set. A bad value exits 2 on the headless lanes.
+
 ### Fixes
 - **E2E:** flow steps are now checked when the flow is parsed. Map keys must be listed in the step catalog (an unknown
   key fails instead of being ignored). Counts (`press` `count`, `pressUntil` `max`, `focus` `maxPresses`) must be whole

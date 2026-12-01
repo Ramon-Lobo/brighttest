@@ -41,6 +41,18 @@ the run is incomplete and fails. The case that was running is listed as failed (
 not started are not listed, because nothing names them. Find the error line just above the crash in the output, fix it,
 and re-run.
 
+## Headless engine runs out of memory
+
+**Symptom:** a headless run ends with a V8 `JavaScript heap out of memory` error, or the machine starts swapping.
+
+**Cause:** a large SceneGraph suite holds a lot of live data in the single engine process. The scene and coverage lanes
+give it the smaller of 8192 MB and three quarters of the machine's memory (never below 512), so a small machine gets a
+smaller heap than a large one.
+
+**Fix:** set `engineHeapMb` (integer MB, at least 256) in `brighttest.json`, for example `"engineHeapMb": 4096`. The key
+also applies to the fast headless lane, which otherwise keeps the engine's default heap. A value above the machine's
+memory is accepted with a warning.
+
 ## `assertEqual` fails on equal-looking numbers
 
 `expected "2147483647 (Float)" to equal "2147483647 (Double)"` — Rooibos's `assertEqual` is

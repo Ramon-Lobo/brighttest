@@ -23,6 +23,7 @@ One row per problem on this page. Follow the link for the details.
 | [`Use of uninitialized variable` at a suite class](#use-of-uninitialized-variable-pointing-at-a-suite-class) | Put specs under `source/` |
 | [Headless run: 0 passed / 0 failed](#headless-run-produces-no-results-0-passed-0-failed) | Already handled; see the four causes |
 | [`RUN CRASHED (EXIT_BRIGHTSCRIPT_CRASH)`](#headless-run-says-run-crashed-exit-brightscript-crash) | Fix the error line above the crash |
+| [Headless engine out of memory](#headless-engine-runs-out-of-memory) | Set `engineHeapMb` |
 | [`assertEqual` fails on equal-looking numbers](#assertequal-fails-on-equal-looking-numbers) | Compare with `m.assertTrue(x = ...)` |
 | [`--printLcov` wrote no file](#printlcov-produced-no-file-and-how-lcov-actually-works) | Use brighttest's `--lcov` |
 | [Which interpreter runs my tests?](#interpreter-notes) | `brs-node`, not `@rokucommunity/brs` |
@@ -73,6 +74,12 @@ Four distinct causes, all handled by the tool now.
 - **Cause:** the engine hit a runtime error it cannot catch (for example `invalid.method()` in a node's `init()`) and stopped. The run is incomplete and fails.
 - **What you see:** the running case is listed as failed (also in the JUnit file). Cases not yet started are not listed, because nothing names them.
 - **Fix:** find the error line just above the crash in the output, fix it, re-run.
+
+### Headless engine runs out of memory
+
+- **Cause:** a large SceneGraph suite holds a lot of data in the engine process. The scene and coverage lanes get the smaller of 8192 MB and 3/4 of machine memory (floor 512).
+- **What you see:** a V8 `JavaScript heap out of memory` error, or swapping.
+- **Fix:** set `engineHeapMb` (integer MB, at least 256) in `brighttest.json`. It also applies to the fast headless lane, which otherwise keeps the engine default heap.
 
 ### `assertEqual` fails on equal-looking numbers
 
