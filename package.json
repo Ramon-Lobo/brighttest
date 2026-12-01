@@ -27,6 +27,7 @@
     "lib/e2e",
     "lib/features",
     "lib/instrument",
+    "lib/lease",
     "lib/mcp",
     "lib/spec-api",
     "lib/studio/*.js",

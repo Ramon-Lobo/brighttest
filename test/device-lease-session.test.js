@@ -55,10 +55,11 @@ describe('session lease: lock', () => {
   })
 
   it('has no process handlers or timers: it outlives its creator (release is explicit)', async () => {
-    const before = lease._held.size
     const l = await lock()
-    expect(lease._held.size).toBe(before)
     expect(l.reentrant).toBe(false)
+    const [st] = lease.status({ dir, key: KEY, ...seams() })
+    expect(st.holder.mode).toBe('session')
+    expect(st.holder.holder.pid).toBeNull() // no owner process: nothing for an exit handler to release
     expect(fs.existsSync(path.join(dir, KEY, 'holder.json'))).toBe(true)
   })
 
