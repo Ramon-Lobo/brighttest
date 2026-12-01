@@ -149,3 +149,38 @@ limits (small N, shared configuration, inlined skill text) are documented.
 **Windows: fix path handling first, then a unit-only CI job.** Package paths and test helpers use forward slashes and
 platform-neutral spawning. Windows runs the unit suite in CI; the integration and device lanes are not exercised on
 Windows.
+
+## Decision records cited in the code
+
+Comments in the source and tests refer to numbered decision records as "ADR nnnn". The records themselves are not
+published; the sections above carry their reasoning, and each cited number is listed here with its title.
+
+- **0003** Agent surface: a zero-dependency `brighttest mcp` stdio server over the e2e primitives.
+- **0004** Per-device ECP request queue with per-endpoint gaps and one transient retry.
+- **0005** Launch readiness gate and crash classification.
+- **0006** Device log capture on port 8085: one owner connection, per-flow artifacts, `log:` assertions.
+- **0007** Device capability record and the `doctor` preflight.
+- **0010** Perfetto trace summary: a standard-library protobuf decoder with a per-slice frame budget and no dependency.
+- **0015** One staged-copy instrumentation plugin for all on-device hooks, debug-only, never in the user's tree.
+- **0016** Agent transport: the device dials home over HTTP to a lease-scoped hub, with no listening socket on the device.
+- **0017** Network interception by URL rewrite to the hub, the same headless and on device.
+- **0019** Instrument plugin internals: AST visitor, same-line rewrites, fail closed with a report, `brighterscript` 0.73 pin.
+- **0020** Injected runtime size: move comments out of the runtime instead of raising the cap.
+- **0021** `BT_url` on the render thread is the identity: route media URLs from a Task and flag render-thread calls at build time.
+- **0023** Adoption logic lives in the CLI (`brighttest assess`); skills are prose; a generated facts file gates drift.
+- **0024** `doctor` proves device-to-hub reach with an opt-in probe channel.
+- **0032** Reading untrusted project trees: one safe-read helper, with reported paths redacted.
+- **0037** Changelog: a curated `docs/changelog.md`, drafted from conventional commits and gated at release.
+- **0043** Type-check the JavaScript with JSDoc and `tsc --noEmit`; no TypeScript build step.
+- **0047** One flow step catalog: the parser's allow-list and the editor's completions.
+- **0048** Studio node state: read through the agent's `get` operation, addressing nodes by id.
+- **0049** The project's default device host is `ROKU_HOST` in the project `.env`, written by `brighttest setup`.
+- **0050** Studio layout: a hand-rolled tile grid engine, no grid library in the client.
+- **0051** Network details: one body encoder shared with the HAR writer; brighttest-generated answers are recorded, not exported.
+- **0052** Build store: content-addressed copies, one record per build, in the project or user store.
+- **0053** Untrusted package intake: in-memory zip inspection without extraction; raw-body upload and job-based install in Studio.
+- **0054** Issue reporting: a local-only `brighttest issue` command with rule-based redaction and a separate verification pass.
+- **0057** Installed-build record per device, kept in the lease directory.
+- **0058** Nested callers accept a live command lease instead of renewing it.
+- **0060** Docs toolchain: VitePress 1.x on a patched vite 6 through a `$vite` override.
+- **0061** Docs in two tiers: lite pages at the usual URLs, full pages under `/full/`, agents read the full tier.
