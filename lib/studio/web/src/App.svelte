@@ -13,7 +13,6 @@
   import { treeNeeded, treeIntervalMs, saveOverlay, shotNeeded, isShotImage, shotDecision, treeSignature, applyTree, visiblePanels, monitorVisible } from './lib/treepolicy.js';
   import Inspector from './lib/Inspector.svelte';
   import Remote from './lib/Remote.svelte';
-  import Editor from './lib/Editor.svelte';
   import FileTree from './lib/FileTree.svelte';
   import HierarchyTree from './lib/HierarchyTree.svelte';
   import SelectorPlayground from './lib/SelectorPlayground.svelte';
@@ -24,11 +23,9 @@
   import { panels as panelStore, isPoppedOut, popOut, dock } from './lib/panels.svelte.js';
   import Runs from './lib/pages/Runs.svelte';
   import Devices from './lib/pages/Devices.svelte';
-  import Builds from './lib/pages/Builds.svelte';
   import { pageFromHash, hashToWrite } from './lib/route.js';
   import Record from './lib/pages/Record.svelte';
   import Settings from './lib/pages/Settings.svelte';
-  import Profile from './lib/pages/Profile.svelte';
   import PromptModal from './lib/PromptModal.svelte';
   import { isSim, simText, simCls, simTail, simPollMs, mergeDevice, shouldPoll } from './lib/simbadge.js';
 
@@ -82,6 +79,11 @@
   let runId = $state(0);
   let treeOpen = $state(true);
   let editor;
+  // Heavy views load on demand as separate chunks: the editor when the app mounts (after first paint),
+  // Builds and Profile when first opened.
+  let Editor = $state(null), Builds = $state(null), Profile = $state(null);
+  const lazyPages = { builds: () => import('./lib/pages/Builds.svelte').then((m) => (Builds = m.default)), profile: () => import('./lib/pages/Profile.svelte').then((m) => (Profile = m.default)) };
+  $effect(() => { lazyPages[studio.page]?.(); });
 
   let treeBusy = false, shotBusy = false;
   // Screenshots on demand: dirtyAt is the newest press or tree change not yet covered by a shot.
@@ -345,6 +347,7 @@
   async function refreshDevice() { studio.device = mergeDevice(studio.device, await api.device().catch(() => null)); }
 
   onMount(() => {
+    import('./lib/Editor.svelte').then((m) => (Editor = m.default));
     loadFlows();
     let t1, t2;
     const treeLoop = async () => { await grabTree(); t1 = setTimeout(treeLoop, treeIntervalMs({ overlay: studio.overlay, monitor: monitorOn })); };
@@ -487,7 +490,7 @@
                       {/if}
                       <span class="fname" data-testid="flow-name">{currentFlow ?? 'no file open'}</span>
                     </div>
-                    <div class="editorwrap" data-testid="flow-editor-text"><Editor bind:value={flowText} bind:this={editor} getSelected={selectedNode} onStop={stopRun} /></div>
+                    <div class="editorwrap" data-testid="flow-editor-text">{#if Editor}<Editor bind:value={flowText} bind:this={editor} getSelected={selectedNode} onStop={stopRun} />{/if}</div>
                     <div class="flowbar">
                       <button class="ghost" data-testid="flow-save" aria-label="Save flow" onclick={saveFlow}>Save</button>
                       {#if running}
@@ -540,14 +543,14 @@
       {#if studio.page === 'runs'}
         <Runs {runSteps} {running} {currentFlow} {runId} />
       {:else if studio.page === 'builds'}
-        <Builds />
+        {#if Builds}<Builds />{:else}<div class="pageload" role="status">Loading…</div>{/if}
       {:else if studio.page === 'devices'}
         <Devices onconnected={refreshDevice} askPassword={(d) => askText(`Dev password for ${d.name} (${d.host})`, '', true)} />
       {:else if studio.page === 'record'}
         <Record {shotSrc} source={feedSource} {treeAt} {settling} aid={calibrating} active={rec.active} {recText} stepCount={rec.steps.length} msg={recMsg}
           onstart={recStart} onstop={recStop} onclear={recClear} onsave={recSave} onpress={recPress} oncontext={onNodeContext} />
       {:else if studio.page === 'profile'}
-        <Profile />
+        {#if Profile}<Profile />{:else}<div class="pageload" role="status">Loading…</div>{/if}
       {:else if studio.page === 'settings'}
         <Settings />
       {/if}
@@ -645,6 +648,7 @@
   .flowhead { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
   .ghost { background: var(--color-panel2); color: var(--color-text); border: 1px solid var(--color-line2); border-radius: 8px; padding: 5px 12px; cursor: pointer; font-size: 12px; }
   .ghost:hover { border-color: var(--color-violet); }
+  .pageload { padding: 24px; color: var(--color-dim, #8b93a7); }
   .editorwrap { min-height: 0; border: 1px solid var(--color-line); border-radius: 10px; overflow: hidden; background: #0d1016; }
   .flowbar { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
   .run { white-space: nowrap; background: var(--color-violet); color: #0c0e14; font-weight: 700; border: none; border-radius: 8px; padding: 7px 18px; cursor: pointer; }
