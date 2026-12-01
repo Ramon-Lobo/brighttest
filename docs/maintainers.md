@@ -224,7 +224,7 @@ repo.
 
 ## Dependency resolution (`tools.js`)
 
-`resolveBin(pkg, binName)` and `resolvePackageMain(pkg)` use `require.resolve` with
+`resolveBin(pkg, binName)` uses `require.resolve` with
 `paths: [process.cwd(), __dirname, ..]`, so the toolchain resolves whether it's hoisted into the
 consumer's `node_modules` (published install) or nested under brighttest (local `file:` link). The Rooibos
 plugin is passed to `bsc` as an **absolute path** for the same reason.

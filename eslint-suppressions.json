@@ -46,7 +46,7 @@
   },
   "lib/coverage-headless.js": {
     "no-unused-vars": {
-      "count": 4
+      "count": 3
     }
   },
   "lib/device-installed.js": {
