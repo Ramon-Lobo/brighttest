@@ -12,6 +12,16 @@ Versions follow semver; while on 0.x, a minor release may contain breaking chang
   exits 130. Not allowed with `--simulator`.
 
 ### Fixes
+- **E2E:** flow steps are now checked when the flow is parsed. Map keys must be listed in the step catalog (an unknown
+  key fails instead of being ignored). Counts (`press` `count`, `pressUntil` `max`, `focus` `maxPresses`) must be whole
+  numbers from 1 to 1000 and timeouts (`waitFor`, `assertPlaying`, `assertMedia`, `assertState`, `assertLog`,
+  `expectNoLog`) whole seconds from 1 to 3600; a fractional timeout such as `1.5`, a `0` and an out-of-range value are
+  rejected. `wait` accepts 0 to 3600000 ms. Text fields stay strings, so a value such as `007` is no longer turned
+  into the number 7.
+- **Cross-check:** `--cross-check` now fails (exit 1) when either leg is incomplete: the headless leg was stopped by a
+  kill reason (such as a timeout), died on a signal or exited non-zero before Rooibos shut down, or ran fewer tests than
+  it declared; the device run printed no `[Rooibos Result]` line; a lane produced no results; or headless tests did not
+  run on the device and are not an explained skip (`BTNet_` and `BTMedia_` suites).
 - **Studio:** `brighttest studio` with several cached devices and no `--host` now starts with no device and prints
   `N cached devices; pick one in the Devices tab or pass --host <ip>`, instead of exiting. It never picks one for you.
   The test lanes keep refusing in that case.
