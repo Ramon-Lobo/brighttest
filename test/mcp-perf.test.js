@@ -184,7 +184,7 @@ describe('perf_summary cadence (fake timers)', () => {
     const device = { activeApp: async () => ({ id: 'dev' }), ecpGet: async (p) => { if (p.includes('chanperf')) times.push(Date.now()); return { status: 200, text: '' } } }
     const self = { limits: { ...LIMITS }, secrets: () => [], withDevice: (call, fn) => fn({ device }) }
     const ac = new AbortController()
-    const p = pt.methods.perfSummary.call(self, { samples: 3 }, { signal: ac.signal }).catch((e) => e)
+    const p = pt.perfSummary(self, { samples: 3 }, { signal: ac.signal }).catch((e) => e)
     await vi.advanceTimersByTimeAsync(3000)
     const r = await p
     expect(r.code).toBe('PERF_UNAVAILABLE') // empty bodies: no metric

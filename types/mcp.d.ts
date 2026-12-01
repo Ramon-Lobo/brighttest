@@ -19,7 +19,13 @@ export interface ToolSchema {
 export interface ToolDef {
   name: string;
   description?: string;
-  inputSchema?: ToolSchema;
+  inputSchema: ToolSchema;
+  /** true: the tool takes the device lease (it queues behind earlier device calls of the session). */
+  lease?: boolean;
+  /** The run budget in ms, from the limits in force. Absent: limits.toolTimeoutMs. */
+  timeoutMs?: (limits: Record<string, number>) => number;
+  /** A plain function: ctx is the session coordinator, call carries the abort signal. */
+  handler?: (ctx: any, args: any, call: any) => unknown;
   [key: string]: unknown;
 }
 
