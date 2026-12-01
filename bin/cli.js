@@ -326,7 +326,7 @@ const E2E_SPEC = {
   host: { flags: ['--host'], type: 'string' }, ecpPort: { flags: ['--ecp-port'], type: 'string' },
   password: { flags: ['--password', '--pass'], type: 'string' }, app: { flags: ['--app'], type: 'string' },
   timeout: { flags: ['--timeout'], type: 'string' }, screenshots: { flags: ['--screenshots'], type: 'string' },
-  resetDevice: { flags: ['--reset-device'], type: 'boolean' }, screenshotsMode: { flags: ['--screenshots-mode'], type: 'string' },
+  resetDevice: { flags: ['--reset-device'], type: 'boolean' }, noEnterAtPrompt: { flags: ['--no-enter-at-prompt'], type: 'boolean' }, screenshotsMode: { flags: ['--screenshots-mode'], type: 'string' },
   out: { flags: ['--out', '-o'], type: 'string' }, contentIds: { flags: ['--content-id'], type: 'string' },
   mediaType: { flags: ['--media-type'], type: 'string' }, video: { flags: ['--video'], type: 'string', optionalValue: true },
   selId: { flags: ['--id'], type: 'string' }, selSubtype: { flags: ['--subtype'], type: 'string' },
@@ -413,6 +413,7 @@ Options:
   --screenshots-mode <m> all (per-step, default) | failure (only on fail) | off
   --video [mp4|gif]      Assemble the per-step screenshots into a session video (needs ffmpeg on PATH)
   -o, --out <file>       (record) Write the scaffolded flow here (default: stdout)
+  --no-enter-at-prompt   (record) Enter at the text / screenshot-name prompt only ends the answer; no Select is sent to the device
   --wait <dur>           Device lease: how long to queue per device (default 30m; 0 = fail if busy → exit 75)
   --as <agent>           Device lease: holder label (or BRIGHTTEST_AGENT)
   --purpose <text>       Device lease: what this run is for (shown in \`brighttest device status\`)

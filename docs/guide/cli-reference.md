@@ -193,6 +193,7 @@ e2e stamp <src> -o <d> copy a project, injecting ids onto un-annotated nodes
 | `--fail-on-skip` | run | Exit 1 if a flow or step was skipped by `requires:` |
 | `--junit <file>` | run | JUnit XML, one suite per flow file; exit codes unchanged |
 | `-o`, `--out <file>` | record, inspect, stamp | Where the scaffold, appended assertion, or stamped copy goes |
+| `--no-enter-at-prompt` | record | Enter at the `t` text or `p` screenshot-name prompt only ends the answer; no Select press is sent to the device (default: an empty answer's Enter is also sent as Select) |
 | `--id`, `--subtype`, `--text`, `--text-contains` (`--textContains`), `--uri`, `--index <n>`, `--focused` | inspect | Narrow to one node (AND); prints every field and suggested assertions |
 | `--assert <visible\|text\|focused\|gone\|field>` | inspect | With `--out`, which assertion to append (default `visible`) |
 | `--field <name>` | inspect | With `--assert field`, the field to capture |

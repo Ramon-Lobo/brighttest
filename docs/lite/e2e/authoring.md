@@ -94,6 +94,8 @@ npx brighttest e2e record --host <roku-ip> --out flows/new.e2e.yaml
 | `t` / `p` | type text (prompts) / screenshot |
 | `?` / `q` | help / save & quit |
 
+An empty answer at the `t` or `p` prompt also sends Select by default; `--no-enter-at-prompt` makes Enter only end the answer, with no key sent to the device.
+
 Repeats coalesce (`press: { key: Right, count: 3 }`); assertions use the best selector (`id` → `text` → `subtype`). Treat the output as a **starting point**: tighten it (for example `focus:` instead of press chains) before committing.
 
 ## Making an app selectable — `stamp`
