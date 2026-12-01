@@ -57,7 +57,7 @@ real Roku project. Run `npm unlink -g brighttest` when you're done.
 ## Making changes
 
 1. **Branch off `main`:** `git checkout -b fix/short-description`
-2. **Match the surrounding style** — plain Node.js (CommonJS), no build step; keep it simple. Run `npm run lint` before you commit.
+2. **Match the surrounding style** — plain Node.js (CommonJS), no build step; keep it simple. Run `npm run format` and `npm run lint` before you commit.
 3. **Run the tests** ([Vitest](https://vitest.dev), two tiers):
    ```bash
    npm run test:unit         # fast unit tests

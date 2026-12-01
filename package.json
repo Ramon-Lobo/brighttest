@@ -40,7 +40,7 @@
   ],
   "scripts": {
     "test": "npm run test:unit && npm run test:integration",
-    "lint": "eslint .",
+    "lint": "eslint --max-warnings 0 .",
     "format": "prettier --write \"{bin,lib,scripts,test}/**/*.{js,mjs,cjs}\" \"*.{js,mjs}\"",
     "format:check": "prettier --check \"{bin,lib,scripts,test}/**/*.{js,mjs,cjs}\" \"*.{js,mjs}\"",
     "test:unit": "vitest run",
