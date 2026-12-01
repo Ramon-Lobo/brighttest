@@ -214,13 +214,13 @@ describe('app_state', () => {
     const { c } = await ready()
     expect(payload(await c.tool('app_state')).code).toBe('STATE_UNREADABLE')
   })
-  // Drives Session.appState with a fake device so the published node can be __bt_agent only (what an
+  // Drives the app_state tool with a fake device so the published node can be __bt_agent only (what an
   // instrumented build publishes) without a subprocess.
   async function readWith(trees) {
-    const { Session } = require('../lib/mcp/server.js')
+    const { appState } = require('../lib/mcp/device-tools.js')
     const device = { ecpGet: async (p) => ({ text: p.includes('node-id=__bt_agent') ? trees.agent : trees.all }) }
     const self = { limits: { maxStateBytes: 128 * 1024 }, withDevice: (call, fn) => fn({ device }) }
-    try { return { ok: await Session.prototype.appState.call(self, {}) } } catch (e) { return { err: e } }
+    try { return { ok: await appState(self, {}, undefined) } } catch (e) { return { err: e } }
   }
   const nodes = (inner) => `<sgnodes><status>OK</status><All_Nodes><Default name="" /><Scene name="root">${inner}</Scene></All_Nodes></sgnodes>`
   const agentDoc = JSON.stringify({ v: 1, seq: 3, snapshot: { layers: { global: { tier: 'free' } } }, truncated: [] }).replace(/"/g, '&quot;')
