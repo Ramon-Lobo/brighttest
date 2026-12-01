@@ -630,3 +630,25 @@ describe('watch(): subscribe for the fast state cadence', () => {
     expect(await cmds(hub)).toEqual([]);
   });
 });
+
+describe('hub route table', () => {
+  it('a known route answers and an unknown route under a valid token is a bare 404', async () => {
+    const hub = await start();
+    const known = await req(hub, 'GET', `/bt/${TOKEN}/hello`);
+    expect(known.status).toBe(200);
+    for (const route of ['nothing', 'constructor', '__proto__', 'toString']) {
+      const r = await req(hub, 'GET', `/bt/${TOKEN}/${route}`);
+      expect(r.status).toBe(404);
+      expect(r.body).toBe('');
+    }
+  });
+
+  it('a known route with a method it does not accept is a bare 404', async () => {
+    const hub = await start();
+    for (const [m, route] of [['POST', 'cmd'], ['GET', 'events'], ['DELETE', 'hello'], ['PUT', 'state']]) {
+      const r = await req(hub, m, `/bt/${TOKEN}/${route}`);
+      expect(r.status).toBe(404);
+      expect(r.body).toBe('');
+    }
+  });
+});
