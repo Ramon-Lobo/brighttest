@@ -227,7 +227,7 @@ describe('BT_op in the real-state runtime source', () => {
     const { runtimeSource, RESERVED_NAMES } = require('../lib/instrument/plugin.js')
     const real = runtimeSource(false, true)
     expect(real).toMatch(/function BT_mOp\(mm as object, args as dynamic\)/)
-    expect(real).toMatch(/function BT_op\(args as dynamic\) as dynamic\n {4}return BT_mOp\(m, args\)/)
+    expect(real).toMatch(/function BT_op\(args as dynamic\) as dynamic\nreturn BT_mOp\(m, args\)/)
     expect(runtimeSource(false, false)).toMatch(/function BT_op[^]*return \{ ok: true \}/)
     for (const n of ['BT_mOp', 'BT_mBad', 'BT_wMCall', 'BT_wMGet', 'BT_wClampEvent']) expect(RESERVED_NAMES).toContain(n)
   })
