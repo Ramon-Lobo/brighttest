@@ -478,20 +478,23 @@ describe('performance smoke', () => {
     }
     return dir;
   };
-  const cost = (dir) => {
-    const v = view(dir);
-    v.snapshot();
-    let best = Infinity; let b;
-    for (let i = 0; i < 3; i++) {
-      const t0 = process.hrtime.bigint();
-      b = v.snapshot();
-      best = Math.min(best, Number(process.hrtime.bigint() - t0) / 1e6);
+  // Sample both sizes in alternation so a load spike hits both, and keep the best of many rounds.
+  const costs = (dirs, rounds = 9) => {
+    const vs = dirs.map((d) => view(d));
+    const best = dirs.map(() => Infinity);
+    const last = [];
+    vs.forEach((v) => v.snapshot());
+    for (let i = 0; i < rounds; i++) {
+      vs.forEach((v, k) => {
+        const t0 = process.hrtime.bigint();
+        last[k] = v.snapshot();
+        best[k] = Math.min(best[k], Number(process.hrtime.bigint() - t0) / 1e6);
+      });
     }
-    return { b, ms: Math.max(best, 0.5) };
+    return vs.map((_, k) => ({ b: last[k], ms: Math.max(best[k], 1) }));
   };
   it('3,400 realistic loopback key dirs (queue/, dir.id, events.log): a steady snapshot hides them and scales roughly linearly', () => {
-    const small = cost(populate(340));
-    const big = cost(populate(3400));
+    const [small, big] = costs([populate(340), populate(3400)]);
     expect(big.b.hidden.keys).toBe(3400);
     // linear is ~10x; quadratic would be ~100x. 50x leaves 5x headroom and is independent of machine speed.
     expect(big.ms / small.ms).toBeLessThan(50);

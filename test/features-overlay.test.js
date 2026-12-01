@@ -194,21 +194,24 @@ describe('overlay: parser', () => {
   })
   it('unclosed-tag input costs roughly linear time: 10x the junk takes far less than 100x as long', () => {
     const g = fileG([], ['t/H.spec.bs'])
-    const cost = (n) => {
+    const run = (n) => {
       const junk = '<testcase classname="x '.repeat(n) + '<!-- '.repeat(n / 4)
-      let best = Infinity
-      for (let i = 0; i < 3; i++) {
-        const t0 = process.hrtime.bigint()
-        const j = overlay.parseJunit(junit(tc('t/H.spec', 'ok')) + junk)
-        overlay.buildOverlay(g, [{ file: 'j', ...j }])
-        best = Math.min(best, Number(process.hrtime.bigint() - t0) / 1e6)
-        expect(j.cases.length).toBe(1)
-      }
-      return Math.max(best, 5) // floor: a baseline under 5 ms is timer noise
+      const t0 = process.hrtime.bigint()
+      const j = overlay.parseJunit(junit(tc('t/H.spec', 'ok')) + junk)
+      overlay.buildOverlay(g, [{ file: 'j', ...j }])
+      expect(j.cases.length).toBe(1)
+      return Number(process.hrtime.bigint() - t0) / 1e6
     }
-    cost(500) // warm up
+    run(500) // warm up
+    // Alternate the two sizes so a load spike hits both; keep the best of many rounds.
+    let small = Infinity
+    let big = Infinity
+    for (let i = 0; i < 9; i++) {
+      small = Math.min(small, run(2000))
+      big = Math.min(big, run(20000))
+    }
     // linear is ~10x; quadratic would be ~100x. 50x leaves 5x headroom for noise and is independent of machine speed.
-    expect(cost(20000) / cost(2000)).toBeLessThan(50)
+    expect(Math.max(big, 5) / Math.max(small, 5)).toBeLessThan(50)
   })
   it('runRender turns a read failure into a usage error for both flags', async () => {
     const Usage = require('../lib/assess').UsageError

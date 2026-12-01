@@ -232,22 +232,27 @@ describe('budget', () => {
   it('flatten + match + visible cost scales roughly linearly: 10x the rows takes far less than 100x as long', async () => {
     const { treeRows, match, visible, newModel, expandAll } = await load()
     const mkState = (groups) => Object.fromEntries(Array.from({ length: groups }, (_, g) => [`group${g}`, Object.fromEntries(Array.from({ length: 33 }, (_, i) => [`item${i}`, { id: `${g}-${i}`, title: `Title ${g} ${i}`, n: i }]))]))
-    const cost = (groups) => {
+    const prep = (groups) => {
       const state = mkState(groups)
       const rows = treeRows(state)
       const model = newModel(); expandAll(rows, model)
       const run = (q) => { const r = treeRows(state); const m = match(r, q, { mode: 'filter' }); return visible(r, model, { keep: m.keep }).length }
       run('title') // warm up
-      let best = Infinity
-      for (let i = 0; i < 3; i++) {
+      const once = () => {
         const t0 = performance.now()
         for (const q of ['t', 'ti', 'tit', 'titl', 'title 4', 'zzz']) run(q)
-        best = Math.min(best, performance.now() - t0)
+        return performance.now() - t0
       }
-      return { rows: rows.length, ms: Math.max(best, 0.5) }
+      return { rows: rows.length, once }
     }
-    const small = cost(5)
-    const big = cost(50)
+    const ps = prep(5)
+    const pb = prep(50)
+    // Alternate the two sizes so a load spike hits both; keep the best of many rounds.
+    let sm = Infinity
+    let bg = Infinity
+    for (let i = 0; i < 9; i++) { sm = Math.min(sm, ps.once()); bg = Math.min(bg, pb.once()) }
+    const small = { ms: Math.max(sm, 1) }
+    const big = { rows: pb.rows, ms: Math.max(bg, 1) }
     expect(big.rows).toBeGreaterThanOrEqual(5000)
     // linear is ~10x; quadratic would be ~100x. 50x leaves 5x headroom and is independent of machine speed.
     expect(big.ms / small.ms).toBeLessThan(50)
