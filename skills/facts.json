@@ -105,6 +105,8 @@
     "--expect",
     "--fail-on-bsc-errors",
     "--fail-on-skip",
+    "--feed",
+    "--feed-list",
     "--field",
     "--flows-dir",
     "--focused",

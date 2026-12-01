@@ -286,8 +286,11 @@ Studio can list the capture devices on its own machine, as the first step toward
   never stops a run. Nothing changes when the key is absent. The device name must match exactly; there is no fallback to
   another device.
 
-This part adds the listing and the config key only. The capture process, the stream routes and the command-line flags
-come in later parts.
+- **Flags:** `brighttest studio --feed-list` prints the device names and exits; `brighttest studio --feed <device>`
+  sets `studio.feed.device` for that run (see the [CLI reference](/guide/cli-reference#brighttest-studio)).
+
+This part adds the listing, the config key and the flags only. The capture process and the stream routes come in later
+parts.
 
 ## Builds page
 

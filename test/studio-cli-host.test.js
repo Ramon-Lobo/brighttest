@@ -118,3 +118,47 @@ describe('brighttest studio --simulator', () => {
     expect(studioTargetLabel({ host: '192.0.2.9' }, null, () => ({}))).toBe('device 192.0.2.9')
   })
 })
+
+describe('brighttest studio --feed and --feed-list', () => {
+  const cli = require('../bin/cli')
+  const run = (args) =>
+    require('node:child_process').spawnSync(
+      'node',
+      [require('node:path').resolve(__dirname, '..', 'bin', 'cli.js'), 'studio', ...args],
+      { encoding: 'utf8', timeout: 20000 },
+    )
+  it('parses both flags', () => {
+    expect(parseStudioArgs(['--feed', 'USB Cap']).feed).toBe('USB Cap')
+    expect(parseStudioArgs(['--feed=index:1']).feed).toBe('index:1')
+    expect(parseStudioArgs(['--feed-list']).feedList).toBe(true)
+    expect(parseStudioArgs([]).feed).toBeNull()
+  })
+  it('--feed sets only studio.feed.device, keeping config keys and defaults', () => {
+    const withCfg = cli.studioConfigWithFeed(
+      { studio: { feed: { device: 'A', fps: 10, width: 640, quality: 3 } } },
+      'B',
+    )
+    expect(withCfg.studio.feed).toEqual({ device: 'B', fps: 10, width: 640, quality: 3 })
+    const none = cli.studioConfigWithFeed({}, 'index:2')
+    expect(none.studio.feed).toEqual({ device: 'index:2', fps: 15, width: 1280, quality: 5 })
+    expect(cli.studioConfigWithFeed({ a: 1 }, null)).toEqual({ a: 1 })
+  })
+  it.each(['http://x/y', 'a"b', 'a:b', ''])('rejects bad spec %j with exit 2', (spec) => {
+    const r = run(['--feed', spec])
+    expect(r.status).toBe(2)
+    expect(r.stderr).toContain('--feed needs a capture device name')
+  })
+  it('--feed without a value exits 2', () => {
+    expect(run(['--feed']).status).toBe(2)
+  })
+  it('--feed-list needs no host, prints labels only and exits 0', () => {
+    const r = run(['--feed-list'])
+    expect(r.status).toBe(0)
+    for (const line of r.stdout.split('\n').filter(Boolean)) expect(line).not.toMatch(/^\[/)
+  })
+  it('--help documents both flags', () => {
+    const r = run(['--help'])
+    expect(r.stdout).toContain('--feed <device>')
+    expect(r.stdout).toContain('--feed-list')
+  })
+})

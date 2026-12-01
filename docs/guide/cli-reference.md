@@ -211,11 +211,15 @@ failed (also `--fail-on-skip` with a skip, or no flow ran), `2` usage or device-
 studio --host <ip> [--port 8700] [--app dev] [--as <agent>] [--flows-dir flows] [--open]
 studio --host                    # no value: pick from cached + discovered devices
 studio --simulator [--port 8700] [--flows-dir flows] [--open]
+studio [--feed <device>]               # capture device for this run (name or index:<n>)
+studio --feed-list                      # print capture device names and exit
 ```
 
 `--host` (or `ROKU_HOST`; with no value it lists cached and discovered devices and asks which to use, or none; no terminal means no device), `--password` (`--pass`, or `ROKU_PASSWORD`), `--port <n>` (default 8700; if busy and `--port` was not given, the first free of
 8701-8709; an explicit busy `--port` fails), `--app <id>` (default `dev`), `--flows-dir <dir>` (default `./flows`),
 `--as <agent>` (device lease holder label, or `BRIGHTTEST_AGENT`), `-o`, `--open` (open the browser). Studio takes the [device lease](/guide/device-lease#studio) while you use it. See the [Studio guide](/guide/studio).
+
+`--feed <device>` sets `studio.feed.device` for this Studio run only (nothing is written to `brighttest.json`); the value is a device name or `index:<n>` and must match exactly. A bad value exits 2. `--feed-list` prints the capture device names Studio can see, one per line, and exits 0 without `--host`, a lease or any Roku call; with no ffmpeg the list is empty and a note goes to stderr. See [Capture device listing](/guide/studio#capture-device-listing-and-studio-feed).
 
 `--simulator` runs Studio against the local brs-node simulator instead of a device (state-only; see [Simulator target](/guide/studio#simulator-target-no-device)). The engine is `auto` (the patched engine when installed, else the stock `brs-node` shipped as a brighttest dependency) unless `engines.brsNode` or `BRIGHTTEST_ENGINES` says otherwise, takes no value, and exits 2 when combined with `--host` or a device pool. `--password` is ignored with it. Exit codes: 2 usage error or UI not built, 1 other failures.
 

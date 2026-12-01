@@ -201,6 +201,8 @@ Local web app mirroring a device ([Studio guide](/guide/studio)). Takes the [dev
 studio --host <ip> [--port 8700] [--app dev] [--as <agent>] [--flows-dir flows] [--open]
 studio --host                    # no value: pick from cached + discovered devices
 studio --simulator [--port 8700] [--flows-dir flows] [--open]
+studio [--feed <device>]               # capture device for this run (name or index:<n>)
+studio --feed-list                      # print capture device names and exit
 ```
 
 | Flag | Meaning |
@@ -210,6 +212,8 @@ studio --simulator [--port 8700] [--flows-dir flows] [--open]
 | `--app <id>` / `--flows-dir <dir>` | Default `dev` / `./flows` |
 | `--as <agent>` | Lease holder label (tip below) |
 | `-o`, `--open` | Open the browser |
+| `--feed <device>` | Capture device for this run (name or `index:<n>`, exact match); overrides `studio.feed.device`, not saved; a bad value exits 2 |
+| `--feed-list` | Print capture device names, one per line, and exit 0 (no `--host`, lease or Roku call); with no ffmpeg the list is empty and a note goes to stderr |
 | `--simulator` | Local brs-node simulator, state-only ([Simulator target](/guide/studio#simulator-target-no-device)). Auto engine (the patched engine when installed, else the stock `brs-node`, a brighttest dependency) unless `engines.brsNode` or `BRIGHTTEST_ENGINES`. No value; exit 2 with `--host` or a pool; ignores `--password` |
 
 Exit codes: 2 usage or UI not built, 1 other failures.
