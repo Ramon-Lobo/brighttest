@@ -1,22 +1,12 @@
 <script>
-  import { tick } from 'svelte';
   import { studio, treeStore } from './store.svelte.js';
+  import { ROW_H, kidFlags, flattenVisible, windowRange, expandAncestors } from './hierarchyrows.js';
 
   let q = $state('');
-  let collapsed = $state({}); // path -> true when collapsed
-  let scroller; // .scroll element, for reveal()
-
-  // Rebuild the nested tree from the flat, DFS-ordered node list using each node's depth.
-  const roots = $derived.by(() => {
-    const stack = [], out = [];
-    for (const n of treeStore.nodes) {
-      const node = { ...n, children: [] };
-      if (n.depth === 0 || !stack[n.depth - 1]) out.push(node);
-      else stack[n.depth - 1].children.push(node);
-      stack[n.depth] = node; stack.length = n.depth + 1;
-    }
-    return out;
-  });
+  let overrides = $state.raw({}); // path -> true (collapsed) / false (expanded); absent = depth default
+  let scroller = $state(); // .scroll element
+  let scrollTop = $state(0);
+  let viewH = $state(600);
 
   const hit = (n) => {
     const s = `${n.subtype} ${n.id || ''} ${n.text || ''}`.toLowerCase();
@@ -24,25 +14,35 @@
   };
   const matches = $derived.by(() => (q.trim() ? treeStore.nodes.filter(hit) : null));
 
+  const hasKids = $derived(kidFlags(treeStore.nodes));
+  // One list of rows for either mode: filtered matches are flat, the tree is the expanded branches only.
+  const rows = $derived(
+    matches ? matches.map((n) => ({ node: n, depth: 0, kids: false, collapsed: false })) : flattenVisible(treeStore.nodes, hasKids, overrides),
+  );
+  const win = $derived(windowRange(scrollTop, viewH, rows.length));
+  const shown = $derived(rows.slice(win.start, win.end));
+
   const pick = (n) => (studio.selectedPath = n.path);
   const inspect = (n) => { studio.selectedPath = n.path; studio.nodeView = 'state'; studio.openTab = 'node'; };
   const hover = (n) => (studio.hoverPath = n.path);
   const unhover = (n) => { if (studio.hoverPath === n.path) studio.hoverPath = null; };
+  const toggle = (r) => (overrides = { ...overrides, [r.node.path]: !r.collapsed });
 
   // Scroll the selected node into view. A node picked on the monitor is usually buried deep and inside
   // collapsed ancestors, so reveal it first: paths are slash-joined indices ("0/3/2"), and every proper
   // prefix is an ancestor, so expanding the prefixes is enough. If a filter is hiding it, drop the filter.
-  async function reveal() {
+  // Rows are windowed, so the target may not be in the DOM: scroll by row index instead of querying for it.
+  function reveal() {
     const path = studio.selectedPath;
     if (!path) return;
 
     if (matches && !matches.some((n) => n.path === path)) q = '';
+    overrides = expandAncestors(path, overrides);
 
-    const parts = path.split('/');
-    for (let i = 1; i < parts.length; i++) delete collapsed[parts.slice(0, i).join('/')];
-
-    await tick(); // let the newly expanded rows render before measuring
-    scroller?.querySelector(`[data-path="${path}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    const idx = rows.findIndex((r) => r.node.path === path);
+    if (idx < 0 || !scroller) return;
+    scroller.scrollTop = Math.max(0, idx * ROW_H - viewH / 2 + ROW_H / 2);
+    scrollTop = scroller.scrollTop;
   }
 </script>
 
@@ -54,18 +54,23 @@
       ⤓ selected
     </button>
   </div>
-  <div class="scroll" bind:this={scroller}>
-    {#if matches}
-      {#if !matches.length}<p class="empty">no matches</p>{/if}
-      {#each matches as n}
-        <button class="row" class:sel={n.path === studio.selectedPath} style="padding-left:8px" data-path={n.path}
-          onclick={() => pick(n)} onmouseenter={() => hover(n)} onmouseleave={() => unhover(n)}>
-          {@render label(n)}
-        </button>
-      {/each}
-    {:else}
-      {#each roots as n}{@render branch(n, 0)}{/each}
-    {/if}
+  <div class="scroll" bind:this={scroller} bind:clientHeight={viewH}
+    onscroll={(e) => (scrollTop = e.currentTarget.scrollTop)}>
+    {#if matches && !matches.length}<p class="empty">no matches</p>{/if}
+    <div class="spacer" style="height:{rows.length * ROW_H}px">
+      <div class="window" style="transform:translateY({win.start * ROW_H}px)">
+        {#each shown as r (r.node.path)}
+          {#if matches}
+            <button class="row" class:sel={r.node.path === studio.selectedPath} style="padding-left:8px;height:{ROW_H}px" data-path={r.node.path}
+              onclick={() => pick(r.node)} onmouseenter={() => hover(r.node)} onmouseleave={() => unhover(r.node)}>
+              {@render label(r.node)}
+            </button>
+          {:else}
+            {@render line(r)}
+          {/if}
+        {/each}
+      </div>
+    </div>
   </div>
 </div>
 
@@ -76,22 +81,17 @@
   {#if n.focused}<span class="foc" title="focused"></span>{/if}
 {/snippet}
 
-{#snippet branch(n, depth)}
-  <div class="node">
-    <div class="line" class:sel={n.path === studio.selectedPath} class:hov={n.path === studio.hoverPath}
-      data-path={n.path} style="padding-left:{6 + depth * 13}px">
-      {#if n.children.length}
-        <button class="caret" class:closed={collapsed[n.path]} aria-label="toggle"
-          onclick={() => (collapsed[n.path] = !collapsed[n.path])}>▸</button>
-      {:else}<span class="caret ph"></span>{/if}
-      <button class="rowbtn" onclick={() => pick(n)} onmouseenter={() => hover(n)} onmouseleave={() => unhover(n)}>
-        {@render label(n)}
-      </button>
-      <button class="stbtn" data-testid="tree-node-state" title="inspect this node's state" onclick={() => inspect(n)}>state</button>
-    </div>
-    {#if n.children.length && !collapsed[n.path]}
-      {#each n.children as c}{@render branch(c, depth + 1)}{/each}
-    {/if}
+{#snippet line(r)}
+  {@const n = r.node}
+  <div class="line" class:sel={n.path === studio.selectedPath} class:hov={n.path === studio.hoverPath}
+    data-path={n.path} style="padding-left:{6 + r.depth * 13}px;height:{ROW_H}px">
+    {#if r.kids}
+      <button class="caret" class:closed={r.collapsed} aria-label="toggle" onclick={() => toggle(r)}>▸</button>
+    {:else}<span class="caret ph"></span>{/if}
+    <button class="rowbtn" onclick={() => pick(n)} onmouseenter={() => hover(n)} onmouseleave={() => unhover(n)}>
+      {@render label(n)}
+    </button>
+    <button class="stbtn" data-testid="tree-node-state" title="inspect this node's state" onclick={() => inspect(n)}>state</button>
   </div>
 {/snippet}
 
@@ -107,18 +107,20 @@
   .reveal:hover:not(:disabled) { border-color: var(--color-violet); color: #cfc9ff; }
   .reveal:disabled { opacity: .45; cursor: default; }
   .scroll { overflow: auto; min-height: 0; flex: 1; margin: 0 -6px; }
+  .spacer { position: relative; min-width: max-content; }
+  .window { will-change: transform; }
   .empty { color: var(--color-haze); font-size: 12px; padding: 6px 10px; }
   /* flat filtered list uses a plain button row */
   .row {
     display: flex; align-items: center; gap: 6px; width: 100%; text-align: left; background: transparent;
     border: none; cursor: pointer; color: var(--color-haze); font-family: var(--font-mono); font-size: 12px;
-    padding: 3px 8px; border-radius: 6px; white-space: nowrap;
+    padding: 0 8px; border-radius: 6px; white-space: nowrap; box-sizing: border-box;
   }
   .row:hover { background: #171b28; color: var(--color-text); }
   .row.sel { background: rgba(124,108,255,.16); color: #cfc9ff; }
 
   /* tree row = caret button + label button, siblings (no nested interactives) */
-  .line { display: flex; align-items: center; gap: 4px; border-radius: 6px; }
+  .line { display: flex; align-items: center; gap: 4px; border-radius: 6px; box-sizing: border-box; overflow: hidden; }
   .line:hover, .line.hov { background: #171b28; }
   .line.sel { background: rgba(124,108,255,.16); }
   .rowbtn {
