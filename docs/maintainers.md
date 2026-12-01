@@ -459,7 +459,9 @@ devDependencies, nothing runs at runtime and nothing joins the published package
   (default, `scripts/`, `test/`, Studio web) set at the worst value in the tree. Lower a ceiling in the change that
   splits the function that set it; never raise one.
 - The `lint (node 22)` CI job is non-required for now (errors fail it, warnings do not).
-- Prettier formatting of the whole tree has not happened yet; it lands later in one commit.
+- The repository was formatted in one commit, listed in `.git-blame-ignore-revs`. GitHub's blame view skips it
+  automatically; for local blame run once per clone `git config blame.ignoreRevsFile .git-blame-ignore-revs`. A later
+  formatter upgrade that reformats files lands the same way and adds its own line to that file.
 
 ## Studio web component tests (`lib/studio/web/test/`) {#studio-web-component-tests}
 
