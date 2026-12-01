@@ -205,6 +205,12 @@ describe('Task snapshots (state.tasks)', () => {
     expect(out).toMatch(/sub init\(\)\n\s+m\.top\.functionName = "pollRun"/)
     expect(b.result.invalid).toEqual([])
   })
+  it('ignores a functionName set on a receiver other than the component m.top', async () => {
+    const other = 'sub init()\n    helper.top.functionName = "pollRun"\n    m.global.functionName = "pollRun"\n    m.top.child.functionName = "pollRun"\nend sub\n\nsub pollRun()\n    m.count = 1\nend sub\n'
+    const b = await build('t3', { tasks: ['Poller'] }, { ...APP, 'components/poller.brs': other })
+    expect(b.result.skipped.filter((s) => s.kind === 'wrap-target-unknown')).toHaveLength(1)
+    expect(b.read('components/poller.brs')).not.toMatch(/__bt_orig_/)
+  })
   it('reports a Task whose entry function cannot be found and wraps nothing', async () => {
     const b = await build('t2', { tasks: ['Poller', 'Missing'] }, { ...APP, 'components/poller.brs': 'sub init()\nend sub\n' })
     expect(b.result.skipped.filter((s) => s.kind === 'wrap-target-unknown')).toHaveLength(2)
