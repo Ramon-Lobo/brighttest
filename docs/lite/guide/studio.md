@@ -156,6 +156,14 @@ Screenshot: see the full guide. (An edit of `theme` acked to **reflected**; a sn
 
 ### Node State view
 
+Over HTTP, on a device, `GET /api/state` may answer from a tree Studio read up to one second earlier. A tree read is dropped
+after a Studio write, an instrument hub event (including an app acknowledgement), the start or end of a run or build
+install, or a lease acquire that happened after it began; no tree is reused during a run or install. Large trees (over
+3000 nodes) are never stored from the Tree mirror, so only the State lane's own reads can be reused for them. A plain
+call can still join a State read already in flight when a write landed; `?fresh=1` excludes that (it always starts a read
+after the request arrives). `treeAgeMs` is the age of the tree behind `layers` (`null` on the simulator or when the read
+failed). Changes the app makes by itself can show up to one second late.
+
 The **Node** tile has a **Fields** / **State** switch. Fields (the ECP strings) is the default; the choice is kept for the session.
 
 **State** reads the selected node via the agent over the hub (`GET /api/state/node`, no ECP request):

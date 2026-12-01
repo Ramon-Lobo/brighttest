@@ -27,6 +27,9 @@ Versions follow semver; while on 0.x, a minor release may contain breaking chang
   lanes now default to the smaller of 8192 MB and three quarters of the machine's memory (the container limit when
   one applies, never below 512) instead of a fixed 8192 MB; the fast lane keeps the engine default unless the key is
   set. A bad value exits 2 on the headless lanes.
+- **Studio:** on a device, `GET /api/state` reuses a full tree read made up to 1 s earlier (by the Tree mirror or a
+  previous State poll) unless a Studio write, a hub event or a run happened since, which cuts the render-thread reads
+  while the State panel is open. The payload gains `treeAgeMs`; `?fresh=1` forces a new read.
 
 ### Fixes
 - **Studio:** connecting a device from the Devices page now creates the instrument hub for it (a Studio started with no

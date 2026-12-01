@@ -120,6 +120,16 @@ Snapshots (save, restore, delete, diff, export, import) are capped at 64 KB each
 edit and restore with its ack phase. The action log, time travel and "save as spec fixture" routes are described in
 [Instrumented builds](/guide/instrument) and [State fixtures](/writing-tests/state-fixtures).
 
+Over HTTP, on a device, `GET /api/state` may answer from a tree Studio read up to one second earlier, so the State panel and
+the Tree mirror can share one full tree read instead of paying for two. A tree read is dropped, and the next call reads
+again, when a Studio write (key press, launch, State command, restore, fixture), an instrument hub event (including an app
+acknowledgement), the start or end of a run or build install, or a lease acquire happened after that read began. While a
+run or install is in flight no tree is reused. Large trees (over 3000 nodes) are never stored from the Tree mirror, so
+only the State lane's own reads can be reused for them. A plain call can still join a State read that was already in
+flight when a write landed; add `?fresh=1` to exclude that, because it always starts a read after the request arrives.
+The answer carries `treeAgeMs`, the age in milliseconds of the tree behind `layers` (`null` on the simulator or when the
+read failed). Changes the app makes by itself can show up to one second late.
+
 ### Node State view
 
 The **Node** tile has a **Fields** / **State** switch (Fields, the ECP strings, is the default; the choice is kept for the
