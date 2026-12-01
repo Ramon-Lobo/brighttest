@@ -18,9 +18,15 @@
   const flowName = $derived(isLive ? currentFlow : (loaded?.flow ?? ''));
 
   async function refresh() { try { history = await api.runs(); } catch {} }
+  // Each select takes a token; an older run's detail that arrives after a newer click is dropped, so the header and
+  // the steps always belong to the run that was picked last.
+  let selToken = 0;
   async function select(id) {
+    const mine = ++selToken;
     selId = id; picked = null; fetched = null;
-    loaded = id === runId ? null : await trace.open(id).catch(() => null);
+    if (id === runId) { loaded = null; return; }
+    const detail = await trace.open(id).catch(() => null);
+    if (mine === selToken) loaded = detail;
   }
 
   // Initial load: history + select the live run, else the newest past run.

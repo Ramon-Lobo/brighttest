@@ -21,7 +21,7 @@
   const image = $derived(side === 'res' ? imagePreview(view, contentType) : null);
   const sliced = $derived(renderSlice(shown.text, showAll));
   const starts = $derived(findMatches(sliced.text, query, caseSens));
-  const segs = $derived(starts.length ? segments(sliced.text, starts, query.length) : null);
+  const segs = $derived(starts.length ? segments(sliced.text, starts, query.length, cur) : null);
   const tokens = $derived(!segs && shown.pretty ? jsonTokens(sliced.text) : null);
   const notices = $derived(bodyNotices(view));
   const form = $derived(side === 'req' && view && view.text ? formPairs(view.text, contentType) : []);

@@ -52,11 +52,14 @@
     value = null; found = true; err = null; large = false; readAt = 0; editing = null; chips = {}; msg = ''; loadedPaths = []; pathInput = '';
   }
 
+  // Bumped whenever the node, the layer or "show raw" changes. A read answered under an older epoch is dropped, so
+  // values read with raw on never land after "hide raw" (or on another node).
+  let epoch = 0;
   async function read(path = '') {
-    const want = id, wantLayer = layer;
+    const want = id, wantLayer = layer, wantEpoch = epoch;
     if (!want) return;
     const r = await api.stateNode({ id: want, layer: wantLayer, path, raw });
-    if (!alive || want !== id || wantLayer !== layer) return; // the selection moved while this was in flight
+    if (!alive || wantEpoch !== epoch || want !== id || wantLayer !== layer) return; // the selection moved while this was in flight
     readAt = Date.now(); now = readAt;
     if (!r.ok) {
       const f = readFailure(r);
@@ -90,7 +93,7 @@
   // Reset and read when the node (its id) or the layer changes.
   $effect(() => {
     id; layer; raw;
-    untrack(() => { reset(); busy = false; if (id) guarded(() => read('')); });
+    untrack(() => { epoch++; reset(); busy = false; if (id) guarded(() => read('')); });
   });
 
   function startEdit(r) { if (!pendingFor(r.path)) editing = { path: r.path, type: r.type, text: r.type === 'string' ? r.value : JSON.stringify(r.value) }; }

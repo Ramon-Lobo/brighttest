@@ -443,6 +443,35 @@ devDependencies, nothing is emitted, and nothing changes at runtime or in the pu
   covers all of them).
 - CI runs the `typecheck` job on Node 22. It is non-required until the rollout reaches phase A3.
 
+## Studio web component tests (`lib/studio/web/test/`) {#studio-web-component-tests}
+
+The Studio UI is a Svelte 5 app in `lib/studio/web` (a private package; only its build in `lib/studio/public` ships).
+Component tests live in that package and run with its own vitest and [happy-dom](https://github.com/capricorn86/happy-dom),
+both dev-only there, so the root install, the root test run and the published package are unchanged.
+
+```sh
+npm ci --prefix lib/studio/web      # once (CI does it too)
+npm run test:studio                 # = npm --prefix lib/studio/web test
+```
+
+A test mounts the real component with Svelte's own `mount()` and replaces `src/lib/api.js` with a fake whose promises
+the test settles in a chosen order, which is how the races are pinned down:
+
+```js
+vi.mock('../src/lib/api.js', async () => ({ api: (await import('./support/fake-api.js')).api }));
+
+fake.hold('runDetail');                         // calls now return pending promises
+const { target } = await mountInto(Runs);       // test/support/mount.js
+fake.pending('runDetail')[1].resolve({ ... });  // answer out of order, then assert on the DOM
+```
+
+- `test/support/fake-api.js`: `fake.hold(name)`, `fake.set(name, valueOrFn)`, `fake.pending(name)`, `fake.calls(name)`,
+  `fake.reset()` (call it in `beforeEach`).
+- `test/support/mount.js`: `mountInto`, `unmountAll` (call it in `afterEach`), `settle`, `click`, `q`/`qa` by `data-testid`.
+- Assert state and text, not layout: happy-dom has no layout engine, so sizing, `ResizeObserver` and canvas behaviour stay
+  with the headless-Chrome integration tests (`test/integration/studio-*-browser.test.js`).
+- CI runs the suite in the `studio web (node 22)` job of `.github/workflows/test.yml`.
+
 ## Skills and the facts gate (`lib/skills.js`)
 
 `npm run skills:manifest` regenerates `skills/manifest.json` and `skills/facts.json` (CLI version, subcommands, flags,
