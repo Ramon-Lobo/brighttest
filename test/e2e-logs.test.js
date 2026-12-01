@@ -46,6 +46,20 @@ describe('log reader', () => {
     expect(logs.lines()).toEqual([])
   })
 
+  it('keeps a multi-byte character intact when its bytes arrive in separate writes', async () => {
+    const f = await fakeConsole()
+    const logs = await reader(f)
+    await sleep(100)
+    logs.beginFlow()
+    f.write(Buffer.from([0x68, 0xe2, 0x82]))
+    await sleep(30)
+    f.write(Buffer.from([0xac, 0x21, 0x0a]))
+    await sleep(60)
+    const texts = logs.lines().map((l) => l.text)
+    expect(texts).toEqual(['h\u20ac!'])
+    expect(texts.join('')).not.toContain('\ufffd')
+  })
+
   it('flushes a partial line after 250 ms, not before', async () => {
     const f = await fakeConsole()
     const logs = await reader(f)
