@@ -37,6 +37,16 @@ describe('globToRegExp', () => {
     expect(globToRegExp('a?c').test('a/c')).toBe(false)
     expect(globToRegExp('a.b').test('axb')).toBe(false)
   })
+  it('matches a Windows-style path the same as the POSIX path', () => {
+    const cases = [['src/**/*.brs', 'src/a/b/c.brs'], ['src/**/*.brs', 'src/a.brs'], ['src/*.brs', 'src/a.brs'], ['src\\**\\*.brs', 'src/a/c.brs']]
+    for (const [glob, p] of cases) {
+      const win = p.replace(/\//g, '\\')
+      expect(globToRegExp(glob).test(win)).toBe(globToRegExp(glob).test(p))
+      expect(globToRegExp(glob).test(win)).toBe(true)
+    }
+    expect(globToRegExp('src/*.brs').test('src\\a\\b.brs')).toBe(false)
+    expect(globToRegExp('a?c').test('a\\c')).toBe(false)
+  })
   it('is case sensitive unless asked', () => {
     expect(globToRegExp('A*').test('abc')).toBe(false)
     expect(globToRegExp('A*', { caseInsensitive: true }).test('abc')).toBe(true)
