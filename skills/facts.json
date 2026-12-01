@@ -238,6 +238,7 @@
     "builds install",
     "builds list",
     "builds show",
+    "device ask-release",
     "device hook",
     "device lock",
     "device log",

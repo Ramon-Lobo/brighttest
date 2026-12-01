@@ -211,6 +211,15 @@ you want it, take the lock with `device lock --no-hygiene` instead. `e2e run` la
 - A holder that hangs is bounded by its deadline (`maxHold`, default 60 minutes).
 - Laptop sleep is safe: the heartbeat is not used to decide liveness. A holder that sleeps past its deadline
   exits 77 when it wakes, and the run has to be redone.
+- To ask the holder to let go without forcing anything:
+
+  ```bash
+  npx brighttest device ask-release --host 192.0.2.50
+  ```
+
+  This leaves a request on the lease (shown in `device status` and `device watch`). A Studio session that is
+  idle and not running a flow yields within about a second, instead of waiting out its yield window. A busy
+  Studio, or any command holder, only shows the request: nothing is released, killed or signalled.
 - If you must free a device by hand (the holder is yours and stuck):
 
   ```bash

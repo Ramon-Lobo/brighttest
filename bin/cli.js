@@ -600,7 +600,7 @@ Options:
 `
 
 // `brighttest device <action> [options] [-- <cmd…>]` — the cross-process device lease.
-const DEVICE_ACTIONS = ['status', 'with', 'unlock', 'log', 'lock', 'renew', 'hook', 'reset', 'watch']
+const DEVICE_ACTIONS = ['status', 'with', 'unlock', 'log', 'lock', 'renew', 'hook', 'reset', 'watch', 'ask-release']
 const DEVICE_SPEC = {
   host: { flags: ['--host'], type: 'string' },
   password: { flags: ['--password', '--pass'], type: 'string' },
@@ -707,6 +707,7 @@ Usage:
   brighttest device renew [--lease <token>]                Push a session's idle expiry forward (every use of the token does too)
   brighttest device unlock [--lease <token>]               Release your session (token from --lease or BRIGHTTEST_LEASE)
   brighttest device unlock --force --host <h> --reason "…" [--kill]   Human override (audited)
+  brighttest device ask-release [--host <h>] [--as <agent>] Ask the holder to release (a Studio that is idle yields; nothing is forced)
   brighttest device reset [--host <ip[:pw]>] [options]     Installer Delete, Home, wait for a Home screen (under the lease)
   brighttest device hook                                   Claude Code PreToolUse Bash guard (hook JSON on stdin)
   brighttest device log [--host <h>] [--tail <n>] [--json] The lease audit log (events.log)
