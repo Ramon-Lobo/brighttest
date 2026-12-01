@@ -21,7 +21,7 @@ const BRS_PAYLOAD = '{ user: { token: "dummy-a", name: "sample" }, card: ["one",
 let tmp
 const run = async (name, cfgRedact) => {
   const body = `function BT_config() as object\n    return { token: "${'a'.repeat(32)}", hub: { host: "127.0.0.1", port: 1 }, caps: {}, publish: {}${cfgRedact} }\nend function\n${RUNTIME}\n` +
-    `sub main()\n    g = CreateObject("roSGNode", "Node")\n    g.addFields({ "__btEv": "" })\n` +
+    `sub main()\n    g = CreateObject("roSGNode", "Node")\n    g.addFields({ "__btEv": {}, "__btSub": true })\n` +
     `    BT_dwEmit(g, "dispatchAction", { type: "t", payload: ${BRS_PAYLOAD} }, "h")\n` +
     `    print "E:" + BT_dwDrain(g, "s1")\nend sub\n`
   fs.writeFileSync(path.join(tmp, name), body)

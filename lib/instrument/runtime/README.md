@@ -96,13 +96,15 @@ copies named runtime files only.
     would lose the AA method `m`); it is reported as `wrap-target-unknown`, as is a `.bs` default that is not a plain literal. `function ... as void` is wrapped like a `sub`.
 
     `instrument.state.dispatch: ["fn"]` wraps each non-excluded, non-namespaced function with that name. The wrapper takes
-    BT_dwHash(m.global) before and after the call (CRC32 of the serialized global fields as JSON, hex; nodes become markers) and calls BT_dwEmit, which sets
-    appends { source:"wrap:<fn>", type, payload, hashBefore, hashAfter } to a queue kept as JSON in the global string field
-    `__btEv` ({ q: [events], d: dropped }, at most 64 events; the oldest is dropped and counted in `d`). type and payload
+    BT_dwHash(m.global) before and after the call (CRC32 of the serialized global fields as JSON, hex; nodes become markers) and calls BT_dwEmit, which
+    appends { source:"wrap:<fn>", type, payload, hashBefore, hashAfter } to a queue kept as an associative array in the global field
+    `__btEv` ({ q: [events], d: dropped }, at most 64 events; the oldest is dropped and counted in `d`). The hash is computed only while a
+    subscriber is live: the `subscribe` op mirrors its state into the global boolean `__btSub`, BT_dwHash answers "" while it is false, and
+    BT_dwEmit then leaves `hashBefore`/`hashAfter` out of the event (Studio shows no change marker for it). type and payload
     come from the first argument when it is an associative array; the payload is serialized with the configured caps
     (secret-looking keys and the configured `instrument.state.redact.paths` are masked on the device before the event is emitted: a pattern is matched relative to the payload (`user.token`) or with a `payload.` prefix, like the host). The render-thread agent drains the queue on a `__btEv` change and on every tick,
     and forwards each event to the hub as a `state.action` event; the first drained event carries `dropped` when `d` > 0.
-    A missing or malformed `__btEv` (not a string, not an object, no `q` array) is treated as an empty queue, so an emit
+    A missing or malformed `__btEv` (not an object, no `q` array) is treated as an empty queue, so an emit
     never crashes. Any thread may emit, but the append is a read-modify-write of one field and is not atomic: when a Task
     thread emits while another thread emits or the agent drains, an event can be duplicated (drain between read and
     write) or lost (two Task emitters overwrite each other). That is accepted for a debug log; render-thread emitters

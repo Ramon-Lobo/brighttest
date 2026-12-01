@@ -224,7 +224,7 @@ function BT_layers(globalNode as dynamic, scene as dynamic, cfg as dynamic, trun
     for each k in fl
         if Left(k, 9) = "__btTask_" then
             tk[Mid(k, 10)] = fl[k]
-        else if k <> "__btEv" then
+        else if Left(k, 4) <> "__bt" then
             gf[k] = fl[k]
         end if
     end for
