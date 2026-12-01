@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { ffmpegAvailable, assembleVideo } from '../lib/e2e/video.js'
+import { ffmpegAvailable, assembleVideo, assembleVideoAsync } from '../lib/e2e/video.js'
 
 describe('video assembly', () => {
   it('ffmpegAvailable returns a boolean', () => {
@@ -33,5 +33,13 @@ describe('video assembly', () => {
     expect(fs.existsSync(out)).toBe(true)
     expect(fs.statSync(out).size).toBeGreaterThan(0)
     fs.rmSync(dir, { recursive: true, force: true })
+  })
+})
+
+describe('async video assembly', () => {
+  it('resolves ok:false with a reason when there are no frames', async () => {
+    const r = await assembleVideoAsync([], path.join(os.tmpdir(), 'x.mp4'))
+    expect(r.ok).toBe(false)
+    expect(r.reason).toMatch(/no frames/)
   })
 })
