@@ -11,7 +11,7 @@ const GOLD = (name) => path.join(import.meta.dirname, 'fixtures', 'device-watch'
 const OPTS = { utc: true };
 const sz = ([cols, rows]) => ({ cols, rows });
 const ui0 = (s, o = {}) => ({ ...W.initialUi(sz(s)), ...o });
-const frame = (board, ui, s, opts = OPTS) => W.renderFrame(board, ui, sz(s), NOW, opts);
+const frame = (board, ui, s, opts = OPTS) => W.renderFrame({ board, ui, size: sz(s), now: NOW, opts });
 const emptyBoard = () => ({ ...makeBoard(), devices: [], pools: [], hidden: { keys: 0 } });
 
 describe('golden frames', () => {
@@ -43,8 +43,8 @@ describe('golden frames', () => {
     expect(f).toHaveLength(10);
     expect(T.toPlain(f).join('\n')).toContain('terminal too small (need 60x16)');
     await expect(T.toMarkup(f)).toMatchFileSnapshot(GOLD('toosmall-50x10.frame'));
-    expect(W.renderModel(makeBoard(), ui0([59, 24]), { cols: 59, rows: 24 }, NOW).layout).toBe('tooSmall');
-    expect(W.renderModel(makeBoard(), ui0([80, 15]), { cols: 80, rows: 15 }, NOW).layout).toBe('tooSmall');
+    expect(W.renderModel({ board: makeBoard(), ui: ui0([59, 24]), size: { cols: 59, rows: 24 }, now: NOW }).layout).toBe('tooSmall');
+    expect(W.renderModel({ board: makeBoard(), ui: ui0([80, 15]), size: { cols: 80, rows: 15 }, now: NOW }).layout).toBe('tooSmall');
   });
   it('truecolor ANSI serialization of one frame (escapes shown as a symbol)', async () => {
     const f = frame(makeBoard(), ui0([80, 24]), [80, 24]);
@@ -58,8 +58,8 @@ describe('golden frames', () => {
     expect(none).not.toMatch(/\x1b\[[0-9;]*(3[0-9]|9[0-7]|48)[;m]/);
   });
   it('layout switches to side by side at 120 columns', () => {
-    expect(W.renderModel(makeBoard(), ui0([119, 30]), sz([119, 30]), NOW).layout).toBe('stacked');
-    expect(W.renderModel(makeBoard(), ui0([120, 30]), sz([120, 30]), NOW).layout).toBe('side');
+    expect(W.renderModel({ board: makeBoard(), ui: ui0([119, 30]), size: sz([119, 30]), now: NOW }).layout).toBe('stacked');
+    expect(W.renderModel({ board: makeBoard(), ui: ui0([120, 30]), size: sz([120, 30]), now: NOW }).layout).toBe('side');
   });
   it('the none level marks the selection with > and the unicode level with a bar', () => {
     const none = T.toPlain(frame(makeBoard(), ui0([80, 24]), [80, 24], { ...OPTS, level: 'none' })).join('\n');
@@ -101,7 +101,7 @@ describe('hostile board values', () => {
 });
 
 describe('view model', () => {
-  const m = (s = [120, 30], ui = {}) => W.renderModel(makeBoard(), ui0(s, ui), sz(s), NOW, OPTS);
+  const m = (s = [120, 30], ui = {}) => W.renderModel({ board: makeBoard(), ui: ui0(s, ui), size: sz(s), now: NOW, opts: OPTS });
   it('exposes pane lines cut to the pane width', () => {
     const model = m();
     expect(model.devices.lines.length).toBe(model.lay.list.h - 2);
@@ -117,15 +117,15 @@ describe('view model', () => {
   });
   it('bars: scaled, minimum one cell, colored by outcome', () => {
     const G = T.GLYPHS.unicode;
-    const bar = (w, h, role = 'runOk') => T.toPlain([W.barSpans(w, h, 100, 10, role, G)])[0];
+    const bar = (w, h, role = 'runOk') => T.toPlain([W.barSpans({ waitMs: w, holdMs: h, scaleMs: 100, barW: 10, role, G })])[0];
     expect(bar(0, 100)).toBe('██████████'); expect(bar(0, 50)).toBe('█████     ');
     expect(bar(50, 50)).toBe('░░░░░█████'); // 5 wait cells then 5 hold cells
     expect(bar(0, 1)).toBe('▏         ');
     expect(bar(1, 0)).toBe('░         ');
     expect(bar(0, 0)).toBe('          ');
-    expect(W.barSpans(0, 10, 100, 10, 'runFailed', G)[0].fg).toBe('runFailed');
-    expect(W.barSpans(10, 0, 100, 10, 'runFailed', G)[0].fg).toBe('waitBar');
-    expect(W.barSpans(5, 5, 100, 0, 'runOk', G)).toEqual([]);
+    expect(W.barSpans({ waitMs: 0, holdMs: 10, scaleMs: 100, barW: 10, role: 'runFailed', G })[0].fg).toBe('runFailed');
+    expect(W.barSpans({ waitMs: 10, holdMs: 0, scaleMs: 100, barW: 10, role: 'runFailed', G })[0].fg).toBe('waitBar');
+    expect(W.barSpans({ waitMs: 5, holdMs: 5, scaleMs: 100, barW: 0, role: 'runOk', G })).toEqual([]);
     expect(bar(0, 12)).toBe('█▎        '); // eighth-block precision: 1.2 cells
     expect(T.width(bar(1000, 1000))).toBe(10);
   });
@@ -140,11 +140,11 @@ describe('view model', () => {
   });
   it('ages grow with the clock and freeze while paused', () => {
     const b = makeBoard();
-    const at = (now, ui) => T.toPlain(W.renderModel(b, ui0([120, 30], ui), sz([120, 30]), now, OPTS).devices.lines).join('\n');
+    const at = (now, ui) => T.toPlain(W.renderModel({ board: b, ui: ui0([120, 30], ui), size: sz([120, 30]), now, opts: OPTS }).devices.lines).join('\n');
     expect(at(NOW, {})).toContain('4m12s');
     expect(at(NOW + 60000, {})).toContain('5m12s');
     expect(at(NOW + 60000, { paused: true, pausedAt: b.at })).toContain('4m12s');
-    const head = T.toPlain([W.renderModel(b, ui0([120, 30], { paused: true, pausedAt: b.at }), sz([120, 30]), NOW + 99999, OPTS).header])[0];
+    const head = T.toPlain([W.renderModel({ board: b, ui: ui0([120, 30], { paused: true, pausedAt: b.at }), size: sz([120, 30]), now: NOW + 99999, opts: OPTS }).header])[0];
     expect(head).toContain('PAUSED 10:41:03');
   });
   it('the selection follows the device id when the list reorders or shrinks', () => {
@@ -160,7 +160,7 @@ describe('view model', () => {
   it('a long device list scrolls around the selection', () => {
     const b = makeBoard();
     b.devices = Array.from({ length: 30 }, (_, i) => ({ ...b.devices[1], id: `d${i}`, label: `dev-${i}` }));
-    const model = W.renderModel(b, ui0([80, 24], { selected: 'd25', selectedIndex: 25 }), sz([80, 24]), NOW, OPTS);
+    const model = W.renderModel({ board: b, ui: ui0([80, 24], { selected: 'd25', selectedIndex: 25 }), size: sz([80, 24]), now: NOW, opts: OPTS });
     expect(T.toPlain(model.devices.lines).join('\n')).toContain('dev-25');
   });
 });
@@ -197,7 +197,7 @@ describe('reduce', () => {
   });
   it('in the detail pane arrows move the run cursor and scroll to keep it visible', () => {
     let u = { ...ui0([60, 16]), focus: 'detail', detailOpen: true };
-    const visible = W.renderModel(board, u, { cols: 60, rows: 16 }, NOW, OPTS).detail.runs.visible;
+    const visible = W.renderModel({ board, ui: u, size: { cols: 60, rows: 16 }, now: NOW, opts: OPTS }).detail.runs.visible;
     expect(visible).toBeGreaterThan(0);
     for (let i = 0; i < 6; i++) u = R(u, 'down').ui;
     expect(u.runCursor).toBe(6);
@@ -258,7 +258,7 @@ describe('nits', () => {
   it('fitLine fills the cell left free when a wide character is cut', () => {
     const b = makeBoard(); b.devices[0].queue[0].purpose = '漢'.repeat(25); b.devices[0].holder.purpose = 'a' + '漢'.repeat(25);
     for (const s of SIZES) for (const l of frame(b, ui0(s, { focus: 'detail' }), s)) expect(T.width(T.toPlain([l])[0])).toBe(s[0]);
-    const cut = W.renderModel(b, ui0([60, 16]), { cols: 60, rows: 16 }, NOW, OPTS).detail.lines[0];
+    const cut = W.renderModel({ board: b, ui: ui0([60, 16]), size: { cols: 60, rows: 16 }, now: NOW, opts: OPTS }).detail.lines[0];
     expect(T.width(T.toPlain([cut])[0])).toBe(58);
   });
   it('the live frame uses the color depth hook (rule 8) through runWatch', async () => {
@@ -270,7 +270,7 @@ describe('nits', () => {
   it('resize re-clamps the run cursor and scroll', () => {
     const u = { ...ui0([160, 40], { focus: 'detail', runCursor: 9, runScroll: 5 }) };
     const r = W.resize(u, { cols: 60, rows: 16 }, board);
-    const vis = W.renderModel(board, r, { cols: 60, rows: 16 }, NOW, OPTS).detail.runs.visible;
+    const vis = W.renderModel({ board, ui: r, size: { cols: 60, rows: 16 }, now: NOW, opts: OPTS }).detail.runs.visible;
     expect(r.runCursor).toBe(9);
     expect(r.runScroll).toBe(9 - vis + 1);
     const short = { ...board, devices: [{ ...board.devices[0], runs: board.devices[0].runs.slice(0, 2) }] };
@@ -291,11 +291,11 @@ describe('nits', () => {
     expect(p.ui.pausedAt).toBe(new Date(NOW).toISOString());
   });
   it('odd sizes: zero rows is zero lines, bad sizes are too small', () => {
-    expect(W.renderFrame(board, ui0([80, 24]), { cols: 80, rows: 0 }, NOW)).toHaveLength(0);
-    expect(W.renderFrame(board, ui0([80, 24]), { cols: 0, rows: 0 }, NOW)).toHaveLength(0);
+    expect(W.renderFrame({ board, ui: ui0([80, 24]), size: { cols: 80, rows: 0 }, now: NOW })).toHaveLength(0);
+    expect(W.renderFrame({ board, ui: ui0([80, 24]), size: { cols: 0, rows: 0 }, now: NOW })).toHaveLength(0);
     for (const sz2 of [{}, { cols: NaN, rows: NaN }, { cols: undefined, rows: 24 }, { cols: 80, rows: undefined }]) {
       expect(W.layoutOf(sz2, 5).kind).toBe('tooSmall');
-      expect(() => W.renderFrame(board, ui0([80, 24]), sz2, NOW)).not.toThrow();
+      expect(() => W.renderFrame({ board, ui: ui0([80, 24]), size: sz2, now: NOW })).not.toThrow();
     }
   });
   it('ascii glyphs reach the box drawing too', () => {

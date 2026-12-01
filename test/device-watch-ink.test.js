@@ -26,7 +26,7 @@ function viewOut(level, cols, rows, uiOver = {}) {
   const View = A.createWatchView({ ink, React, level });
   const b = makeBoard();
   const ui = { ...W.initialUi({ cols, rows }, {}, b), ...uiOver };
-  const model = W.renderModel(b, ui, { cols, rows }, NOW, { level, utc: true });
+  const model = W.renderModel({ board: b, ui, size: { cols, rows }, now: NOW, opts: { level, utc: true } });
   return ink.renderToString(React.createElement(View, { model, ui, size: { cols, rows } }), { columns: cols });
 }
 
@@ -53,7 +53,7 @@ describe('renderToString layout goldens (ANSI stripped)', () => {
     b.devices[0].label = evil('label');
     b.devices[0].queue[0].purpose = evil('queued');
     const ui = W.initialUi({ cols: 120, rows: 30 }, {}, b);
-    const model = W.renderModel(b, ui, { cols: 120, rows: 30 }, NOW, { level: 'none', utc: true });
+    const model = W.renderModel({ board: b, ui, size: { cols: 120, rows: 30 }, now: NOW, opts: { level: 'none', utc: true } });
     const spans = [model.header, model.footer, model.devices.lines, model.detail.lines].flat(2).filter((x) => x && typeof x === 'object');
     for (const sp of [...spans, ...model.devices.title, ...model.detail.title]) expect(sp.t).not.toMatch(/[\u0000-\u001f\u007f-\u009f]/);
     const View = A.createWatchView({ ink, React, level: 'none' });
@@ -73,7 +73,7 @@ describe('renderToString layout goldens (ANSI stripped)', () => {
         const bw = Math.min(cols - 4, 52);
         const b = makeBoard();
         const ui = W.initialUi({ cols, rows }, {}, b);
-        const help = W.renderModel(b, { ...ui, help: true }, { cols, rows }, NOW, { level, utc: true }).help;
+        const help = W.renderModel({ board: b, ui: { ...ui, help: true }, size: { cols, rows }, now: NOW, opts: { level, utc: true } }).help;
         expect(help.length).toBeGreaterThan(5);
         for (const l of help) {
           const t = T.toPlain([l])[0];
