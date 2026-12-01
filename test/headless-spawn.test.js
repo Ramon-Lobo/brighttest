@@ -45,7 +45,7 @@ describe('headless rootedRunArgs (package root on every lane)', () => {
     try {
       fs.mkdirSync(path.join(root, 'source'));
       const args = rootedRunArgs(root, [path.join(root, 'source', 'a.brs')]);
-      expect(args).toEqual(['-r', root, path.join('source', 'a.brs'), '__bt_driver.brs']);
+      expect(args).toEqual(['-r', root, path.join('source', 'a.brs'), '__bt_driver.brs', '__bt_nonce.brs']);
       expect(fs.existsSync(path.join(root, '__bt_driver.brs'))).toBe(true);
     } finally { fs.rmSync(root, { recursive: true, force: true }); }
   });
