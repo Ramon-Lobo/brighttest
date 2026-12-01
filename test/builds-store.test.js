@@ -338,7 +338,7 @@ describe('lock', () => {
       ;(async () => {
         const s = openStore({ cfg: { builds: { maxCount: 100 } }, env: { BRIGHTTEST_BUILDS_DIR: ${JSON.stringify(dir)} } })
         for (let i = 0; i < n; i++) await s.add(makeZip(plainEntries([{ name: 'source/n.brs', data: who + i }])), { source: { kind: 'cli-add' } })
-      })().then(() => process.exit(0), (e) => { console.error(e.code || e.message); process.exit(1) })
+      })().then(() => process.exit(0), (e) => { console.error(e.code || e.message, e.errno || ''); process.exit(1) })
     `)
     const run = (who) => new Promise((resolve) => {
       const c = spawn(process.execPath, [script, who, '20'], { stdio: ['ignore', 'ignore', 'pipe'] })
@@ -348,6 +348,7 @@ describe('lock', () => {
       c.on('exit', (code, sig) => { clearTimeout(timer); resolve({ code, sig, err }) })
     })
     const results = await Promise.all([run('a'), run('b')])
+    // a failure shows its error code and the child's stderr in the assertion diff
     expect(results).toEqual([{ code: 0, sig: null, err: '' }, { code: 0, sig: null, err: '' }])
     const s = openStore({ cfg: { builds: { maxCount: 100 } }, env: { BRIGHTTEST_BUILDS_DIR: dir } })
     const { builds, warnings } = s.list()
@@ -360,4 +361,78 @@ describe('lock', () => {
     expect(fs.readdirSync(path.join(dir, 'quarantine'))).toEqual([])
     expect(fs.existsSync(path.join(dir, '.lock'))).toBe(false)
   }, 90000)
+})
+
+describe('transient Windows file errors', () => {
+  const realPlatform = Object.getOwnPropertyDescriptor(process, 'platform')
+  const setPlatform = (v) => Object.defineProperty(process, 'platform', { value: v, configurable: true })
+  afterEach(() => { Object.defineProperty(process, 'platform', realPlatform); vi.restoreAllMocks() })
+  const transient = (code) => Object.assign(new Error(code), { code })
+  // fails `n` times with `code`, then falls through to the real implementation
+  const flaky = (name, code, n, match = () => true) => {
+    const real = fs[name]
+    let calls = 0, failed = 0
+    const spy = vi.spyOn(fs, name).mockImplementation((...a) => {
+      calls++
+      if (match(a) && failed < n) { failed++; throw transient(code) }
+      return real(...a)
+    })
+    return { spy, get failed() { return failed }, get calls() { return calls } }
+  }
+  const addOk = async (s) => { const r = await s.add(zipN(1), {}); expect(r.record.id).toMatch(/^b/); return r }
+
+  for (const code of ['EPERM', 'EBUSY']) {
+    it(`win32: ${code} on the lock open is retried and then succeeds`, async () => {
+      setPlatform('win32')
+      const f = flaky('openSync', code, 2, (a) => String(a[0]).endsWith('.lock'))
+      await addOk(mk({}))
+      expect(f.failed).toBe(2)
+    })
+    it(`win32: ${code} on the record rename is retried and then succeeds`, async () => {
+      setPlatform('win32')
+      const f = flaky('renameSync', code, 2)
+      await addOk(mk({}))
+      expect(f.failed).toBe(2)
+    })
+    it(`win32: ${code} on the lock unlink is retried and the lock is released`, async () => {
+      setPlatform('win32')
+      const f = flaky('unlinkSync', code, 2, (a) => String(a[0]).endsWith('.lock'))
+      await addOk(mk({}))
+      expect(f.failed).toBe(2)
+      expect(fs.existsSync(path.join(tmp, 's', '.lock'))).toBe(false)
+    })
+  }
+
+  it('win32: a persistent EPERM on the rename still throws the typed error', async () => {
+    setPlatform('win32')
+    const f = flaky('renameSync', 'EPERM', Infinity)
+    const e = await mk({}).add(zipN(1), {}).catch((x) => x)
+    expect(e).toMatchObject({ code: 'STORE_WRITE_FAILED', errno: 'EPERM' })
+    expect(f.failed).toBe(6)
+  })
+  it('win32: a non-transient code is not retried', async () => {
+    setPlatform('win32')
+    const f = flaky('renameSync', 'ENOSPC', Infinity)
+    const e = await mk({}).add(zipN(1), {}).catch((x) => x)
+    expect(e).toMatchObject({ code: 'STORE_WRITE_FAILED', errno: 'ENOSPC' })
+    expect(f.failed).toBe(1)
+  })
+  it('win32: EEXIST on the lock open keeps the busy behaviour (no retry, STORE_LOCKED)', async () => {
+    setPlatform('win32')
+    const s = mk({}, { lockWaitMs: 0 })
+    fs.mkdirSync(path.join(tmp, 's'), { recursive: true })
+    fs.writeFileSync(path.join(tmp, 's', '.lock'), JSON.stringify({ pid: process.pid, hostname: os.hostname(), at: new Date().toISOString(), nonce: 'x' }))
+    const f = flaky('openSync', 'EEXIST', 0)
+    const lockOpens = () => f.spy.mock.calls.filter((a) => String(a[0]).endsWith('.lock')).length
+    const e = await s.add(zipN(1), {}).catch((x) => x)
+    expect(e.code).toBe('STORE_LOCKED')
+    expect(lockOpens()).toBe(1)
+  })
+  it('non-win32: EPERM is not retried', async () => {
+    setPlatform('linux')
+    const f = flaky('renameSync', 'EPERM', Infinity)
+    const e = await mk({}).add(zipN(1), {}).catch((x) => x)
+    expect(e).toMatchObject({ code: 'STORE_WRITE_FAILED', errno: 'EPERM' })
+    expect(f.failed).toBe(1)
+  })
 })
