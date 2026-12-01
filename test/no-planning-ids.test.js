@@ -3,7 +3,7 @@
 //  - CLEAN: ids that are absent today and must stay absent (zero tolerance).
 //  - LEGACY: older id families still present in some files; each file's count may only go down (BASELINE).
 // Not flagged on purpose: BRS-nn (engine capability ids, shipped in engine metadata and `doctor --engines` output),
-// ADR numbers (docs/decisions-summary.md does not list them yet; a later pass decides which to keep), UTF-8, SHA-1.
+// ADR numbers (listed in docs/decisions-summary.md), UTF-8, SHA-1.
 import { describe, test, expect } from 'vitest'
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'

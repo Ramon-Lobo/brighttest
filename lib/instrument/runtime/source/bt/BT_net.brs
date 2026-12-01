@@ -1,5 +1,5 @@
 #if BT_AGENT
-' brighttest instrument runtime: network URL rewrite (NET-N-T2, ADR 0017 D5).
+' brighttest instrument runtime: network URL rewrite (NET-N-T2, ADR 0017).
 
 function BT_netIsStr(v as dynamic) as boolean
     t = type(v)

@@ -1,4 +1,4 @@
-' Every receiver shape the instrument plugin classifies (ADR 0019 Amendment A). Names and shapes are
+' Every receiver shape the instrument plugin classifies (ADR 0019). Names and shapes are
 ' deliberate: do not "clean up" these call sites. With url = "" nothing touches the network.
 
 function BTDev_runShapes(url as string) as object
