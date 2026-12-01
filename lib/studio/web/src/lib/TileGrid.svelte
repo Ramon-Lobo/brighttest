@@ -67,7 +67,7 @@
     drag = {
       ...drag, active: true, dx, dy, key,
       // Recompute the layout only when the target cell changes.
-      preview: key === drag.key && drag.active ? drag.preview : dragPreview(layout, drag.id, drag.start, drag.mode, drag.m, dx, dy, registry),
+      preview: key === drag.key && drag.active ? drag.preview : dragPreview({ layout, id: drag.id, start: drag.start, mode: drag.mode, m: drag.m, dx, dy, registry }),
     };
   }
   function onUp() {

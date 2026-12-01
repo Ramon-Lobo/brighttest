@@ -29,9 +29,9 @@ describe('studio tile drag maths', () => {
     const m = metrics(1188)
     const mon = L.find((t) => t.id === 'monitor')
     const start = { x: mon.x, y: mon.y, w: mon.w, h: mon.h }
-    const right = dragPreview(L, 'monitor', start, 'move', m, 1000, 0, inspectRegistry)
+    const right = dragPreview({ layout: L, id: 'monitor', start, mode: 'move', m, dx: 1000, dy: 0, registry: inspectRegistry })
     expect(right.find((t) => t.id === 'monitor').x).toBe(12 - mon.w)
-    const left = dragPreview(L, 'monitor', start, 'move', m, -1000, 0, inspectRegistry)
+    const left = dragPreview({ layout: L, id: 'monitor', start, mode: 'move', m, dx: -1000, dy: 0, registry: inspectRegistry })
     expect(left.find((t) => t.id === 'monitor').x).toBe(0)
     expect(L.find((t) => t.id === 'monitor').x).toBe(mon.x) // input untouched
   })
@@ -42,9 +42,9 @@ describe('studio tile drag maths', () => {
     const m = metrics(1188)
     const mon = L.find((t) => t.id === 'monitor')
     const start = { x: mon.x, y: mon.y, w: mon.w, h: mon.h }
-    const small = dragPreview(L, 'monitor', start, 'resize', m, -5000, -5000, inspectRegistry).find((t) => t.id === 'monitor')
+    const small = dragPreview({ layout: L, id: 'monitor', start, mode: 'resize', m, dx: -5000, dy: -5000, registry: inspectRegistry }).find((t) => t.id === 'monitor')
     expect([small.w, small.h]).toEqual([3, 5])
-    const big = dragPreview(L, 'monitor', start, 'resize', m, 200, 88, inspectRegistry).find((t) => t.id === 'monitor')
+    const big = dragPreview({ layout: L, id: 'monitor', start, mode: 'resize', m, dx: 200, dy: 88, registry: inspectRegistry }).find((t) => t.id === 'monitor')
     expect([big.w, big.h]).toEqual([mon.w + 2, mon.h + 2])
   })
 
