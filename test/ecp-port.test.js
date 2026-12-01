@@ -4,7 +4,7 @@ import http from 'node:http'
 
 const require = createRequire(import.meta.url)
 const { createFakeRoku } = require('./fixtures/fake-roku/server.js')
-const { createDevice } = require('../lib/e2e/ecp.js')
+const { createDevice, deviceInfoCache } = require('../lib/e2e/ecp.js')
 const { resolveEcpPort, DEFAULT_ECP_PORT } = require('../lib/devices.js')
 const { parseE2eArgs } = require('../bin/cli.js')
 const { PerfettoCapture } = require('../lib/studio/perfetto.js')
@@ -52,6 +52,7 @@ describe('request URLs', () => {
     try {
       const port = srv.address().port
       await createDevice({ host: '127.0.0.1', ecpPort: port }).deviceInfo()
+      deviceInfoCache.clear() // the same endpoint would otherwise be served from the cache
       process.env.ROKU_ECP_PORT = String(port)
       await createDevice({ host: '127.0.0.1' }).deviceInfo()
       expect(seen).toEqual(['/query/device-info', '/query/device-info'])
