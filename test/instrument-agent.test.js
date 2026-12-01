@@ -86,6 +86,23 @@ describe('BT_core serializer (headless, fork engine)', () => {
   }, 30000)
 })
 
+describe('BT_redactMatch normalized pattern reuse (headless)', () => {
+  it('gives the same answers on repeated calls, with mixed-case and [i] patterns and an exact or wildcard form', async () => {
+    const body = [
+      '    pats = ["User.Email", "Items[*]", "Cfg.*", 7]',
+      '    for r = 1 to 3',
+      '        o = ""',
+      '        for each pth in ["user.email", "items.4", "cfg.a.b", "cfg", "user.name"] : o = o + BT_redactMatch(pth, pats).toStr() + "," : end for',
+      '        print "R" + r.toStr() + ":" + o + BT_redactMatch("x", invalid).toStr()',
+      '    end for',
+      '    print "L:" + BT_redactMatch("a", ["A"]).toStr() + BT_redactMatch("a", ["B"]).toStr()',
+    ].join('\n')
+    const out = await runBrs('redact-reuse', '{ caps: {}, publish: {} }', body)
+    for (const r of [1, 2, 3]) expect(lineAfter(out, `R${r}:`)).toBe('true,true,true,false,false,false')
+    expect(lineAfter(out, 'L:')).toBe('truefalse')
+  }, 30000)
+})
+
 describe('BT_labelJson maxBytes (headless)', () => {
   const STUB = [
     'function BT_nodeFields(node as dynamic) as object',
