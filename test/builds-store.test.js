@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -293,6 +293,21 @@ describe('lock', () => {
     s = mk({}, { lockWaitMs: 150, lockCheckHook })
     await expect(s.add(zipN(1), {})).rejects.toMatchObject({ code: 'STORE_LOCKED' })
     expect(s.list().builds).toHaveLength(0)
+    expect(fs.readFileSync(lockFile(s), 'utf8')).toBe(other)
+  })
+  it('a lock taken over while the wrapped function runs is left to its new holder', async () => {
+    const other = JSON.stringify({ pid: 1, hostname: 'elsewhere', at: new Date().toISOString(), nonce: 'other' })
+    const s = mk({})
+    const realRename = fs.renameSync
+    let tookOver = false
+    const spy = vi.spyOn(fs, 'renameSync').mockImplementation((from, to) => {
+      // the record write happens inside the lock: another writer's nonce replaces the lock file just before it
+      if (!tookOver && String(to).endsWith('.json')) { tookOver = true; fs.writeFileSync(lockFile(s), other) }
+      return realRename(from, to)
+    })
+    try { await s.add(zipN(1), {}) } finally { spy.mockRestore() }
+    expect(tookOver).toBe(true)
+    // the release saw a foreign nonce: it did not delete the other holder's lock
     expect(fs.readFileSync(lockFile(s), 'utf8')).toBe(other)
   })
   it('the lock file carries a nonce while held', async () => {
