@@ -35,7 +35,7 @@ function BTState_seedGlobals(snapGlobal as object, target = invalid as dynamic) 
     for each b in builtins
       if b = lk then isBuiltin = true
     end for
-    isInternal = (key = "__btEv" or Left(key, 9) = "__btTask_")
+    isInternal = (key = "__btEv" or key = "__btSub" or Left(key, 9) = "__btTask_")
     if isInternal then
       out.skipped.push(key + ": brighttest internal")
     else if isBuiltin or v = invalid then

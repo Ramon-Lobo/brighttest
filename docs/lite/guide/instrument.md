@@ -577,7 +577,7 @@ The agent's Task holds a long-poll; the render-thread agent applies commands in 
 | `source` | `wrap:<function name>` |
 | `type` | first argument's `type`, only if it is an associative array; otherwise no `type` and no `payload` (Studio: null) |
 | `payload` | first argument's `payload` (state-read caps). Secret-looking keys become `<redacted:...>` on device. Studio masks again (key name, `redact.paths`); `?raw=1` skips only Studio's. Data under another key (e.g. `value`) shows null. |
-| `hashBefore`, `hashAfter` | CRC32 hex of globals; Studio derives `changed` (null if either missing). Device sends `hashbefore`/`hashafter`; Studio accepts both. |
+| `hashBefore`, `hashAfter` | CRC32 hex of globals; Studio derives `changed` (null if either missing). Device sends `hashbefore`/`hashafter`; Studio accepts both. Sent only while a client is subscribed; otherwise absent and `changed` is null. |
 | `dropped` | first event of a batch: events lost to the 64 limit |
 
 Studio lists the newest 200. Return values and later arguments are not logged.

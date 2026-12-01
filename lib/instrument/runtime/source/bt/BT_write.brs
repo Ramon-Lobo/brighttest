@@ -549,7 +549,10 @@ end function
 
 ' ---- wrap and task hooks (STA-S-T10; README "Wrap and task hooks")
 
+' Hashing runs only while a subscriber is live: the agent mirrors the subscribe op into the global boolean `__btSub`.
+' Without one the hash is "" and BT_dwEmit leaves hashBefore/hashAfter out of the event.
 function BT_dwHash(g as object) as string
+    if g.__btSub = false then return ""
     fd = BT_nodeFields(g)
     fd.delete("__btEv")
     ba = CreateObject("roByteArray")
@@ -577,7 +580,8 @@ function BT_wHelloBackoff(failures as integer) as integer
 end function
 
 sub BT_dwEmit(g as object, fn as string, a as dynamic, hb as string)
-    d = { source: "wrap:" + fn, hashBefore: hb, hashAfter: BT_dwHash(g) }
+    d = { source: "wrap:" + fn }
+    if hb <> "" then d.append({ hashBefore: hb, hashAfter: BT_dwHash(g) })
     if BT_wKind(a) = "object" then
         d.type = a.type
         d.payload = BT_serialize(a.payload, BT_capsFrom(BT_config()), "payload", 0, [], BT_dwRedactPaths(BT_config()))
@@ -588,15 +592,12 @@ sub BT_dwEmit(g as object, fn as string, a as dynamic, hb as string)
         q.q.shift()
         q.d += 1
     end while
-    g.setField("__btEv", FormatJson(q))
+    g.__btEv = q
 end sub
 
 function BT_dwQ(g as object) as object
-    s = g.__btEv
-    q = invalid
-    if BT_wIsStr(s) and s <> "" then q = ParseJson(s)
-    if type(q) <> "roAssociativeArray" then q = {}
-    if type(q.q) <> "roArray" then q = { q: [], d: 0 }
+    q = g.__btEv
+    if type(q) <> "roAssociativeArray" or type(q.q) <> "roArray" then q = { q: [], d: 0 }
     return q
 end function
 
@@ -606,7 +607,7 @@ function BT_dwDrain(g as object, session as string) as string
     q = BT_dwQ(g)
     o = ""
     if q.q.count() = 0 then return o
-    g.setField("__btEv", "")
+    g.__btEv = {}
     if q.d > 0 then q.q[0].dropped = q.d
     for each e in q.q
         o += FormatJson({ v: 1, kind: "state.action", session: session, data: e }) + Chr(10)
@@ -659,6 +660,7 @@ function BT_wApply(cmd as dynamic, ctx as object) as object
             on = true
             if BT_wIs(args.on, false) then on = false
             ctx.state.subscribed = on
+            ctx.global.__btSub = on
             res = { ok: true, result: { subscribed: on } }
         else if op = "focus" then
             n = BT_wNodeById(ctx, args.node)

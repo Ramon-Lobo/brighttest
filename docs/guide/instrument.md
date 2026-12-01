@@ -629,7 +629,8 @@ republished (only when the command asked for `ack: reflected`). A session mismat
     event leaves the app, so the secret never reaches the hub or the log. Studio masks again by key name and by
     `redact.paths`; `?raw=1` skips only that Studio masking, not the on-device one.
   - `hashBefore`, `hashAfter`: CRC32 (hex) of the global fields before and after the call. Studio derives `changed` from
-    them; it is null when either is missing.
+    them; it is null when either is missing. The device computes the hashes only while a Studio or MCP client is subscribed (the
+    `subscribe` op), so an action that runs with nobody watching carries no hashes and `changed` is null.
   - `dropped`: only on the first event of a batch, the number of events lost to the 64-entry queue limit.
   Studio lists the newest 200 events. The wrapper does not log the function's return value or any argument after the first.
 - `instrument.state.tasks: ["TaskComponent"]` wraps the Task's entry function (the name assigned with

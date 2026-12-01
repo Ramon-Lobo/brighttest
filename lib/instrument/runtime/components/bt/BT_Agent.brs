@@ -19,7 +19,7 @@ sub init()
     m.task.observeField("tick", "BT_agentOnTick")
     m.task.observeField("cmds", "BT_agentOnCmds")
     m.task.observeField("icmd", "BT_agentOnInput")
-    m.global.addField("__btEv", "string", true)
+    m.global.addFields({ __btEv: {}, __btSub: false })
     m.global.observeField("__btEv", "BT_agentFlushEv")
     m.task.control = "RUN"
 end sub
