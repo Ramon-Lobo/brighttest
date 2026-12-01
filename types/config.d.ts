@@ -61,6 +61,7 @@ export interface BrighttestConfig {
   /** Heap (MB) of the headless engine child; integer, at least 256. Default: min(8192, 3/4 of memory), floor 512. */
   engineHeapMb?: number;
   deviceInfo?: DeviceInfoConfig;
+  studio?: { feed?: { device?: string; fps: number; width: number; quality: number }; feedWarning?: string; [key: string]: unknown };
   instrumentExclude?: string[];
   [key: string]: unknown;
 }

@@ -1,0 +1,9 @@
+[dshow @ 000001c5] DirectShow video devices (some may be both video and audio devices)
+[dshow @ 000001c5]  "Integrated Camera"
+[dshow @ 000001c5]     Alternative name "@device_pnp_\\?\usb#vid_0000&pid_0000#0000#{65e8773d-8f56-11d0-a3b9-00a0c9223196}\global"
+[dshow @ 000001c5]  "Example Capture Card HD"
+[dshow @ 000001c5]     Alternative name "@device_pnp_\\?\usb#vid_0000&pid_0001#0000#{65e8773d-8f56-11d0-a3b9-00a0c9223196}\global"
+[dshow @ 000001c5] DirectShow audio devices
+[dshow @ 000001c5]  "Microphone (Example Capture Card HD)"
+[dshow @ 000001c5]     Alternative name "@device_cm_{33D9A762-90C8-11D0-BD43-00A0C911CE86}\wave_{00000000}"
+dummy: Immediate exit requested

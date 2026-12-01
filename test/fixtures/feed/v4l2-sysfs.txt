@@ -1,0 +1,6 @@
+video0	Integrated Camera
+video1	Integrated Camera
+video2	Example Capture Card HD
+video10	Capture Card  with spaces
+videoX	not a device
+video123	too many digits

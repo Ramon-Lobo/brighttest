@@ -291,6 +291,16 @@ Calibration is saved per capture device in `localStorage` key `bt.studio.feed.<d
 Protected (HDCP) playback may show black or an error screen; Studio does not work around it. The picture is not recorded or sent anywhere. Agents (MCP) do not see the feed.
 :::
 
+### Capture device listing and `studio.feed`
+
+Studio can list the capture devices on its own machine (first step toward a server-side feed).
+
+- `GET /api/feed/devices` returns `{ "devices": [{ "label": "<name>" }] }`, plus a `note` when the list is empty for a reason (for example `ffmpeg not found on PATH`). Loopback guard, no lease, no Roku call; cached 10 s.
+- macOS and Windows ask ffmpeg (optional); Linux reads `/sys/class/video4linux`.
+- `brighttest.json` `studio.feed`: `device` (name or `index:<n>`), `fps` 1-30 (15), `width` 320-1920 (1280), `quality` 2-15 (5). A bad block warns and is ignored. The name must match exactly; no fallback.
+
+Only the listing and config key exist so far; the capture process, stream routes and flags come later.
+
 ## Builds page
 
 Lists the [build store](/guide/builds).
