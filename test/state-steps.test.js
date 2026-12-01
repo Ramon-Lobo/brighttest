@@ -34,7 +34,7 @@ function agent(script) {
 }
 async function setup(flow, { hello = true, config = cfg } = {}) {
   hub = await hubMod.startHub({ tokens: [TOKEN], lease: hubMod.localLease(), tickMs: 20, stateTimeouts: { received: 200, applied: 300, reflected: 300 } })
-  const begun = ss.beginFlow(flow, hub, config)
+  const begun = ss.beginFlow({ flow, hub, cfg: config })
   expect(begun.error).toBeUndefined()
   ctx = { state: begun.state, stepTimeoutMs: 600, opts: { netHandshakeMs: 150 } }
   if (hello) await fetch(`http://127.0.0.1:${hub.port}/bt/${TOKEN}/hello`)
@@ -189,9 +189,9 @@ describe('state steps: fail fast', () => {
     const flow = flowOf(BASE + '  - callFunc: { node: { id: p }, fn: reset }\n')
     const hubStub = { hellos: 0 }
     const none = { ...cfg, instrument: {} }
-    expect(ss.beginFlow(flow, hubStub, none).error).toMatch(/line 3: callFunc: "reset" is not in instrument.state.callable/)
-    expect(ss.beginFlow(flowOf(BASE + '  - callFunc: { node: { id: p }, fn: bt_reset }\n'), hubStub, none).error).toMatch(/"bt_reset" is not in instrument.state.callable/)
-    expect(ss.beginFlow(flow, hubStub, { ...cfg, instrument: { state: { callable: ['RESET'] } } }).error).toBeUndefined()
+    expect(ss.beginFlow({ flow, hub: hubStub, cfg: none }).error).toMatch(/line 3: callFunc: "reset" is not in instrument.state.callable/)
+    expect(ss.beginFlow({ flow: flowOf(BASE + '  - callFunc: { node: { id: p }, fn: bt_reset }\n'), hub: hubStub, cfg: none }).error).toMatch(/"bt_reset" is not in instrument.state.callable/)
+    expect(ss.beginFlow({ flow, hub: hubStub, cfg: { ...cfg, instrument: { state: { callable: ['RESET'] } } } }).error).toBeUndefined()
   })
   it('state steps with no hub fail before the device is touched (e2e.run), and the hub starts for them', async () => {
     const calls = []
@@ -217,7 +217,7 @@ describe('state steps: fail fast', () => {
 })
 
 // beginFlow stamps the hellos seen so far; in a real run `launch` brings the new hello after it.
-const begin = (f, label) => { const r = ss.beginFlow(f, hub, cfg, label); if (r.state) r.state.helloBase = 0; return r }
+const begin = (f, label) => { const r = ss.beginFlow({ flow: f, hub, cfg, label }); if (r.state) r.state.helloBase = 0; return r }
 
 describe('state steps: snapshot scope', () => {
   it('21 flows each taking a snapshot all pass (a flow drops its snapshots at its end)', async () => {

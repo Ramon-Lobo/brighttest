@@ -126,8 +126,8 @@ describe('state-steps beginFlow helloBase', () => {
   const flow = { steps: [{ op: 'setState', line: 1 }], config: {}, file: 'f', name: 'f' }
   it('defaults to the hub hello count; an explicit 0 is honored', () => {
     const hub = { hellos: 3 }
-    expect(beginFlow(flow, hub, {}, 'l').state.helloBase).toBe(3)
-    expect(beginFlow(flow, hub, {}, 'l', { helloBase: 0 }).state.helloBase).toBe(0)
+    expect(beginFlow({ flow, hub, cfg: {}, label: 'l' }).state.helloBase).toBe(3)
+    expect(beginFlow({ flow, hub, cfg: {}, label: 'l', helloBase: 0 }).state.helloBase).toBe(0)
   })
 })
 
