@@ -132,6 +132,7 @@
     "--net-record",
     "--net-unmatched",
     "--no-agents",
+    "--no-enter-at-prompt",
     "--no-hygiene",
     "--no-lease",
     "--no-probe",

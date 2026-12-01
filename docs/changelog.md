@@ -6,6 +6,9 @@ Versions follow semver; while on 0.x, a minor release may contain breaking chang
 ## Unreleased {#unreleased}
 
 ### Features
+- **E2E:** `brighttest e2e record --no-enter-at-prompt`: Enter at the `t` text or `p` screenshot-name prompt only ends
+  the answer and sends no key to the device. Without the flag an empty answer's Enter is still also sent as Select.
+  The prompts now read from the recorder's own input stream.
 - **Studio:** `brighttest studio --host` with no value (or followed by another flag) lists the cached devices and the
   Rokus found on the network, shows a numbered picker (name, model, IP, cached or found) and starts Studio on your
   choice. The last entry starts without a device. Without a terminal it starts without a device and says so; Ctrl-C

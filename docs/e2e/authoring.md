@@ -97,6 +97,9 @@ npx brighttest e2e record --host <roku-ip> --out flows/new.e2e.yaml
 | `p` | record a screenshot |
 | `?` / `q` | help / save & quit |
 
+While the `t` or `p` prompt is open, an empty answer (just Enter) is also sent to the device as a Select press by
+default. Pass `--no-enter-at-prompt` to have Enter at a prompt only end the answer, with no key sent to the device.
+
 Repeated presses coalesce (`press: { key: Right, count: 3 }`) and each recorded assertion uses the
 focused node's best selector (`id` → `text` → `subtype`). The output is a **starting point** — review and
 tighten it (replace raw press chains with `focus:` where it reads better) before committing.

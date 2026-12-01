@@ -180,6 +180,7 @@ e2e stamp <src> -o <d> copy a project, injecting ids onto un-annotated nodes
 | `--fail-on-skip` | run | Exit 1 on a `requires:` skip |
 | `--junit <file>` | run | One suite per flow file; exit codes unchanged |
 | `-o`, `--out <file>` | record, inspect, stamp | Scaffold, appended assertion or stamped copy |
+| `--no-enter-at-prompt` | record | Enter at the `t` or `p` prompt only ends the answer; no Select is sent to the device (default: an empty answer's Enter is also sent as Select) |
 | `--id`, `--subtype`, `--text`, `--text-contains` (`--textContains`), `--uri`, `--index <n>`, `--focused` | inspect | Narrow to one node (AND); prints fields and suggested assertions |
 | `--assert <visible\|text\|focused\|gone\|field>` | inspect | With `--out`, assertion to append (default `visible`) |
 | `--field <name>` | inspect | With `--assert field` |

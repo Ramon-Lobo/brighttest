@@ -77,16 +77,16 @@ function fakeDevice() {
   }
 }
 function fakeIo() {
-  let listener = null
+  let listeners = []
   const out = []
   const stdin = {
     isTTY: true, isRaw: false,
     setRawMode(v) { this.isRaw = !!v; return this },
     resume() {}, pause() {},
-    on(ev, cb) { if (ev === 'data') listener = cb },
-    removeListener(ev, cb) { if (ev === 'data' && listener === cb) listener = null },
-    hasListener: () => !!listener,
-    async emit(s) { if (listener) await listener(Buffer.from(s)) },
+    on(ev, cb) { if (ev === 'data') listeners.push(cb) },
+    removeListener(ev, cb) { if (ev === 'data') listeners = listeners.filter((l) => l !== cb) },
+    hasListener: () => listeners.length > 0,
+    async emit(s) { for (const l of [...listeners]) await l(Buffer.from(s)) },
   }
   return { stdin, stdout: { write: (s) => out.push(s) }, out }
 }
@@ -111,4 +111,32 @@ describe('runRecord (fake device + TTY)', () => {
     expect(flow.steps[3].selector).toEqual({ id: 'tile' })
     expect(device.log).toContain('key:Right')
   }, 15000)
+})
+
+describe('runRecord prompt Enter handling', () => {
+  async function session(opts, inputs) {
+    const device = fakeDevice()
+    const io = fakeIo()
+    const p = runRecord(device, { app: 'dev', ...opts }, io)
+    for (let i = 0; i < 200 && !io.stdin.hasListener(); i++) await sleep(10)
+    for (const i of inputs) {
+      // t / p open a prompt whose emit only settles once the answer arrives: do not wait for it
+      if (i === 't' || i === 'p') { io.stdin.emit(i); await sleep(20) } else await io.stdin.emit(i)
+    }
+    await io.stdin.emit('q')
+    await p
+    return device.log
+  }
+  it('by default an Enter at the prompt is also sent as Select', async () => {
+    const log = await session({}, ['t', '\n', 'p', '\n'])
+    expect(log.filter((l) => l === 'key:Select')).toHaveLength(2)
+  })
+  it('with noEnterAtPrompt an Enter at a text or name prompt sends no key', async () => {
+    const log = await session({ noEnterAtPrompt: true }, ['t', '\n', 'p', '\n'])
+    expect(log.filter((l) => l.startsWith('key:'))).toEqual([])
+  })
+  it('with noEnterAtPrompt Enter outside a prompt still selects', async () => {
+    const log = await session({ noEnterAtPrompt: true }, ['t', '\n', '\r'])
+    expect(log.filter((l) => l === 'key:Select')).toHaveLength(1)
+  })
 })
