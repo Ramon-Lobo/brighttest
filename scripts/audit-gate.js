@@ -9,20 +9,8 @@
 
 const { spawnSync } = require('child_process')
 
-const ALLOWED = [
-  {
-    id: 'GHSA-vcc3-ghjq-m6fr',
-    pkg: 'decode-uri-component',
-    reason: 'DoS on malformed percent-encoded input (decode-uri-component < 0.5.0). The package is installed (declared transitively by both brs-node packages via nanomatch > snapdragon > source-map-resolve) but never loaded: both engines bundle nanomatch/snapdragon/source-map-resolve inline and use Node\'s built-in decoder, so the vulnerable code is not executed. Not overridden because the patched 0.5.x is ESM-only and forcing it makes the only CommonJS caller (source-map-resolve) throw a TypeError. Dependabot alerts are dismissed as not used.',
-    review: '2026-12-31',
-  },
-  {
-    id: 'GHSA-qr28-fpjm-wq7f',
-    pkg: 'decode-uri-component',
-    reason: 'Same package and status as GHSA-vcc3-ghjq-m6fr (GHSA-qr28-fpjm-wq7f, quadratic replacement of percent-encoded runs; patched 0.5.1): installed but never loaded, and the patched ESM-only release would break source-map-resolve.',
-    review: '2026-12-31',
-  },
-]
+// Empty: nothing is currently allowed. Add { id, pkg, reason, review } entries only with a real justification.
+const ALLOWED = []
 
 const FAIL_LEVELS = new Set(['high', 'critical'])
 
