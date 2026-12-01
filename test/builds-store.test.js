@@ -286,6 +286,23 @@ describe('lock', () => {
     fs.writeFileSync(lockFile(s), JSON.stringify({ pid: 1, hostname: 'elsewhere', at: new Date().toISOString() }))
     await expect(s.add(zipN(2), {})).rejects.toMatchObject({ code: 'STORE_LOCKED' })
   })
+  it('a lock taken over by another nonce is detected, not used and not removed', async () => {
+    const other = JSON.stringify({ pid: 1, hostname: 'elsewhere', at: new Date().toISOString(), nonce: 'other' })
+    let s
+    const lockCheckHook = () => fs.writeFileSync(lockFile(s), other)
+    s = mk({}, { lockWaitMs: 150, lockCheckHook })
+    await expect(s.add(zipN(1), {})).rejects.toMatchObject({ code: 'STORE_LOCKED' })
+    expect(s.list().builds).toHaveLength(0)
+    expect(fs.readFileSync(lockFile(s), 'utf8')).toBe(other)
+  })
+  it('the lock file carries a nonce while held', async () => {
+    let seen
+    let s
+    s = mk({}, { lockCheckHook: () => { seen = JSON.parse(fs.readFileSync(lockFile(s), 'utf8')) } })
+    await s.add(zipN(1), {})
+    expect(seen.nonce).toMatch(/^[0-9a-f]{32}$/)
+    expect(fs.existsSync(lockFile(s))).toBe(false)
+  })
   it('write failures are STORE_WRITE_FAILED with the errno and no path', async () => {
     const blocker = path.join(tmp, 'file')
     fs.writeFileSync(blocker, 'x')
