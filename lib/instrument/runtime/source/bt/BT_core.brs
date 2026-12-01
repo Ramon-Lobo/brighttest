@@ -53,9 +53,12 @@ end function
 function BT_redactMatch(path as string, patterns as dynamic) as boolean
     if type(patterns) <> "roArray" then return false
     p = LCase(path).Replace("[", ".").Replace("]", "")
+    ' each pattern is normalized once and kept in m.btRn (patterns come from the config, so the table stays small)
+    if m.btRn = invalid then m.btRn = {}
     for each pat in patterns
         if type(pat) = "String" or type(pat) = "roString" then
-            q = LCase(pat).Replace("[", ".").Replace("]", "")
+            q = m.btRn[pat]
+            if q = invalid then q = LCase(pat).Replace("[", ".").Replace("]", "") : m.btRn[pat] = q
             if Right(q, 2) = ".*" then
                 if Left(p, Len(q) - 1) = Left(q, Len(q) - 1) then return true
             else if p = q then
@@ -189,6 +192,9 @@ function BT_registryRaw(cfg as dynamic) as dynamic
     if type(cfg) <> "roAssociativeArray" or type(cfg.registrySections) <> "roArray" then return invalid
     if cfg.registrySections.count() = 0 then return invalid
     out = {}
+    ' Every value is still read on each call; only the JSON parse is reused, and only while the stored text is identical
+    ' (m.btRc holds one entry per section and key, so its size is bounded by the registry itself).
+    if m.btRc = invalid then m.btRc = {}
     for each name in cfg.registrySections
         if type(name) = "String" or type(name) = "roString" then
             sec = CreateObject("roRegistrySection", name)
@@ -200,7 +206,11 @@ function BT_registryRaw(cfg as dynamic) as dynamic
                         raw = sec.Read(k)
                         parsed = invalid
                         ' only values shaped like JSON containers are parsed: ParseJson logs the offending text on failure
-                        if (type(raw) = "String" or type(raw) = "roString") and (Left(raw, 1) = "{" or Left(raw, 1) = "[") then parsed = ParseJson(raw)
+                        if (type(raw) = "String" or type(raw) = "roString") and (Left(raw, 1) = "{" or Left(raw, 1) = "[") then
+                            hit = m.btRc[name + Chr(0) + k]
+                            if hit = invalid or hit.raw <> raw then hit = { raw: raw, parsed: ParseJson(raw) } : m.btRc[name + Chr(0) + k] = hit
+                            parsed = hit.parsed
+                        end if
                         if parsed = invalid then parsed = raw
                         out[name][k] = parsed
                     end for

@@ -103,6 +103,26 @@ describe('BT_redactMatch normalized pattern reuse (headless)', () => {
   }, 30000)
 })
 
+describe('BT_registryRaw parse reuse (headless)', () => {
+  it('returns the same structured value on repeated calls, re-reads when the stored text changes, and keeps non-JSON strings', async () => {
+    const body = [
+      '    sec = CreateObject("roRegistrySection", "btcache")',
+      '    sec.Write("j", "{""a"":1}") : sec.Write("t", "plain") : sec.Write("bad", "{nope") : sec.Flush()',
+      '    cfg = { registrySections: ["btcache"] }',
+      '    for r = 1 to 2',
+      '        v = BT_registryRaw(cfg).btcache',
+      '        print "R" + r.toStr() + ":" + v.j.a.toStr() + "," + v.t + "," + v.bad',
+      '    end for',
+      '    sec.Write("j", "{""a"":2}") : sec.Flush()',
+      '    print "C:" + BT_registryRaw(cfg).btcache.j.a.toStr()',
+      '    sec.Delete("j") : sec.Delete("t") : sec.Delete("bad") : sec.Flush()',
+    ].join('\n')
+    const out = await runBrs('registry-reuse', '{ caps: {}, publish: {} }', body)
+    for (const r of [1, 2]) expect(lineAfter(out, `R${r}:`)).toBe('1,plain,{nope')
+    expect(lineAfter(out, 'C:')).toBe('2')
+  }, 30000)
+})
+
 describe('BT_labelJson maxBytes (headless)', () => {
   const STUB = [
     'function BT_nodeFields(node as dynamic) as object',

@@ -15,6 +15,10 @@ Versions follow semver; while on 0.x, a minor release may contain breaking chang
   exits 130. Not allowed with `--simulator`.
 
 ### Improvements
+- **Instrument:** the injected runtime is staged without leading indentation (the repo files keep it), which frees
+  about 9 KB of the package-size budget with no change in behavior. The agent's registry layer now reuses the parsed
+  JSON of a registry value while its stored text is unchanged, and redaction patterns are normalized once instead of on
+  every read, which cuts the work of each state read.
 - **Headless:** new `engineHeapMb` config key sets the heap of the headless engine. The scene, coverage and cross-check
   lanes now default to the smaller of 8192 MB and three quarters of the machine's memory (the container limit when
   one applies, never below 512) instead of a fixed 8192 MB; the fast lane keeps the engine default unless the key is
