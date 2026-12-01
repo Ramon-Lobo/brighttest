@@ -8,7 +8,9 @@ export default defineConfig({
   plugins: [svelteForTests()],
   // Svelte resolves to its server build under Node; mounting needs the browser build (only the files that ask for
   // `// @vitest-environment happy-dom` run in a DOM).
-  resolve: { conditions: ['browser'] },
+  // `dedupe` keeps a single copy of svelte: after `npm run studio:build` the web client has its own node_modules/svelte,
+  // and two copies make mounting fail with effect_orphan.
+  resolve: { conditions: ['browser'], dedupe: ['svelte'] },
   test: {
     include: ['test/*.test.js'],
     // Documentation and generated-facts tests run through `npm run test:docs` (vitest.docs.config.mjs).
