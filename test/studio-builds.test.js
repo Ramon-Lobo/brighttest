@@ -129,6 +129,8 @@ async function start(extra = {}) {
     rootDir: dir,
     ...extra,
     cfg: { builds: { dir: path.join(dir, 'store'), maxZipMB: 1 } },
+    // The installs here never need the instrument hub; a stub keeps the test off the real hub port (8790).
+    hubOpts: { startLanHub: async () => ({ stop: async () => {} }) },
     leaseOpts: { acquireOpts: { dir: path.join(dir, 'lease'), timers: false, identity: {} }, tickMs: 20 },
     buildsOpts: {
       installPackage: fakeInstall,
