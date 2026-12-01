@@ -54,3 +54,41 @@ describe('exit status and declared-vs-run count', () => {
     expect(run(summary(2, 1, 1) + SHUTDOWN, { code: 0, signal: null }).code).toBe(1)
   })
 })
+
+describe('coverage handover crash', () => {
+  const ok = summary(3, 3)
+  const saving = 'Saving unprocessed code cov events...\nFound 0 unprocessed events...\n'
+  const crash = '[task:1] Rendezvous timeout: render thread blocked while serving set task.coverageresults (thread 1)\npkg:/components/rooibos/CodeCoverage.brs(114,18-33): Rendezvous timeout: render thread blocked while serving set task.coverageresults (thread 1)\n------ Finished \'pkg.zip\' execution [EXIT_BRIGHTSCRIPT_CRASH] ------\n'
+  const cov = { cases: [], passed: 3, failed: 0 }
+  function runCov(out, exit, logPath) {
+    const werr = process.stderr.write.bind(process.stderr)
+    const wout = process.stdout.write.bind(process.stdout)
+    let err = ''
+    process.stdout.write = () => true
+    process.stderr.write = (s) => { err += s; return true }
+    try {
+      return { code: report({ out, cfg: {}, opts: {}, killReason: null, coverage: true, state: cov, color: false, exit, logPath }), err }
+    } finally { process.stdout.write = wout; process.stderr.write = werr }
+  }
+
+  it('names the coverage step, keeps the passed count and shows the crash line and log path', () => {
+    const r = runCov(ok + saving + crash, { code: 1, signal: null }, '/work/.brighttest/headless-coverage/run-output.log')
+    expect(r.code).toBe(1)
+    expect(r.err).toMatch(/COVERAGE STEP FAILED: all 3 test\(s\) passed/)
+    expect(r.err).toMatch(/Rendezvous timeout: render thread blocked while serving set task\.coverageresults/)
+    expect(r.err).toMatch(/engine log: .*run-output\.log/)
+    expect(r.err).not.toMatch(/RUN CRASHED/)
+    expect(r.err).not.toMatch(/no LCOV in output/)
+  })
+
+  it('still reports a crash before the coverage handover as a run crash', () => {
+    const r = runCov(ok + crash, { code: 1, signal: null })
+    expect(r.err).toMatch(/RUN CRASHED/)
+    expect(r.err).not.toMatch(/COVERAGE STEP FAILED/)
+  })
+
+  it('still reports failed tests as failures when the handover also crashed', () => {
+    const r = runCov(summary(3, 2, 1) + saving + crash, { code: 1, signal: null })
+    expect(r.err).not.toMatch(/COVERAGE STEP FAILED/)
+  })
+})
