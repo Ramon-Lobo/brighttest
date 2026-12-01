@@ -6,6 +6,8 @@ Versions follow semver; while on 0.x, a minor release may contain breaking chang
 ## Unreleased {#unreleased}
 
 ### Features
+- **Instrument:** with no hub session and no hub or `/input` activity for 60 s the app agent publishes every four times
+  `publish.intervalMs` (2 s at the default) instead of every interval, which cuts idle render-thread work.
 - **E2E:** `brighttest e2e record --no-enter-at-prompt`: Enter at the `t` text or `p` screenshot-name prompt only ends
   the answer and sends no key to the device. Without the flag an empty answer's Enter is still also sent as Select.
   The prompts now read from the recorder's own input stream.

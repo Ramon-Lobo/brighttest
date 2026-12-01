@@ -5,7 +5,7 @@
 ' returns through `acks` (NDJSON, one line per ack, in order). The agent applies commands in seq order on the render thread;
 ' this Task never touches app state. `session` tells the agent which hub session to stamp acks with.
 ' STA-S-T13: an roInput receiver reassembles chunked /input commands and hands each complete one over in `icmd`.
-' Cadence: BT_wCadence (500 ms with no hub or a subscriber, 5 s with a live hub session and no subscriber).
+' Cadence: BT_wCadence (500 ms with no hub or a subscriber, 2 s with no hub after 60 s idle, 5 s with a live hub session and no subscriber).
 sub init()
     m.top.functionName = "BT_agentTaskRun"
 end sub
@@ -30,18 +30,20 @@ sub BT_agentTaskRun()
     post = invalid
     queue = []
     retried = false
+    active = 0
     while true
         now = clock.TotalMilliseconds()
         if now >= nextTick then
             n = n + 1
             m.top.tick = n
-            period = BT_wCadence(cfg, m.top.subscribed, session <> "", m.top.docBytes)
+            period = BT_wCadence(cfg, m.top.subscribed, session <> "", m.top.docBytes, now - active)
             nextTick = now + period
             clamp = BT_wClampEvent(cfg, m.top.docBytes, session, period)
             cs = BT_wClampStep(clamp, clamped, session <> "")
             clamped = cs.clamped
             if cs.send then queue = BT_wQueueAcks(queue, [clamp], true, 200)
         end if
+        if session <> "" then active = now
         if session = "" and now >= retryAt and BT_wOrigin(cfg) <> "" then
             info = BT_wHelloInfo(cfg)
             after = 0
@@ -81,6 +83,7 @@ sub BT_agentTaskRun()
             ' STA-S-T13: ECP /input mailbox, only while no hub session is live (with a hub, commands use the hub path).
             ' Only a complete command with the right token reaches the render thread; the rest is dropped silently.
             if session = "" then
+                active = clock.TotalMilliseconds()
                 done = BT_inputFeed(inbox, msg.GetInfo(), clock.TotalMilliseconds(), cfg.token)
                 if done <> invalid then m.top.icmd = BT_inputPack(done.id, done.text)
             end if

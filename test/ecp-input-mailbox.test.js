@@ -379,7 +379,7 @@ describe('agent wiring (template check; the thread hand-over needs a device)', (
     expect(xml).toMatch(/id="acks"[^>]*alwaysNotify="true"/)
     const task = rd('BT_AgentTask.brs')
     expect(task).toContain('CreateObject("roInput")')
-    expect(task).toMatch(/if session = "" then\s+done = BT_inputFeed\(inbox, msg\.GetInfo\(\), clock\.TotalMilliseconds\(\), cfg\.token\)/)
+    expect(task).toMatch(/if session = "" then\s+active = clock\.TotalMilliseconds\(\)\s+done = BT_inputFeed\(inbox, msg\.GetInfo\(\), clock\.TotalMilliseconds\(\), cfg\.token\)/)
     expect(task).toContain('msg.getData()')
     expect(rd('BT_Agent.brs')).toContain('BT_inputRun(ev.getData()')
   })
