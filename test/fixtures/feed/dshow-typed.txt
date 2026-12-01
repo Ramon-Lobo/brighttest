@@ -1,0 +1,5 @@
+[dshow @ 0000] "Example Capture Card HD" (video)
+[dshow @ 0000]   Alternative name "@device_pnp_\\?\usb#vid_0000"
+[dshow @ 0000] "Microphone (Example Capture Card HD)" (audio)
+[dshow @ 0000]   Alternative name "@device_cm_{0}"
+[dshow @ 0000] "Webcam Ünïcode" (none)

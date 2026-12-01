@@ -11,7 +11,6 @@ const require = createRequire(import.meta.url)
 // and real hello timing need a device, DQ-081).
 const brsCli = path.resolve(__dirname, '../node_modules/@ramonlobo/brs-node/bin/brs.cli.js')
 const RT = path.resolve(__dirname, '../lib/instrument/runtime')
-const strip = (f) => fs.readFileSync(path.join(RT, f), 'utf8').split('\n').filter((l) => !l.startsWith('#')).join('\n')
 const plugin = require(path.resolve(__dirname, '../lib/instrument/plugin.js'))
 const fn = plugin.runtimeSource(false, false).match(/function BT_wHelloBackoff[\s\S]*?end function/)[0]
 

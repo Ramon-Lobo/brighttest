@@ -270,6 +270,25 @@ and CLI are unchanged, and nothing is stored in the project.
 - **Limits:** protected (HDCP) video playback may show black or an error screen on a capture card; Studio does not work
   around it. The picture is not recorded or sent anywhere. Agents (MCP) do not see the feed.
 
+### Capture device listing and `studio.feed`
+
+Studio can list the capture devices on its own machine, as the first step toward a server-side capture feed.
+
+- **Route:** `GET /api/feed/devices` returns `{ "devices": [{ "label": "<name>" }] }`, plus a `note` when the list is
+  empty for a reason (for example `ffmpeg not found on PATH`). It is behind the same loopback guard as every Studio
+  route, takes no device lease and never contacts the Roku. The answer is cached for 10 s.
+- **How devices are found:** macOS asks ffmpeg for its AVFoundation devices, Windows for its DirectShow devices, and
+  Linux reads `/sys/class/video4linux` (no ffmpeg needed). ffmpeg is optional: when it is not on `PATH` the list is
+  empty with a note.
+- **Config:** `brighttest.json` may carry `studio.feed` with `device` (a device name, or `index:<n>`), `fps` (1-30,
+  default 15), `width` (320-1920, default 1280) and `quality` (2-15, ffmpeg `-q:v`, default 5). A device name is 1-128
+  characters with no quotes, colon, control characters or URL. An invalid block is reported as a warning and ignored; it
+  never stops a run. Nothing changes when the key is absent. The device name must match exactly; there is no fallback to
+  another device.
+
+This part adds the listing and the config key only. The capture process, the stream routes and the command-line flags
+come in later parts.
+
 ## Builds page
 
 The Builds page lists the [build store](/guide/builds): drop zips to add them, edit label, tags and notes, pin, download, delete, or install a build on the connected device (after a confirmation, under the device lease; Studio compares the build's hub token with its own and warns on a mismatch). It is not available for installs in simulator mode. A direct link opens it: `http://localhost:<port>/#/builds`. Every page id works the same way (`#/inspect`, `#/runs`, `#/record`, `#/devices`, `#/profile`, `#/settings`), and the address bar follows the nav.
