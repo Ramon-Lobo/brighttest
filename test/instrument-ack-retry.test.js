@@ -94,7 +94,9 @@ describe('ack batch retry', () => {
     expect(TASK).toMatch(/if code = 409 then\s+session = ""\s+m\.top\.session = ""\s+retryAt = clock\.TotalMilliseconds\(\)/)
   })
   it('the Task remembers the batch it posted and starts with nothing retried', () => {
-    expect(TASK).toMatch(/retried = false\n\s+while true/)
+    expect(TASK).toMatch(/retried = false\n\s+active = 0\n\s+while true/)
+    expect(TASK).toMatch(/BT_wCadence\(cfg, m\.top\.subscribed, session <> "", m\.top\.docBytes, now - active\)/)
+    expect(TASK).toMatch(/if session <> "" then active = now\n/)
     expect(TASK).toMatch(/post = BT_wPostEvents\(cfg, session, queue, port\)\n\s+sent = queue\n\s+queue = \[\]/)
   })
 })

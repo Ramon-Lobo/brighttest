@@ -561,7 +561,7 @@ The agent's Task holds a long-poll; the render-thread agent applies commands in 
 
 #### Publish cadence and string caps
 
-- Live session, no `subscribe`r: every 10 × `publish.intervalMs` (10 s at 1000 ms; 5 s at the 500 ms default). Subscribed or no hub: every `publish.intervalMs`.
+- Live session, no `subscribe`r: every 10 × `publish.intervalMs` (10 s at 1000 ms; 5 s at the 500 ms default). Subscribed or no hub: every `publish.intervalMs`; with no hub and no hub or `/input` activity for 60 s: every 4 × `publish.intervalMs` (2 s at the default).
 - The hub's `watch()` (Studio, on each `GET /api/state`) queues a quiet `subscribe`, holds it 15 s after the last watch, then `subscribe {on:false}`; re-sent after an agent restart (new hello). Plain `e2e run` never watches.
 - Strings are cut at about 2000 characters without a marker. Snapshots over `publish.maxBytes` drop whole fields, listed under `truncated`.
 

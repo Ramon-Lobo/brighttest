@@ -119,7 +119,7 @@ describe('BT_wApply (headless, fork engine)', () => {
         '    print "B7G:" + FormatJson([p.rowIndex])',
         '    print "B8:" + rn(ctx, "set", { layer: "global", ops: [{ path: "b1" }] })',
         // cadence
-        '    print "C:" + FormatJson([BT_wCadence(BT_config(), false, true), BT_wCadence(BT_config(), true, true), BT_wCadence(BT_config(), false, false)])',
+        '    print "C:" + FormatJson([BT_wCadence(BT_config(), false, true), BT_wCadence(BT_config(), true, true), BT_wCadence(BT_config(), false, false), BT_wCadence(BT_config(), false, false, 0, 60000), BT_wCadence(BT_config(), false, false, 0, 60001), BT_wCadence(BT_config(), false, true, 0, 90000), BT_wCadence(BT_config(), true, false, 0, 90000)])',
         // oversized args and oversized get
         '    big = {} : for i = 1 to 400 : big["k" + i.toStr()] = string(200, "x") : end for',
         '    print "BIG:" + rn(ctx, "set", { layer: "global", path: "user.blob", value: big })',
@@ -238,8 +238,8 @@ describe('BT_wApply (headless, fork engine)', () => {
     expect(r.result.skipped.map((s) => s.split(':')[0]).sort()).toEqual(['global.title', 'global.user'])
     expect(tagged(o, 'G:')[0].result.value).toBe('hi')
   })
-  it('TP-STA-28 (cadence): 5 s with a live hub and no subscriber, 500 ms subscribed or with no hub', () => {
-    expect(tagged(out, 'C:')[0]).toEqual([5000, 500, 500])
+  it('TP-STA-28 (cadence): 5 s with a live hub and no subscriber, 500 ms subscribed or with no hub, 2 s with no hub, no subscriber and an idle minute', () => {
+    expect(tagged(out, 'C:')[0]).toEqual([5000, 500, 500, 500, 2000, 5000, 500])
   })
 })
 

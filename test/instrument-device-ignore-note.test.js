@@ -41,7 +41,7 @@ describe('instrument.enabled on device lanes', () => {
   })
   it('cross-check prints the ignore note before the headless leg', async () => {
     const headless = async () => ({ built: false, output: '' })
-    await crossCheck.run(cfgWith({ enabled: true }), opts, { headless })
+    await crossCheck.run(cfgWith({ enabled: true }), opts, { headless, acquireForLane: deviceDeps.acquireForLane, buildAndRun: async () => ({ built: false, output: '' }) })
     expect(out).toContain(NOTE('cross-check'))
   })
 })

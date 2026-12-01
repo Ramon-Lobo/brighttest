@@ -847,11 +847,12 @@ end function
 
 ' Sampler period: the configured interval (500 ms by default) while a hub session is live and a client subscribed, or
 ' whenever there is no hub session (ECP readers need the fresh Label); ten times that (5 s) while a live hub session has
-' no subscriber.
-function BT_wCadence(cfg as dynamic, subscribed as boolean, hubLive as boolean, docBytes = 0 as integer) as integer
+' no subscriber. With no hub session, no subscriber and no hub or /input activity for 60 s (idleMs) it is four times the interval.
+function BT_wCadence(cfg as dynamic, subscribed as boolean, hubLive as boolean, docBytes = 0 as integer, idleMs = 0 as integer) as integer
     base = BT_pubIntervalMs(cfg)
     if docBytes > 16384 and base < 1000 then base = 1000
     if hubLive and not subscribed then return base * 10
+    if not hubLive and not subscribed and idleMs > 60000 then return base * 4
     return base
 end function
 

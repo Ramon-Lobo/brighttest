@@ -675,7 +675,8 @@ republished (only when the command asked for `ack: reflected`). A session mismat
 - Payloads over 64 KB, in a command or in a result, fail with `STATE_TOO_LARGE` and are never truncated.
 - With a live hub session and no `subscribe`r the agent samples every ten times `publish.intervalMs` (10 s at the
   1000 ms setting, 5 s at the 500 ms default); subscribed, or with no hub, it samples every `publish.intervalMs`
-  (500 ms by default). The host sends the `subscribe` itself: the hub's `watch()` (called by Studio on every
+  (500 ms by default). With no hub session and no hub or `/input` activity for 60 s it samples every four times
+  `publish.intervalMs` (2 s at the default), so an ECP reader may see a Label up to 2 s old after an idle minute. The host sends the `subscribe` itself: the hub's `watch()` (called by Studio on every
   `GET /api/state`) queues a quiet `subscribe` command, keeps it for 15 s after the last watch, then sends
   `subscribe {on:false}`, and sends it again after an agent restart (a new hello). A plain `e2e run` never watches, so
   its snapshots stay at the slow cadence unless a step reads state directly.
