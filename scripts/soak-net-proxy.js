@@ -45,6 +45,7 @@ async function run({ requests = 10000, kb = 300, spill = false, ringBytes, sampl
       if (sampleEvery && done % sampleEvery < 8) { const m = mem(); peak = Math.max(peak, m); log(`${done} requests: ${mb(m)} MB`); }
       if (warm === null && done >= warmAt) { warm = mem(); peak = Math.max(peak, warm); }
     }
+    if (typeof proxy.settled === 'function') await proxy.settled();
     const end = mem(); peak = Math.max(peak, end);
     return { requests, kb, startBytes: start, warmBytes: warm === null ? end : warm, endBytes: end, peakBytes: peak, ringSize: proxy.size, bodyBytes: proxy.bodyBytes, memoryBodyBytes: proxy.memoryBodyBytes };
   } finally {

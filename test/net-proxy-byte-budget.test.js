@@ -31,6 +31,7 @@ describe('proxy ring byte budget', () => {
     h.proxy.ruleSet.addConfig([{ url: 'https://h.test/**', status: 200, body: kb(5, 'r') }]);
     const sent = kb(4, 'q');
     await request(`${h.base}https://h.test/p`, { method: 'POST', body: sent });
+    await h.proxy.settled();
     expect(h.proxy.bodyFiles()).toHaveLength(2);
     expect(h.proxy.memoryBodyBytes).toBe(0);
     const ev = h.events.find((e) => e.kind === 'net.response').data;
@@ -49,6 +50,7 @@ describe('proxy ring byte budget', () => {
     const h = await harness({ bodyDir: path.join(notADir, 'bodies'), spillBytes: 1024, warn: (m) => warns.push(m) });
     h.proxy.ruleSet.addConfig([{ url: 'https://h.test/**', status: 200, body: kb(5, 'r') }]);
     await request(`${h.base}https://h.test/a`);
+    await h.proxy.settled();
     const ev = h.events.find((e) => e.kind === 'net.response').data;
     expect(h.proxy.getBody(ev.bodyRef).toString()).toBe(kb(5, 'r'));
     expect(h.proxy.spillFailures).toBe(1);
