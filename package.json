@@ -83,7 +83,8 @@
     "reinstalling the stale versions this lockfile used to hold. postcss + dompurify are dev-only",
     "(vitepress / mermaid). Do NOT run `npm audit fix` here: it 'fixes' the postman-request chain",
     "by downgrading it to 2.88.1-postman.8-beta.1 and pulling back a critical form-data advisory.",
-    "vite 6 + katex are dev-only (docs toolchain, ADR 0060): vitepress 1.6.4 pins vite ^5.4.14 (5.4.21 ends the 5.x line, every advisory is fixed only in 6.4.x), so vite is a direct devDependency and `vitepress.vite: $vite` makes VitePress and @vitejs/plugin-vue use it. vitest keeps its own vite 8. Drop the vite devDependency and that override once VitePress 2 is stable and adopted. katex ^0.18.2 lifts mermaid's transitive katex past its advisory."
+    "vite 6 + katex are dev-only (docs toolchain, ADR 0060): vitepress 1.6.4 pins vite ^5.4.14 (5.4.21 ends the 5.x line, every advisory is fixed only in 6.4.x), so vite is a direct devDependency and `vitepress.vite: $vite` makes VitePress and @vitejs/plugin-vue use it. vitest keeps its own vite 8. Drop the vite devDependency and that override once VitePress 2 is stable and adopted. katex ^0.18.2 lifts mermaid's transitive katex past its advisory.",
+    "cross-spawn ^7.0.7 (GHSA-ghv9-86vm-4v8m, critical, affects 7.0.0-7.0.6; execa under brs-node) and decode-uri-component ^0.5.1 (GHSA-vcc3-ghjq-m6fr + GHSA-qr28-fpjm-wq7f, high, <=0.5.0; via source-map-resolve under brs-node's nanomatch/snapdragon) are production transitives."
   ],
   "overrides": {
     "brace-expansion": "^1.1.18",
@@ -91,6 +92,8 @@
     "postcss": "^8.5.25",
     "dompurify": "^3.4.18",
     "katex": "^0.18.2",
+    "cross-spawn": "^7.0.7",
+    "decode-uri-component": "^0.5.1",
     "vitepress": {
       "vite": "$vite"
     }
