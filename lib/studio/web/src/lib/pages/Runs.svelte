@@ -3,6 +3,7 @@
   import { api } from '../api.js';
   import { selectorFor } from '../steps.js';
   import AppState from '../AppState.svelte';
+  import { createRunTrace } from '../runsteps.js';
   let { runSteps = [], running = false, currentFlow = null, runId = 0 } = $props();
 
   let history = $state([]);
@@ -11,13 +12,15 @@
   let picked = $state(null); // scrubbed step index (null = follow latest)
 
   const isLive = $derived(selId === runId && runId > 0);
+  const trace = createRunTrace(api);
+  let fetched = $state(null); // { id, index, step } the on-demand step of a past run
   const steps = $derived(isLive ? runSteps : (loaded?.steps ?? []));
   const flowName = $derived(isLive ? currentFlow : (loaded?.flow ?? ''));
 
   async function refresh() { try { history = await api.runs(); } catch {} }
   async function select(id) {
-    selId = id; picked = null;
-    loaded = id === runId ? null : await api.runDetail(id).catch(() => null);
+    selId = id; picked = null; fetched = null;
+    loaded = id === runId ? null : await trace.open(id).catch(() => null);
   }
 
   // Initial load: history + select the live run, else the newest past run.
@@ -36,7 +39,14 @@
   const stoppedN = $derived(steps.filter((s) => s.status === 'stopped').length);
   const lastDone = $derived.by(() => { let i = -1; steps.forEach((s, k) => { if (s.status === 'pass' || s.status === 'fail' || s.status === 'stopped') i = k; }); return i; });
   const cur = $derived(picked ?? (lastDone >= 0 ? lastDone : 0));
-  const step = $derived(steps[cur] ?? null);
+  const base = $derived(steps[cur] ?? null);
+  // A past run's step arrives on demand (nodes and appState); a step that could not be loaded shows without them.
+  const step = $derived(isLive || !base ? base : (fetched && fetched.id === selId && fetched.index === (base.index ?? cur) ? { ...base, ...fetched.step } : base));
+  $effect(() => {
+    if (isLive || !base || !loaded) return;
+    const id = selId, index = base.index ?? cur;
+    trace.step(index).then((st) => { if (st && id === selId) fetched = { id, index, step: st }; });
+  });
 
   const drawable = (n) => n.abs && n.abs.w > 0 && n.abs.h > 0 && n.visible !== false && (n.id || n.text || n.focusable || n.focused);
   const matches = (n, sel) => sel && (!sel.id || n.id === sel.id) && (!sel.text || n.text === sel.text) && (!sel.subtype || n.subtype === sel.subtype);
