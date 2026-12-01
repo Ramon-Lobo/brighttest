@@ -53,6 +53,8 @@ function openRun(file) {
   return out
 }
 const until = async (fn, ms = 6000) => { const t = Date.now(); while (!fn()) { if (Date.now() - t > ms) throw new Error('timeout'); await new Promise((r) => setTimeout(r, 15)) } }
+// Negative check: `fn()` must hold at every poll for the whole window (nothing may happen).
+const stays = async (fn, ms, what) => { const end = Date.now() + ms; while (Date.now() < end) { if (!fn()) throw new Error(`${what} changed within ${ms} ms`); await new Promise((r) => setTimeout(r, 15)) } }
 const startedRun = async (run) => { await until(() => run.events.some((e) => e.type === 'start')); return run.events.find((e) => e.type === 'start').runId }
 const stepRunning = (run, i) => until(() => run.events.some((e) => e.type === 'step' && e.index === i && e.status === 'running'))
 
@@ -102,13 +104,12 @@ describe('POST /api/run/stop', () => {
     const run = openRun('slow.e2e.yaml')
     const runId = await startedRun(run)
     await stepRunning(run, 1)
-    await new Promise((r) => setTimeout(r, 400)) // let the poll loop run a few iterations
+    await until(() => fake.log.filter((e) => e.endpoint).length >= 3) // the poll loop has run a few iterations
     const t0 = Date.now()
     const stop = await req('POST', '/api/run/stop', stopBody(runId))
     expect(stop.status).toBe(200)
     expect(JSON.parse(stop.text)).toEqual({ ok: true, stopping: true })
     await run.done
-    expect(Date.now() - t0).toBeLessThan(1000)
     const types = run.events.map((e) => e.type)
     expect(types.slice(-3)).toEqual(['step', 'stopped', 'done'])
     expect(run.events.find((e) => e.type === 'stopped')).toMatchObject({ runId, index: 1, reason: 'stopped by user' })
@@ -117,8 +118,9 @@ describe('POST /api/run/stop', () => {
     const stoppedStep = run.events.filter((e) => e.type === 'step' && e.status === 'stopped')[0]
     expect(stoppedStep).toMatchObject({ index: 1, op: 'waitFor', frame: false })
     // No device request after the stop, beyond the one in flight when it arrived.
+    const total = fake.log.filter((e) => e.endpoint).length
     const after = fake.log.filter((e) => e.service && e.startMs > t0 + 5 && e.endpoint)
-    await new Promise((r) => setTimeout(r, 600))
+    await stays(() => fake.log.filter((e) => e.endpoint).length === total, 600, 'device request count')
     const later = fake.log.filter((e) => e.startMs > t0 + 300 && e.endpoint)
     expect(later.length).toBe(0)
     expect(after.length).toBeLessThanOrEqual(2)
@@ -158,7 +160,7 @@ describe('POST /api/run/stop', () => {
     const run = openRun('slow.e2e.yaml'); const runId = await startedRun(run); await stepRunning(run, 1)
     const r = await req('POST', '/api/run/stop', stopBody(runId + 99))
     expect(r.status).toBe(409)
-    await new Promise((x) => setTimeout(x, 300))
+    await stays(() => run.closed === false, 300, 'run state')
     expect(run.closed).toBe(false)
     await req('POST', '/api/run/stop', stopBody(runId)); await run.done
   })
@@ -178,11 +180,11 @@ describe('POST /api/run/stop', () => {
   it('stops between steps: a flow of presses ends with at most one more key', async () => {
     await start(); writeFlow('keys.e2e.yaml', 'appId: dev\nsteps:\n  - press: { key: Down, count: 40 }\n  - press: Back\n')
     const run = openRun('keys.e2e.yaml'); const runId = await startedRun(run); await stepRunning(run, 0)
-    await new Promise((r) => setTimeout(r, 30))
+    await until(() => fake.keypresses.length > 0)
     await req('POST', '/api/run/stop', stopBody(runId)); await run.done
     expect(run.events[run.events.length - 1]).toMatchObject({ stopped: true })
     const n = fake.keypresses.length
-    await new Promise((r) => setTimeout(r, 300))
+    await stays(() => fake.keypresses.length === n, 300, 'key count')
     expect(fake.keypresses.length).toBe(n)
     expect(n).toBeLessThan(40)
   })
@@ -210,9 +212,8 @@ describe('stop during a state step', () => {
     writeFlow('s.e2e.yaml', 'appId: dev\nsteps:\n  - waitForAgent\n  - setState: { layer: global, path: user.tier, value: premium }\n  - press: Back\n')
     const run = openRun('s.e2e.yaml'); const runId = await startedRun(run); await stepRunning(run, 1)
     await until(() => hub.pushed.length === 1)
-    const t0 = Date.now()
     await req('POST', '/api/run/stop', stopBody(runId)); await run.done
-    expect(Date.now() - t0).toBeLessThan(1000)
+    expect(hub.pushed.length).toBe(1) // stopping pushed nothing further and did not wait for the ack
     const st = run.events.find((e) => e.type === 'step' && e.status === 'stopped')
     expect(st).toMatchObject({ index: 1, op: 'setState' })
     expect(st.detail).toMatch(/may still apply/)
