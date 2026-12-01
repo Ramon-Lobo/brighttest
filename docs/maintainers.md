@@ -439,8 +439,8 @@ devDependencies, nothing is emitted, and nothing changes at runtime or in the pu
   modules (config, the MCP server and tools, the device hook, the device lease, hub events), their declaration files
   under `types/` and a compile-time contract check in `test/types/`. Read the array for the current list; it grows as
   modules are added.
-- Files opted in with `// @ts-check` today are the same nine contract modules under `lib/` (the strict list above
-  covers all of them).
+- Files opted in with `// @ts-check` today are the contract modules under `lib/` (the strict list above covers
+  them), plus `lib/e2e/run.js` and `lib/coverage-headless.js`, which are checked without `strictNullChecks`.
 - CI runs the `typecheck` job on Node 22. It is non-required until the rollout reaches phase A3.
 
 ## Lint and format
