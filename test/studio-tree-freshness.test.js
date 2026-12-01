@@ -8,6 +8,8 @@ const {
   createTreeReuse,
   recordingRead,
   makeMark,
+  SETTLE_WINDOW_MS,
+  createSettle,
 } = require('../lib/studio/tree-freshness.js')
 
 const entry = { tree: { roots: [] }, host: '10.0.0.1', mark: 's|3|0', startedAtMs: 5000 }
@@ -131,5 +133,61 @@ describe('makeMark', () => {
     expect(makeMark({ ...base, lastSeq: 5 })).not.toBe(m)
     expect(makeMark({ ...base, writeGen: 3 })).not.toBe(m)
     expect(makeMark({ sessionId: null, lastSeq: null, writeGen: 2 })).toBe('-|-|2')
+  })
+})
+
+describe('createSettle', () => {
+  it('starts at 1500 ms and is quiet before any write', () => {
+    expect(SETTLE_WINDOW_MS).toBe(1500)
+    expect(createSettle({ now: () => 0 }).settling(0)).toBe(false)
+  })
+  it('settles for reads starting less than 1500 ms after a write', () => {
+    let t = 10_000
+    const s = createSettle({ now: () => t })
+    s.touch()
+    expect(s.settling(10_000)).toBe(true)
+    expect(s.settling(10_000 + 1499)).toBe(true)
+    expect(s.settling(10_000 + 1500)).toBe(false)
+    expect(s.settling(10_000 + 1501)).toBe(false)
+  })
+  it('a second write extends the window', () => {
+    let t = 0
+    const s = createSettle({ now: () => t })
+    s.touch()
+    t = 1000
+    s.touch()
+    expect(s.settling(2499)).toBe(true)
+    expect(s.settling(2500)).toBe(false)
+  })
+  it('defaults the read time to the clock', () => {
+    let t = 0
+    const s = createSettle({ now: () => t })
+    s.touch()
+    t = 1499
+    expect(s.settling()).toBe(true)
+    t = 1500
+    expect(s.settling()).toBe(false)
+  })
+})
+
+describe('recordingRead settle', () => {
+  it('returns but does not record a read that starts while settling', async () => {
+    const reuse = createTreeReuse({ now: () => 0 })
+    let settling = true
+    const tree = { roots: [] }
+    let n = 0
+    const run = recordingRead({
+      reuse,
+      now: () => 0,
+      read: async () => (n++ ? { roots: [] } : tree),
+      host: () => 'h',
+      mark: () => 'm',
+      settling: () => settling,
+    })
+    expect(await run()).toBe(tree)
+    expect(reuse.take({ host: 'h', mark: 'm' })).toBeNull()
+    settling = false
+    await run()
+    expect(reuse.take({ host: 'h', mark: 'm' })).not.toBeNull()
   })
 })

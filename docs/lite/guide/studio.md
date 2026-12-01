@@ -161,7 +161,8 @@ after a Studio write, an instrument hub event (including an app acknowledgement)
 install, or a lease acquire that happened after it began; no tree is reused during a run or install. Large trees (over
 3000 nodes) are never stored from the Tree mirror, so only the State lane's own reads can be reused for them. A plain
 call can still join a State read already in flight when a write landed; `?fresh=1` excludes that (it always starts a read
-after the request arrives). `treeAgeMs` is the age of the tree behind `layers` (`null` on the simulator or when the read
+after the request arrives). For 1.5 seconds after a Studio write (each new write restarts it) every call reads the tree and none is stored, since
+the app may not have redrawn yet. `treeAgeMs` is the age of the tree behind `layers` (`null` on the simulator or when the read
 failed). Changes the app makes by itself can show up to one second late.
 
 The **Node** tile has a **Fields** / **State** switch. Fields (the ECP strings) is the default; the choice is kept for the session.

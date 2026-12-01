@@ -127,7 +127,8 @@ acknowledgement), the start or end of a run or build install, or a lease acquire
 run or install is in flight no tree is reused. Large trees (over 3000 nodes) are never stored from the Tree mirror, so
 only the State lane's own reads can be reused for them. A plain call can still join a State read that was already in
 flight when a write landed; add `?fresh=1` to exclude that, because it always starts a read after the request arrives.
-The answer carries `treeAgeMs`, the age in milliseconds of the tree behind `layers` (`null` on the simulator or when the
+For 1.5 seconds after any Studio write (the same ones, plus connect and a lease acquire) every call reads the tree and
+nothing is stored for reuse, because the app may not have redrawn yet; each new write restarts that window. The answer carries `treeAgeMs`, the age in milliseconds of the tree behind `layers` (`null` on the simulator or when the
 read failed). Changes the app makes by itself can show up to one second late.
 
 ### Node State view
