@@ -4,11 +4,16 @@ const { loadConfig, ConfigError } = require('../lib/config');
 const { parseFlags, exitAfterFlush } = require('../lib/cli-parse');
 
 // loadConfig for command paths with no handler of their own: a bad or unreadable config prints one
-// "[brighttest] <message>" line (the message names the file) and exits 2, never a stack trace.
+// "[brighttest] <message>" line (the message names the file) and ends the command with code 2, never a stack trace.
+// It throws a marker that run() turns into the exit code, so the process still ends through exitAfterFlush.
+class CommandExit extends Error {
+  constructor(code) { super(`command exited with ${code}`); this.name = 'CommandExit'; this.code = code; }
+}
+
 function loadConfigOrExit(cwd, configPath) {
   try { return loadConfig(cwd, configPath); }
   catch (e) {
-    if (e instanceof ConfigError || (e && e.name === 'InstrumentConfigError')) { console.error(`[brighttest] ${e.message}`); process.exit(2); }
+    if (e instanceof ConfigError || (e && e.name === 'InstrumentConfigError')) { console.error(`[brighttest] ${e.message}`); throw new CommandExit(2); }
     throw e;
   }
 }
@@ -708,6 +713,11 @@ Config (brighttest.json, all optional):
 // Runs one CLI invocation and returns the exit code (a number). It never exits the process itself; an
 // undefined return means a long-running command (studio) keeps the process alive and exits on its own.
 async function run(argv) {
+  try { return await runCommand(argv); }
+  catch (e) { if (e instanceof CommandExit) return e.code; throw e; }
+}
+
+async function runCommand(argv) {
 
   // `-v` / `--version` as the first token: print the version and exit (before subcommand dispatch).
   if (argv[0] === '--version' || argv[0] === '-v') {
