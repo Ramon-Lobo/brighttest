@@ -236,3 +236,40 @@ describe('failure bundle and flow parsing', () => {
     expect(() => parseFlow('steps:\n  - expectNoLog: ""\n')).toThrow(/needs a pattern/)
   })
 })
+
+describe('capture lost', () => {
+  const settle = async (cond) => { for (let i = 0; i < 200 && !cond(); i++) await sleep(10) }
+  const open = async () => {
+    const f = await fakeConsole()
+    const logs = await reader(f)
+    await settle(() => logs.connected && f.sockets.length > 0)
+    logs.beginFlow()
+    return { f, logs }
+  }
+
+  it('fails a pending assertLog with "capture lost" when the console closes mid-run', async () => {
+    const { f, logs } = await open()
+    const p = assertLog(logs, 'never', 20000)
+    const rejected = expect(p).rejects.toThrow(/capture lost/)
+    await sleep(30)
+    f.sockets.forEach((s) => s.destroy())
+    await rejected
+    expect(logs.error).toMatch(/capture lost/)
+  })
+
+  it('fails assertLog and expectNoLog once the capture is lost', async () => {
+    const { f, logs } = await open()
+    f.sockets.forEach((s) => s.destroy())
+    await settle(() => logs.error)
+    await expect(assertLog(logs, 'x', 20000)).rejects.toThrow(/capture lost/)
+    expect(() => expectNoLog(logs, 'x')).toThrow(/capture lost/)
+  })
+
+  it('does not set the error on an intentional close or a close after the run ends', async () => {
+    const { f, logs } = await open()
+    logs.close()
+    await settle(() => logs.closed || !f.sockets[0] || f.sockets[0].destroyed)
+    await sleep(30)
+    expect(logs.error).toBe(null)
+  })
+})
