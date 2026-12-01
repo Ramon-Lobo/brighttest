@@ -18,7 +18,7 @@ function junitFor(out, killReason, timeout) {
   process.stderr.write = () => true
   let code
   try {
-    code = report(out, {}, { junit: file, timeout }, [], killReason, false, { cases: [], passed: 0, failed: 0 }, false)
+    code = report({ out, cfg: {}, opts: { junit: file, timeout }, killReason, coverage: false, state: { cases: [], passed: 0, failed: 0 }, color: false })
   } finally {
     process.stdout.write = write
     process.stderr.write = werr
@@ -86,20 +86,20 @@ describe('crash and missing LCOV are loud', () => {
   const st = { cases: [], passed: 1, failed: 0 }
 
   it('fails a coverage run with no LCOV block', () => {
-    const { code, err } = quiet(() => report(ok, {}, {}, [], undefined, true, st, false))
+    const { code, err } = quiet(() => report({ out: ok, cfg: {}, opts: {}, coverage: true, state: st, color: false }))
     expect(code).toBe(1)
     expect(err).toContain('coverage requested but no LCOV in output')
   })
 
   it('leaves a normal run alone', () => {
-    const { code, err } = quiet(() => report(ok, {}, {}, [], undefined, false, st, false))
+    const { code, err } = quiet(() => report({ out: ok, cfg: {}, opts: {}, coverage: false, state: st, color: false }))
     expect(code).toBe(0)
     expect(err).not.toContain('LCOV')
   })
 
   it('fails a run that ends in a native FATAL ERROR', () => {
     const out = ok + 'FATAL ERROR: Error::ThrowAsJavaScriptException napi_throw\n'
-    const { code, err } = quiet(() => report(out, {}, {}, [], undefined, false, st, false))
+    const { code, err } = quiet(() => report({ out, cfg: {}, opts: {}, coverage: false, state: st, color: false }))
     expect(code).toBe(1)
     expect(err).toContain('RUN CRASHED')
   })

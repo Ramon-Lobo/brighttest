@@ -22,7 +22,7 @@ function quiet(fn) {
 describe('scene lane verdict', () => {
   it('fails a stream of passing cases that has no summary and no shutdown marker', () => {
     const state = { cases: [{ name: 'a', suite: 's' }, { name: 'b', suite: 's' }], passed: 2, failed: 0 }
-    const r = quiet(() => report('some output\n', {}, {}, [], null, false, state, false, null))
+    const r = quiet(() => report({ out: 'some output\n', cfg: {}, opts: {}, killReason: null, coverage: false, state, color: false, exit: null }))
     expect(r.value).toBe(1)
     expect(r.err).toMatch(/no result/)
     expect(r.err).toMatch(/2 streamed case/)
@@ -30,7 +30,7 @@ describe('scene lane verdict', () => {
 
   it('passes when the shutdown marker is present', () => {
     const state = { cases: [{ name: 'a', suite: 's' }], passed: 1, failed: 0 }
-    const r = quiet(() => report('[Rooibos Shutdown]\n', {}, {}, [], null, false, state, false, { code: 0, signal: null }))
+    const r = quiet(() => report({ out: '[Rooibos Shutdown]\n', cfg: {}, opts: {}, killReason: null, coverage: false, state, color: false, exit: { code: 0, signal: null } }))
     expect(r.value).toBe(0)
   })
 })

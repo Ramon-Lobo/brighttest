@@ -15,7 +15,7 @@ function run(out, exit, state = { cases: [], passed: 0, failed: 0 }) {
   process.stdout.write = () => true
   process.stderr.write = (s) => { err += s; return true }
   try {
-    return { code: report(out, {}, {}, [], null, false, state, false, exit), err }
+    return { code: report({ out, cfg: {}, opts: {}, killReason: null, coverage: false, state, color: false, exit }), err }
   } finally {
     process.stdout.write = write
     process.stderr.write = werr
