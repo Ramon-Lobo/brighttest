@@ -1,7 +1,7 @@
 'use strict'
 // Fake ffmpeg for the capture bridge tests. Writes small fake JPEG frames (SOI .. EOI, no FFD9 inside) to stdout.
 // Mode comes from a `--mode <name>` pair in argv (the bridge test passes it as its input override):
-//   ok (default) | jpeg (frames a browser can decode: a 160x90 test card) | no-signal (never writes) | crash-after:<n> | chatty | partial | busy | mode-error | oversize
+//   ok (default) | jpeg (frames a browser can decode: a 160x90 test card) | no-signal (never writes) | hang | crash-after:<n> | chatty | partial | busy | mode-error | oversize
 // `fps=<n>` in the -vf argument sets the rate. -version answers like ffmpeg.
 const args = process.argv.slice(2)
 if (args.includes('-version')) {
@@ -10,6 +10,11 @@ if (args.includes('-version')) {
 }
 const mi = args.indexOf('--mode')
 const mode = mi >= 0 ? String(args[mi + 1]) : 'ok'
+if (mode === 'hang') {
+  // Ignores SIGTERM and never exits (an ffmpeg stuck in device enumeration); only SIGKILL ends it.
+  process.on('SIGTERM', () => {})
+  setInterval(() => {}, 1000)
+}
 const m = /fps=(\d+)/.exec(args.join(' '))
 const fps = m ? Number(m[1]) : 15
 
