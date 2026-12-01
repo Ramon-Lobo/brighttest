@@ -92,4 +92,28 @@ describe('cross-check run: incomplete legs', () => {
     const r = await go({ output: hl }, { output: rooibos(both) }, { 'net.spec.bs': '\'@suite("BTNet_x")\n\' uses BTNet_fixture\n' })
     expect(r).toBe(0)
   })
+
+  it('starts both legs before either finishes, and still reports in headless-first order', async () => {
+    const events = []
+    let releaseHeadless
+    const gate = new Promise((r) => { releaseHeadless = r })
+    const code = crossCheck.run(cfg(), { host: '127.0.0.1', password: 'pw' }, {
+      headless: async () => { events.push('headless-start'); await gate; events.push('headless-end'); return { built: true, output: rooibos(both) } },
+      acquireForLane: async () => { events.push('acquire'); return { lease: { release() { events.push('release') } } } },
+      buildAndRun: async () => { events.push('device-start'); releaseHeadless(); events.push('device-end'); return { output: rooibos(both) } },
+    })
+    expect(await code).toBe(0)
+    // The device leg started and finished its run while the headless leg was still waiting.
+    expect(events.slice(0, 4)).toEqual(['headless-start', 'acquire', 'device-start', 'device-end'])
+    expect(events.indexOf('headless-end')).toBeGreaterThan(events.indexOf('device-end'))
+    expect(events).toContain('release')
+  })
+  it('a failed headless build wins over the device leg result', async () => {
+    const code = await crossCheck.run(cfg(), { host: '127.0.0.1', password: 'pw' }, {
+      headless: async () => ({ built: false, output: 'boom' }),
+      acquireForLane: async () => ({ code: 7 }),
+      buildAndRun: async () => ({ output: '' }),
+    })
+    expect(code).toBe(1)
+  })
 })
