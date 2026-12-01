@@ -59,6 +59,11 @@ export default [
   },
   // ES modules on Node: *.mjs and the Vitest files.
   { files: ['**/*.mjs', 'test/**/*.js'], languageOptions: { sourceType: 'module', globals: globals.node } },
+  // Studio component tests run in happy-dom (`// @vitest-environment happy-dom`), so they see the DOM globals.
+  {
+    files: ['test/studio-mount-*.test.js', 'test/support/svelte-mount.js'],
+    languageOptions: { globals: { ...globals.browser, ...globals.node } },
+  },
   // Studio web app: browser ES modules (its tests run under happy-dom; its config files run on Node).
   {
     files: ['lib/studio/web/**/*.js'],
