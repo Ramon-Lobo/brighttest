@@ -401,6 +401,7 @@ device lock [--host <h>] [options] [--json]
 device renew [--lease <token>]
 device unlock [--lease <token>]
 device unlock --force --host <h> --reason "…" [--kill]
+device ask-release [--host <h>] [--as <agent>]
 device reset [--host <ip[:pw]>] [options]
 device hook
 device log [--host <h>] [--tail <n>] [--json]
