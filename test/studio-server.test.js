@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll, afterAll, afterEach } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, afterEach, vi } from 'vitest';
 import { createRequire } from 'node:module';
 import http from 'node:http';
 import fs from 'node:fs';
@@ -400,5 +400,77 @@ describe('net body key redaction is opt-in (mock-this, HAR)', () => {
       expect(r.status).toBe(400);
       expect(r.text).toMatch(/redact\.bodyKeys must be an array of strings/);
     } finally { bad.close(); srv = { close() {} }; }
+  });
+});
+
+// .bsprof import and device pull: parsed off the main thread, capped at 64 MiB, answered 413 past the cap.
+describe('studio bsprof import and pull', () => {
+  const MIB = 1024 * 1024;
+  let srv, p, dir, parseCalls, release;
+  const call = (method, urlPath, { headers = {}, body } = {}) => new Promise((resolve, reject) => {
+    const r = http.request({ host: '127.0.0.1', port: p, method, path: urlPath, headers }, (res) => {
+      let b = ''; res.on('data', (c) => (b += c)); res.on('end', () => resolve({ status: res.statusCode, body: b }));
+    });
+    r.on('error', reject);
+    if (body !== undefined) r.write(body);
+    r.end();
+  });
+  beforeAll(async () => {
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'studio-bsprof-'));
+    parseCalls = [];
+    srv = await studio.start({
+      host: '127.0.0.1', password: 'rokudev-test', port: 0, rootDir: dir,
+      leaseOpts: { acquireOpts: { dir: path.join(dir, 'lease'), timers: false, identity: {} } },
+      bsprofParse: (buf) => { parseCalls.push(buf.length); return new Promise((resolve) => { release = () => resolve({ ok: true, result: { kind: 'bsprof', totals: {}, functions: [] } }); }); },
+    });
+    p = srv.address().port;
+  });
+  afterAll(() => { srv.close(); fs.rmSync(dir, { recursive: true, force: true }); });
+  afterEach(() => { vi.unstubAllGlobals(); });
+
+  it('answers a concurrent main-thread GET while an import parse is still pending', async () => {
+    const octet = { 'Content-Type': 'application/octet-stream' };
+    let importDone = false;
+    const imp = call('POST', '/api/perf/bsprof', { headers: octet, body: Buffer.alloc(1024, 1) }).then((r) => { importDone = true; return r; });
+    while (parseCalls.length < 1) await new Promise((r) => setImmediate(r));
+    const get = await call('GET', '/api/lease/board');
+    expect(get.status).toBe(200);
+    expect(importDone).toBe(false); // the parse is still pending when the GET has completed
+    release();
+    const done = await imp;
+    expect(done.status).toBe(200);
+    expect(JSON.parse(done.body).kind).toBe('bsprof');
+  });
+
+  it('answers 413 JSON for an oversize import without parsing it', async () => {
+    const before = parseCalls.length;
+    const r = await call('POST', '/api/perf/bsprof', { headers: { 'Content-Type': 'application/octet-stream' }, body: Buffer.alloc(64 * MIB + 1) });
+    expect(r.status).toBe(413);
+    expect(JSON.parse(r.body).error).toMatch(/exceeds/);
+    expect(parseCalls.length).toBe(before);
+  });
+
+  it('answers 413 for a device pull whose Content-Length is over the cap', async () => {
+    vi.stubGlobal('fetch', async () => new Response('x', { status: 200, headers: { 'content-length': String(64 * MIB + 1) } }));
+    const before = parseCalls.length;
+    const r = await call('GET', '/api/perf/bsprof-pull');
+    expect(r.status).toBe(413);
+    expect(JSON.parse(r.body).error).toMatch(/exceeds/);
+    expect(parseCalls.length).toBe(before);
+  });
+
+  it('answers 413 and stops reading a device pull that streams past the cap', async () => {
+    let pulled = 0, cancelled = false;
+    const stream = new ReadableStream({
+      pull(c) { pulled++; c.enqueue(new Uint8Array(MIB)); },
+      cancel() { cancelled = true; },
+    });
+    vi.stubGlobal('fetch', async () => new Response(stream, { status: 200 }));
+    const before = parseCalls.length;
+    const r = await call('GET', '/api/perf/bsprof-pull');
+    expect(r.status).toBe(413);
+    expect(cancelled).toBe(true);
+    expect(pulled).toBeLessThan(80);
+    expect(parseCalls.length).toBe(before);
   });
 });
