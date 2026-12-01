@@ -97,10 +97,12 @@ describe('app_state_set / app_state_snapshot on the session window', () => {
     const { c, h } = await ready({ helloMs: 700 })
     const t0 = Date.now()
     expect(isErr(await c.tool('app_state_set', { path: 'user.n', value: 1 }))).toBe(false)
-    expect(Date.now() - t0).toBeGreaterThanOrEqual(600)
+    const first = Date.now() - t0
+    expect(first).toBeGreaterThanOrEqual(600) // the hello arrives 700 ms in; a timer never fires early
     const t1 = Date.now()
     expect(isErr(await c.tool('app_state_set', { path: 'user.n', value: 2 }))).toBe(false)
-    expect(Date.now() - t1).toBeLessThan(500)
+    // The second call does no hello wait, so it costs a fraction of the first (a ratio, not a budget).
+    expect(Date.now() - t1).toBeLessThan(first / 2)
     expect(h.seen.starts).toBe(1)
     expect(h.seen.cmds).toHaveLength(2)
     expect(holders(c.lease)).toHaveLength(1)
