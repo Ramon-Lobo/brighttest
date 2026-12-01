@@ -1,0 +1,311 @@
+{
+ "scene": {
+  "w": 1280,
+  "h": 720
+ },
+ "nodes": [
+  {
+   "path": "0",
+   "depth": 0,
+   "subtype": "MainScene",
+   "id": null,
+   "text": null,
+   "focusable": true,
+   "focused": false,
+   "visible": null,
+   "opacity": null,
+   "childCount": 5,
+   "attrs": {
+    "extends": "Scene",
+    "rcid": "0",
+    "bounds": "{0, 0, 1920, 1080}",
+    "_sn": "1"
+   },
+   "raw": {
+    "x": 0,
+    "y": 0,
+    "w": 1920,
+    "h": 1080
+   },
+   "abs": {
+    "x": 0,
+    "y": 0,
+    "w": 1920,
+    "h": 1080
+   },
+   "shown": true,
+   "effOpacity": 1,
+   "clip": {
+    "x": 0,
+    "y": 0,
+    "w": 1280,
+    "h": 720
+   },
+   "vis": {
+    "x": 0,
+    "y": 0,
+    "w": 1280,
+    "h": 720
+   },
+   "onScreen": true,
+   "posExact": true,
+   "posSource": "translation"
+  },
+  {
+   "path": "0/0",
+   "depth": 1,
+   "subtype": "Poster",
+   "id": null,
+   "text": null,
+   "focusable": null,
+   "focused": false,
+   "visible": null,
+   "opacity": null,
+   "childCount": 0,
+   "attrs": {
+    "rcid": "0",
+    "bounds": "{0, 0, 1920, 1080}",
+    "uri": "pkg:/images/background.png",
+    "loadStatus": "3",
+    "_sn": "2"
+   },
+   "raw": {
+    "x": 0,
+    "y": 0,
+    "w": 1920,
+    "h": 1080
+   },
+   "abs": {
+    "x": 0,
+    "y": 0,
+    "w": 1920,
+    "h": 1080
+   },
+   "shown": true,
+   "effOpacity": 1,
+   "clip": {
+    "x": 0,
+    "y": 0,
+    "w": 1280,
+    "h": 720
+   },
+   "vis": {
+    "x": 0,
+    "y": 0,
+    "w": 1280,
+    "h": 720
+   },
+   "onScreen": true,
+   "posExact": true,
+   "posSource": "translation"
+  },
+  {
+   "path": "0/1",
+   "depth": 1,
+   "subtype": "Rectangle",
+   "id": "bg",
+   "text": null,
+   "focusable": null,
+   "focused": false,
+   "visible": null,
+   "opacity": null,
+   "childCount": 0,
+   "attrs": {
+    "name": "bg",
+    "rcid": "0",
+    "bounds": "{0, 0, 1280, 720}",
+    "color": "#000000ff",
+    "_sn": "3"
+   },
+   "raw": {
+    "x": 0,
+    "y": 0,
+    "w": 1280,
+    "h": 720
+   },
+   "abs": {
+    "x": 0,
+    "y": 0,
+    "w": 1280,
+    "h": 720
+   },
+   "shown": true,
+   "effOpacity": 1,
+   "clip": {
+    "x": 0,
+    "y": 0,
+    "w": 1280,
+    "h": 720
+   },
+   "vis": {
+    "x": 0,
+    "y": 0,
+    "w": 1280,
+    "h": 720
+   },
+   "onScreen": true,
+   "posExact": true,
+   "posSource": "translation"
+  },
+  {
+   "path": "0/2",
+   "depth": 1,
+   "subtype": "Rectangle",
+   "id": "box_red",
+   "text": null,
+   "focusable": null,
+   "focused": false,
+   "visible": null,
+   "opacity": null,
+   "childCount": 0,
+   "attrs": {
+    "name": "box_red",
+    "rcid": "0",
+    "translation": "{100, 80}",
+    "bounds": "{100, 80, 200, 120}",
+    "color": "#ff0000ff",
+    "_sn": "4"
+   },
+   "raw": {
+    "x": 100,
+    "y": 80,
+    "w": 200,
+    "h": 120
+   },
+   "abs": {
+    "x": 100,
+    "y": 80,
+    "w": 200,
+    "h": 120
+   },
+   "shown": true,
+   "effOpacity": 1,
+   "clip": {
+    "x": 0,
+    "y": 0,
+    "w": 1280,
+    "h": 720
+   },
+   "vis": {
+    "x": 100,
+    "y": 80,
+    "w": 200,
+    "h": 120
+   },
+   "onScreen": true,
+   "posExact": true,
+   "posSource": "translation"
+  },
+  {
+   "path": "0/3",
+   "depth": 1,
+   "subtype": "Rectangle",
+   "id": "box_green",
+   "text": null,
+   "focusable": null,
+   "focused": false,
+   "visible": null,
+   "opacity": null,
+   "childCount": 0,
+   "attrs": {
+    "name": "box_green",
+    "rcid": "0",
+    "translation": "{640, 360}",
+    "bounds": "{640, 360, 300, 100}",
+    "color": "#00ff00ff",
+    "_sn": "5"
+   },
+   "raw": {
+    "x": 640,
+    "y": 360,
+    "w": 300,
+    "h": 100
+   },
+   "abs": {
+    "x": 640,
+    "y": 360,
+    "w": 300,
+    "h": 100
+   },
+   "shown": true,
+   "effOpacity": 1,
+   "clip": {
+    "x": 0,
+    "y": 0,
+    "w": 1280,
+    "h": 720
+   },
+   "vis": {
+    "x": 640,
+    "y": 360,
+    "w": 300,
+    "h": 100
+   },
+   "onScreen": true,
+   "posExact": true,
+   "posSource": "translation"
+  },
+  {
+   "path": "0/4",
+   "depth": 1,
+   "subtype": "Label",
+   "id": "label_a",
+   "text": "Sample label",
+   "focusable": null,
+   "focused": false,
+   "visible": null,
+   "opacity": null,
+   "childCount": 0,
+   "attrs": {
+    "name": "label_a",
+    "rcid": "0",
+    "translation": "{100, 300}",
+    "bounds": "{100, 300, 140, 24}",
+    "color": "#ffffffff",
+    "text": "Sample label",
+    "_sn": "6"
+   },
+   "raw": {
+    "x": 100,
+    "y": 300,
+    "w": 140,
+    "h": 24
+   },
+   "abs": {
+    "x": 100,
+    "y": 300,
+    "w": 140,
+    "h": 24
+   },
+   "shown": true,
+   "effOpacity": 1,
+   "clip": {
+    "x": 0,
+    "y": 0,
+    "w": 1280,
+    "h": 720
+   },
+   "vis": {
+    "x": 100,
+    "y": 300,
+    "w": 140,
+    "h": 24
+   },
+   "onScreen": true,
+   "posExact": true,
+   "posSource": "translation"
+  }
+ ],
+ "appState": {
+  "present": false,
+  "state": null,
+  "error": null
+ },
+ "agent": {
+  "present": false,
+  "seq": null,
+  "error": null,
+  "layers": {},
+  "truncated": []
+ }
+}

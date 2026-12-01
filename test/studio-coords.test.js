@@ -105,9 +105,19 @@ describe('sceneSize: app UI resolution vs display mode', () => {
   });
 
   it('projects the fw 16 hd tree at scale 1 into a 1280x720 viewBox', () => {
-    const fx = JSON.parse(readFileSync(new URL('./fixtures/studio/hd-fw16-reconstructed-tree.json', import.meta.url), 'utf8'));
-    expect(coords.sceneSize(fx.roots, { screen: fx.screen })).toEqual(out720);
-    const p = coords.project(fx.roots, { screen: fx.screen });
+    const fx = JSON.parse(readFileSync(new URL('./fixtures/studio/hd-fw16-tree.json', import.meta.url), 'utf8'));
+    // The recording is a flat list with attrs as strings; rebuild the nested nodes the projector takes.
+    const pair = (s) => { const m = /\{\s*(-?[\d.]+),\s*(-?[\d.]+)/.exec(s || ''); return m ? { x: +m[1], y: +m[2] } : null; };
+    const byPath = new Map(fx.nodes.map((n) => [n.path, { ...n, bounds: n.raw, translation: pair(n.attrs.translation), children: [] }]));
+    const roots = [];
+    for (const [path, n] of byPath) {
+      const parent = byPath.get(path.split('/').slice(0, -1).join('/'));
+      (parent ? parent.children : roots).push(n);
+    }
+    const screen = out1080; // the 1080p output the recording was taken on
+    expect(coords.sceneSize(roots, { screen })).toEqual(fx.scene);
+    expect(coords.sceneSize(roots, { screen })).toEqual(out720);
+    const p = coords.project(roots, { screen });
     expect(p.scene).toEqual(out720);
     expect(p.nodes.find((n) => n.id === 'box_red').abs).toEqual({ x: 100, y: 80, w: 200, h: 120 });
   });
