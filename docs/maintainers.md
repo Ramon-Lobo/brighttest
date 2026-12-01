@@ -48,6 +48,80 @@ are kept outside the repository, and so is the current work list (roadmap and ba
 it. The reasoning that matters to contributors is summarised in
 [Design decisions](/decisions-summary).
 
+## Code tour {#code-tour}
+
+Five files take most of the changes. Each entry says where to start, what to read, and what must stay true. Line
+numbers drift, so search for the names below.
+
+Suggested reading order, five steps:
+
+| Step | File | Why this position |
+|---|---|---|
+| 1 | `bin/cli.js` | Every command starts here; it shows which module owns a flag |
+| 2 | `lib/device-lease.js` | Every device-touching path above goes through it |
+| 3 | `lib/e2e/run.js` | The clearest user of the lease, plus the step dispatch |
+| 4 | `lib/studio/server.js` | The same lease, behind an HTTP route table |
+| 5 | `lib/instrument/plugin.js` | Independent of the device; read it when you change a build |
+
+### `bin/cli.js`: where a flag is handled
+
+- **Entry points.** `run(argv)` checks `argv[0]` against each subcommand (`init`, `skills`, `instrument`, `e2e`,
+  `studio`, `device`, `doctor`, and so on) in turn. Each has its own `parse<Name>Args`/`<name>Flags` function above
+  it. Anything left over is a flag lane: `parseArgs`, then `lib/headless.js`, `lib/device.js`,
+  `lib/coverage-headless.js` or `lib/cross-check.js`. `main()` runs only under `require.main === module`.
+- **Adding a flag.** Add it to the command's parse function and, for a main-lane flag, to the lists in
+  `lib/cli-args.js` (`validateMainArgs`: `VALUE_FLAGS`, `BOOLEAN_FLAGS`), or it is refused as unknown.
+- **Invariants.** A usage error exits `2` (`usageErrors`, or a printed message and `return 2`). Exit goes through
+  `exitAfterFlush`, so output is written before the process ends. Subcommands are matched before the flag lanes,
+  so a flag lane never sees a subcommand's arguments.
+
+### `lib/device-lease.js`: where a lease rule is handled
+
+- **Entry points.** `acquire` (queue and key handling, `acquireOne`, `acquirePool`), `withLease`, `status`, and the
+  `heldLease` object that `acquire` returns (`release`, heartbeat, lost/expire handling). The lock-file layout is
+  in the header comment; `createStore` holds the file operations.
+- **Read in this order:** the header comment, `createStore` (mutex, tombstones, `staleReason`), `acquireOne`,
+  `heldLease`, then the process handlers (`installProcessHandlers`, `cleanupAll`).
+- **Invariants.** Every delete of `holder.json` happens under the `reclaim.lock` mutex. A reclaim or force-unlock
+  writes a tombstone for the victim before unlinking, so the old holder goes lost instead of re-creating the file.
+  Callers release in a `finally` (`withLease`) and the exit handler releases anything still held. The exit codes
+  stay `75` busy/timeout, `77` lost, `78` lease directory (`LEASE_EXIT`).
+
+### `lib/e2e/run.js`: where a flow step is handled
+
+- **Entry points.** `run(cfg, opts, deps)` plans (`parseTargets`, `buildPlan`), then `runHost` per device, which
+  takes the lease and calls `runFlow`, which calls `execStep`. `execStep` is a `switch (step.op)`, one `case` per
+  step.
+- **Adding a step.** Parse it in `lib/e2e/flow.js` (the step model comment at the top lists the shapes), list it in
+  `lib/e2e/step-catalog.js` (Studio's step palette), then add its `case` in `execStep`.
+- **Invariants.** The lease is taken with `acquireForLane` before any device call and released when the host
+  finishes. A lease failure keeps its own exit code (`75`/`77`/`78`) over the lane's `1`. A usage or setup error
+  exits `2`. Crashes and system dialogs surface as typed errors (`APP_CRASHED`, `SYSTEM_DIALOG`), never as a
+  silent timeout.
+
+### `lib/studio/server.js`: where a route is handled
+
+- **Entry points.** `start(opts)` builds the state and creates `http.createServer`. Its handler runs
+  `guardRequest`, then delegates to `builds.handle`, `handleNet` and `handleState`, then falls through a chain of
+  `if (p === '/api/...')` blocks. Search for the path string to find a route.
+- **Read in this order:** the top constants, `guardRequest`, the `createServer` handler, `runFlowSSE`, then the
+  `handleNet`/`handleState` route tables (`STATE_ROUTES`).
+- **Invariants.** `guardRequest` runs first on every request: loopback host, same-origin, JSON content type. The
+  server listens on `127.0.0.1` only. A route that touches the device calls `gate()` first, which takes the
+  lease and answers `423 LOCKED` when someone else holds it. In simulator mode, device routes answer
+  `409 SIMULATOR_TARGET` (`SIM_DEVICE_ONLY`). One flow run at a time: `activeRun` is reserved before any `await`.
+
+### `lib/instrument/plugin.js`: where a build rewrite is handled
+
+- **Entry points.** `createPlugin(factoryOptions)` returns the bsc plugin object near the end of the file, with
+  one function per bsc hook (`beforeProgramCreate` through `afterProgramTranspile`) and `getResult()`.
+  `assertPluginOrder` and `missingPrivateApis` are the load-time checks. Net rewrites come from
+  `rewrite-net.js`, and wraps from `wrap.js`.
+- **Invariants.** The plugin is listed after the Rooibos plugin (`assertPluginOrder` throws otherwise). The
+  brighterscript internals it uses are checked up front by `missingPrivateApis`, so an upgrade fails loudly. The
+  `getResult()` schema is `1` and changes only by adding fields. The rest of the rules are under
+  "Instrumentation internals" below.
+
 ## Worktrees
 
 Each git worktree needs its own `npm ci` before it can run tests or the Studio; `node_modules` is not shared
