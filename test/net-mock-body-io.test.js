@@ -34,6 +34,23 @@ describe('file mock body cache', () => {
   })
 })
 
+describe('file mock on the request path', () => {
+  it('makes no synchronous fs calls on a file mock hit, including the first', async () => {
+    const root = tmp()
+    fs.writeFileSync(path.join(root, 'body.json'), '{"a":1}')
+    const h = await startHarness({ root })
+    cleanups.push(() => h.stop())
+    h.proxy.ruleSet.addConfig([{ url: 'https://h.test/**', status: 200, file: 'body.json' }])
+    const names = ['realpathSync', 'statSync', 'readFileSync', 'lstatSync', 'existsSync']
+    const spies = names.map((n) => vi.spyOn(fs, n))
+    for (let i = 0; i < 3; i++) {
+      const r = await request(`${h.base}https://h.test/n${i}`)
+      expect(String(r.body)).toBe('{"a":1}')
+    }
+    expect(spies.flatMap((s) => s.mock.calls.map((c) => String(c[0]))).filter((p) => p.startsWith(root))).toEqual([])
+  })
+})
+
 describe('spill and eviction I/O', () => {
   it('spills over-budget bodies without synchronous file calls on the request path and reads them back', async () => {
     const bodyDir = path.join(tmp(), 'bodies')
