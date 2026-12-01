@@ -382,7 +382,7 @@ User docs: [Instrument](/guide/instrument). The pieces, in data-flow order:
 | `plugin.js` | The single bsc plugin: Scene bootstrap, `BT_Agent` injection, `BT_op` on components, net call-site rewrite, dispatch/Task wraps, report kinds (strict ones fail with `--strict`) |
 | `rewrite-net.js`, `receiver.js` | `setUrl(x)` → `setUrl(BT_url(x))`, `getUrl()` → `BT_unurl(getUrl())`; receiver classification (confirmed / likely / unknown / excluded) |
 | `wrap.js` | Renames a config-named function to `__bt_orig_<name>` and appends a wrapper with the original name and defaults |
-| `runtime/` | The injected BrightScript (staged with full-line comments and blank lines stripped; explanations live in `runtime/README.md`) |
+| `runtime/` | The injected BrightScript (staged with full-line comments, blank lines and leading indentation stripped; explanations live in `runtime/README.md`) |
 | `verify.js` | Release gate: exit 3 when a package carries any marker |
 | `sideload.js` | Installs under the lease through the dev installer; the password is never printed |
 | `hub.js`, `state-ops.js`, `events.js` | The hub: routes under `/bt/<token>/`, peer and token checks, long-poll command channel, state command machine, 64 KB limits |
