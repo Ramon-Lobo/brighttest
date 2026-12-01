@@ -12,3 +12,6 @@ coverage/
 
 # local tool caches
 .impeccable/
+
+# benchmark output
+scripts/bench-out/
