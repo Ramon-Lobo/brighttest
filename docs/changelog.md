@@ -8,8 +8,8 @@ Versions follow semver; while on 0.x, a minor release may contain breaking chang
 ### Features
 - **E2E:** `focus:` plans its route. It predicts which node each arrow key reaches from the settled tree, picks the route
   with the fewest long-shot guesses and then the fewest presses, and re-plans from the real position when focus lands
-  elsewhere (on the simulated test panel, not hardware, a target that took 20 presses now takes 10; a device measured 13).
-  It refuses a budget up front (`needs <n> press(es) ... left`) only when every move on its cheapest route is a known one, undoes a press that left the screen with the opposite key (or fails with
+  elsewhere (on the simulated test panel, not hardware, a target that took 20 presses now takes 10 in the flat layout and 13 in the nested one; on a device both layouts measured 13).
+  A tight budget ends with `gave up after <n> presses`; the up-front refusal (`needs <n> press(es) ... left`) exists only for routes made entirely of known moves and applies once screen descriptions are fed to the navigator. It undoes a press that left the screen with the opposite key (or fails with
   `pressing <key> on #<id> left the screen and <opposite> did not bring it back`), and the step detail names the route
   (`10 presses on screen "panel": geometry 10`). The `not converging` guard is gone: with
   `maxPresses` up to 1000, a device that never settles on the target can use the whole budget.
