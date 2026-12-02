@@ -7,11 +7,19 @@ import VersionBanner from './VersionBanner.vue'
 import NotFoundFallback from './NotFoundFallback.vue'
 import PageBadge from './PageBadge.vue'
 import TierLink from './TierLink.vue'
+import Landing from './Landing.vue'
+import Landing from './Landing.vue'
 import './badges.css'
 import './layout.css'
 
 export default {
   extends: DefaultTheme,
+  enhanceApp({ app }) {
+    app.component('Landing', Landing)
+  },
+  enhanceApp({ app }) {
+    app.component('Landing', Landing)
+  },
   Layout: {
     setup() {
       // The default home and 404 layouts have no <main>. Mark one so each page has a main landmark (doc pages already do).
