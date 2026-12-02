@@ -24,11 +24,33 @@
 
 /* Accessibility: colour contrast (WCAG AA, 4.5:1 for normal text).
    The default theme's primary button, code-block language label and the code comment colours fall just under it. */
+/* Brand palette (the logo): navy #14213D, slate blue, amber #FFB703. Contrast ratios (WCAG AA needs 4.5:1):
+   light theme: link and brand text #2B4373 on white 9.75:1 (hover #1F3763 11.77:1); primary button navy #14213D on amber #FFB703 9.15:1.
+   dark theme: link and brand text amber #FFB703 on the #1b1b1f page 9.83:1 (hover #FFC83D 11.10:1); the button is the same amber with navy text.
+   Amber is not used as text on the light theme (#E09F00 on white is only 2.3:1). */
 :root {
-  --vp-button-brand-bg: #4a66c2;
+  --vp-c-brand-1: #2b4373;
+  --vp-c-brand-2: #1f3763;
+  --vp-c-brand-3: #ffb703;
+  --vp-c-brand-soft: rgba(255, 183, 3, 0.16);
+  --vp-button-brand-bg: #ffb703;
+  --vp-button-brand-border: transparent;
+  --vp-button-brand-text: #14213d;
+  --vp-button-brand-hover-bg: #ffc83d;
+  --vp-button-brand-hover-border: transparent;
+  --vp-button-brand-hover-text: #14213d;
+  --vp-button-brand-active-bg: #e09f00;
+  --vp-button-brand-active-border: transparent;
+  --vp-button-brand-active-text: #14213d;
+  --vp-home-hero-name-color: transparent;
+  --vp-home-hero-name-background: linear-gradient(120deg, #14213d 30%, #5470a8);
 }
 .dark {
-  --vp-button-brand-bg: var(--vp-c-brand-3);
+  --vp-c-brand-1: #ffb703;
+  --vp-c-brand-2: #ffc83d;
+  --vp-c-brand-3: #ffb703;
+  --vp-c-brand-soft: rgba(255, 183, 3, 0.16);
+  --vp-home-hero-name-background: linear-gradient(120deg, #ffb703 30%, #ffd166);
 }
 .vp-doc [class*='language-'] > span.lang {
   color: var(--vp-c-text-2);
