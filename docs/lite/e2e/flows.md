@@ -317,10 +317,13 @@ Roku has no tap. `focus: <selector>` loops: read focus and target geometry, pres
 axis at an edge, and fail with an error and screenshot after `maxPresses`.
 
 - Positions are scene-space: each node's `bounds` (parent space) plus its ancestors' `translation`. Scale and rotation are not applied.
-- Dead ends: it remembers the keys tried per node, tries the other keys (the way it came first), then walks back to the
-  nearest earlier node with an untried key. A key is not explored twice on a node (retreats replay recorded moves); capped by `maxPresses`; deterministic. Exploring presses keys pointing away from the target, which can trigger side effects (side nav, tab switch).
+- Planning: from the settled tree it predicts which node each arrow key reaches, plans the route with the fewest long shots (predictions not in the key's beam), then the fewest presses, presses one key, re-reads, and re-plans from the real position when focus lands elsewhere. Every press is followed by a settled read.
+- Dead ends: when every planned route is disproved it explores (an untried key pointing at the target, the way it came first among the rest), then walks back to the nearest earlier node with an untried key. A key is not explored twice on a node (retreats replay recorded moves); deterministic. Exploring presses keys pointing away from the target, which can trigger side effects (side nav, tab switch).
+- Leaving the screen: if a press leaves the screen and the target is gone, it presses the opposite key once; if the screen does not return it fails with `pressing <key> on #<id> left the screen and <opposite> did not bring it back` (ending `left screen <name>; not returned` when that press was the last allowed).
+- Budget: it fails at once, with no press sent, when the chosen route needs more presses than `maxPresses` leaves: `needs <n> press(es) from #<id> but only <m> of maxPresses <k> are left` (a list or keyboard of unknown depth counts as one press). Every press counts, explore and retreat included. The `not converging` guard no longer exists: with `maxPresses` up to 1000 a device that never settles on the target can use the whole budget.
 - Keyboards and lists/grids (single-column lists along Up/Down only) get up to 6 repeated presses per key before counting as an edge; a list longer than 6 items still blocks.
-- `reached an edge` now means no untried key is left on any reachable node, and lists `keys pressed`; `gave up` lists them too.
+- `reached an edge` means no untried key is left on any reachable node, and lists `keys pressed`; `gave up` lists them too.
+- Step detail names the route: `{id: clear4} (10 presses on screen "settings-menu": geometry 8, explore 2)`; kinds of move are `observed`, `reverse`, `geometry`, `explore`.
 - If the route needs keys geometry can't suggest, use explicit `press` steps.
 
 ```yaml

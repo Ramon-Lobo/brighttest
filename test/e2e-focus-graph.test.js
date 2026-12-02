@@ -243,7 +243,7 @@ describe('route planning', () => {
     const { edges, cands } = analyse(gridRoots(1, 3))
     const known = [{ from: '#r0c1', key: 'Right', to: 'exit:S:abc', source: 'observed' }]
     expect(route(cands, edges({ known }), '#r0c0', '#r0c2')).toBeNull()
-    expect(route(cands, edges(), '#r0c0', '#r0c0')).toEqual({ presses: 0, route: [], keys: [] })
+    expect(route(cands, edges(), '#r0c0', '#r0c0')).toEqual({ presses: 0, guesses: 0, route: [], keys: [] })
   })
 
   it('prefers fewer direction changes, then key order Down, Right, Up, Left', () => {
@@ -434,12 +434,15 @@ function randomScreen(rand) {
       if (rand() < 0.45) continue // no edge: dead end or absorbing key
       const to = nodes[Math.floor(rand() * count)].id
       if (to === n.id) continue
-      edge[`${n.id}|${key}`] = to
+      const source = rand() < 0.5 ? 'observed' : 'geometry'
+      const guess = source === 'geometry' && rand() < 0.4 ? 1 : 0 // an out-of-beam geometry guess
+      edge[`${n.id}|${key}`] = { to, guess }
       edges.push({
         from: n.id,
         key,
         to,
-        source: rand() < 0.5 ? 'observed' : 'geometry',
+        source,
+        guess,
         presses: n.list ? n.inner[key] + 1 : 1,
         cap: n.list ? n.inner[key] + 1 : 1,
         drain: n.list,
@@ -448,81 +451,92 @@ function randomScreen(rand) {
   return { nodes, edge, edges, byId: new Map(nodes.map((n) => [n.id, n])) }
 }
 
-// One key press on the simulated screen. state = { at, last, count }.
+// One key press on the simulated screen. state = { at, last, count, guesses }. A press that leaves the node
+// through an out-of-beam guess adds one guess.
 function press(screen, state, key) {
   const n = screen.byId.get(state.at)
   const count = n.list ? Math.min(state.last === key ? state.count + 1 : 1, 4) : 1
-  const to = screen.edge[`${state.at}|${key}`]
-  if (to && (!n.list || count > n.inner[key])) return { at: to, last: null, count: 0 }
-  return { at: state.at, last: key, count }
+  const e = screen.edge[`${state.at}|${key}`]
+  if (e && (!n.list || count > n.inner[key]))
+    return { at: e.to, last: null, count: 0, guesses: state.guesses + e.guess }
+  return { at: state.at, last: key, count, guesses: state.guesses }
 }
 
 const stateId = (s) => `${s.at}|${s.last || ''}|${s.count}`
+const start0 = (at) => ({ at, last: null, count: 0, guesses: 0 })
 
-// Exhaustive breadth-first search over every reachable state; the fewest presses to the goal, or null.
-function bfsPresses(screen, start, goal) {
-  let frontier = [{ at: start, last: null, count: 0 }]
-  const seen = new Set(frontier.map(stateId))
-  for (let depth = 0; frontier.length; depth++) {
-    if (frontier.some((s) => s.at === goal)) return depth
-    const next = []
-    for (const s of frontier)
+// Exhaustive search over every reachable (node, run-of-keys) state for the lexicographically cheapest
+// (out-of-beam guesses, presses) pair to the goal, or null. Costs are small integers, so relax until stable.
+function bestCost(screen, start, goal) {
+  const best = new Map([[stateId(start0(start)), { guesses: 0, presses: 0, s: start0(start) }]])
+  const less = (a, b) => a.guesses < b.guesses || (a.guesses === b.guesses && a.presses < b.presses)
+  let changed = true
+  while (changed) {
+    changed = false
+    for (const cur of [...best.values()])
       for (const key of KEYS) {
-        const t = press(screen, s, key)
-        if (!seen.has(stateId(t))) (seen.add(stateId(t)), next.push(t))
+        const t = press(screen, cur.s, key)
+        const cand = { guesses: t.guesses, presses: cur.presses + 1, s: t }
+        const id = stateId(t)
+        // guesses accumulate along the path, so compare the path totals stored with the state
+        if (!best.has(id) || less(cand, best.get(id))) (best.set(id, cand), (changed = true))
       }
-    frontier = next
   }
-  return null
+  let out = null
+  for (const v of best.values()) if (v.s.at === goal && (!out || less(v, out))) out = v
+  return out && { guesses: out.guesses, presses: out.presses }
 }
 
-// Brute force over every key sequence up to `max` presses: is there one shorter than `limit` that
-// reaches the goal?
-function anySequenceReaches(screen, start, goal, limit) {
+// Brute force over every key sequence shorter than `limit`: does one reach the goal with at most `guesses`
+// out-of-beam guesses?
+function anySequenceReaches(screen, start, goal, limit, guesses) {
   const walk = (s, left) => {
-    if (s.at === goal) return true
+    if (s.at === goal && s.guesses <= guesses) return true
     if (left === 0) return false
     return KEYS.some((key) => walk(press(screen, s, key), left - 1))
   }
-  return walk({ at: start, last: null, count: 0 }, limit - 1)
+  return walk(start0(start), limit - 1)
 }
 
 describe('property: planner agrees with exhaustive search', () => {
-  it('matches the fewest presses and yields a valid route on 400 seeded random screens', () => {
+  it('matches the fewest out-of-beam guesses, then the fewest presses, and yields a valid route on 400 seeded random screens', () => {
     const rand = mulberry32(20261202)
     let routed = 0
     let unreachable = 0
+    let withGuesses = 0
     for (let i = 0; i < 400; i++) {
       const screen = randomScreen(rand)
       const start = screen.nodes[0].id
       const goal = screen.nodes[1 + Math.floor(rand() * (screen.nodes.length - 1))].id
       const plan = planRoute({ start, goals: new Set([goal]), edges: screen.edges })
-      const best = bfsPresses(screen, start, goal)
+      const best = bestCost(screen, start, goal)
       if (!plan) {
         expect(best, `screen ${i}: planner found no route but one exists`).toBeNull()
         unreachable++
         continue
       }
       routed++
-      expect(plan.presses, `screen ${i}`).toBe(best)
+      if (plan.guesses > 0) withGuesses++
+      expect({ guesses: plan.guesses, presses: plan.presses }, `screen ${i}`).toEqual(best)
       expect(plan.keys.length).toBe(plan.presses)
       // the route replays on the simulated screen and lands on the goal
-      let s = { at: start, last: null, count: 0 }
+      let s = start0(start)
       for (const key of plan.keys) s = press(screen, s, key)
       expect(s.at, `screen ${i}: route does not reach the goal`).toBe(goal)
       // route edges chain from the start to the goal
       let at = start
       for (const e of plan.route) {
         expect(e.from).toBe(at)
-        expect(screen.edge[`${e.from}|${e.key}`]).toBe(e.to)
+        expect(screen.edge[`${e.from}|${e.key}`].to).toBe(e.to)
         at = e.to
       }
       expect(at).toBe(goal)
       // no shorter key sequence exists (brute force, bounded to keep the test quick)
-      if (plan.presses <= 7) expect(anySequenceReaches(screen, start, goal, plan.presses)).toBe(false)
+      if (plan.presses <= 7) expect(anySequenceReaches(screen, start, goal, plan.presses, plan.guesses)).toBe(false)
     }
     expect(routed).toBeGreaterThan(100)
     expect(unreachable).toBeGreaterThan(5)
+    expect(withGuesses).toBeGreaterThan(20) // the guess component decides some of the routes
   })
 
   it('is deterministic: the same seed gives the same routes', () => {

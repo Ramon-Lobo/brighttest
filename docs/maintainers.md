@@ -314,7 +314,7 @@ core `fs`/`path`/`crypto` + global `fetch`. User-facing docs are under [E2E](/e2
 | `ecp.js` | ECP driver: `launch`/`keypress`/`text`/`deviceInfo`, and dev **screenshots over HTTP Digest** (hand-rolled with `node:crypto` — `fetch` has no digest — + a manual multipart body) |
 | `sgnodes.js` | fetch `query/sgnodes/all` with retry/backoff on render-thread RPC timeouts; settle-wait; tolerant XML→tree parser; typed errors (`LIMITED_MODE`, `CHANNEL_NOT_RUNNING`) |
 | `select.js` | selector matching over the parsed tree (`id`→`name=`, subtype, text, uri, index, filters) |
-| `navigate.js` | focus path-finding: geometry-driven D-pad loop with edge/convergence guards |
+| `navigate.js` | focus executor: plans over `focus-graph.js` (fewest out-of-beam guesses, then presses), one verified press at a time, re-plans on a mismatch, explores/retreats when no route is known |
 | `flow.js` | YAML-subset parser → shared step model, line-referenced errors (no `yaml` dep) |
 | `run.js` | the lane: preflight, `buildPlan` (matrix × device sharding), per-device `runHost`, step exec, reporting, exit codes; `parseTargets` resolves per-host passwords |
 | `record.js` | interactive TTY recorder → scaffolds a flow (`Recorder` is pure/testable) |
