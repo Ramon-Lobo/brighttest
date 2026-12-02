@@ -155,10 +155,9 @@ the fields `e2e inspect --id <x>` prints. Give it a selector, a `field:` name, a
 
 ## Focus navigation
 
-Roku has no tap: "click X" means moving focus to X with the D-pad. `focus: <selector>` runs a bounded,
-deterministic loop — read the focused node and the target's geometry, press toward it, wait for the UI to
-settle, re-read; back off to the orthogonal axis at an edge; give up with a clear error (and a screenshot)
-after `maxPresses`.
+Roku has no tap: "click X" means moving focus to X with the D-pad. `focus: <selector>` plans a route over
+the nodes that can hold focus, presses one key, waits for the UI to settle, re-reads and re-plans when focus
+lands elsewhere; it gives up with a clear error (and a screenshot) after `maxPresses`.
 
 ```yaml
 - focus: { id: settingsTile }              # navigate, then stop (does not Select)

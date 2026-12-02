@@ -89,12 +89,45 @@ describe('focusTo lists, grids and keyboards', () => {
         { tag: 'Button', id: 'go', b: [0, 500, 200, 60] },
       ],
       routes: { Down: { kb: 'go' } },
-      inner: { kb: { Down: 5 } }, // the default estimate is 4 presses; the cap is 6
+      inner: { kb: { Down: 5 } }, // the default estimate is 4 presses; the cap is 8
       start: 'kb',
     })
     const r = await focusTo(d, { id: 'go' }, FAST)
     expect(r.presses).toBe(6)
     expect(r.route.at(-1)).toMatchObject({ key: 'Down', to: '#go', drain: true })
+  })
+  // A mini keyboard keeps focus on one node through 6 Downs; the 7th hands focus to the next node.
+  for (const [inner, label] of [
+    [6, 'a mini keyboard that needs 7 presses (past the old cap of 6)'],
+    [7, 'a keyboard that needs exactly the cap (8 presses)'],
+  ]) {
+    it(`drains ${label}`, async () => {
+      const d = makeDevice({
+        nodes: [
+          { tag: 'MiniKeyboard', id: 'kb', b: [0, 0, 600, 300] },
+          { tag: 'Button', id: 'kbDone', b: [0, 500, 200, 60] },
+        ],
+        routes: { Down: { kb: 'kbDone' } },
+        inner: { kb: { Down: inner } },
+        start: 'kb',
+      })
+      const r = await focusTo(d, { id: 'kbDone' }, FAST)
+      expect(r.presses).toBe(inner + 1)
+      expect(d.state.keys).toEqual(Array(inner + 1).fill('Down'))
+    })
+  }
+  it('a keyboard that needs more than the cap fails after the cap on the pointing key, not before', async () => {
+    const d = makeDevice({
+      nodes: [
+        { tag: 'MiniKeyboard', id: 'kb', b: [0, 0, 600, 300] },
+        { tag: 'Button', id: 'kbDone', b: [0, 500, 200, 60] },
+      ],
+      routes: { Down: { kb: 'kbDone' } },
+      inner: { kb: { Down: 8 } },
+      start: 'kb',
+    })
+    await expect(focusTo(d, { id: 'kbDone' }, FAST)).rejects.toMatchObject({ code: 'FOCUS_FAILED' })
+    expect(d.state.keys.slice(0, 8)).toEqual(Array(8).fill('Down'))
   })
   it('a list that never releases focus is treated as absorbing: plan elsewhere, never past the cap', async () => {
     const d = makeDevice({
@@ -108,10 +141,10 @@ describe('focusTo lists, grids and keyboards', () => {
       start: 'list',
     })
     const r = await focusTo(d, { id: 'below' }, FAST)
-    // list is vertical-only: Right leaves at once. Down is tried up to the cap of 6 and not again.
+    // list is vertical-only: Right leaves at once. Down is tried up to the cap of 8 and not again.
     expect(d.state.focus).toBe('below')
     expect(d.state.keys.filter((k, i) => k === 'Down' && d.state.afterPress[i] === 'list').length).toBeLessThanOrEqual(
-      6,
+      8,
     )
     expect(r.route.some((e) => e.drain === true)).toBe(true)
   })

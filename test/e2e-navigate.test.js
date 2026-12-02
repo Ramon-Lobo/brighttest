@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { focusTo, center, distance, sameNode, subtreeFocused } from '../lib/e2e/navigate.js'
+import { focusTo, routeBound, center, distance, sameNode, subtreeFocused } from '../lib/e2e/navigate.js'
 import { parseTree, screenBounds, flatten } from '../lib/e2e/sgnodes.js'
 import { parseFlow } from '../lib/e2e/flow.js'
 import { focusRouteDetail } from '../lib/e2e/run.js'
@@ -134,12 +134,12 @@ describe('focusTo composite focus', () => {
     })
   }
   it('gives up past the cap with an edge error and bounded presses', async () => {
-    const d = makeStaticDevice({ subtype: 'Keyboard', still: 15 }) // cap is per axis (6 v + 6 h = 12), so 15 static presses can never get through (6 + 6 + one on each other key = 14)
+    const d = makeStaticDevice({ subtype: 'Keyboard', still: 20 }) // cap is per axis (8 v + 8 h = 16), so 20 static presses can never get through (8 + 8 + one on each other key = 18)
     await expect(focusTo(d, { id: 'runSearch' }, FAST)).rejects.toMatchObject({
       code: 'FOCUS_FAILED',
       message: expect.stringMatching(/reached an edge/),
     })
-    expect(d.state.presses).toBeLessThanOrEqual(14)
+    expect(d.state.presses).toBeLessThanOrEqual(18)
   })
   it('ordinary node tries each key once, pointing keys first, then reports the edge', async () => {
     const d = makeStaticDevice({ subtype: 'Button', still: 99 })
@@ -151,7 +151,7 @@ describe('focusTo composite focus', () => {
   it('a composite that never moves terminates with an error', async () => {
     const d = makeStaticDevice({ subtype: 'VKBGrid', still: 1e9 })
     await expect(focusTo(d, { id: 'runSearch' }, FAST)).rejects.toMatchObject({ code: 'FOCUS_FAILED' })
-    expect(d.state.presses).toBeLessThanOrEqual(14) // 6 + 6 on the pointing keys, one each on the other two
+    expect(d.state.presses).toBeLessThanOrEqual(18) // 8 + 8 on the pointing keys, one each on the other two
   })
   it('composite that moves to a new node on press 2 keeps converging', async () => {
     const d = makeStaticDevice({ subtype: 'Keyboard', still: 2, mid: true })
@@ -440,13 +440,60 @@ describe('focusTo backtracking (panel-routed dead ends)', () => {
     })
     expect(d.state.presses).toBeLessThan(30)
   })
-  it('fails at once, without pressing, when the cheapest route needs more presses than are left', async () => {
+  it('a budget too small for the planned route still presses, then stops at maxPresses', async () => {
+    // The route is not made of known moves, so the budget is not refused up front: the walk runs.
     const d = makePanelDevice({ spec: FLAT, routes: PANEL_ROUTES, start: 'saveA', items: { toggle: 3 } })
-    await expect(focusTo(d, { id: 'clear4' }, { ...FAST, maxPresses: 1 })).rejects.toMatchObject({
-      code: 'FOCUS_FAILED',
-      message: expect.stringMatching(/needs \d+ press\(es\) from #saveA but only 1 of maxPresses 1 are left/),
-    })
-    expect(d.state.presses).toBe(0)
+    await expect(focusTo(d, { id: 'clear4' }, { ...FAST, maxPresses: 1 })).rejects.toThrow(/gave up after 1 presses/)
+    expect(d.state.presses).toBe(1)
+  })
+  it('takes the cheaper route by presses when the one with fewer long shots does not fit the budget', async () => {
+    // a has b, c, d stacked below it and the target far to the lower right. The in-beam route is four presses
+    // (Down x3, Right); the app also routes Right from a straight to the target (a long shot, one press).
+    const spec = {
+      tag: 'Scene',
+      id: 'root',
+      bounds: [0, 0, 1920, 1080],
+      children: [
+        btn('a', [0, 0, 100, 50]),
+        btn('b', [0, 200, 100, 50]),
+        btn('c', [0, 400, 100, 50]),
+        btn('d', [0, 600, 100, 50]),
+        btn('t', [600, 600, 100, 50]),
+      ],
+    }
+    const routes = { Right: { a: 't' }, Down: { a: 'b', b: 'c', c: 'd' } }
+    for (const max of [1, 2]) {
+      const d = makePanelDevice({ spec, routes, start: 'a' })
+      const r = await focusTo(d, { id: 't' }, { ...FAST, maxPresses: max })
+      expect(r.route).toEqual([{ from: '#a', key: 'Right', to: '#t', source: 'geometry' }])
+      expect(d.state.keys).toEqual(['Right'])
+    }
+  })
+  it('does not refuse a budget the walk can meet after a wrong prediction (target scrolled out)', async () => {
+    // From c0 the target is four presses away, but the first Down skips a cell and the rest is two presses.
+    const state = { idx: 0, keys: [] }
+    const d = {
+      async keypress(key) {
+        state.keys.push(key)
+        if (key === 'Down') state.idx += state.keys.length === 1 ? 2 : 1
+        return 200
+      },
+      async ecpGet() {
+        const cell = (i) =>
+          `<Button name="c${i}" bounds="{0, ${i * 100}, 200, 60}"${state.idx === i ? ' focused="true"' : ''} />`
+        const shown = state.keys.length === 0 || state.idx >= 4
+        const tgt = shown
+          ? `<Button name="tgt" bounds="{0, 400, 200, 60}"${state.idx === 4 ? ' focused="true"' : ''} />`
+          : ''
+        return {
+          status: 200,
+          text: `<sgnodes><All_Nodes node-count="4"><Default name="" /><Scene name="root" bounds="{0, 0, 1920, 1080}">${[0, 1, 2, 3].map(cell).join('')}${tgt}</Scene></All_Nodes><status>OK</status></sgnodes>`,
+        }
+      },
+    }
+    const r = await focusTo(d, { id: 'tgt' }, { ...FAST, maxPresses: 3 })
+    expect(r.presses).toBe(3)
+    expect(state.keys).toEqual(['Down', 'Down', 'Down'])
   })
   it('counts explore and retreat presses against maxPresses', async () => {
     const spec = {
@@ -486,7 +533,8 @@ describe('focusTo backtracking (panel-routed dead ends)', () => {
 })
 
 // The panel from the field reports, from saveA with geometry alone: press counts of the 01/02 navigator on the
-// same fake (old) against the planner (new). The planner must never need more than the old navigator.
+// same fake (old) against the planner (new). From these save-A starts the planner never needs more than the old
+// navigator (other starts can take one more press).
 describe('focusTo press counts on the panel fake (from saveA)', () => {
   const OLD = {
     FLAT: { toggle: 2, clear4: 20, apply: 6, clear1: 7, clear2: 9, fieldC: 10 },
@@ -663,5 +711,31 @@ describe('focus step detail', () => {
     const d = makePanelDevice({ spec: NESTED, routes: PANEL_ROUTES, start: 'saveA', items: { toggle: 3 } })
     const { presses, route: r, screen } = await focusTo(d, { id: 'toggle' }, FAST)
     expect(focusRouteDetail(presses, r, screen)).toBe('2 presses on screen "panel": geometry 2')
+  })
+})
+
+describe('routeBound (the up-front budget check)', () => {
+  const edge = (over) => ({
+    from: '#a',
+    key: 'Down',
+    to: '#b',
+    source: 'geometry',
+    presses: 1,
+    cap: 1,
+    drain: false,
+    ...over,
+  })
+  it('counts a drain of unknown depth as one press and is not exact', () => {
+    expect(routeBound([edge({ drain: true, presses: 4, cap: 8 })])).toEqual({ presses: 1, known: false })
+  })
+  it('is exact when every edge is known: a known drain keeps its full count', () => {
+    const route = [
+      edge({ source: 'observed', drain: true, presses: 3, cap: 3 }),
+      edge({ source: 'map', from: '#b', to: '#c', presses: 1 }),
+    ]
+    expect(routeBound(route)).toEqual({ presses: 4, known: true })
+  })
+  it('one geometry edge makes the bound inexact', () => {
+    expect(routeBound([edge({ source: 'observed' }), edge({ source: 'geometry' })]).known).toBe(false)
   })
 })
