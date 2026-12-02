@@ -8,10 +8,10 @@ Versions follow semver; while on 0.x, a minor release may contain breaking chang
 ### Features
 - **E2E:** `focus:` plans its route. It predicts which node each arrow key reaches from the settled tree, picks the route
   with the fewest long-shot guesses and then the fewest presses, and re-plans from the real position when focus lands
-  elsewhere; a panel that needed 20 presses now needs 10. It fails at once, before pressing, when the route cannot fit in
-  `maxPresses` (`needs <n> press(es) ... left`), undoes a press that left the screen with the opposite key (or fails with
+  elsewhere (on the simulated test panel, not hardware, a target that took 20 presses now takes 10; a device measured 13).
+  It refuses a budget up front (`needs <n> press(es) ... left`) only when every move on its cheapest route is a known one, undoes a press that left the screen with the opposite key (or fails with
   `pressing <key> on #<id> left the screen and <opposite> did not bring it back`), and the step detail names the route
-  (`10 presses on screen "settings-menu": geometry 8, explore 2`). The `not converging` guard is gone: with
+  (`10 presses on screen "panel": geometry 10`). The `not converging` guard is gone: with
   `maxPresses` up to 1000, a device that never settles on the target can use the whole budget.
 - **E2E:** `brighttest e2e screens check [<file|dir>…] [--json]` validates screen map files offline (no device, no
   lease, no network); default `flows/screens/`. Exit 0 valid, 2 usage, 3 invalid, unreadable, or a directory with no
@@ -60,7 +60,7 @@ Versions follow semver; while on 0.x, a minor release may contain breaking chang
 - **E2E:** `focus:` backtracks. When a node has no exit toward the target it tries the other keys (the way it came
   first), then retreats to an earlier node with an untried key, within `maxPresses`. `reached an edge` now appears
   only when no untried key is left anywhere it can get back to, and lists the keys pressed; lists and grids get
-  the same repeated-press allowance keyboards had (single-column lists along Up/Down only; a list longer than 6 items still blocks). `gave up after N presses` lists the keys pressed.
+  the same repeated-press allowance keyboards had (single-column lists along Up/Down only; a list longer than 8 items still blocks). `gave up after N presses` lists the keys pressed.
 - **Studio:** connecting a device from the Devices page now creates the instrument hub for it (a Studio started with no
   device had none) or replaces the one bound to the previous device, so the State and Network panels work after the
   connect. A connect during a run or a build install is refused with 409 `RUN_IN_PROGRESS` or `INSTALL_IN_PROGRESS`

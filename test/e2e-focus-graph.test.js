@@ -8,6 +8,7 @@ import {
   screenLabel,
   focusedRecord,
   predictTarget,
+  predictEdge,
   buildEdges,
   planRoute,
 } from '../lib/e2e/focus-graph.js'
@@ -208,6 +209,40 @@ describe('predicted edges', () => {
   })
 })
 
+describe('in-beam tagging', () => {
+  it('predictEdge says whether the winner overlaps the focused rect on the other axis', () => {
+    const { cands } = analyse(
+      scene(button('a', 0, 0, { focused: true }), button('right', 400, 0), button('diag', 400, 300)),
+    )
+    const a = cands.find((c) => c.identity === '#a')
+    expect(predictEdge(a, 'Right', cands)).toMatchObject({ inBeam: true, b: { identity: '#right' } })
+    expect(predictEdge(a, 'Down', cands)).toMatchObject({ inBeam: false, b: { identity: '#diag' } })
+    expect(predictEdge(a, 'Up', cands)).toBeNull()
+  })
+  it('geometry edges carry guess 0 in beam and 1 out of beam; known edges carry 0', () => {
+    const { edges } = analyse(
+      scene(button('a', 0, 0, { focused: true }), button('right', 400, 0), button('diag', 400, 300)),
+    )
+    const known = [{ from: '#right', key: 'Down', to: '#diag', source: 'observed' }]
+    const e = edges({ known })
+    expect(e.find((x) => x.from === '#a' && x.key === 'Right')).toMatchObject({ source: 'geometry', guess: 0 })
+    expect(e.find((x) => x.from === '#a' && x.key === 'Down')).toMatchObject({ source: 'geometry', guess: 1 })
+    expect(e.find((x) => x.from === '#right' && x.key === 'Down')).toMatchObject({ source: 'observed', guess: 0 })
+  })
+  it('planRoute prefers fewer guesses over fewer presses, and pressesFirst reverses that', () => {
+    const { edges, cands } = analyse(
+      scene(button('a', 0, 0, { focused: true }), button('m', 0, 200), button('m2', 500, 200), button('t', 500, 500)),
+    )
+    const e = edges()
+    // in beam all the way: Down to m, Right to m2, Down to t (three presses); Right from a to m2 is a long shot
+    const safe = route(cands, e, '#a', '#t')
+    expect(safe).toMatchObject({ presses: 3, guesses: 0, keys: ['Down', 'Right', 'Down'] })
+    const fast = planRoute({ start: '#a', goals: new Set(['#t']), edges: e, pressesFirst: true })
+    expect(fast.presses).toBe(2)
+    expect(fast.guesses).toBeGreaterThan(0)
+  })
+})
+
 describe('route planning', () => {
   it('routes a nested toggle in 2 presses', () => {
     const roots = scene(
@@ -323,9 +358,9 @@ describe('lists, grids and keyboards (drains)', () => {
     expect(e.find((x) => x.key === 'Right')).toMatchObject({ to: '#right', presses: 1, drain: false })
   })
 
-  it('unknown drain assumes 3 inner presses (cost 4) with a cap of 6', () => {
+  it('unknown drain assumes 3 inner presses (cost 4) with a cap of 8', () => {
     const { edges } = analyse(listScreen('LabelList'))
-    expect(edges().find((x) => x.key === 'Down')).toMatchObject({ presses: 4, cap: 6, drain: true })
+    expect(edges().find((x) => x.key === 'Down')).toMatchObject({ presses: 4, cap: 8, drain: true })
   })
 
   it('uses the largest observed drain, and a map value over it', () => {
@@ -387,7 +422,7 @@ describe('lists, grids and keyboards (drains)', () => {
     const { edges } = analyse(listScreen('LabelList'))
     const composites = { '#menu': { inner: { Down: -2 } } }
     const known = [{ from: '#menu', key: 'Down', to: '#below', source: 'observed', drain: -1 }]
-    expect(edges({ composites, known }).find((x) => x.key === 'Down')).toMatchObject({ presses: 4, cap: 6 })
+    expect(edges({ composites, known }).find((x) => x.key === 'Down')).toMatchObject({ presses: 4, cap: 8 })
   })
 
   it('keeps the larger drain when the same fact is seen twice', () => {
