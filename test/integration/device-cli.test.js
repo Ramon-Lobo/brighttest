@@ -205,6 +205,8 @@ describe('brighttest device', () => {
     const snapshot = () =>
       fs
         .readdirSync(path.join(dir, 'leases', '127.0.0.1'))
+        // The live holder's own transient files (atomic-write temp file, reclaim mutex) are not watch's doing.
+        .filter((n) => n !== 'reclaim.lock' && !/^holder\.json\..*\.tmp$/.test(n))
         .sort()
         .join(',')
     const before = snapshot()
