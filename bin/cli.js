@@ -549,6 +549,65 @@ function parseE2eArgs(rest) {
   return opts
 }
 
+// `brighttest e2e screens <action>` — screen maps (offline library tools). Actions are a table so more can be added.
+const SCREENS_SPEC = {
+  json: { flags: ['--json'], type: 'boolean' },
+  help: { flags: ['--help', '-h'], type: 'boolean' },
+}
+const SCREENS_HELP = `
+brighttest e2e screens — screen maps for the focus navigator (one *.screen.json file per screen)
+
+Usage:
+  brighttest e2e screens check [<file|dir>…] [--json]
+
+  check   Load and validate every screen map offline (no device, no lease, no network). Default path:
+          flows/screens/ in the current directory (until the project
+          setting exists). Each finding prints with its JSON pointer.
+
+Options:
+  --json   Print one JSON object: { ok, maps, errors, warnings } with file, pointer, rule and message per finding
+
+A folder literally named screens must be given as ./screens (a bare "e2e screens" is this command).
+
+Exit codes: 0 every map is valid (warnings allowed) | 2 usage error or a path that does not exist
+            3 a map is invalid, unreadable, or a directory holds no maps
+`
+const SCREENS_ACTIONS = {
+  check(args, o) {
+    const r = require('../lib/e2e/screen-maps').checkPaths(args)
+    if (r.missing.length) {
+      for (const m of r.missing) console.error(`[brighttest e2e screens] no such file or directory: ${m}`)
+      return 2
+    }
+    const ok = r.errors.length === 0
+    if (o.json) {
+      console.log(JSON.stringify({ ok, maps: r.maps, errors: r.errors, warnings: r.warnings }, null, 2))
+      return ok ? 0 : 3
+    }
+    const line = (f) => `${f.file}#${f.pointer}: ${f.severity} ${f.rule}: ${f.message}`
+    for (const f of r.errors) console.log(line(f))
+    for (const f of r.warnings) console.log(line(f))
+    const n = (c, w) => `${c} ${w}${c === 1 ? '' : 's'}`
+    console.log(
+      `${ok ? 'ok' : 'invalid'}: ${n(r.maps, 'valid map')}, ${n(r.errors.length, 'error')}, ${n(r.warnings.length, 'warning')}`,
+    )
+    return ok ? 0 : 3
+  },
+}
+function runScreens(rest) {
+  const r = parseFlags(SCREENS_SPEC, rest)
+  if (r.values.help) {
+    console.log(SCREENS_HELP)
+    return 0
+  }
+  const [action, ...args] = r.positionals
+  const errors = [...r.errors]
+  if (!action) errors.push(`needs an action: ${Object.keys(SCREENS_ACTIONS).join(', ')}`)
+  else if (!Object.hasOwn(SCREENS_ACTIONS, action)) errors.push(`unknown action "${action}"`)
+  if (errors.length) return usageErrors('e2e screens', errors)
+  return SCREENS_ACTIONS[action](args, r.values)
+}
+
 const E2E_HELP = `
 brighttest e2e — deterministic on-device UI tests (author-first, no AI in the loop)
 
@@ -563,6 +622,7 @@ Usage:
   brighttest e2e record [-o <file>] Interactively drive the device and scaffold a flow file
   brighttest e2e lint <flow…>       Warn about selectors that cannot match (e.g. subtype: Group)
   brighttest e2e stamp <src> -o <d> Copy a project, injecting ids onto un-annotated nodes (E2E build)
+  brighttest e2e screens check      Validate the screen maps offline (see: e2e screens --help)
 
 Node detail (inspect with a selector — targets a node you see on screen):
   --id <x> / --subtype <s> / --text <t> / --text-contains <t> / --uri <u> / --focused / --index <n>
@@ -1128,6 +1188,7 @@ async function runCommand(argv) {
   if (argv[0] === 'builds') {
     return await require('../lib/builds/cli').run(argv.slice(1))
   }
+  if (argv[0] === 'e2e' && argv[1] === 'screens') return runScreens(argv.slice(2))
   if (argv[0] === 'e2e') {
     const eOpts = parseE2eArgs(argv.slice(1))
     if (eOpts.help) {

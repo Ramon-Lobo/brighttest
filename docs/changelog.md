@@ -6,6 +6,9 @@ Versions follow semver; while on 0.x, a minor release may contain breaking chang
 ## Unreleased {#unreleased}
 
 ### Features
+- **E2E:** `brighttest e2e screens check [<file|dir>…] [--json]` validates screen map files offline (no device, no
+  lease, no network); default `flows/screens/`. Exit 0 valid, 2 usage, 3 invalid, unreadable, or a directory with no
+  maps. A folder literally named `screens` can no longer be run as `e2e screens`; use `e2e ./screens`.
 - **Studio:** server capture: one bounded ffmpeg process on the Studio machine serves a capture device as an MJPEG
   stream (`/api/feed.mjpg`) and a latest-frame JPEG (`/api/feed/latest.jpg`), with `/api/feed/status`, `select` and
   `restart`. No lease, no Roku call, stopped when the last viewer leaves or Studio exits.
