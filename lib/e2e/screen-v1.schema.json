@@ -1,0 +1,314 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "brighttest-screen/v1",
+  "title": "brighttest screen map",
+  "description": "One screen or menu: how focus moves between nodes. The brighttest validator is the authority; rules that JSON Schema cannot express (duplicate edges, wrap conflicts, name equals file name, library and path checks) are not in this file.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "schema": {
+      "const": "brighttest-screen/v1"
+    },
+    "name": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]{0,47}$"
+    },
+    "description": {
+      "type": "string",
+      "minLength": 0,
+      "maxLength": 300
+    },
+    "provenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "author": {
+          "enum": [
+            "app",
+            "agent",
+            "capture"
+          ]
+        },
+        "createdFrom": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 300
+        },
+        "date": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "tool": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 40
+        }
+      }
+    },
+    "match": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "present": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "minItems": 1,
+          "maxItems": 50
+        },
+        "absent": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "minItems": 0,
+          "maxItems": 50
+        },
+        "focusWithin": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        }
+      },
+      "required": [
+        "present"
+      ]
+    },
+    "nodes": {
+      "type": "object",
+      "propertyNames": {
+        "minLength": 1,
+        "maxLength": 100,
+        "not": {
+          "enum": [
+            "__proto__",
+            "constructor",
+            "prototype"
+          ]
+        }
+      },
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          },
+          "subtype": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          },
+          "textContains": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          },
+          "uri": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          },
+          "index": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "minProperties": 1
+      }
+    },
+    "composites": {
+      "type": "object",
+      "propertyNames": {
+        "minLength": 1,
+        "maxLength": 100,
+        "not": {
+          "enum": [
+            "__proto__",
+            "constructor",
+            "prototype"
+          ]
+        }
+      },
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "inner": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "Up": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 200
+              },
+              "Down": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 200
+              },
+              "Left": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 200
+              },
+              "Right": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 200
+              }
+            }
+          },
+          "wrap": {
+            "type": "array",
+            "items": {
+              "enum": [
+                "Up",
+                "Down",
+                "Left",
+                "Right"
+              ]
+            },
+            "maxItems": 4
+          }
+        }
+      }
+    },
+    "complete": {
+      "type": "boolean"
+    },
+    "edges": {
+      "type": "array",
+      "maxItems": 2000,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "from": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "key": {
+            "enum": [
+              "Up",
+              "Down",
+              "Left",
+              "Right"
+            ]
+          },
+          "to": {
+            "oneOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                },
+                "minItems": 2,
+                "maxItems": 8,
+                "uniqueItems": true
+              },
+              {
+                "type": "null"
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "screen": {
+                    "oneOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^[a-z0-9][a-z0-9-]{0,47}$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "screen"
+                ]
+              }
+            ]
+          },
+          "when": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "present": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                },
+                "minItems": 0,
+                "maxItems": 50
+              },
+              "absent": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                },
+                "minItems": 0,
+                "maxItems": 50
+              }
+            }
+          },
+          "ref": {
+            "type": "string",
+            "minLength": 0,
+            "maxLength": 300
+          },
+          "note": {
+            "type": "string",
+            "minLength": 0,
+            "maxLength": 300
+          },
+          "observed": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "from",
+          "key",
+          "to"
+        ]
+      }
+    }
+  },
+  "required": [
+    "schema",
+    "name",
+    "match",
+    "edges"
+  ]
+}
