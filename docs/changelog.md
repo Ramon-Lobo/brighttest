@@ -6,6 +6,13 @@ Versions follow semver; while on 0.x, a minor release may contain breaking chang
 ## Unreleased {#unreleased}
 
 ### Features
+- **E2E:** `focus:` plans its route. It predicts which node each arrow key reaches from the settled tree, picks the route
+  with the fewest long-shot guesses and then the fewest presses, and re-plans from the real position when focus lands
+  elsewhere; a panel that needed 20 presses now needs 10. It fails at once, before pressing, when the route cannot fit in
+  `maxPresses` (`needs <n> press(es) ... left`), undoes a press that left the screen with the opposite key (or fails with
+  `pressing <key> on #<id> left the screen and <opposite> did not bring it back`), and the step detail names the route
+  (`10 presses on screen "settings-menu": geometry 8, explore 2`). The `not converging` guard is gone: with
+  `maxPresses` up to 1000, a device that never settles on the target can use the whole budget.
 - **E2E:** `brighttest e2e screens check [<file|dir>…] [--json]` validates screen map files offline (no device, no
   lease, no network); default `flows/screens/`. Exit 0 valid, 2 usage, 3 invalid, unreadable, or a directory with no
   maps. A folder literally named `screens` can no longer be run as `e2e screens`; use `e2e ./screens`.
