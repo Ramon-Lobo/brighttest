@@ -32,6 +32,15 @@ Write Rooibos specs once; run **headless** (brs-node simulator, default), **on-d
 8. **No client references.** Never mention the client or employer, or any client-owned app, source or fixtures (including the names in this folder's parent path), in code, docs, designs, tests, fixtures, commits, PRs or issues. Use generic, self-contained fixture apps. Every feature's tests and acceptance steps must be writable as a hand-off brief that another agent or person can execute without any private context.
 9. **The Roku is a leased, serialized resource.** Every device access goes through a brighttest lane or `brighttest device with -- <cmd>` (session: `device lock` + inline `BRIGHTTEST_LEASE=`, Phase 2). Never hold the lease while not using the device; never pass `--no-lease`/`BRIGHTTEST_NO_LEASE`.
 
+## Processes and shell (all agents)
+- Bound every process that can outlive one command (load generators, wait or poll loops, servers, watchers, background runs): wrap it in `timeout <seconds>` (macOS: `perl -e 'alarm N; exec @ARGV'`) and install the cleanup first (`trap 'kill $(jobs -p) 2>/dev/null' EXIT INT TERM`). Prefer a process group you can kill as a unit.
+- Poll loops need a deadline (`until cond || [ $SECONDS -gt N ]; do sleep 2; done`); never an open-ended `until`, never chained sleeps.
+- Flake load: at most 4 busy loops, each under `timeout`, never more than the core count minus 2.
+- Record the pid of each process you start and kill that exact pid; never `pkill` or `killall` by name (other lanes run the same tools). Before you report, list what still runs (`jobs`, `ps -axo pid,ppid,etime,command | grep <your tools>`) and kill your leftovers.
+- The shell is zsh: an unquoted `$VAR` holding several words stays one argument. Use explicit paths or arrays (`"${args[@]}"`); never build a command in a string.
+- Never print process environments (`env`, `printenv`, `ps e`, `pgrep -fl`).
+- Removal is dry-run first: list what it would touch (`git worktree list`, `git clean -n`, `ls`), remove only what you created in this task, never another lane's worktree, branch or scratch.
+
 ## Verification
 - `npm run test:unit` (fast) · `npm run test:integration` (spawns CLI + simulator) · `npm test` (both).
 - Studio client: `npm run studio:build`. Docs: `npm run docs:build`.
