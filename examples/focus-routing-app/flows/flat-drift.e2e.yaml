@@ -1,0 +1,11 @@
+# Drift: with drift=1 Down from saveB skips the toggle and lands on saveC, so the
+# route to clear4 is Down x4, Right x3 (7 presses) instead of 10.
+appId: dev
+config: { timeout: 20 }
+steps:
+  - launch: { contentId: flat, mediaType: screen, drift: 1 }
+  - assertFocused: { id: saveA }
+  - press: { key: Down, count: 4 }
+  - assertFocused: { id: clear1 }
+  - focus: { id: clear4 }
+  - assertFocused: { id: clear4 }

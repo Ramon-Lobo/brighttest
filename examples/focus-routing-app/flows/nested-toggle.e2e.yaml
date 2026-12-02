@@ -1,0 +1,9 @@
+# Nested panel: the toggle sits in its own LayoutGroup, two rows below saveA.
+# Manual route: Down x2 (saveA, saveB, toggle).
+appId: dev
+config: { timeout: 20 }
+steps:
+  - launch: { contentId: nested, mediaType: screen }
+  - assertFocused: { id: saveA }
+  - focus: { id: toggle }
+  - assertFocused: { id: toggle }

@@ -1,0 +1,15 @@
+# Side navigation is reached by Left from the first list (one press) and left again
+# by Right. Lists wrap or stop at their ends; item cursors are not visible to ECP.
+appId: dev
+config: { timeout: 20 }
+steps:
+  - launch: { contentId: lists, mediaType: screen }
+  - assertFocused: { id: plainList }
+  - press: Left
+  - assertFocused: { id: navA }
+  - press: Right
+  - assertFocused: { id: plainList }
+  - press: Right
+  - assertFocused: { id: wrapList }
+  - focus: { id: navB }
+  - assertFocused: { id: navB }

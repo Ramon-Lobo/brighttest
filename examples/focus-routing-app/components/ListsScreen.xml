@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component name="ListsScreen" extends="Group">
+  <interface>
+    <field id="drift" type="boolean" value="false" />
+  </interface>
+  <script type="text/brightscript" uri="ListsScreen.brs" />
+  <script type="text/brightscript" uri="pkg:/components/Routing.brs" />
+  <children>
+    <Button id="navA" text="Nav A" minWidth="200" translation="[0, 100]" />
+    <Button id="navB" text="Nav B" minWidth="200" translation="[0, 200]" />
+    <Button id="navC" text="Nav C" minWidth="200" translation="[0, 300]" />
+    <!-- plainList does not wrap; wrapList wraps from the last item to the first. -->
+    <LabelList id="plainList" itemSize="[300, 50]" numRows="4" vertFocusAnimationStyle="floatingFocus" translation="[300, 100]" />
+    <LabelList id="wrapList" itemSize="[300, 50]" numRows="4" vertFocusAnimationStyle="fixedFocusWrap" translation="[700, 100]" />
+  </children>
+</component>

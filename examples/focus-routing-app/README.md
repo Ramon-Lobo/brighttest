@@ -1,0 +1,87 @@
+# focus-routing-app
+
+A small, generic Roku channel whose screens route focus in BrightScript (`onKeyEvent` + `setFocus`), the way many
+settings panels do. Nothing about the routing is visible through ECP (custom fields are never dumped), so a
+`focus:` step has to work from geometry and from what it observes. Invented content only. It is the fixture for
+e2e focus-navigation device checks; it has no unit specs, its acceptance is a device run.
+
+## Screens
+
+Launch `contentId` picks the screen (default `nested`). `drift=1` swaps one route on the two panel screens.
+
+| `contentId` | Screen                                                                                   | What it exercises                                                                        |
+| ----------- | ---------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| `nested`    | `NestedPanel`: a centred vertical `LayoutGroup` of row `LayoutGroup`s                    | bounds are relative to each parent, so the toggle and `clear4` look closer than they are |
+| `flat`      | `FlatPanel`: same ids, every node a direct child with an explicit translation            | dead ends: `fieldA` and `fieldB` offer no Down; the larger-delta axis leads into them    |
+| `lists`     | side nav (`navA..navC`) left, `plainList` (no wrap) and `wrapList` (wraps), 4 items each | an exit by Left, list end behaviour                                                      |
+| `keyboard`  | `MiniKeyboard` (`kb`) above a `Done` button (`kbDone`)                                   | how many presses the keyboard drains before handing focus on                             |
+| `memory`    | `memTop`, a row `memA..memC` that remembers its last item, `memBottom`, side nav         | focus memory                                                                             |
+
+Panel routes (nested and flat share them; the panel routes, the nodes do not). The toggle (`toggle`, 3 items)
+moves between its items itself and hands Up from the first and Down from the last to the panel (no wrapping).
+
+| from             | Down                | Up                   | Right      | Left           |
+| ---------------- | ------------------- | -------------------- | ---------- | -------------- |
+| `saveA`          | `saveB`             | none                 | `fieldA`   | none           |
+| `fieldA`         | none                | none                 | none       | `saveA`        |
+| `saveB`          | `toggle`            | `saveA`              | `fieldB`   | none           |
+| `fieldB`         | none                | none                 | none       | `saveB`        |
+| `toggle`         | `saveC` (last item) | `saveB` (first item) | none       | none           |
+| `saveC`          | `apply`             | `toggle`             | `fieldC`   | none           |
+| `fieldC`         | none                | none                 | none       | `saveC`        |
+| `apply`          | `clear1`            | `saveC`              | none       | none           |
+| `clear1..clear4` | none                | `apply`              | next clear | previous clear |
+
+Shortest routes from the start (`saveA`). These are the minimum, not the expected press count of a `focus:` step:
+
+- `toggle`: Down x2 (`saveB`, `toggle`).
+- `clear4`: Down x7 (`saveB`, three toggle items, `saveC`, `apply`, `clear1`) then Right x3 = 10 presses (shortest).
+- Drift (`drift=1`): Down from `saveB` goes to `saveC`, skipping the toggle. `clear4` is then Down x4, Right x3 = 7 (shortest).
+
+Memory screen: from `memTop`, Down enters the row at `memA` the first time and at the last focused item after that;
+Left from `memA` exits to `navA`, Right from the nav returns to the remembered item.
+
+## Flows (`flows/`)
+
+| Flow                | Expected on a device                                                                                                                       |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `nested-toggle`     | reaches `toggle` within `maxPresses` (30); shortest route 2                                                                                |
+| `nested-clear4`     | reaches `clear4` within `maxPresses` (30); shortest route 10                                                                               |
+| `flat-toggle`       | control, reaches `toggle` within `maxPresses` (30); shortest route 2                                                                       |
+| `flat-clear4`       | reaches `clear4` within `maxPresses` (30); shortest route 10 (a first attempt that goes right must step back out of the `fieldB` dead end) |
+| `flat-manual-route` | control with explicit presses, always passes (Down x7, Right x3)                                                                           |
+| `flat-drift`        | Down x4 to `clear1`, then `focus:` to `clear4` (shortest 3 more presses)                                                                   |
+| `lists-exit`        | Left to the nav, Right back, `focus:` to `navB`                                                                                            |
+| `keyboard-drain`    | exploratory, the Down count is whatever the keyboard needs; record it                                                                      |
+| `memory-row`        | row remembers `memC` across Up and Down                                                                                                    |
+
+The `focus:` flows are the ones a navigation change should be judged on; the manual-route flow is the baseline that
+tells a fixture or device problem apart from a `focus:` problem.
+
+## Run on a real Roku (through the lease)
+
+Run from the repository root. `<ip>` is the device, `<me>` your agent name. Installing and running both take the
+device lease; never bypass it.
+
+```
+cd examples/focus-routing-app
+zip -r /absolute/scratch/dir/focus-routing.zip manifest source components images
+cd ../..
+node bin/cli.js builds install /absolute/scratch/dir/focus-routing.zip --host <ip> --as <me> --purpose "focus fixture install"
+node bin/cli.js e2e run examples/focus-routing-app/flows --host <ip> --as <me> --purpose "focus fixture run"
+```
+
+Run one flow with `e2e run examples/focus-routing-app/flows/flat-clear4.e2e.yaml --host <ip>`. Add `--junit <file>`
+to keep the results. The press count of each `focus:` step is in the step detail as `{id: "clear4"} (N presses)`;
+note it next to the shortest routes above.
+
+Pass criterion: the step reaches the target within `maxPresses` (30). Reference values from the current navigator
+(simulated, not device runs): `flat-clear4` 20 presses, `nested-clear4` 24. A better planner should approach the
+shortest route (10).
+
+What to expect: the `flat-manual-route` and `*-toggle` controls pass; the others pass
+when `focus:` handles parent-relative bounds and dead ends, and fail with `focus:` errors (`gave up after 30
+presses`, `reached an edge`) when it does not. Keyboard drain counts, list wrap behaviour and focus memory are
+device facts: record what you see.
+
+The channel reads only `contentId` and `drift` from the launch parameters.

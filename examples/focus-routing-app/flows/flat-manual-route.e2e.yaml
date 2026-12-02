@@ -1,0 +1,10 @@
+# Control: the known route as explicit presses. Passes with any focus: implementation.
+appId: dev
+config: { timeout: 20 }
+steps:
+  - launch: { contentId: flat, mediaType: screen }
+  - assertFocused: { id: saveA }
+  - press: { key: Down, count: 7 }
+  - assertFocused: { id: clear1 }
+  - press: { key: Right, count: 3 }
+  - assertFocused: { id: clear4 }

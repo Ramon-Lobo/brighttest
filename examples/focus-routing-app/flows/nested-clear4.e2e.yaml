@@ -1,0 +1,8 @@
+# Nested panel, deep target. Shortest route: Down x7, Right x3 (10 presses); pass = within maxPresses (30).
+appId: dev
+config: { timeout: 20 }
+steps:
+  - launch: { contentId: nested, mediaType: screen }
+  - assertFocused: { id: saveA }
+  - focus: { id: clear4 }
+  - assertFocused: { id: clear4 }

@@ -1,0 +1,18 @@
+# Focus memory: the row remembers the last item. memTop -> memA (Down), memB, memC
+# (Right x2, 3 presses), Up to memTop, Down again lands on memC, not memA.
+appId: dev
+config: { timeout: 20 }
+steps:
+  - launch: { contentId: memory, mediaType: screen }
+  - assertFocused: { id: memTop }
+  - press: Down
+  - press: { key: Right, count: 2 }
+  - assertFocused: { id: memC }
+  - press: Up
+  - assertFocused: { id: memTop }
+  - press: Down
+  - assertFocused: { id: memC }
+  - press: Down
+  - assertFocused: { id: memBottom }
+  - press: Up
+  - assertFocused: { id: memC }

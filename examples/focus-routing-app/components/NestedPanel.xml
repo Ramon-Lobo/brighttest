@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component name="NestedPanel" extends="Group">
+  <interface>
+    <field id="drift" type="boolean" value="false" />
+  </interface>
+  <script type="text/brightscript" uri="PanelKeys.brs" />
+  <script type="text/brightscript" uri="pkg:/components/Routing.brs" />
+  <children>
+    <LayoutGroup id="content" layoutDirection="vert" vertAlignment="center" itemSpacings="[20]" translation="[0, 480]">
+      <LayoutGroup id="rowA" layoutDirection="horiz" itemSpacings="[20]">
+        <Button id="saveA" text="Save A" minWidth="200" />
+        <Button id="fieldA" text="Field A" minWidth="500" />
+      </LayoutGroup>
+      <LayoutGroup id="rowB" layoutDirection="horiz" itemSpacings="[20]">
+        <Button id="saveB" text="Save B" minWidth="200" />
+        <Button id="fieldB" text="Field B" minWidth="500" />
+      </LayoutGroup>
+      <LabelList id="toggle" itemSize="[400, 50]" numRows="3" vertFocusAnimationStyle="floatingFocus" />
+      <LayoutGroup id="rowC" layoutDirection="horiz" itemSpacings="[20]">
+        <Button id="saveC" text="Save C" minWidth="200" />
+        <Button id="fieldC" text="Field C" minWidth="500" />
+      </LayoutGroup>
+      <Button id="apply" text="Apply" minWidth="200" />
+      <LayoutGroup id="clearRow" layoutDirection="horiz" itemSpacings="[10]">
+        <Button id="clear1" text="Clear 1" minWidth="150" />
+        <Button id="clear2" text="Clear 2" minWidth="150" />
+        <Button id="clear3" text="Clear 3" minWidth="150" />
+        <Button id="clear4" text="Clear 4" minWidth="150" />
+      </LayoutGroup>
+    </LayoutGroup>
+  </children>
+</component>
