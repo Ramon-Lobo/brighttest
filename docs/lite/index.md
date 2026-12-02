@@ -1,4 +1,10 @@
-# brighttest
+---
+layout: home
+title: brighttest
+markdownStyles: false
+---
+
+<Landing>
 
 ::: info At a glance
 **What it is for:** brighttest tests plain BrightScript Roku projects. You write a test once in Rooibos syntax, and
@@ -29,22 +35,6 @@ npx brighttest --coverage --lcov coverage/lcov.info   # no device
 npx brighttest --device --host <roku-ip> --password <dev-pw>
 ```
 :::
-
-## What you get
-
-Each feature in one line, with where to read more.
-
-| Feature | What it gives you | Read |
-|---|---|---|
-| CI without devices | The default lane runs specs on a BrightScript simulator in Node | [Quick start](/guide/getting-started) |
-| Mocking and coverage | Full Rooibos assertions and mocks, plus real coverage and LCOV, headless | [Writing tests](/writing-tests/) |
-| Fast feedback | Sub-second local runs (`--no-sgnode`), with no package, sideload, ECP or telnet cycle | [Headless vs device](/writing-tests/headless-vs-device) |
-| One spec, every lane | The same `.spec.bs` runs headless and on the device, including `@SGNode` suites | [Headless vs device](/writing-tests/headless-vs-device) |
-| On-device E2E | YAML flows that launch, drive the D-pad, type and assert on the live SceneGraph, with focus path-finding, screenshots and video | [E2E](/e2e/) |
-| Studio | A local web app for a device: live SceneGraph, remote, flow authoring with a step trace, app state and profiling | [Studio](/guide/studio) |
-| Instrumented builds | A debug-only package built without editing your source, for app-state flows and network fixtures, with a release gate | [Instrumented builds](/guide/instrument) |
-| Shared devices | A per-device lease, so terminals, worktrees, agents and CI jobs queue for a Roku instead of colliding | [Sharing a device](/guide/device-lease) |
-| Built for AI agents | An assessment command, agent skills with safety rules, and an MCP server | [Agent skills](/guide/agent-skills), [MCP](/guide/mcp) |
 
 ## Where to start
 
@@ -78,3 +68,5 @@ npx brighttest e2e run flows/ --host <roku-ip> --password <dev-pw>    # run YAML
 - The source is on GitHub: [Ramon-Lobo/brighttest](https://github.com/Ramon-Lobo/brighttest)
 
 **Full guide:** [Overview](full:/)
+
+</Landing>

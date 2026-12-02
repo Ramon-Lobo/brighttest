@@ -1,44 +1,10 @@
 ---
 layout: home
-
-hero:
-  name: brighttest
-  text: Unified BrightScript testing
-  tagline: Write a test once in Rooibos syntax. Run it headless — fast CI, coverage, even SceneGraph nodes, no device — or on a real Roku to confirm fidelity.
-  actions:
-    - theme: brand
-      text: Quick start
-      link: /guide/getting-started
-    - theme: alt
-      text: Writing tests guide
-      link: /writing-tests/
-    - theme: alt
-      text: Why it exists
-      link: /motivation
-    - theme: alt
-      text: View on GitHub
-      link: https://github.com/Ramon-Lobo/brighttest
-
-features:
-  - title: CI without devices
-    details: The default lane runs your specs headlessly on a BrightScript simulator in Node — no Roku hardware required.
-  - title: Mocking & coverage
-    details: Full Rooibos assertions and mocks headless; real code coverage + LCOV headless too, no device.
-  - title: Fast feedback
-    details: Sub-second local runs (--no-sgnode). No more package → sideload → ECP → telnet cycle.
-  - title: One spec, every lane
-    details: The exact same .spec.bs runs headless and on-device — including @SGNode node suites headless.
-  - title: On-device E2E
-    details: Deterministic UI tests on a real Roku — launch, drive the D-pad, type, and assert on the live SceneGraph. YAML flows, focus path-finding, screenshots &amp; video.
-  - title: Studio
-    details: A local web app on a device — live SceneGraph, remote, flow authoring with a step trace, app state and profiling.
-  - title: Instrumented builds
-    details: A debug-only package built without editing your source, for app-state flows and network fixtures, with a release gate.
-  - title: Shared devices
-    details: A per-device lease so terminals, worktrees, agents and CI jobs queue for a Roku instead of colliding.
-  - title: Built for AI agents
-    details: An assessment command, agent skills with safety rules, and an MCP server. Start with the adoption guide.
+title: brighttest
+markdownStyles: false
 ---
+
+<Landing full>
 
 ## What is brighttest?
 
@@ -70,3 +36,5 @@ experience with any of these tools.
 npx brighttest e2e inspect --host <roku-ip> --app dev     # see the live screen
 npx brighttest e2e run flows/ --host <roku-ip> --password <dev-pw>   # run YAML flows
 ```
+
+</Landing>
