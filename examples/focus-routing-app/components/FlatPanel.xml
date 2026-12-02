@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component name="FlatPanel" extends="Group">
+  <interface>
+    <field id="drift" type="boolean" value="false" />
+  </interface>
+  <script type="text/brightscript" uri="PanelKeys.brs" />
+  <script type="text/brightscript" uri="pkg:/components/Routing.brs" />
+  <children>
+    <Button id="saveA" text="Save A" minWidth="200" translation="[0, 0]" />
+    <Button id="fieldA" text="Field A" minWidth="500" translation="[220, 0]" />
+    <Button id="saveB" text="Save B" minWidth="200" translation="[0, 100]" />
+    <Button id="fieldB" text="Field B" minWidth="500" translation="[220, 100]" />
+    <LabelList id="toggle" itemSize="[400, 50]" numRows="3" vertFocusAnimationStyle="floatingFocus" translation="[0, 200]" />
+    <Button id="saveC" text="Save C" minWidth="200" translation="[0, 380]" />
+    <Button id="fieldC" text="Field C" minWidth="500" translation="[220, 380]" />
+    <Button id="apply" text="Apply" minWidth="200" translation="[0, 480]" />
+    <Button id="clear1" text="Clear 1" minWidth="150" translation="[0, 580]" />
+    <Button id="clear2" text="Clear 2" minWidth="150" translation="[160, 580]" />
+    <Button id="clear3" text="Clear 3" minWidth="150" translation="[320, 580]" />
+    <Button id="clear4" text="Clear 4" minWidth="150" translation="[480, 580]" />
+  </children>
+</component>

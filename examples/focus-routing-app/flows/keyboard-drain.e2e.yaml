@@ -1,0 +1,9 @@
+# Exploratory: how many Down presses the keyboard needs before it hands focus to
+# kbDone is a device fact. This flow only checks that focus: gets there.
+appId: dev
+config: { timeout: 30 }
+steps:
+  - launch: { contentId: keyboard, mediaType: screen }
+  - assertFocused: { id: kb }
+  - focus: { id: kbDone }
+  - assertFocused: { id: kbDone }

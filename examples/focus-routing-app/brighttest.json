@@ -1,0 +1,5 @@
+{
+  "rootDir": ".",
+  "sourceGlobs": ["manifest", "images/**/*", "source/**/*", "components/**/*"],
+  "stagingDir": ".brighttest"
+}

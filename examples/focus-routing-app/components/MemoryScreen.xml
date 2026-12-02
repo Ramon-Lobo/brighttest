@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component name="MemoryScreen" extends="Group">
+  <interface>
+    <field id="drift" type="boolean" value="false" />
+  </interface>
+  <script type="text/brightscript" uri="MemoryScreen.brs" />
+  <script type="text/brightscript" uri="pkg:/components/Routing.brs" />
+  <children>
+    <Button id="navA" text="Nav A" minWidth="200" translation="[0, 100]" />
+    <Button id="navB" text="Nav B" minWidth="200" translation="[0, 200]" />
+    <Button id="navC" text="Nav C" minWidth="200" translation="[0, 300]" />
+    <Button id="memTop" text="Top" minWidth="200" translation="[300, 100]" />
+    <!-- The row remembers its last focused item: entering it from above or below restores that item. -->
+    <Button id="memA" text="Item A" minWidth="200" translation="[300, 200]" />
+    <Button id="memB" text="Item B" minWidth="200" translation="[540, 200]" />
+    <Button id="memC" text="Item C" minWidth="200" translation="[780, 200]" />
+    <Button id="memBottom" text="Bottom" minWidth="200" translation="[300, 300]" />
+  </children>
+</component>

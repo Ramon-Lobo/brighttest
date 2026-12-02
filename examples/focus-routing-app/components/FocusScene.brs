@@ -1,0 +1,10 @@
+sub onScreenName()
+    kinds = { nested: "NestedPanel", flat: "FlatPanel", lists: "ListsScreen", keyboard: "KeyboardScreen", memory: "MemoryScreen" }
+    kind = kinds[m.top.screenName]
+    if kind = invalid then kind = "NestedPanel"
+    stage = m.top.findNode("stage")
+    panel = stage.createChild(kind)
+    panel.translation = [100, 0]
+    panel.drift = m.top.drift
+    panel.setFocus(true)
+end sub

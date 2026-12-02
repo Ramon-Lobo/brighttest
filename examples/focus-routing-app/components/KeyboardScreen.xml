@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component name="KeyboardScreen" extends="Group">
+  <interface>
+    <field id="drift" type="boolean" value="false" />
+  </interface>
+  <script type="text/brightscript" uri="KeyboardScreen.brs" />
+  <script type="text/brightscript" uri="pkg:/components/Routing.brs" />
+  <children>
+    <MiniKeyboard id="kb" translation="[0, 0]" />
+    <Button id="kbDone" text="Done" minWidth="200" translation="[0, 500]" />
+  </children>
+</component>

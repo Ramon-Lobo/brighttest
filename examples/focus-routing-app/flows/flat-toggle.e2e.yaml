@@ -1,0 +1,8 @@
+# Control: the flat layout has every node under one parent. Manual route: Down x2.
+appId: dev
+config: { timeout: 20 }
+steps:
+  - launch: { contentId: flat, mediaType: screen }
+  - assertFocused: { id: saveA }
+  - focus: { id: toggle }
+  - assertFocused: { id: toggle }

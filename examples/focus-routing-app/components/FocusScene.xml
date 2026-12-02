@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component name="FocusScene" extends="Scene">
+  <interface>
+    <field id="drift" type="boolean" value="false" />
+    <field id="screenName" type="string" value="" onChange="onScreenName" />
+  </interface>
+  <script type="text/brightscript" uri="FocusScene.brs" />
+  <children>
+    <!-- Only the active screen is parented here, so ids are unique per run. -->
+    <Group id="stage" />
+  </children>
+</component>
