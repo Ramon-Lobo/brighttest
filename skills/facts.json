@@ -254,6 +254,7 @@
     "e2e lint",
     "e2e record",
     "e2e run",
+    "e2e screens",
     "e2e stamp",
     "features check",
     "features graph",

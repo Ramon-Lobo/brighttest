@@ -162,6 +162,7 @@ e2e inspect [selector] dump the live tree, or detail one node
 e2e record [-o file]   interactively drive the device and scaffold a flow
 e2e lint <flow…>       warn about selectors that cannot match
 e2e stamp <src> -o <d> copy a project, injecting ids onto un-annotated nodes
+e2e screens check [path…] validate screen maps offline (default flows/screens/; --json)
 ```
 
 | Flag | For | Meaning |
