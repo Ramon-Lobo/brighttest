@@ -44,6 +44,13 @@ Versions follow semver; while on 0.x, a minor release may contain breaking chang
   every call reads and none is stored, so a screen change is not hidden by a tree read before the redraw.
 
 ### Fixes
+- **E2E:** `focus:` steers by scene-space positions (a node's `bounds` plus its ancestors' `translation`) instead of
+  parent-relative bounds, so a target in another row of nested `LayoutGroup`s is reached instead of oscillating
+  Right/Left until `maxPresses`. Scale and rotation are not applied. Raw `bounds` in selectors are unchanged.
+- **E2E:** `focus:` backtracks. When a node has no exit toward the target it tries the other keys (the way it came
+  first), then retreats to an earlier node with an untried key, within `maxPresses`. `reached an edge` now appears
+  only when no untried key is left anywhere it can get back to, and lists the keys pressed; lists and grids get
+  the same repeated-press allowance keyboards had (single-column lists along Up/Down only; a list longer than 6 items still blocks). `gave up after N presses` lists the keys pressed.
 - **Studio:** connecting a device from the Devices page now creates the instrument hub for it (a Studio started with no
   device had none) or replaces the one bound to the previous device, so the State and Network panels work after the
   connect. A connect during a run or a build install is refused with 409 `RUN_IN_PROGRESS` or `INSTALL_IN_PROGRESS`

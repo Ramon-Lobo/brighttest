@@ -316,6 +316,13 @@ polls like other assertions.
 Roku has no tap. `focus: <selector>` loops: read focus and target geometry, press toward it, settle, re-read, switch
 axis at an edge, and fail with an error and screenshot after `maxPresses`.
 
+- Positions are scene-space: each node's `bounds` (parent space) plus its ancestors' `translation`. Scale and rotation are not applied.
+- Dead ends: it remembers the keys tried per node, tries the other keys (the way it came first), then walks back to the
+  nearest earlier node with an untried key. A key is not explored twice on a node (retreats replay recorded moves); capped by `maxPresses`; deterministic. Exploring presses keys pointing away from the target, which can trigger side effects (side nav, tab switch).
+- Keyboards and lists/grids (single-column lists along Up/Down only) get up to 6 repeated presses per key before counting as an edge; a list longer than 6 items still blocks.
+- `reached an edge` now means no untried key is left on any reachable node, and lists `keys pressed`; `gave up` lists them too.
+- If the route needs keys geometry can't suggest, use explicit `press` steps.
+
 ```yaml
 - focus: { id: settingsTile }              # navigate only (no Select)
 - press: Select
