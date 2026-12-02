@@ -11,6 +11,14 @@ Versions follow semver; while on 0.x, a minor release may contain breaking chang
   `restart`. No lease, no Roku call, stopped when the last viewer leaves or Studio exits.
 - **Studio:** `brighttest studio --feed-list` prints the capture devices Studio can see (names only, no `--host`, no
   Roku call) and `--feed <device>` sets `studio.feed.device` for that run. A bad device value exits 2.
+- **Studio:** capture fixes: `--feed-list` names drop every trailing `[uid:...]` / `[serial:...]` tag and are accepted by
+  `--feed` and `POST /api/feed/select` (any letter case); the selected device is re-resolved by uid or exact name before
+  every start so a moved index never opens another camera; a new capture waits for the previous one to exit and settle,
+  and 3 generic failed opens within 60 s stop with a "replug the capture card" message (a busy or missing device keeps its own
+  code; no-signal is never counted and every request tries again; two devices with the same name are refused as
+  `FEED_DEVICE_AMBIGUOUS`; a vanished name is found again by its name when only one device has it, which also means an
+  identically named different card is opened). Frames that stop for 3 s show a `stalled` state, and status and logs never
+  carry a device uid or serial.
 - **Instrument:** with no hub session and no hub or `/input` activity for 60 s the app agent publishes every four times
   `publish.intervalMs` (2 s at the default) instead of every interval, which cuts idle render-thread work.
 - **E2E:** `brighttest e2e record --no-enter-at-prompt`: Enter at the `t` text or `p` screenshot-name prompt only ends

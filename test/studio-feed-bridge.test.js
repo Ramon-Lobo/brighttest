@@ -58,7 +58,7 @@ const SECRET_ENV = {
   MY_SECRET: 's',
 }
 
-function make({ stopDelay, ...extra } = {}) {
+function make({ stopDelay, timings, ...extra } = {}) {
   const spawn = makeSpawn(stopDelay)
   const bridge = new fb.FeedBridge({
     config: { device: 'Example Capture Card HD' },
@@ -68,6 +68,7 @@ function make({ stopDelay, ...extra } = {}) {
     platform: 'darwin',
     env: SECRET_ENV,
     dir: path.join(os.tmpdir(), 'bt-feed-unit-never-written'),
+    timings: { settleMs: 0, ...timings }, // the settle delay has its own tests
     ...extra,
   })
   return { bridge, spawn }
@@ -676,5 +677,433 @@ describe.skipIf(process.platform === 'win32')('ffmpeg probes run with a scrubbed
   it('the device listing', async () => {
     await require('../lib/studio/feed-devices.js').listDevices({ platform: 'darwin' })
     expect(seen()).not.toMatch(/hunter2|BRIGHTTEST_HUB_TOKEN|ROKU_PASSWORD/)
+  })
+})
+
+describe('FeedBridge opens the selected device, not whatever is at an index', () => {
+  beforeEach(() => vi.useFakeTimers())
+  afterEach(() => vi.useRealTimers())
+
+  const card = (index, uid = 'uid-card') => ({ label: 'Example Capture Card HD', ref: String(index), index, uid })
+  const cam = (index) => ({ label: 'Example Laptop Camera', ref: String(index), index, uid: 'uid-cam' })
+  // The card is at index 0 when idle and at 1 while it is held (the other camera shifts to the other index).
+  const listing = (state) => async () => ({ devices: state.cardAt === 0 ? [card(0), cam(1)] : [cam(0), card(1)] })
+  const opened = (c) => c.sent[0].argv[c.sent[0].argv.indexOf('-i') + 1]
+
+  it('select by clean name, then a start after the card moved opens the card at its new index', async () => {
+    const state = { cardAt: 0 }
+    const { bridge, spawn } = make({ listDevices: listing(state), config: {} })
+    expect(await bridge.select('example capture card hd')).toEqual({ ok: true, device: 'Example Capture Card HD' })
+    await tick(1100) // past the window in which a start reuses select's listing
+    state.cardAt = 1 // index changed after select
+    bridge.subscribe(() => {})
+    await tick(10)
+    expect(opened(spawn.made[0])).toBe('1:none')
+    expect(bridge.status().device).toBe('Example Capture Card HD')
+    await bridge.close()
+  })
+
+  it('every start re-resolves against a fresh listing (not a cached one)', async () => {
+    const state = { cardAt: 0 }
+    let lists = 0
+    const { bridge, spawn } = make({
+      config: {},
+      listDevices: async () => (lists++, listing(state)()),
+    })
+    await bridge.select('Example Capture Card HD')
+    bridge.subscribe(() => {})
+    await tick(10)
+    expect(opened(spawn.made[0])).toBe('0:none')
+    const before = lists
+    state.cardAt = 1
+    await bridge.restart()
+    await tick(10)
+    expect(lists).toBeGreaterThan(before)
+    expect(opened(spawn.made[1])).toBe('1:none')
+    await bridge.close()
+  })
+
+  it('a device that is no longer listed is not replaced by another: unavailable with a clear message', async () => {
+    const state = { gone: false }
+    const { bridge, spawn } = make({
+      config: {},
+      listDevices: async () => ({ devices: state.gone ? [cam(0)] : [cam(0), card(1)] }),
+    })
+    await bridge.select('Example Capture Card HD')
+    await tick(1100) // past the window in which a start reuses select's listing
+    state.gone = true
+    bridge.subscribe(() => {})
+    await tick(10)
+    expect(spawn.made).toHaveLength(0)
+    const st = bridge.status()
+    expect(st.state).toBe('off')
+    expect(st.code).toBe('FEED_DEVICE_NOT_FOUND')
+    expect(st.message).toMatch(/will not open another device/)
+    await bridge.close()
+  })
+
+  it('a configured index:N is verified at every start: it follows the device it first meant, and refuses a stranger', async () => {
+    const state = { devices: [cam(0), card(1)] }
+    const logs = []
+    const { bridge, spawn } = make({
+      config: { device: 'index:1' },
+      listDevices: async () => ({ devices: state.devices }),
+      log: (m) => logs.push(m),
+    })
+    bridge.subscribe(() => {})
+    await tick(10)
+    expect(opened(spawn.made[0])).toBe('1:none')
+    expect(bridge.status().device).toBe('Example Capture Card HD')
+    state.devices = [card(0), cam(1)] // the card moved to 0; index 1 is now the laptop camera
+    await bridge.restart()
+    await tick(10)
+    expect(opened(spawn.made[1])).toBe('0:none') // never index 1, which is a different camera now
+    expect(logs.join('\n')).toMatch(/moved from index:1 to index 0/)
+    expect(logs.join('\n')).toMatch(/feed live|feed opening: Example Capture Card HD \(index 0\)/)
+    state.devices = [cam(0), cam(1)] // the card is gone and something else sits at index 1
+    await bridge.restart()
+    await tick(10)
+    expect(spawn.made).toHaveLength(2)
+    const st = bridge.status()
+    expect(st.code).toBe('FEED_DEVICE_NOT_FOUND')
+    expect(st.message).toMatch(/index:1/)
+    await bridge.close()
+  })
+
+  it('the live line names the device label and the index it was opened at', async () => {
+    const logs = []
+    const { bridge, spawn } = make({
+      listDevices: async () => ({ devices: [cam(0), card(1)] }),
+      log: (m) => logs.push(m),
+    })
+    await goLive(bridge, spawn)
+    expect(logs).toContain('[studio] feed live: Example Capture Card HD (index 1) @15')
+    await bridge.close()
+  })
+})
+
+describe('FeedBridge restart limits (fake spawn)', () => {
+  beforeEach(() => vi.useFakeTimers())
+  afterEach(() => vi.useRealTimers())
+
+  it('waits the settle delay after an exit before it opens the device again', async () => {
+    const { bridge, spawn } = make({ timings: { settleMs: 800 } })
+    const { sub, c } = await goLive(bridge, spawn)
+    sub.release()
+    await tick(15000) // idle stop; the child exits right away
+    expect(c.done).toBe(true)
+    bridge.subscribe(() => {})
+    await tick(700)
+    expect(spawn.made).toHaveLength(1) // still settling
+    await tick(200)
+    expect(spawn.made).toHaveLength(2)
+    await bridge.close()
+  })
+
+  it('does not spawn until a slow previous child has really exited; a viewer during the stop gets one child', async () => {
+    const { bridge, spawn } = make({ stopDelay: 3000 })
+    const { sub, c } = await goLive(bridge, spawn)
+    sub.release()
+    await tick(15000) // the idle stop starts, the child needs 3 s
+    const again = bridge.subscribe(() => {})
+    bridge.subscribe(() => {})
+    await tick(2000)
+    expect(spawn.made).toHaveLength(1) // old child still running: nothing new
+    expect(c.done).toBeFalsy()
+    await tick(1500)
+    expect(c.done).toBe(true)
+    expect(spawn.made).toHaveLength(2) // exactly one new child
+    expect(again).not.toBeNull()
+    expect(bridge.status().viewers).toBe(2)
+    const closing = bridge.close()
+    await tick(3100)
+    await closing
+  })
+
+  it('failed opens back off (500, 1000 ms) and then stop with a replug message', async () => {
+    const { bridge, spawn } = make({ timings: { budgetMax: 99 } })
+    bridge.subscribe(() => {})
+    await tick(10)
+    const failAt = async (n) => {
+      spawn.made[n].stderr('Error opening input: Input/output error')
+      spawn.made[n].finish(1)
+      await tick(0)
+    }
+    await failAt(0)
+    await tick(499)
+    expect(spawn.made).toHaveLength(1)
+    await tick(10)
+    expect(spawn.made).toHaveLength(2) // after 500 ms
+    await failAt(1)
+    await tick(990)
+    expect(spawn.made).toHaveLength(2)
+    await tick(20)
+    expect(spawn.made).toHaveLength(3) // after 1000 ms
+    await failAt(2)
+    const st = bridge.status()
+    expect(st.state).toBe('failed')
+    expect(st.code).toBe('FEED_DEVICE_STUCK')
+    expect(st.message).toMatch(/not releasing; replug the capture card/)
+    await tick(30000)
+    expect(spawn.made).toHaveLength(3)
+    await bridge.close()
+  })
+
+  it('no-signal never counts toward stuck: a client polling a sleeping Roku always gets another try', async () => {
+    const { bridge, spawn } = make()
+    for (let i = 0; i < 6; i++) {
+      for (let k = 0; k < 4; k++) {
+        bridge.touch() // latest.jpg polling keeps the capture wanted
+        await tick(4500)
+      }
+      await tick(1000) // past the first-frame timeout
+      expect(bridge.status(), `round ${i}`).toMatchObject({ state: 'no-signal', code: 'FEED_NO_SIGNAL' })
+    }
+    expect(spawn.made.length).toBeGreaterThanOrEqual(6)
+    expect(bridge.openFails).toBe(0)
+    await bridge.close()
+  })
+
+  it('an idle stop resets the generic failure count', async () => {
+    const { bridge, spawn } = make({ timings: { budgetMax: 99 } })
+    bridge.subscribe(() => {})
+    await tick(10)
+    spawn.made[0].stderr('Error opening input: Input/output error')
+    spawn.made[0].finish(1)
+    await tick(0)
+    expect(bridge.openFails).toBe(1)
+    await bridge.stop()
+    expect(bridge.openFails).toBe(0)
+    await bridge.close()
+  })
+
+  it('a busy device keeps FEED_DEVICE_BUSY and is never reported as stuck', async () => {
+    const { bridge, spawn } = make({ timings: { budgetMax: 99 } })
+    bridge.subscribe(() => {})
+    await tick(10)
+    for (let i = 0; i < 4; i++) {
+      const c = spawn.made[i]
+      c.stderr('Could not run graph: Device or resource busy')
+      c.finish(1)
+      await tick(5000)
+    }
+    expect(bridge.status().code).not.toBe('FEED_DEVICE_STUCK')
+    expect(bridge.openFails).toBe(0)
+    await bridge.close()
+  })
+
+  it('close() during the settle wait leaves nothing pending', async () => {
+    const { bridge, spawn } = make({ timings: { settleMs: 5000 } })
+    const { sub, c } = await goLive(bridge, spawn)
+    sub.release()
+    await tick(15000)
+    expect(c.done).toBe(true)
+    bridge.subscribe(() => {})
+    await tick(100) // settling
+    await bridge.close()
+    await tick(10000)
+    expect(spawn.made).toHaveLength(1)
+    expect(bridge._settle).toBeNull()
+  })
+})
+
+describe('FeedBridge survives a replug (name specs)', () => {
+  beforeEach(() => vi.useFakeTimers())
+  afterEach(() => vi.useRealTimers())
+  const open = (c) => c.sent[0].argv[c.sent[0].argv.indexOf('-i') + 1]
+
+  it('the same name with a new uid opens the one device that has that name', async () => {
+    const state = { uid: 'uid-1', at: 1 }
+    const { bridge, spawn } = make({
+      config: {},
+      listDevices: async () => ({
+        devices: [
+          { label: 'Example Laptop Camera', ref: '0', index: 0, uid: 'uid-cam' },
+          { label: 'Example Capture Card HD', ref: String(state.at), index: state.at, uid: state.uid },
+        ],
+      }),
+    })
+    await bridge.select('Example Capture Card HD')
+    bridge.subscribe(() => {})
+    await tick(10)
+    expect(open(spawn.made[0])).toBe('1:none')
+    state.uid = 'uid-2' // replugged into another port
+    state.at = 2
+    await bridge.restart()
+    await tick(10)
+    expect(open(spawn.made[1])).toBe('2:none')
+    expect(bridge.identity.uid).toBe('uid-2')
+    await bridge.close()
+  })
+
+  it('without a restart the unique clean name still finds it, but two cameras with that name refuse', async () => {
+    const state = { devices: [{ label: 'Twin Cam', ref: '0', index: 0, uid: 'a' }] }
+    const { bridge, spawn } = make({ config: {}, listDevices: async () => ({ devices: state.devices }) })
+    await bridge.select('Twin Cam')
+    await tick(1100) // past the window in which a start reuses select's listing
+    state.devices = [{ label: 'Twin Cam', ref: '3', index: 3, uid: 'b' }]
+    bridge.subscribe(() => {})
+    await tick(10)
+    expect(open(spawn.made[0])).toBe('3:none')
+    state.devices = [
+      { label: 'Twin Cam', ref: '0', index: 0, uid: 'c' },
+      { label: 'Twin Cam', ref: '1', index: 1, uid: 'd' },
+    ]
+    await bridge.stop()
+    bridge.subscribe(() => {})
+    await tick(10)
+    expect(spawn.made).toHaveLength(1)
+    expect(bridge.status().code).toBe('FEED_DEVICE_AMBIGUOUS')
+    await bridge.close()
+  })
+})
+
+describe('FeedBridge status, logs and listings', () => {
+  beforeEach(() => vi.useFakeTimers())
+  afterEach(() => vi.useRealTimers())
+  const tagged = {
+    devices: [{ label: 'Example Capture Card HD', ref: '1', index: 1, uid: '0x1200000aaaa0001', serial: '00000001' }],
+  }
+  const TAGS = /\[(uid|serial):/i
+
+  it('status, log lines and errors show only the clean label, never a uid or serial', async () => {
+    const logs = []
+    const { bridge, spawn } = make({
+      config: { device: 'Example Capture Card HD  [uid:0x1200000aaaa0001] [serial:00000001]' },
+      listDevices: async () => tagged,
+      log: (m) => logs.push(m),
+    })
+    expect(JSON.stringify(bridge.status())).not.toMatch(TAGS)
+    expect(bridge.status().device).toBe('Example Capture Card HD')
+    const { c } = await goLive(bridge, spawn)
+    expect(bridge.status().device).toBe('Example Capture Card HD')
+    c.stderr('[avfoundation @ 0x1] Error opening Example Capture Card HD  [uid:0x1200000aaaa0001] [serial:00000001]')
+    c.finish(1)
+    await tick(10)
+    await bridge.select('Example Capture Card HD  [uid:0x1200000aaaa0001] [serial:00000001]')
+    await tick(5000)
+    const r = await bridge.select('Nothing  [serial:9]')
+    expect(JSON.stringify([bridge.status(), r])).not.toMatch(TAGS)
+    expect(logs.join('\n')).not.toMatch(TAGS)
+    expect(logs.join('\n')).toContain('feed live: Example Capture Card HD')
+    await bridge.close()
+  })
+
+  it('frames that stop show stalled (with a message) after 3 s without one and live again when they return', async () => {
+    const { bridge, spawn } = make()
+    const { c } = await goLive(bridge, spawn)
+    c.auto && clearInterval(c.auto) // another app took the card: no more frames
+    await tick(500)
+    expect(bridge.status().state).toBe('live')
+    await tick(1000)
+    const st = bridge.status()
+    expect(st.state).toBe('stalled')
+    expect(st.code).toBe('FEED_STALLED')
+    expect(st.message).toMatch(/another app/)
+    c.frame(2)
+    await tick(5)
+    expect(bridge.status().state).toBe('live')
+    expect(bridge.status().message).toBeUndefined()
+    await bridge.close()
+  })
+
+  it('every start lists afresh: a listing taken while the card was held never decides the next open', async () => {
+    const open = (c) => c.sent[0].argv[c.sent[0].argv.indexOf('-i') + 1]
+    const { bridge, spawn } = make({
+      config: {},
+      // the card is at index 1 while a capture holds it and at index 0 when idle
+      listDevices: async () => {
+        const held = spawn.made.some((c) => !c.done)
+        const card = { label: 'Example Capture Card HD', uid: 'uid-card' }
+        const cam = { label: 'Example Laptop Camera', uid: 'uid-cam' }
+        return {
+          devices: held
+            ? [
+                { ...cam, ref: '0', index: 0 },
+                { ...card, ref: '1', index: 1 },
+              ]
+            : [
+                { ...card, ref: '0', index: 0 },
+                { ...cam, ref: '1', index: 1 },
+              ],
+        }
+      },
+    })
+    await bridge.select('Example Capture Card HD')
+    bridge.subscribe(() => {})
+    await tick(10)
+    expect(open(spawn.made[0])).toBe('0:none')
+    await bridge.select('Example Capture Card HD') // listed while the first capture holds the card (index 1)
+    await tick(10)
+    expect(spawn.made).toHaveLength(2)
+    expect(open(spawn.made[1])).toBe('0:none') // the card, not the camera now shown at index 0 in the held listing
+    await bridge.close()
+  })
+})
+
+describe('FeedBridge index:N with identical names (a capture node and its sibling)', () => {
+  beforeEach(() => vi.useFakeTimers())
+  afterEach(() => vi.useRealTimers())
+  const twins = {
+    devices: [
+      { label: 'USB Video', ref: '/dev/video0', index: 0 },
+      { label: 'USB Video', ref: '/dev/video1', index: 1 },
+    ],
+  }
+  const idx = (c) => c.sent[0].argv[c.sent[0].argv.indexOf('-i') + 1]
+  const mk = (listDevices = async () => twins) =>
+    make({ config: { device: 'index:0' }, platform: 'linux', listDevices, timings: { budgetMax: 99 } })
+
+  it('keeps working across an idle stop, a crash relaunch and a stall restart', async () => {
+    const { bridge, spawn } = mk()
+    const sub = bridge.subscribe(() => {})
+    await tick(10)
+    expect(idx(spawn.made[0])).toBe('/dev/video0')
+    spawn.made[0].frame(1)
+    await tick(1600)
+    sub.release()
+    await tick(16000) // idle stop
+    bridge.subscribe(() => {})
+    await tick(1000)
+    expect(bridge.status().code).toBeUndefined()
+    expect(idx(spawn.made[1])).toBe('/dev/video0')
+    spawn.made[1].stderr('Error opening input: Input/output error') // crash
+    spawn.made[1].finish(1)
+    await tick(2000)
+    expect(idx(spawn.made[2])).toBe('/dev/video0')
+    spawn.made[2].frame(1)
+    await tick(1600)
+    await tick(11000) // no frames: stall restart
+    await tick(2000)
+    expect(spawn.made.length).toBeGreaterThanOrEqual(4)
+    expect(idx(spawn.made[3])).toBe('/dev/video0')
+    expect(bridge.status().code).not.toBe('FEED_DEVICE_AMBIGUOUS')
+    await bridge.close()
+  })
+
+  it('a different name at the remembered index is searched by name; two hits refuse, one is followed', async () => {
+    let list = twins
+    const { bridge, spawn } = mk(async () => list)
+    const sub = bridge.subscribe(() => {})
+    await tick(10)
+    sub.release()
+    await tick(16000)
+    list = {
+      devices: [
+        { label: 'Other', ref: '/dev/video0', index: 0 },
+        { label: 'USB Video', ref: '/dev/video2', index: 2 },
+      ],
+    }
+    bridge.subscribe(() => {})
+    await tick(1000)
+    expect(idx(spawn.made[1])).toBe('/dev/video2')
+    await bridge.stop()
+    list = { devices: [{ label: 'Other', ref: '/dev/video0', index: 0 }, ...twins.devices] }
+    bridge.subscribe(() => {})
+    await tick(1000)
+    expect(spawn.made).toHaveLength(2)
+    expect(bridge.status().code).toBe('FEED_DEVICE_AMBIGUOUS')
+    expect(bridge.status().message).toMatch(/pick one by index/)
+    await bridge.close()
   })
 })
