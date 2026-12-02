@@ -111,17 +111,17 @@ const features = [
       </div>
       <div class="hero-mark">
         <svg viewBox="0 0 256 256" role="img" aria-label="brighttest wolf logo" class="wolf">
-          <rect width="256" height="256" rx="56" fill="#14213D" />
+          <rect width="256" height="256" rx="56" fill="#5A4FD6" />
           <g transform="translate(0 4)">
-            <path d="M56 30L104 70L128 64L152 70L200 30L224 120L178 188L146 226L128 234L110 226L78 188L32 120Z" fill="#F5F7FA" />
-            <path d="M60 52L94 76L66 100Z" fill="#8FA3C7" />
-            <path d="M196 52L162 76L190 100Z" fill="#8FA3C7" />
-            <path d="M128 64L108 120L128 190L148 120Z" fill="#E4EAF4" />
-            <path d="M32 120L78 188L100 150L70 116Z" fill="#C3CFE4" />
-            <path d="M224 120L178 188L156 150L186 116Z" fill="#C3CFE4" />
-            <path d="M62 112L108 128L100 142L70 132Z" fill="#FFB703" />
-            <path d="M194 112L148 128L156 142L186 132Z" fill="#FFB703" />
-            <path d="M114 208L142 208L128 226Z" fill="#14213D" />
+            <path d="M56 30L104 70L128 64L152 70L200 30L224 120L178 188L146 226L128 234L110 226L78 188L32 120Z" fill="#f6f5ff" />
+            <path d="M60 52L94 76L66 100Z" fill="#b7aeff" />
+            <path d="M196 52L162 76L190 100Z" fill="#b7aeff" />
+            <path d="M128 64L108 120L128 190L148 120Z" fill="#e7e4ff" />
+            <path d="M32 120L78 188L100 150L70 116Z" fill="#cfc9ff" />
+            <path d="M224 120L178 188L156 150L186 116Z" fill="#cfc9ff" />
+            <path d="M62 112L108 128L100 142L70 132Z" fill="#5a4fd6" />
+            <path d="M194 112L148 128L156 142L186 132Z" fill="#5a4fd6" />
+            <path d="M114 208L142 208L128 226Z" fill="#5a4fd6" />
           </g>
         </svg>
       </div>
@@ -229,14 +229,17 @@ DIVERGENT        : 0    (headless ≠ device — fidelity risk)
 
 <style scoped>
 .landing {
-  --l-navy: #14213d;
+  --l-focus: #5a4fd6;
   --l-card: #fff;
-  --l-border: #d9e0ec;
-  --l-soft: #f5f7fa;
-  --l-accent: #2b4373;
+  --l-border: #e1defa;
+  --l-soft: #f6f5ff;
+  --l-accent: #5a4fd6;
   --l-muted: #4a5568;
-  --l-chip-bg: #e4eaf4;
-  --l-chip-fg: #14213d;
+  --l-chip-bg: #e7e4ff;
+  --l-lane-1: #b7c0ff;
+  --l-lane-2: #7c6cff;
+  --l-lane-3: #5a4fd6;
+  --l-chip-fg: #4a3fc4;
   max-width: 1152px;
   margin: 0 auto;
   padding: 24px 24px 0;
@@ -245,9 +248,14 @@ DIVERGENT        : 0    (headless ≠ device — fidelity risk)
 .landing a:focus-visible,
 .landing button:focus-visible,
 .landing .term:focus-visible {
-  outline: 3px solid #ffb703;
+  outline: 3px solid var(--l-focus);
   outline-offset: 3px;
   border-radius: 8px;
+}
+.landing .hero a:focus-visible,
+.landing .hero button:focus-visible,
+.landing .cta a:focus-visible {
+  outline-color: #b7c0ff;
 }
 .sr-only {
   position: absolute;
@@ -258,7 +266,7 @@ DIVERGENT        : 0    (headless ≠ device — fidelity risk)
   white-space: nowrap;
 }
 
-/* Hero: a navy card in both themes, so the white wolf always has its background. */
+/* Hero: a dark Studio-ink card in both themes, so the white wolf always has its background. */
 .hero {
   position: relative;
   display: grid;
@@ -267,11 +275,11 @@ DIVERGENT        : 0    (headless ≠ device — fidelity risk)
   align-items: center;
   padding: 56px 56px;
   border-radius: 28px;
-  color: #f5f7fa;
+  color: #e7eaf3;
   background:
-    radial-gradient(520px 320px at 88% 20%, rgba(255, 183, 3, 0.18), transparent 70%),
-    radial-gradient(640px 420px at 10% 110%, rgba(143, 163, 199, 0.25), transparent 70%),
-    linear-gradient(135deg, #14213d 0%, #1c2e55 100%);
+    radial-gradient(520px 320px at 88% 20%, rgba(124, 108, 255, 0.32), transparent 70%),
+    radial-gradient(640px 420px at 10% 110%, rgba(90, 79, 214, 0.35), transparent 70%),
+    linear-gradient(135deg, #0c0e14 0%, #1b2030 100%);
   overflow: hidden;
 }
 .hero-name {
@@ -287,14 +295,14 @@ DIVERGENT        : 0    (headless ≠ device — fidelity risk)
   font-size: 26px;
   line-height: 1.25;
   font-weight: 600;
-  color: #ffb703;
+  color: #b7c0ff;
 }
 .hero-sub {
   margin: 16px 0 0;
   max-width: 520px;
   font-size: 17px;
   line-height: 1.6;
-  color: #c3cfe4;
+  color: #e7eaf3;
 }
 .hero-actions {
   display: flex;
@@ -314,15 +322,15 @@ DIVERGENT        : 0    (headless ≠ device — fidelity risk)
   transition: background-color 0.2s, border-color 0.2s, color 0.2s;
 }
 .btn-brand {
-  background: #ffb703;
-  color: #14213d;
+  background: #7c6cff;
+  color: #0c0e14;
 }
 .btn-brand:hover {
-  background: #ffc83d;
+  background: #b7c0ff;
 }
 .btn-alt {
-  border-color: #8fa3c7;
-  color: #f5f7fa;
+  border-color: #8a90a6;
+  color: #e7eaf3;
 }
 .btn-alt:hover {
   border-color: #fff;
@@ -336,21 +344,21 @@ DIVERGENT        : 0    (headless ≠ device — fidelity risk)
   max-width: 100%;
   margin-top: 24px;
   padding: 6px 6px 6px 16px;
-  border: 1px solid rgba(195, 207, 228, 0.35);
+  border: 1px solid rgba(183, 192, 255, 0.35);
   border-radius: 12px;
-  background: rgba(10, 17, 34, 0.55);
+  background: rgba(12, 14, 20, 0.6);
 }
 .install-cmd {
   font-family: var(--vp-font-family-mono);
   font-size: 15px;
-  color: #f5f7fa;
+  color: #e7eaf3;
   background: none;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 .prompt {
-  color: #8fa3c7;
+  color: #8a90a6;
   margin-right: 6px;
 }
 .install-copy {
@@ -366,12 +374,12 @@ DIVERGENT        : 0    (headless ≠ device — fidelity risk)
   border-radius: 8px;
   font-size: 14px;
   font-weight: 600;
-  color: #e4eaf4;
-  background: rgba(195, 207, 228, 0.16);
+  color: #e7eaf3;
+  background: rgba(183, 192, 255, 0.16);
   cursor: pointer;
 }
 .install-copy:hover {
-  background: rgba(195, 207, 228, 0.28);
+  background: rgba(183, 192, 255, 0.28);
 }
 .hero-mark {
   display: flex;
@@ -432,15 +440,15 @@ DIVERGENT        : 0    (headless ≠ device — fidelity risk)
 .lane {
   padding: 24px;
   border: 1px solid var(--l-border);
-  border-top: 4px solid #8fa3c7;
+  border-top: 4px solid var(--l-lane-1);
   border-radius: 14px;
   background: var(--l-card);
 }
 .lane-device {
-  border-top-color: #ffb703;
+  border-top-color: var(--l-lane-2);
 }
 .lane-e2e {
-  border-top-color: #14213d;
+  border-top-color: var(--l-lane-3);
 }
 .lane header {
   display: flex;
@@ -485,7 +493,7 @@ DIVERGENT        : 0    (headless ≠ device — fidelity risk)
   width: 8px;
   height: 8px;
   border-radius: 2px;
-  background: #ffb703;
+  background: #7c6cff;
   transform: rotate(45deg);
 }
 .lanes-note {
@@ -505,23 +513,23 @@ DIVERGENT        : 0    (headless ≠ device — fidelity risk)
   border: 1px solid var(--l-border);
   border-radius: 14px;
   overflow: hidden;
-  background: #0f1830;
-  box-shadow: 0 18px 50px rgba(20, 33, 61, 0.18);
+  background: #0c0e14;
+  box-shadow: 0 18px 50px rgba(12, 14, 20, 0.22);
 }
 .window-bar {
   display: flex;
   gap: 7px;
   padding: 11px 14px;
-  background: #1c2a4a;
+  background: #1b2030;
 }
 .window-bar i {
   width: 11px;
   height: 11px;
   border-radius: 50%;
-  background: #5b6f99;
+  background: #2f3648;
 }
 .window-bar i:first-child {
-  background: #ffb703;
+  background: #7c6cff;
 }
 .term {
   margin: 0;
@@ -530,8 +538,8 @@ DIVERGENT        : 0    (headless ≠ device — fidelity risk)
   font-family: var(--vp-font-family-mono);
   font-size: 14px;
   line-height: 1.65;
-  color: #e4eaf4;
-  background: #0f1830;
+  color: #e7eaf3;
+  background: #0c0e14;
 }
 .term code {
   background: none;
@@ -540,10 +548,10 @@ DIVERGENT        : 0    (headless ≠ device — fidelity risk)
   white-space: pre;
 }
 .c-dim {
-  color: #8fa3c7;
+  color: #8a90a6;
 }
 .c-ok {
-  color: #7ee0a1;
+  color: #45d483;
 }
 
 /* Studio */
@@ -562,7 +570,7 @@ DIVERGENT        : 0    (headless ≠ device — fidelity risk)
   display: flex;
   flex-direction: column;
   padding: 12px 0 12px 16px;
-  border-left: 3px solid #ffb703;
+  border-left: 3px solid #7c6cff;
   margin-bottom: 10px;
 }
 .studio-list strong {
@@ -656,10 +664,10 @@ DIVERGENT        : 0    (headless ≠ device — fidelity risk)
   padding: 48px 24px;
   border-radius: 28px;
   text-align: center;
-  color: #f5f7fa;
+  color: #e7eaf3;
   background:
-    radial-gradient(480px 240px at 50% 120%, rgba(255, 183, 3, 0.2), transparent 70%),
-    linear-gradient(135deg, #14213d 0%, #1c2e55 100%);
+    radial-gradient(480px 240px at 50% 120%, rgba(124, 108, 255, 0.32), transparent 70%),
+    linear-gradient(135deg, #0c0e14 0%, #1b2030 100%);
 }
 .cta h2 {
   margin: 0;
@@ -671,10 +679,10 @@ DIVERGENT        : 0    (headless ≠ device — fidelity risk)
 }
 .cta p {
   margin: 10px 0 0;
-  color: #c3cfe4;
+  color: #e7eaf3;
 }
 .cta code {
-  color: #ffd166;
+  color: #b7c0ff;
   background: rgba(255, 255, 255, 0.1);
   padding: 2px 6px;
   border-radius: 6px;
@@ -775,15 +783,16 @@ DIVERGENT        : 0    (headless ≠ device — fidelity risk)
 
 <style>
 .dark .landing {
-  --l-card: #202127;
-  --l-border: #34363f;
+  --l-card: #1b2030;
+  --l-border: #2f3648;
   --l-soft: #1b1b1f;
-  --l-accent: #ffb703;
+  --l-accent: #b7c0ff;
   --l-muted: #b0b4bf;
-  --l-chip-bg: #2b2d36;
-  --l-chip-fg: #ffd166;
-}
-.dark .landing .lane-e2e {
-  border-top-color: #e4eaf4;
+  --l-chip-bg: #232838;
+  --l-chip-fg: #b7c0ff;
+  --l-focus: #b7c0ff;
+  --l-lane-1: #5a4fd6;
+  --l-lane-2: #7c6cff;
+  --l-lane-3: #b7c0ff;
 }
 </style>
