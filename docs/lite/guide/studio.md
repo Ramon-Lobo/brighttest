@@ -307,7 +307,7 @@ Studio can list the capture devices on its own machine (first step toward a serv
 
 - `GET /api/feed/devices` returns `{ "devices": [{ "label": "<name>" }] }`, plus a `note` when the list is empty for a reason (for example `ffmpeg not found on PATH`). Loopback guard, no lease, no Roku call; cached 10 s.
 - macOS and Windows ask ffmpeg (optional); Linux reads `/sys/class/video4linux`.
-- `brighttest.json` `studio.feed`: `device` (name or `index:<n>`), `fps` 1-30 (15), `width` 320-1920 (1280), `quality` 2-15 (5). A bad block warns and is ignored. The name must match exactly; no fallback.
+- `brighttest.json` `studio.feed`: `device` (name or `index:<n>`), `fps` 1-30 (15), `width` 320-1920 (1280), `quality` 2-15 (5). A bad block warns and is ignored. The name is the one the listing shows (any letter case; trailing `[uid:...]` / `[serial:...]` tags are not part of it and an old config value that carries them still works); no fallback, except that a name that vanished (a replug can change its uid) is found again when exactly one listed device has it, so an identically named different card plugged in afterwards is opened; two with the same name are refused (`FEED_DEVICE_AMBIGUOUS`; use `index:<n>`).
 
 - Flags: `studio --feed-list` prints the names and exits; `studio --feed <device>` sets `studio.feed.device` for that run.
 
@@ -315,12 +315,14 @@ Studio can list the capture devices on its own machine (first step toward a serv
 
 One ffmpeg process on the Studio machine serves a capture device over the loopback server. Use it for a browser on another machine or a tool that wants the real screen. Needs ffmpeg and a device (`studio.feed.device`, `--feed`, or `POST /api/feed/select`). No lease, no Roku call.
 
-- `GET /api/feed/status`: state (`off`, `starting`, `live`, `no-signal`, `failed`), code, device, viewers.
+- `GET /api/feed/status`: state (`off`, `starting`, `live`, `stalled`, `no-signal`, `failed`), code, device (clean name only), viewers. `stalled` = no frame for 3 s while live (another app may hold the card); frames returning make it `live`, 10 s without frames restarts the capture. `select` lists the devices, and every start lists again on its own.
 - `GET /api/feed.mjpg`: MJPEG stream for an `<img>`; 4 viewers, then `429` `FEED_BUSY`.
 - `GET /api/feed/latest.jpg`: latest frame (`X-Frame-Age-Ms`); starts the capture, waits up to 5 s.
 - `POST /api/feed/select` (`{ "device": "<label>" }`, session only) and `POST /api/feed/restart` (clears `failed`).
+- The device you pick is the device that opens: a selection is pinned to its uid (or exact name) and looked up again in a fresh listing right before every start, because macOS can list the card at index 0 idle and index 1 while held. Not listed any more: the capture stays off with a message, never another camera. An explicit `index:<n>` records what was there and follows that device, and is refused when it is gone.
+- A new capture starts only after the previous one exited plus a 0.75 s settle delay; a viewer arriving during a stop waits and gets one new capture. A generic failed open (the capture exits without a recognised reason) retries after 0.5 s, then 1 s; after 3 within 60 s the state is `failed` with `FEED_DEVICE_STUCK` and the message "replug the capture card" until `restart` (Retry). `FEED_NO_SIGNAL` is never counted: every request tries again, even a client polling while the Roku sleeps; the count resets after an idle stop; `FEED_DEVICE_BUSY`, `FEED_DEVICE_NOT_FOUND` and `FEED_PERMISSION` keep their own code.
 - Runs only while someone watches (first frames take a few seconds): stops 15 s after the last viewer (a `latest.jpg` call counts 15 s) and when Studio exits, even by a kill. The card's first 1.5 s of splash is dropped.
-- Codes: `FEED_NO_FFMPEG`, `FEED_NOT_CONFIGURED`, `FEED_SPEC_INVALID`, `FEED_DEVICE_NOT_FOUND`, `FEED_DEVICE_BUSY`, `FEED_PERMISSION` (macOS: allow camera for the app that started Studio), `FEED_MODE_UNSUPPORTED`, `FEED_NO_SIGNAL`, `FEED_STALLED`, `FEED_EXITED`. Up to 3 restarts in 60 s, then `failed` until restart.
+- Codes: `FEED_NO_FFMPEG`, `FEED_NOT_CONFIGURED`, `FEED_SPEC_INVALID`, `FEED_DEVICE_NOT_FOUND`, `FEED_DEVICE_AMBIGUOUS` (same name twice: pick by index), `FEED_DEVICE_BUSY`, `FEED_PERMISSION` (macOS: allow camera for the app that started Studio), `FEED_MODE_UNSUPPORTED`, `FEED_NO_SIGNAL`, `FEED_STALLED`, `FEED_EXITED`. Up to 3 restarts in 60 s, then `failed` until restart.
 - The child gets no passwords or tokens, only local devices, and every buffer has a cap. The picture may show account details. HDCP playback may show black.
 
 ## Builds page

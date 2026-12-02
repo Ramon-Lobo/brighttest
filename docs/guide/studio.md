@@ -294,8 +294,12 @@ Studio can list the capture devices on its own machine, as the first step toward
 - **Config:** `brighttest.json` may carry `studio.feed` with `device` (a device name, or `index:<n>`), `fps` (1-30,
   default 15), `width` (320-1920, default 1280) and `quality` (2-15, ffmpeg `-q:v`, default 5). A device name is 1-128
   characters with no quotes, colon, control characters or URL. An invalid block is reported as a warning and ignored; it
-  never stops a run. Nothing changes when the key is absent. The device name must match exactly; there is no fallback to
-  another device.
+  never stops a run. Nothing changes when the key is absent. The device name is the one the listing shows (any letter
+  case; the machine tags ffmpeg appends, such as `[uid:...]` and `[serial:...]`, are not part of the name, and an old
+  config value that still carries them keeps working). There is no fallback to another device, with one exception: a device chosen by name that has vanished (a replug can change
+  its uid) is found again by its name when exactly one listed device has it, so if that card is unplugged and a different
+  card with the identical name is plugged in, Studio opens the new one; two devices with the same name are refused
+  (`FEED_DEVICE_AMBIGUOUS`). Use `index:<n>` to tell identical names apart.
 
 - **Flags:** `brighttest studio --feed-list` prints the device names and exits; `brighttest studio --feed <device>`
   sets `studio.feed.device` for that run (see the [CLI reference](/guide/cli-reference#brighttest-studio)).
@@ -309,7 +313,7 @@ one picked by `POST /api/feed/select`). It takes no device lease and never conta
 
 | Route | Answer |
 | --- | --- |
-| `GET /api/feed/status` | `{ state, code?, device, viewers, since, enabled }`; `state` is `off`, `starting`, `live`, `no-signal` or `failed`. |
+| `GET /api/feed/status` | `{ state, code?, device, viewers, since, enabled }`; `state` is `off`, `starting`, `live`, `stalled`, `no-signal` or `failed`; `device` is always the clean name, never a uid or serial. |
 | `GET /api/feed.mjpg` | An MJPEG stream (`multipart/x-mixed-replace`, usable as an `<img src>`). Up to 4 viewers, then `429` with `FEED_BUSY`. |
 | `GET /api/feed/latest.jpg` | The latest frame as a JPEG (`X-Frame-Age-Ms` header); starts the capture and waits up to 5 s for it. |
 | `POST /api/feed/select` | `{ "device": "<label from /api/feed/devices>" }` for this session only; `400` or `404` with a code if invalid or absent. |
@@ -321,15 +325,31 @@ one picked by `POST /api/feed/select`). It takes no device lease and never conta
   the selector says off, starting, live, no-signal or failed, and a failure is explained in words (for example "the capture
   card is in use by another app" or "server capture needs ffmpeg") with a Retry button. On failure or no signal the
   monitor goes back to device screenshots. Without ffmpeg the entry is hidden and the panel says so.
+- **The device you pick is the device that opens.** macOS can list the same card at index 0 while it is idle and at
+  index 1 while Studio holds it, so Studio never opens by a bare index. A selection is pinned to the device's uid (or its
+  exact name when there is no uid) and looked up again in a fresh listing immediately before every start. If it is no
+  longer listed the capture stays off with a message instead of opening another camera. An explicit `index:<n>` records
+  what was at `<n>` and follows that device if it moves; it is refused when that device is gone. The log lines
+  `feed opening` and `feed live` name the device and the index.
+- **Stalled:** when frames stop for 3 s while live (for example another app opened the card), `state` is `stalled` with `FEED_STALLED` and a message that another app may be using it; the chip shows starting. Frames coming back make it `live` again; after 10 s without frames Studio restarts the capture. `POST /api/feed/select` lists the devices (about a second), and every start lists again on its own after the previous capture has ended.
 - **Lifecycle:** nothing runs until a viewer or a `latest.jpg` request arrives. The first frames take a few seconds
   (about 2 to 4 s measured on a laptop camera). The process stops 15 s after the last
   one leaves (a `latest.jpg` request counts for 15 s) and whenever Studio closes. The first 1.5 s of frames (the card's
   splash) are dropped.
 - **Errors:** every failure answers with a code and no host, path or process detail: `FEED_NO_FFMPEG`,
-  `FEED_NOT_CONFIGURED`, `FEED_SPEC_INVALID`, `FEED_DEVICE_NOT_FOUND`, `FEED_DEVICE_BUSY`, `FEED_PERMISSION` (on macOS
+  `FEED_NOT_CONFIGURED`, `FEED_SPEC_INVALID`, `FEED_DEVICE_NOT_FOUND`, `FEED_DEVICE_AMBIGUOUS` (two devices have the same name; pick one by index), `FEED_DEVICE_BUSY`, `FEED_PERMISSION` (on macOS
   allow camera access for the app that started Studio), `FEED_MODE_UNSUPPORTED`, `FEED_NO_SIGNAL` (no frame in 15 s; the
   next request retries), `FEED_STALLED`, `FEED_EXITED`. Retryable failures restart up to 3 times in 60 s, then the
   state stays `failed` until `POST /api/feed/restart`.
+- **A device that will not release:** a new capture is never started until the previous one has exited, and then only
+  after a short settle delay (0.75 s). A viewer that arrives while the previous capture is stopping waits for it and gets
+  one new capture. A generic failed open (the capture exits without a recognised reason) retries after 0.5 s, then 1 s. After 3 of
+  them within 60 s the state is `failed` with `FEED_DEVICE_STUCK` and the message "replug the capture card" (`status`
+  carries a `message` for it); `POST /api/feed/restart` (the Retry button) clears it. `FEED_NO_SIGNAL` (no frame in 15 s) is never counted
+  as that: it is not a device that refuses to release, the next request tries again, and a client that keeps polling
+  `latest.jpg` while the Roku sleeps gets `FEED_NO_SIGNAL` each time and is never locked out. The failure count also
+  starts over after an idle stop. `FEED_DEVICE_BUSY`, `FEED_DEVICE_NOT_FOUND` and `FEED_PERMISSION` keep their own code and message
+  and never become `FEED_DEVICE_STUCK`.
 - **No orphans:** ffmpeg runs under a small guard process that stops it when Studio exits for any reason, including a
   kill. A leftover from a Studio and guard that were both killed is stopped at the next Studio start on macOS and Linux (only a process
   named exactly `ffmpeg` that started before its record was written is touched).

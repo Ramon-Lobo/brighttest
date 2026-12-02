@@ -38,7 +38,8 @@
     if (!feed || feed.kind !== 'server' || !st || feed.streamError) return; // a stream refusal stays until Retry
     chip = feedChip(st);
     const text = chip.key === 'failed' || chip.key === 'no-signal' || chip.key === 'off' ? friendlyFeedCode(st.code) : '';
-    if (chip.key === 'live' || chip.key === 'starting') { if (msg && feed.state !== chip.key) msg = ''; }
+    if (st.state === 'stalled') msg = friendlyFeedCode('FEED_STALLED');
+    else if (chip.key === 'live' || chip.key === 'starting') { if (msg && feed.state !== chip.key) msg = ''; }
     else if (text) msg = text;
     if (feed.state !== chip.key || feed.ready !== (chip.key === 'live')) feed = { ...feed, state: chip.key, ready: chip.key === 'live' };
   }

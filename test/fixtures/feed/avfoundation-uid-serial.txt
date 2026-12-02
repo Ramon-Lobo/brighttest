@@ -1,0 +1,10 @@
+ffmpeg version 9.1 Copyright (c) 2000-2026 the FFmpeg developers
+[AVFoundation indev @ 0x600000a14000] AVFoundation video devices:
+[AVFoundation indev @ 0x600000a14000] [0] Example Laptop Camera  [uid:1FD4B3A2-0000-4C11-9E55-AAAAAAAAAAAA]
+[AVFoundation indev @ 0x600000a14000] [1] Example Capture Card 4K  [uid:0x1200000aaaa0001] [serial:00000001]
+[AVFoundation indev @ 0x600000a14000] [2] Example Serial Only Cam  [serial:SER42]
+[AVFoundation indev @ 0x600000a14000] [3] Example [HD] Cam (v2)  [uid:0x1200000aaaa0002] [serial:00000002]
+[AVFoundation indev @ 0x600000a14000] [4] Capture screen 0
+[AVFoundation indev @ 0x600000a14000] AVFoundation audio devices:
+[AVFoundation indev @ 0x600000a14000] [0] Example Microphone  [uid:BuiltInMicrophoneDevice]
+: Input/output error

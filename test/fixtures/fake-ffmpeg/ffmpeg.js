@@ -1,6 +1,8 @@
 'use strict'
 // Fake ffmpeg for the capture bridge tests. Writes small fake JPEG frames (SOI .. EOI, no FFD9 inside) to stdout.
 // Mode comes from a `--mode <name>` pair in argv (the bridge test passes it as its input override):
+//   slow-exit:<ms> = ok, but after SIGTERM it takes <ms> to exit (a device that is slow to release)
+//   open-fails-after:<n> = ok for the first <n> runs, then every run fails at once (`--counter <file>` counts runs)
 //   ok (default) | jpeg (frames a browser can decode: a 160x90 test card) | no-signal (never writes) | hang | crash-after:<n> | chatty | partial | busy | mode-error | oversize
 // `fps=<n>` in the -vf argument sets the rate. -version answers like ffmpeg.
 const args = process.argv.slice(2)
@@ -14,6 +16,25 @@ if (mode === 'hang') {
   // Ignores SIGTERM and never exits (an ffmpeg stuck in device enumeration); only SIGKILL ends it.
   process.on('SIGTERM', () => {})
   setInterval(() => {}, 1000)
+}
+const slowExit = /^slow-exit:(\d+)$/.exec(mode)
+if (slowExit) process.on('SIGTERM', () => setTimeout(() => process.exit(0), Number(slowExit[1])))
+const openFails = /^open-fails-after:(\d+)$/.exec(mode)
+if (openFails) {
+  const ci = args.indexOf('--counter')
+  const file = ci >= 0 ? args[ci + 1] : null
+  const fs = require('fs')
+  let runs = 0
+  try {
+    runs = Number(fs.readFileSync(file, 'utf8')) || 0
+  } catch {
+    /* first run */
+  }
+  fs.writeFileSync(file, String(runs + 1))
+  if (runs >= Number(openFails[1])) {
+    console.error('[avfoundation @ 0x1] Error opening input: Input/output error')
+    process.exit(1)
+  }
 }
 const m = /fps=(\d+)/.exec(args.join(' '))
 const fps = m ? Number(m[1]) : 15
@@ -111,4 +132,4 @@ if (mode === 'no-signal') {
   process.stdout.on('error', () => process.exit(0)) // SIGPIPE-like: reader gone
   void timer
 }
-process.on('SIGTERM', () => process.exit(0))
+if (!slowExit) process.on('SIGTERM', () => process.exit(0))

@@ -805,7 +805,8 @@ Options:
                      engine (the patched engine when installed, else the stock brs-node that ships with brighttest)
                      unless engines.brsNode or BRIGHTTEST_ENGINES picks another one.
                      Takes no value; cannot be combined with --host or a device pool.
-  --feed <device>    Capture device for the live feed in this Studio run: its exact name, or index:<n>.
+  --feed <device>    Capture device for the live feed in this Studio run: its name as --feed-list prints it (any
+                     case), or index:<n> (the device found there is remembered and looked up again at each start).
                      Overrides studio.feed.device in brighttest.json; no fallback to another device.
   --feed-list        Print the capture devices Studio can see (labels only, one per line) and exit.
                      Needs no --host and does not touch a Roku. Uses ffmpeg on macOS and Windows

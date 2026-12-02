@@ -212,7 +212,7 @@ studio --feed-list                      # print capture device names and exit
 | `--app <id>` / `--flows-dir <dir>` | Default `dev` / `./flows` |
 | `--as <agent>` | Lease holder label (tip below) |
 | `-o`, `--open` | Open the browser |
-| `--feed <device>` | Capture device for this run (name or `index:<n>`, exact match); overrides `studio.feed.device`, not saved; a bad value exits 2 |
+| `--feed <device>` | Capture device for this run (the name `--feed-list` prints, any case, or `index:<n>`, remembered and looked up again at each start); overrides `studio.feed.device`, not saved; a bad value exits 2 |
 | `--feed-list` | Print capture device names, one per line, and exit 0 (no `--host`, lease or Roku call); with no ffmpeg the list is empty and a note goes to stderr |
 | `--simulator` | Local brs-node simulator, state-only ([Simulator target](/guide/studio#simulator-target-no-device)). Auto engine (the patched engine when installed, else the stock `brs-node`, a brighttest dependency) unless `engines.brsNode` or `BRIGHTTEST_ENGINES`. No value; exit 2 with `--host` or a pool; ignores `--password` |
 
