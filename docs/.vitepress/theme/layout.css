@@ -24,33 +24,45 @@
 
 /* Accessibility: colour contrast (WCAG AA, 4.5:1 for normal text).
    The default theme's primary button, code-block language label and the code comment colours fall just under it. */
-/* Brand palette (the logo): navy #14213D, slate blue, amber #FFB703. Contrast ratios (WCAG AA needs 4.5:1):
-   light theme: link and brand text #2B4373 on white 9.75:1 (hover #1F3763 11.77:1); primary button navy #14213D on amber #FFB703 9.15:1.
-   dark theme: link and brand text amber #FFB703 on the #1b1b1f page 9.83:1 (hover #FFC83D 11.10:1); the button is the same amber with navy text.
-   Amber is not used as text on the light theme (#E09F00 on white is only 2.3:1). */
+/* Brand palette: the Studio violet family (lib/studio/web/src/app.css): violet #7c6cff, violet-dim #5a4fd6, ink #0c0e14,
+   light text #b7c0ff. #4a3fc4 is violet-dim darkened for hover and chip text. Contrast ratios (WCAG AA needs 4.5:1 for text, 3:1 for UI):
+   light theme: link and brand text #5a4fd6 on white 5.96:1 (hover #4a3fc4 7.50:1); primary button white on #5a4fd6 5.96:1 (hover #4a3fc4 7.50:1).
+   dark theme: link and brand text #b7c0ff on the #1b1b1f page 9.81:1; primary button ink #0c0e14 on #7c6cff 5.00:1 (hover #b7c0ff 11.02:1).
+   inline code and tip boxes on the light theme #4a3fc4 (6.05:1 on the tinted #e7e4ff; #5a4fd6 there is 4.19:1 on the darker tip code background).
+   #7c6cff is not used as text on the light page (white on it is 3.86:1) nor as text on the dark page (4.45:1). */
 :root {
-  --vp-c-brand-1: #2b4373;
-  --vp-c-brand-2: #1f3763;
-  --vp-c-brand-3: #ffb703;
-  --vp-c-brand-soft: rgba(255, 183, 3, 0.16);
-  --vp-button-brand-bg: #ffb703;
+  --vp-c-brand-1: #5a4fd6;
+  --vp-c-brand-2: #4a3fc4;
+  --vp-c-brand-3: #5a4fd6;
+  --vp-c-brand-soft: rgba(124, 108, 255, 0.16);
+  --vp-code-color: #4a3fc4;
+  --vp-c-tip-1: #4a3fc4;
+  --vp-button-brand-bg: #5a4fd6;
   --vp-button-brand-border: transparent;
-  --vp-button-brand-text: #14213d;
-  --vp-button-brand-hover-bg: #ffc83d;
+  --vp-button-brand-text: #ffffff;
+  --vp-button-brand-hover-bg: #4a3fc4;
   --vp-button-brand-hover-border: transparent;
-  --vp-button-brand-hover-text: #14213d;
-  --vp-button-brand-active-bg: #e09f00;
+  --vp-button-brand-hover-text: #ffffff;
+  --vp-button-brand-active-bg: #4a3fc4;
   --vp-button-brand-active-border: transparent;
-  --vp-button-brand-active-text: #14213d;
+  --vp-button-brand-active-text: #ffffff;
   --vp-home-hero-name-color: transparent;
-  --vp-home-hero-name-background: linear-gradient(120deg, #14213d 30%, #5470a8);
+  --vp-home-hero-name-background: linear-gradient(120deg, #4a3fc4 30%, #7c6cff);
 }
 .dark {
-  --vp-c-brand-1: #ffb703;
-  --vp-c-brand-2: #ffc83d;
-  --vp-c-brand-3: #ffb703;
-  --vp-c-brand-soft: rgba(255, 183, 3, 0.16);
-  --vp-home-hero-name-background: linear-gradient(120deg, #ffb703 30%, #ffd166);
+  --vp-c-brand-1: #b7c0ff;
+  --vp-c-brand-2: #e7eaf3;
+  --vp-c-brand-3: #7c6cff;
+  --vp-c-brand-soft: rgba(124, 108, 255, 0.16);
+  --vp-code-color: #b7c0ff;
+  --vp-c-tip-1: #b7c0ff;
+  --vp-button-brand-bg: #7c6cff;
+  --vp-button-brand-text: #0c0e14;
+  --vp-button-brand-hover-bg: #b7c0ff;
+  --vp-button-brand-hover-text: #0c0e14;
+  --vp-button-brand-active-bg: #b7c0ff;
+  --vp-button-brand-active-text: #0c0e14;
+  --vp-home-hero-name-background: linear-gradient(120deg, #b7c0ff 30%, #7c6cff);
 }
 .vp-doc [class*='language-'] > span.lang {
   color: var(--vp-c-text-2);
