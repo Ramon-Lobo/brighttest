@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/public/logo.svg" width="120" alt="brighttest logo"></p>
+
 # brighttest
 
 [![npm](https://img.shields.io/npm/v/brighttest.svg)](https://www.npmjs.com/package/brighttest)

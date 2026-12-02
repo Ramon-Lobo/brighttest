@@ -301,38 +301,44 @@ export default withMermaid({
 
   // The unreleased (main) build is published under /next/ and must not be indexed; releases are.
   // The docs site build sets BRIGHTTEST_DOCS_CHANNEL=next for that build only.
+  // The favicon href is built from the build's actual base (the versioned sub-sites pass their own --base).
   transformHead({ pageData, siteConfig }) {
-    if (process.env.BRIGHTTEST_DOCS_CHANNEL === 'next') return [['meta', { name: 'robots', content: 'noindex' }]]
-    // pageData.filePath is the source file; relativePath is the routed path (they differ under rewrites).
-    const filePath = (pageData as any).filePath || pageData.relativePath
-    if (!siteConfig.pages.includes(filePath)) return []
-    // Released docs also publish a plain-Markdown twin of every full page (see buildEnd below): a lite page
-    // points at the full twin, a lite-only page has none.
-    const twin = tiersMod.twinOf(filePath, tiers)
-    if (!twin) return []
-    const b = ('/' + (siteConfig.site.base || '/').replace(/^\/+|\/+$/g, '') + '/').replace(/^\/\/$/, '/')
-    const head: any[] = [['link', { rel: 'alternate', type: 'text/markdown', href: b + twin }]]
-    // Canonical link, citation meta tags and schema.org JSON-LD (scripts/docs-seo.js). Released docs only.
-    try {
-      const req = createRequire(import.meta.url)
-      const repoRoot = path.resolve(docsRoot, '..')
-      head.push(...req(path.resolve(repoRoot, 'scripts', 'docs-seo.js')).seoHead({
-        repoRoot,
-        srcDir: siteConfig.srcDir,
-        relativePath: pageData.relativePath,
-        filePath,
-        base: siteConfig.site.base,
-        origin: req(path.resolve(repoRoot, 'scripts', 'docs-agent-files.js')).siteOrigin(repoRoot),
-        title: pageData.title,
-        description: pageData.description,
-        lastUpdated: pageData.lastUpdated,
-        siteTitle: siteConfig.site.title,
-        siteDescription: siteConfig.site.description,
-      }))
-    } catch (e) {
-      console.log(`docs seo: none for ${pageData.relativePath} (${(e as Error).message})`)
+    const base = ('/' + (siteConfig.site.base || '/').replace(/^\/+|\/+$/g, '') + '/').replace(/^\/\/$/, '/')
+    const icon = ['link', { rel: 'icon', type: 'image/svg+xml', href: base + 'favicon.svg' }]
+    const pageHead = (): any[] => {
+      if (process.env.BRIGHTTEST_DOCS_CHANNEL === 'next') return [['meta', { name: 'robots', content: 'noindex' }]]
+      // pageData.filePath is the source file; relativePath is the routed path (they differ under rewrites).
+      const filePath = (pageData as any).filePath || pageData.relativePath
+      if (!siteConfig.pages.includes(filePath)) return []
+      // Released docs also publish a plain-Markdown twin of every full page (see buildEnd below): a lite page
+      // points at the full twin, a lite-only page has none.
+      const twin = tiersMod.twinOf(filePath, tiers)
+      if (!twin) return []
+      const b = ('/' + (siteConfig.site.base || '/').replace(/^\/+|\/+$/g, '') + '/').replace(/^\/\/$/, '/')
+      const head: any[] = [['link', { rel: 'alternate', type: 'text/markdown', href: b + twin }]]
+      // Canonical link, citation meta tags and schema.org JSON-LD (scripts/docs-seo.js). Released docs only.
+      try {
+        const req = createRequire(import.meta.url)
+        const repoRoot = path.resolve(docsRoot, '..')
+        head.push(...req(path.resolve(repoRoot, 'scripts', 'docs-seo.js')).seoHead({
+          repoRoot,
+          srcDir: siteConfig.srcDir,
+          relativePath: pageData.relativePath,
+          filePath,
+          base: siteConfig.site.base,
+          origin: req(path.resolve(repoRoot, 'scripts', 'docs-agent-files.js')).siteOrigin(repoRoot),
+          title: pageData.title,
+          description: pageData.description,
+          lastUpdated: pageData.lastUpdated,
+          siteTitle: siteConfig.site.title,
+          siteDescription: siteConfig.site.description,
+        }))
+      } catch (e) {
+        console.log(`docs seo: none for ${pageData.relativePath} (${(e as Error).message})`)
+      }
+      return head
     }
-    return head
+    return [icon, ...pageHead()]
   },
 
   // Agent-readable files for released docs only (not /next/): llms.txt plus a .md twin per page.
@@ -382,6 +388,7 @@ export default withMermaid({
   },
 
   themeConfig: {
+    logo: '/logo.svg',
     btBadges: { pages: bt.badges, since: bt.since },
     btChangelog: { unreleased: hasUnreleased() },
     nav: [
