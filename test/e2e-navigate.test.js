@@ -469,6 +469,24 @@ describe('focusTo backtracking (panel-routed dead ends)', () => {
       expect(d.state.keys).toEqual(['Right'])
     }
   })
+  it('keeps the in-beam route when it exactly fits the budget (four presses, maxPresses 4)', async () => {
+    const spec = {
+      tag: 'Scene',
+      id: 'root',
+      bounds: [0, 0, 1920, 1080],
+      children: [
+        btn('a', [0, 0, 100, 50]),
+        btn('b', [0, 200, 100, 50]),
+        btn('c', [0, 400, 100, 50]),
+        btn('d', [0, 600, 100, 50]),
+        btn('t', [600, 600, 100, 50]),
+      ],
+    }
+    const routes = { Down: { a: 'b', b: 'c', c: 'd' }, Right: { d: 't' } }
+    const d = makePanelDevice({ spec, routes, start: 'a' })
+    await focusTo(d, { id: 't' }, { ...FAST, maxPresses: 4 })
+    expect(d.state.keys).toEqual(['Down', 'Down', 'Down', 'Right'])
+  })
   it('does not refuse a budget the walk can meet after a wrong prediction (target scrolled out)', async () => {
     // From c0 the target is four presses away, but the first Down skips a cell and the rest is two presses.
     const state = { idx: 0, keys: [] }
