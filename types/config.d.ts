@@ -1,8 +1,17 @@
 // Contract: the merged config returned by lib/config.js loadConfig (brighttest.json plus defaults).
 // Values read from the user's file are loose until a validator narrows them; optional means "may be absent".
 
+/** `deviceLease`: durations are a number of ms or a string such as '90s', '10m' or '1h'. */
 export interface DeviceLeaseConfig {
-  pool?: string[];
+  pool?: string[]; // device hosts (IPv4 or host name, no port), no duplicates; validated where the pool is used
+  enabled?: boolean; // false is the same as --no-lease for this project (warned, audited); default true
+  wait?: string | number; // how long a device command queues for the device; default '30m'
+  maxHold?: string | number; // hard cap on one hold; default '60m'
+  sessionIdle?: string | number; // session lease idle TTL; default '10m'
+  sessionMax?: string | number; // session lease hard cap; default '45m'
+  hygiene?: string; // 'home' | 'none': Home twice after acquiring; default 'home'
+  studioIdle?: string | number; // Studio releases after this long without user activity; default '5m'
+  studioYield?: string | number; // Studio releases after this long when someone is queued; default '60s'
   [key: string]: unknown;
 }
 
@@ -36,6 +45,11 @@ export interface InstrumentNetConfig {
 export interface InstrumentStateConfig {
   redact?: { paths?: string[] };
   publish?: { maxBytes?: number; intervalMs?: number };
+  callable?: string[]; // callFunc names the write path may run (BrightScript identifiers, at most 64)
+  dispatch?: string[]; // dispatch functions wrapped so their calls are recorded (identifiers, at most 64)
+  tasks?: string[]; // Task entry functions (opt-in) wrapped so the Task is snapshotted (identifiers, at most 64)
+  registrySections?: string[]; // registry section names to include in the state snapshot
+  caps?: { depth?: number; arrayItems?: number; stringBytes?: number };
   [key: string]: unknown;
 }
 
