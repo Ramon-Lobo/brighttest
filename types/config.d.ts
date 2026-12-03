@@ -61,6 +61,8 @@ export interface BrighttestConfig {
   /** Heap (MB) of the headless engine child; integer, at least 256. Default: min(8192, 3/4 of memory), floor 512. */
   engineHeapMb?: number;
   deviceInfo?: DeviceInfoConfig;
+  /** End-to-end settings. `screens`: the screen map library, a directory or `.screen.json` file or a list of them, relative to the project root. No default. */
+  e2e?: { screens?: string | string[]; [key: string]: unknown };
   studio?: { feed?: { device?: string; fps: number; width: number; quality: number }; feedWarning?: string; [key: string]: unknown };
   instrumentExclude?: string[];
   [key: string]: unknown;

@@ -27,6 +27,15 @@
       "description": "Heap (MB) of the headless engine child; integer, at least 256."
     },
     "deviceInfo": { "$ref": "#/$defs/DeviceInfoConfig" },
+    "e2e": {
+      "type": "object",
+      "properties": {
+        "screens": {
+          "description": "A string or a list of strings. Screen map library: a directory or .screen.json file, or a list of them, relative to the project root. No default."
+        }
+      },
+      "description": "End-to-end settings."
+    },
     "studio": { "$ref": "#/$defs/StudioConfig" },
     "instrumentExclude": {
       "type": "array",
