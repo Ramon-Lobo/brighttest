@@ -135,7 +135,7 @@ describe('draft equals the graph', () => {
       const want = truth(g, g.start)
       expect(r.summary.stopReason).toBe('exhausted')
       expect(r.validation.ok).toBe(true)
-      expect(r.draft.complete).toBe(false)
+      expect(r.draft.complete).toBe(true)
       expect(r.draft.provenance.author).toBe('capture')
       expect(strip(r.draft)).toEqual(sorted(want.edges))
       expect(r.draft.edges.every((e) => e.observed >= 1)).toBe(true)

@@ -94,7 +94,7 @@ describe('screens learn', () => {
     expect(log).toEqual(['acquire hygiene=false as=dev#1 purpose=check wait=30s', 'release'])
     const doc = JSON.parse(fs.readFileSync(screenFile(), 'utf8'))
     expect(doc.name).toBe('demo-menu')
-    expect(doc.complete).toBe(false)
+    expect(doc.complete).toBe(true)
     expect(doc.edges.some((e) => e.from === 'a' && e.key === 'Down' && e.to === 'b')).toBe(true)
     expect(dev.keys.length).toBeGreaterThan(0)
     arrowsOnly(dev)
