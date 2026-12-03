@@ -65,6 +65,14 @@ const runFlows = (cfg, flows, deps = {}) =>
   )
 
 describe('finding labels', () => {
+  it('match a map file by name whichever separator the label uses', () => {
+    const at = (file) => [{ file, pointer: '/edges/0/key', message: 'x' }]
+    expect(e2e.hasInvalidMapFile(at('screens\\settings-menu.screen.json'), 'settings-menu')).toBe(true)
+    expect(e2e.hasInvalidMapFile(at('screens/settings-menu.screen.json'), 'settings-menu')).toBe(true)
+    expect(e2e.hasInvalidMapFile(at('a\\b\\settings-menu.screen.json'), 'menu')).toBe(false)
+    expect(e2e.hasInvalidMapFile(at('settings-menu.screen.json'), 'settings-menu')).toBe(true)
+  })
+
   it('show forward slashes whatever the platform separator is', () => {
     const f = {
       file: 'screens\\broken.screen.json',
