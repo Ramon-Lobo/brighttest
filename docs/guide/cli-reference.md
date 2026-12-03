@@ -210,6 +210,24 @@ failed (also `--fail-on-skip` with a skip, or no flow ran), `2` usage or device-
 `lint` exits 0 with warnings. See the [flow reference](/e2e/flows), [authoring](/e2e/authoring) and
 [scaling and CI](/e2e/scaling).
 
+### `e2e screens check`
+
+```text
+e2e screens check [<file|dir>…] [--json] [--host <ip>]
+```
+
+Without `--host` it is offline: no device, no lease, no network. It loads and validates every screen map under the
+paths given, default `flows/screens/` in the current directory. The `e2e.screens` setting is not read by the offline
+check, so pass the folder if your maps live elsewhere (a folder literally named `screens` must be written `./screens`,
+because a bare `e2e screens` is this command). Each finding prints as `<file>#<json pointer>: <severity> <rule>: <message>`;
+`--json` prints one object `{ ok, maps, errors, warnings }`. Exit `0` valid, `2` usage error or a path that does not
+exist, `3` a map is invalid or unreadable, or a directory holds no maps. How `e2e run` uses the maps, the `e2e.screens` setting and
+`config.screens` are in the [flow reference](/e2e/flows#screen-maps).
+
+**Config key `e2e.screens`** (in `brighttest.json`): a path or a list of paths to folders or `.screen.json` files, relative
+to the project root, which must stay inside it. Unset means no maps. A wrong type or an empty entry stops `e2e run` with
+exit `2`: `e2e.screens must be a path or a list of paths (got ...)` or `e2e.screens[<i>] must be a non-empty path string (got ...)`.
+
 ### `e2e screens learn` and `e2e screens check --host`
 
 ```text
