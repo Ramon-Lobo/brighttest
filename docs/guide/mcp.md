@@ -39,7 +39,7 @@ working directory), or set `ROKU_HOST` in the MCP server configuration. Use `lis
 | `run_flow` | Run one `*.e2e.yaml` (or `*.e2e.yml`) flow from the project; returns per-step results. |
 | `perf_summary` | Read-only performance sample of the dev channel in front, taken over ECP like Studio's Profile page: CPU, memory, page faults, frame rate, texture memory and the largest bitmaps (`samples` 1-10, default 3, one second apart; `topTextures` 0-50, default 10). Output is capped at 32 KB. |
 | `perf_trace_summary` | Summary of a Perfetto trace Studio already saved in `.brighttest/studio/profiling` (`file`, default the newest; `top` 1-50): slices over one 60 Hz frame, slowest slices, counters. Reads a local file, takes no lease. Output is capped at 64 KB. |
-| `net_requests` | Requests seen by the session's net proxy (method, url, status, duration, `mocked`), with credentials redacted. Filters: `method`, `url` glob, `status`; `limit` caps the output. |
+| `net_requests` | Requests seen by the session's net proxy (method, url, status, duration, response `bytes`, `mocked`), with credentials redacted. Filters: `method`, `url` glob, `status`; `limit` caps the output. |
 | `net_mock` | Answer requests that match a `url` glob (and optional `method`) with a canned status and JSON or text body. The mock lasts until the session ends. |
 
 The state tools (`app_state`, `app_state_get`, `app_state_snapshot`) mask values under sensitive key names (token, secret, password, session, auth, cookie, api key) and under the paths in `instrument.state.redact.paths`. They show as `<redacted:key>`, the same masks Studio uses, and a `path` into a masked key returns the mask.

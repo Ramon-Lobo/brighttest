@@ -29,7 +29,7 @@ const red = makeRedactor({ query: ['sid'] })
 
 describe('requestRow', () => {
   it('shapes a passthrough entry with bytes, host and path', () => {
-    const row = requestRow(entry(), { redactor: red, sizes: new Map([['r-1', 42]]) })
+    const row = requestRow(entry(), { redactor: red, sizes: new Map([['r-1', 42]]), split: true })
     expect(row).toMatchObject({
       id: 'r-1',
       method: 'GET',
@@ -44,6 +44,12 @@ describe('requestRow', () => {
     expect(row.path.startsWith('/v1/items')).toBe(true)
     expect(row.headers.authorization).not.toContain('tok')
     expect(row.headers.accept).toBe('application/json')
+  })
+
+  it('has no host or path unless split is asked', () => {
+    const row = requestRow(entry(), { redactor: red })
+    expect(row).not.toHaveProperty('host')
+    expect(row).not.toHaveProperty('path')
   })
 
   it('marks a mocked entry and names the rule', () => {
@@ -63,7 +69,7 @@ describe('requestRow', () => {
 
   it('strips URL userinfo when redacting, and keeps the entry as logged without a redactor', () => {
     const e = entry({ url: 'https://bob:hunter2@api.example.test/x?sid=SECRET' })
-    const safe = requestRow(e, { redactor: red })
+    const safe = requestRow(e, { redactor: red, split: true })
     expect(safe.url).not.toContain('hunter2')
     expect(safe.url).not.toContain('bob')
     expect(safe.host).toBe('api.example.test')

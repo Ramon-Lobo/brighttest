@@ -64,7 +64,7 @@ The state tools mask sensitive key names and `instrument.state.redact.paths`; va
 
 | Tool | What it does |
 |---|---|
-| `net_requests` | Requests seen by the session net proxy (method, url, status, duration, `mocked`), credentials redacted. Filters `method`, `url` glob, `status`; `limit` caps output. |
+| `net_requests` | Requests seen by the session net proxy (method, url, status, duration, response `bytes`, `mocked`), credentials redacted. Filters `method`, `url` glob, `status`; `limit` caps output. |
 | `net_mock` | Answer requests matching a `url` glob (and optional `method`) with a canned status and JSON or text body, until the session ends. |
 
 ### Profiling (read-only)
