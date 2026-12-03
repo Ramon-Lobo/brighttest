@@ -48,32 +48,35 @@ if (mode === 'owner') {
 }
 const releases = (r) => r.events.filter((e) => e.startsWith('released'))
 
+// The child-process cases send real signals; on Windows process.kill(pid, 'SIGINT') ends the child without running handlers.
+const realSignals = it.skipIf(process.platform === 'win32')
+
 describe('lease registry and SIGINT deferral', () => {
-  it('with an owner handler, one Ctrl-C leaves the release to the owner (once, in its finally)', () => {
+  realSignals('with an owner handler, one Ctrl-C leaves the release to the owner (once, in its finally)', () => {
     const r = child('owner')
     expect(r.events).toContain('owner handled')
     expect(releases(r)).toEqual(['released:finally'])
   })
 
-  it('with no owner handler the lease is released on the signal, and the process still dies by it', () => {
+  realSignals('with no owner handler the lease is released on the signal, and the process still dies by it', () => {
     const r = child('noowner')
     expect(releases(r)).toEqual(['released:signal'])
     expect(r.events).not.toContain('survived')
     expect(r.signal).toBe('SIGINT')
   })
 
-  it('a second Ctrl-C handled by the owner releases once', () => {
+  realSignals('a second Ctrl-C handled by the owner releases once', () => {
     const r = child('double')
     expect(releases(r)).toEqual(['released:second'])
     expect(r.status).toBe(130)
   })
 
-  it('SIGTERM releases a deferred lease', () => {
+  realSignals('SIGTERM releases a deferred lease', () => {
     const r = child('term')
     expect(releases(r)).toEqual(['released:signal'])
   })
 
-  it('a released lease is no longer deferred, and a later Ctrl-C does not release it again', () => {
+  realSignals('a released lease is no longer deferred, and a later Ctrl-C does not release it again', () => {
     const r = child('early')
     expect(r.events).toContain('deferred 0')
     expect(releases(r)).toEqual(['released:early'])

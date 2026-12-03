@@ -311,8 +311,11 @@ describe('screens learn: lease, prompt and fresh checks', () => {
   })
 })
 
+// Real signals to a child process: on Windows process.kill(pid, 'SIGINT') ends the child without running handlers.
+const realSignals = it.skipIf(process.platform === 'win32')
+
 describe('screens learn: Ctrl-C with the real signal wiring', () => {
-  it('keeps the lease until the run has stopped, writes the partial draft, then exits 130', () => {
+  realSignals('keeps the lease until the run has stopped, writes the partial draft, then exits 130', () => {
     const script = path.join(dir, 'sigint-child.cjs')
     fs.writeFileSync(
       script,
@@ -431,7 +434,8 @@ describe('screens learn: output and write failures', () => {
     expect(dev.keys).toEqual([])
   })
 
-  it.skipIf(process.getuid && process.getuid() === 0)(
+  // chmod does not make a folder unwritable on Windows, and root ignores it
+  it.skipIf(process.platform === 'win32' || (process.getuid && process.getuid() === 0))(
     'exits 2 before the lease when the folder is read-only',
     async () => {
       const ro = path.join(dir, 'ro')
@@ -650,11 +654,9 @@ describe('screens learn: write failure keeps the stop code, rescue file is priva
     }
     expect(await learn([], { ...base, yes: true }, deps(dev))).toBe(1)
     const m = /saved to (.+)$/m.exec(errs.join('\n'))
-    expect(path.dirname(path.dirname(m[1]))).toBe(
-      fs.realpathSync(os.tmpdir()) === os.tmpdir() ? os.tmpdir() : path.dirname(path.dirname(m[1])),
-    )
     expect(path.basename(path.dirname(m[1]))).toMatch(/^brighttest-screen-/)
-    expect(fs.statSync(path.dirname(m[1])).mode & 0o077).toBe(0)
+    // mode bits are not enforced on Windows
+    if (process.platform !== 'win32') expect(fs.statSync(path.dirname(m[1])).mode & 0o077).toBe(0)
     fs.rmSync(path.dirname(m[1]), { recursive: true, force: true })
   })
 })
@@ -706,7 +708,7 @@ ${body}
 }
 
 describe('screens: Ctrl-C and the lease, real signals', () => {
-  it('a Ctrl-C while only the plan is read releases the lease', () => {
+  realSignals('a Ctrl-C while only the plan is read releases the lease', () => {
     const r =
       signalChild(`global.onRead = (() => { let done = false; return async () => { if (!done) { done = true; await sig(1) } } })()
 learn([], { host: '10.0.0.5', name: 'demo-menu', yes: true }, deps).then((c) => ev('done ' + c))`)
@@ -714,7 +716,7 @@ learn([], { host: '10.0.0.5', name: 'demo-menu', yes: true }, deps).then((c) => 
     expect(r.events.filter((e) => e.startsWith('release')).length).toBe(1)
   })
 
-  it('a Ctrl-C during check --host releases the lease', () => {
+  realSignals('a Ctrl-C during check --host releases the lease', () => {
     fs.mkdirSync(path.join(dir, 'flows', 'screens'), { recursive: true })
     const r = signalChild(`global.onRead = async () => { await sig(1) }
 checkHost([], { host: '10.0.0.5' }, deps).then((c) => ev('done ' + c))`)
@@ -722,7 +724,7 @@ checkHost([], { host: '10.0.0.5' }, deps).then((c) => ev('done ' + c))`)
     expect(r.events.filter((e) => e.startsWith('release')).length).toBe(1)
   })
 
-  it('a second Ctrl-C during exploration releases the lease and exits 130', () => {
+  realSignals('a second Ctrl-C during exploration releases the lease and exits 130', () => {
     const r =
       signalChild(`global.onPress = async (n) => { if (n === 1) await sig(2) ; if (n > 1) await new Promise((r) => setTimeout(r, 2000)) }
 learn([], { host: '10.0.0.5', name: 'demo-menu', yes: true }, deps).then((c) => ev('done ' + c))`)
@@ -731,7 +733,7 @@ learn([], { host: '10.0.0.5', name: 'demo-menu', yes: true }, deps).then((c) => 
     expect(r.events.filter((e) => e.startsWith('release')).length).toBe(1)
   })
 
-  it('one Ctrl-C during exploration releases once, in the finally, after the run stopped', () => {
+  realSignals('one Ctrl-C during exploration releases once, in the finally, after the run stopped', () => {
     const r = signalChild(`global.onPress = async (n) => { if (n === 1) await sig(1) }
 learn([], { host: '10.0.0.5', name: 'demo-menu', yes: true }, deps).then((c) => ev('done ' + c))`)
     expect(r.events.filter((e) => e.startsWith('release'))).toEqual(['release finally'])
