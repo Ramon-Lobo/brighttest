@@ -215,6 +215,22 @@ describe('/api/net/requests', () => {
     expect(raw.json.requests[0].url).toContain('abc123secret')
   })
 
+  it('strips URL userinfo from redacted rows (list, lite and entry) and leaves raw=1 as logged', async () => {
+    harness.proxy.ruleSet.add({ id: 'ui', url: 'https://api.example.test/v1/ui*', status: 200, json: { ok: true } })
+    const r = await request(harness.base + 'https://bob:hunter2@api.example.test/v1/ui?page=1')
+    expect(r.status).toBe(200)
+    for (const qs of ['', '?lite=1']) {
+      const red = await req('GET', `/api/net/requests${qs}`)
+      expect(red.status).toBe(200)
+      expect(red.text).not.toContain('hunter2')
+      expect(red.text).not.toContain('bob:')
+      expect(red.json.requests[0]).toMatchObject({ host: 'api.example.test', mocked: true })
+      expect(red.json.requests[0].url).toContain('api.example.test/v1/ui')
+    }
+    const raw = await req('GET', '/api/net/requests?raw=1')
+    expect(raw.json.requests[0].url).toContain('bob:hunter2@')
+  })
+
   it('carries no hello fields as numbers when the hub reports none', async () => {
     const r = await req('GET', '/api/net/requests')
     expect(r.json.hellos).toBeNull()
