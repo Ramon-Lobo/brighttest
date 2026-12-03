@@ -23,6 +23,14 @@ const seams = (o = {}) => ({
   ...o,
 })
 const ID = L.keyFromIdentity('SERIAL-Q')
+// Poll a condition instead of sleeping a fixed time: a slow runner (Windows CI, a loaded machine) needs longer, a fast one less.
+const until = async (cond, ms = 10000) => {
+  const t0 = Date.now()
+  while (!cond()) {
+    if (Date.now() - t0 > ms) throw new Error(`condition not met within ${ms} ms`)
+    await new Promise((r) => setTimeout(r, 10))
+  }
+}
 beforeEach(() => {
   dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-lease-queue-'))
 })
@@ -42,7 +50,7 @@ describe('one queue per device', () => {
     const waiter = L.acquire(
       seams({ host: '192.0.2.99', identityKey: ID, agent: 'dev#3', purpose: 'third', waitMs: 5000 }),
     )
-    await new Promise((r) => setTimeout(r, 100))
+    await until(() => L.status({ dir, key: ID })[0].queue.length === 1)
     const st = L.status({ dir, key: ID })[0]
     expect(st.queue.map((t) => t.agent)).toEqual(['dev#3'])
     a.release()
@@ -58,7 +66,7 @@ describe('one queue per device', () => {
     const mine = L.acquire(
       seams({ host: '192.0.2.10', identityKey: ID, agent: 'new#1', purpose: 'queued run', waitMs: 5000 }),
     )
-    await new Promise((r) => setTimeout(r, 150))
+    await until(() => (L.status({ dir, key: ID })[0].holder || {}).waitingOn)
     const idRec = L.status({ dir, key: ID })[0].holder
     expect(idRec.waitingOn).toBe('192.0.2.10')
     // a third taker waiting on the identity key sees the real blocker
@@ -69,7 +77,9 @@ describe('one queue per device', () => {
         identityKey: ID,
         agent: 'new#2',
         purpose: 'behind',
-        waitMs: 300,
+        // The wait line prints on the first round; a taker whose first round starts after its wait ended times out
+        // without one (a slow runner), so leave room for a slow first round.
+        waitMs: 3000,
         onWait: (snap) => lines.push(L.formatWaitLine(snap)),
       }),
     ).catch((e) => e)
