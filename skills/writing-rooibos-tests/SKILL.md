@@ -32,8 +32,8 @@ symptoms are in [pitfalls.md](pitfalls.md).
    everything else. It's a local-iteration aid only.
 5. **Each test must be independent** — no reliance on run order or leftover state. Rebuild state in
    `@beforeEach`.
-6. **Keep test names short.** Rooibos prints results to a fixed-width line; a very long `@it`/`@describe`
-   name pushes the `(PASS)`/`(FAIL)` marker off the end and the test can't be classified.
+6. **Keep test names short and specific.** A long `@it` name still runs, is listed and lands in the `--junit` file;
+   Rooibos only shortens it in its own console tree. Short names read better in reports.
 
 ## Minimum viable spec
 

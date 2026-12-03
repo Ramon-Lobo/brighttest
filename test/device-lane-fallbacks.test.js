@@ -211,7 +211,7 @@ describe('idle watchdog', () => {
 })
 
 const REPORT = (crashed, failed, result) =>
-  `> SUITE: S >>>>\n<<<< END It: ok (PASS)\n[START TEST REPORT]\n  Total: 2\n  Passed: 1\n  Crashed: ${crashed}\n  Failed: ${failed}\n  Ignored: 0\n  RESULT: ${result}\n[END TEST REPORT]\n[Rooibos Result]: ${result === 'Fail' ? 'FAIL' : 'PASS'}\n`
+  `> SUITE: S >>>>\n<<<< END It: ok (PASS)\n${crashed + failed ? '' : '<<<< END It: ok2 (PASS)\n'}[START TEST REPORT]\n  Total: 2\n  Passed: ${crashed + failed ? 1 : 2}\n  Crashed: ${crashed}\n  Failed: ${failed}\n  Ignored: 0\n  RESULT: ${result}\n[END TEST REPORT]\n[Rooibos Result]: ${result === 'Fail' ? 'FAIL' : 'PASS'}\n`
 
 describe('crashed test = failure', () => {
   it('Crashed: 1 and RESULT: Fail fails and shows 1 failed', async () => {
