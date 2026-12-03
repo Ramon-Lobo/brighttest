@@ -15,9 +15,9 @@ const { learn, checkHost, defaultAsk, stopCode, printDiff, outputDir } = screens
 
 // A fake device showing one column of three buttons: a (top), b, c. Up and Down move focus, Left and Right are blocked.
 function fakeDevice({ app = 'dev', root = 'MainScene', focus = 'a', ids = ['a', 'b', 'c'] } = {}) {
-  const dev = { keys: [], reads: 0, focus, app, root }
+  const dev = { keys: [], reads: 0, focus, app, root, ids }
   const xml = () => {
-    const nodes = ids
+    const nodes = dev.ids
       .map(
         (id, i) =>
           `<Button name="${id}" bounds="{100, ${100 + i * 100}, 100, 60}" focusable="true" visible="true"${id === dev.focus ? ' focused="true"' : ''}/>`,
@@ -32,9 +32,9 @@ function fakeDevice({ app = 'dev', root = 'MainScene', focus = 'a', ids = ['a', 
   dev.activeApp = async () => ({ id: dev.app, home: false })
   dev.keypress = async (key) => {
     dev.keys.push(key)
-    const i = ids.indexOf(dev.focus)
-    if (key === 'Down' && i < ids.length - 1) dev.focus = ids[i + 1]
-    if (key === 'Up' && i > 0) dev.focus = ids[i - 1]
+    const i = dev.ids.indexOf(dev.focus)
+    if (key === 'Down' && i < dev.ids.length - 1) dev.focus = dev.ids[i + 1]
+    if (key === 'Up' && i > 0) dev.focus = dev.ids[i - 1]
   }
   return dev
 }
@@ -551,10 +551,17 @@ describe('screens learn: validation gates and usage checks', () => {
     }
   })
 
-  it('an empty --host is a usage error for learn and check', async () => {
-    expect(await learn([], { ...base, yes: true, host: '' }, deps(fakeDevice()))).toBe(2)
-    expect(await checkHost([], { host: '  ' }, deps(fakeDevice()))).toBe(2)
-    expect(log).toEqual([])
+  it('an empty --host is a usage error for learn and check, and does not fall back to ROKU_HOST', async () => {
+    const saved = process.env.ROKU_HOST
+    process.env.ROKU_HOST = '10.9.9.9'
+    try {
+      expect(await learn([], { ...base, yes: true, host: '' }, deps(fakeDevice()))).toBe(2)
+      expect(await checkHost([], { host: '  ' }, deps(fakeDevice()))).toBe(2)
+      expect(log).toEqual([])
+    } finally {
+      if (saved === undefined) delete process.env.ROKU_HOST
+      else process.env.ROKU_HOST = saved
+    }
   })
 
   it('the diff says when the merge drops an edge this run saw wrap', () => {
@@ -574,6 +581,162 @@ describe('screens learn: validation gates and usage checks', () => {
     const text = lines.join('\n')
     expect(text).toMatch(/dropped edge:\s+a Down -> "b" \(this run saw Down wrap on a/)
     expect(text).toMatch(/not observed:\s+z Up -> "a".*kept in the file/)
+  })
+})
+
+describe('screens learn: same screen after the prompt', () => {
+  const tty = (dev, ask) => deps(dev, { isTTY: true, ask })
+
+  it('refuses when the device moved to another screen or another node while the question waited', async () => {
+    for (const change of [
+      (d) => {
+        d.ids = ['x', 'y', 'z']
+        d.focus = 'x'
+      },
+      (d) => (d.focus = 'b'),
+    ]) {
+      const dev = fakeDevice()
+      const code = await learn(
+        [],
+        base,
+        tty(dev, async () => (change(dev), true)),
+      )
+      expect(code).toBe(2)
+      expect(errs.join('\n')).toMatch(/screen changed while the question waited/)
+      expect(dev.keys).toEqual([])
+      expect(fs.existsSync(screenFile())).toBe(false)
+      errs.length = 0
+    }
+  })
+
+  it('goes ahead when it is the same screen', async () => {
+    const dev = fakeDevice()
+    expect(
+      await learn(
+        [],
+        base,
+        tty(dev, async () => true),
+      ),
+    ).toBe(0)
+    expect(dev.keys.length).toBeGreaterThan(0)
+  })
+})
+
+describe('screens learn: write failure keeps the stop code, rescue file is private', () => {
+  it('a Ctrl-C run whose target appeared meanwhile still exits 130', async () => {
+    const dev = fakeDevice()
+    const ctl = new AbortController()
+    const press = dev.keypress
+    dev.keypress = async (k) => {
+      await press(k)
+      fs.mkdirSync(path.dirname(screenFile()), { recursive: true })
+      fs.writeFileSync(screenFile(), 'created meanwhile')
+      ctl.abort()
+    }
+    expect(await learn([], { ...base, yes: true }, deps(dev, { signal: ctl.signal }))).toBe(130)
+    expect(errs.join('\n')).toMatch(/saved to/)
+    for (const m of errs.join('\n').matchAll(/saved to (.+)$/gm))
+      fs.rmSync(path.dirname(m[1]), { recursive: true, force: true })
+  })
+
+  it('an abnormal run whose write fails exits 1 and the rescue file sits in its own folder', async () => {
+    const dev = fakeDevice()
+    const press = dev.keypress
+    dev.keypress = async (k) => {
+      await press(k)
+      dev.app = 'other'
+      fs.mkdirSync(path.dirname(screenFile()), { recursive: true })
+      fs.writeFileSync(screenFile(), 'created meanwhile')
+    }
+    expect(await learn([], { ...base, yes: true }, deps(dev))).toBe(1)
+    const m = /saved to (.+)$/m.exec(errs.join('\n'))
+    expect(path.dirname(path.dirname(m[1]))).toBe(
+      fs.realpathSync(os.tmpdir()) === os.tmpdir() ? os.tmpdir() : path.dirname(path.dirname(m[1])),
+    )
+    expect(path.basename(path.dirname(m[1]))).toMatch(/^brighttest-screen-/)
+    expect(fs.statSync(path.dirname(m[1])).mode & 0o077).toBe(0)
+    fs.rmSync(path.dirname(m[1]), { recursive: true, force: true })
+  })
+})
+
+// A child process with the real lease registry and a real SIGINT. Events go to stderr as they happen.
+function signalChild(body) {
+  const script = path.join(dir, 'child.cjs')
+  fs.writeFileSync(
+    script,
+    `
+const fs = require('fs')
+const path = require('path')
+const root = process.argv[2]
+const registry = require(path.join(root, 'lib/lease/registry.js'))
+const { learn, checkHost } = require(path.join(root, 'lib/e2e/screens-cli.js'))
+const ev = (s) => fs.writeSync(2, s + '\\n')
+const ids = ['a', 'b', 'c']
+const dev = { focus: 'a', n: 0 }
+dev.ecpGet = async () => {
+  if (global.onRead) await global.onRead()
+  return { status: 200, text: '<sgnodes><status>OK</status><All_Nodes><MainScene name="scene" bounds="{0, 0, 1920, 1080}" visible="true">' +
+  ids.map((id, i) => '<Button name="' + id + '" bounds="{100, ' + (100 + i * 100) + ', 100, 60}" focusable="true" visible="true"' + (id === dev.focus ? ' focused="true"' : '') + '/>').join('') +
+  '</MainScene></All_Nodes></sgnodes>' }
+}
+dev.activeApp = async () => ({ id: 'dev', home: false })
+dev.keypress = async (key) => {
+  ev('press ' + key)
+  const i = ids.indexOf(dev.focus)
+  if (key === 'Down' && i < 2) dev.focus = ids[i + 1]
+  if (key === 'Up' && i > 0) dev.focus = ids[i - 1]
+  if (global.onPress) await global.onPress(++dev.n)
+}
+const lease = { record: { holder: { childPids: [] } }, release: (why) => { ev('release ' + (why || 'finally')); if (lease._onRelease) lease._onRelease() } }
+const deps = {
+  cwd: process.argv[3], cfg: null, isTTY: false, out: () => {}, err: () => {},
+  createDevice: () => dev,
+  acquireForLane: async () => { registry.registerHeld(lease); ev('acquire'); return { lease } },
+}
+const sig = async (n) => { for (let i = 0; i < n; i++) { process.kill(process.pid, 'SIGINT'); await new Promise((r) => setTimeout(r, 40)) } await new Promise((r) => setTimeout(r, 100)) }
+process.on('exit', (c) => ev('exit ' + c))
+${body}
+`,
+  )
+  const r = spawnSync(process.execPath, [script, path.resolve(__dirname, '..'), dir], {
+    encoding: 'utf8',
+    timeout: 30000,
+  })
+  return { ...r, events: r.stderr.split('\n').filter(Boolean) }
+}
+
+describe('screens: Ctrl-C and the lease, real signals', () => {
+  it('a Ctrl-C while only the plan is read releases the lease', () => {
+    const r =
+      signalChild(`global.onRead = (() => { let done = false; return async () => { if (!done) { done = true; await sig(1) } } })()
+learn([], { host: '10.0.0.5', name: 'demo-menu', yes: true }, deps).then((c) => ev('done ' + c))`)
+    expect(r.events).toContain('release signal')
+    expect(r.events.filter((e) => e.startsWith('release')).length).toBe(1)
+  })
+
+  it('a Ctrl-C during check --host releases the lease', () => {
+    fs.mkdirSync(path.join(dir, 'flows', 'screens'), { recursive: true })
+    const r = signalChild(`global.onRead = async () => { await sig(1) }
+checkHost([], { host: '10.0.0.5' }, deps).then((c) => ev('done ' + c))`)
+    expect(r.events).toContain('release signal')
+    expect(r.events.filter((e) => e.startsWith('release')).length).toBe(1)
+  })
+
+  it('a second Ctrl-C during exploration releases the lease and exits 130', () => {
+    const r =
+      signalChild(`global.onPress = async (n) => { if (n === 1) await sig(2) ; if (n > 1) await new Promise((r) => setTimeout(r, 2000)) }
+learn([], { host: '10.0.0.5', name: 'demo-menu', yes: true }, deps).then((c) => ev('done ' + c))`)
+    expect(r.status).toBe(130)
+    expect(r.events).toContain('release signal')
+    expect(r.events.filter((e) => e.startsWith('release')).length).toBe(1)
+  })
+
+  it('one Ctrl-C during exploration releases once, in the finally, after the run stopped', () => {
+    const r = signalChild(`global.onPress = async (n) => { if (n === 1) await sig(1) }
+learn([], { host: '10.0.0.5', name: 'demo-menu', yes: true }, deps).then((c) => ev('done ' + c))`)
+    expect(r.events.filter((e) => e.startsWith('release'))).toEqual(['release finally'])
+    expect(r.events).toContain('done 130')
+    expect(r.events.indexOf('release finally')).toBeLessThan(r.events.indexOf('done 130'))
   })
 })
 
@@ -676,6 +839,18 @@ describe('bin/cli.js e2e screens', () => {
     expect(run('check', '--name', 'x').status).toBe(2)
     expect(run('learn', '--name', 'demo-menu', '--json', '--yes', '--host', '10.0.0.5').status).toBe(2)
     expect(run('learn', '--name', 'demo-menu', '--yes', '--host=').status).toBe(2)
+    fs.mkdirSync(path.join(dir, 'flows', 'screens'), { recursive: true })
+    fs.writeFileSync(
+      path.join(dir, 'flows', 'screens', 'ok.screen.json'),
+      JSON.stringify({
+        schema: 'brighttest-screen/v1',
+        name: 'ok',
+        provenance: { author: 'agent' },
+        match: { present: ['a'] },
+        edges: [],
+      }),
+    )
+    expect(run('check').status).toBe(0) // the library is valid, so only the empty host can make this exit 2
     expect(run('check', '--host=').status).toBe(2)
   })
 
