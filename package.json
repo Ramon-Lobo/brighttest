@@ -21,6 +21,7 @@
   "files": [
     "bin",
     "brs",
+    "schema",
     "skills",
     "lib/*.js",
     "lib/builds",

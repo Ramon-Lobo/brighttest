@@ -29,6 +29,8 @@ Defaults work for a conventional layout. To customize, add `brighttest.json` at 
 }
 ```
 
+For editor completion and validation, add `"$schema": "./node_modules/brighttest/schema/brighttest.schema.json"` to the file. The schema ships in the package at `schema/brighttest.schema.json`; every key is optional and unknown keys are allowed.
+
 | Key | Meaning | Default |
 |---|---|---|
 | `rootDir` | Project root that globs resolve against. | `.` |

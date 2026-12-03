@@ -1,0 +1,100 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://brighttest.dev/schema/brighttest.schema.json",
+  "title": "brighttest.json",
+  "description": "Project configuration for brighttest. Every key is optional in the file (defaults fill the rest) and unknown keys are allowed.",
+  "type": "object",
+  "properties": {
+    "rootDir": { "type": "string", "description": "Project root that globs resolve against. Default: '.'." },
+    "sourceGlobs": { "type": "array", "items": { "type": "string" }, "description": "Files compiled into the test build." },
+    "testsFilePattern": { "type": "string", "description": "Spec file pattern written to the generated bsconfig.json." },
+    "stagingDir": { "type": "string", "description": "Scratch dir for generated builds and config. Default: '.brighttest'." },
+    "deviceLease": { "$ref": "#/$defs/DeviceLeaseConfig" },
+    "instrument": { "$ref": "#/$defs/InstrumentConfig" },
+    "builds": { "$ref": "#/$defs/BuildsConfig" },
+    "deviceIdleTimeout": { "type": "number", "description": "Device idle timeout." },
+    "engineHeapMb": { "type": "integer", "description": "Heap (MB) of the headless engine child; integer, at least 256." },
+    "deviceInfo": { "$ref": "#/$defs/DeviceInfoConfig" },
+    "studio": { "$ref": "#/$defs/StudioConfig" },
+    "instrumentExclude": { "type": "array", "items": { "type": "string" }, "description": "Globs excluded from instrumentation." }
+  },
+  "$defs": {
+    "DeviceLeaseConfig": {
+      "type": "object",
+      "properties": {
+        "pool": { "type": "array", "items": { "type": "string" }, "description": "Device pool entries." }
+      }
+    },
+    "DeviceInfoConfig": {
+      "type": "object",
+      "properties": {
+        "model": { "type": "string" },
+        "osVersion": { "type": "string" },
+        "locale": { "type": "string" },
+        "uiResolution": { "type": "string", "enum": ["480p", "720p", "1080p"] },
+        "connectionType": { "type": "string", "enum": ["WiredConnection", "WiFiConnection"] },
+        "friendlyName": { "type": "string" },
+        "country": { "type": "string" }
+      }
+    },
+    "BuildsConfig": {
+      "type": "object",
+      "properties": {
+        "dir": { "type": ["string", "null"] },
+        "record": { "type": "boolean" },
+        "maxCount": { "type": "number" },
+        "maxTotalMB": { "type": "number" },
+        "maxZipMB": { "type": "number" }
+      }
+    },
+    "InstrumentNetConfig": {
+      "type": "object",
+      "description": "The redact block lives here (instrument.net.redact).",
+      "properties": {
+        "fixtures": { "description": "A path string or an array of path strings." },
+        "unmatched": { "type": "string" },
+        "upstreamHosts": { "type": "array", "items": { "type": "string" } },
+        "redact": { "type": "object" }
+      }
+    },
+    "InstrumentStateConfig": {
+      "type": "object",
+      "properties": {
+        "redact": {
+          "type": "object",
+          "properties": { "paths": { "type": "array", "items": { "type": "string" } } }
+        },
+        "publish": {
+          "type": "object",
+          "properties": { "maxBytes": { "type": "number" }, "intervalMs": { "type": "number" } }
+        }
+      }
+    },
+    "InstrumentConfig": {
+      "type": "object",
+      "properties": {
+        "strict": { "type": "boolean" },
+        "enabled": { "type": "boolean" },
+        "exclude": { "type": "array", "items": { "type": "string" } },
+        "strictAccept": { "type": "array", "items": { "type": "string" } },
+        "state": { "description": "A boolean, or an object shaped like #/$defs/InstrumentStateConfig (not enforced: a union cannot be expressed with the keyword subset)." },
+        "net": { "$ref": "#/$defs/InstrumentNetConfig" }
+      }
+    },
+    "StudioConfig": {
+      "type": "object",
+      "properties": {
+        "feed": {
+          "type": "object",
+          "properties": {
+            "device": { "type": "string" },
+            "fps": { "type": "number" },
+            "width": { "type": "number" },
+            "quality": { "type": "number" }
+          }
+        },
+        "feedWarning": { "type": "string" }
+      }
+    }
+  }
+}
