@@ -6,6 +6,7 @@ Versions follow semver; while on 0.x, a minor release may contain breaking chang
 ## Unreleased {#unreleased}
 
 ### Features
+- **E2E:** an `e2e run` wrapped by `net capture -- <command>` no longer tries to start a second hub (no more "port is already in use"). Flows with net or state steps now fail up front, saying the capture owns the hub; other flows run normally.
 - **E2E:** flows in one `e2e run` now learn routes from each other. A press that `focus:` saw do nothing, or lead
   somewhere unexpected, is remembered for later flows on the same screen, device and app, so they skip it (the step detail
   shows `hint` for a fact seen once and `observed` for a confirmed one). Every press is still verified by a settled read.
