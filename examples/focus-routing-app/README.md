@@ -7,7 +7,7 @@ e2e focus-navigation device checks; it has no unit specs, its acceptance is a de
 
 ## Screens
 
-Launch `contentId` picks the screen (default `nested`). `drift=1` swaps one route on the two panel screens.
+Launch `contentId` picks the screen (default `nested`). `drift=1` swaps one route on the two panel screens. The nested and flat screens are different screens: they have the same buttons inside different containers, so a run never reuses what it learned on one for the other.
 
 | `contentId` | Screen                                                                                   | What it exercises                                                                        |
 | ----------- | ---------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |

@@ -339,6 +339,19 @@ A focused keyboard (inner cursor invisible) gets up to 8 presses per axis before
 `focus:` on a known anchor: relaunching a running channel does not reset focus.
 :::
 
+## Learned routes in a run
+
+Within one `e2e run`, each `focus:` press records the node focus was on, the key, and where focus landed (another
+node, nowhere, or off the screen; lists and keyboards also record the inner-cursor presses). Later flows on the same
+screen use that to skip presses already seen to do nothing or to go the wrong way.
+
+- A fact only predicts a press: the navigator still presses one key and reads the settled tree before the next decision, then writes what it saw back. A wrong prediction costs one press and is re-planned.
+- Confirmed: seen at least twice with the same result and never with a different one (two sightings in one flow count). A fact seen once by one other flow is a hint. Preference: confirmed, then hint, then geometry. A fact whose result changes becomes unstable for the rest of the run and is planned like geometry.
+- Facts never leave the run: in memory only, nothing written to disk, the next run starts empty. A flow run alone gets hints only from its own earlier `focus:` steps.
+- Shared only on the same device and the same app (`--app`, else the flow's `appId`, else `dev`).
+- Per screen: a screen is the set of ids of its visible nodes, so adding or removing a container id makes another screen. The nested and flat panels of the focus fixture are different screens and share nothing.
+- Step detail: `hint` for a press taken from a fact seen once by another flow, `observed` for a confirmed fact or one this flow saw, for example `{id: clear4} (11 presses on screen "panel": hint 11)`.
+
 ## Text entry
 
 `text:` sends one `Lit_<char>` per character to the **focused** field, skipping the keyboard grid. Works on the

@@ -203,6 +203,37 @@ The step detail names the route: `{id: clear4} (10 presses on screen "panel": ge
 Because it drives from wherever focus currently is, lead your flow with a `focus:` to a known anchor
 rather than assuming the initial focus position (relaunching a running channel does not reset it).
 
+## Learned routes in a run
+
+Within one `brighttest e2e run`, every `focus:` press teaches the navigator something, and later flows use it.
+For each press the run keeps the node focus was on, the key, and where focus landed: another node, nowhere (the
+press moved nothing) or off the screen. For a list or keyboard it also keeps how many presses the inner cursor
+took. A later flow that reaches the same screen uses these facts when it plans, so it does not repeat a press that
+was already seen to do nothing, or a guess that was already seen to be wrong.
+
+- **A hint is checked, never trusted.** A fact only predicts a press. The navigator still presses one key and reads
+  the settled tree before the next decision, and writes what it saw back. A wrong prediction costs one press and is
+  re-planned from the real position.
+- **When a fact is confirmed.** A fact seen once, by one other flow, is a hint. It is confirmed once it has been
+  seen at least twice with the same result and never with a different one (two sightings inside one flow count).
+  The navigator prefers confirmed facts to hints, and hints to geometry. If a press later lands somewhere else,
+  the fact is marked unstable for the rest of the run: it is planned like geometry, never confirmed again, and
+  the navigator does not repeat the mispredicted press inside the flow that saw the contradiction.
+- **Facts never leave the run.** They live in memory for the length of one `e2e run` command. Nothing is written to
+  disk, to a screen map or to a report, and the next run starts empty. Run a flow alone and it gets no hints from
+  other flows, only from its own earlier `focus:` steps.
+- **Per device and per app.** Flows share facts only when they run on the same device and the same app
+  (`--app`, else the flow's `appId`, else `dev`). Another device or another app starts with nothing, even for an
+  identical screen.
+- **Per screen.** A screen is recognised by the ids of its visible nodes, so focus position does not matter, but
+  adding or removing an id container makes another screen. Facts of other screens are kept but never used.
+  The nested and flat panels of the focus fixture have the same buttons inside different containers, so they are
+  different screens and do not share facts.
+- **What the step detail prints.** The route counts include two kinds of move that come from facts: `hint` for a
+  press taken from a fact seen once by another flow, and `observed` for one taken from a confirmed fact (or one
+  this flow saw itself), for example `{id: clear4} (11 presses on screen "panel": hint 11)`. A first flow that
+  learns everything itself prints `geometry`, `explore` and `reverse` as before.
+
 ## Text entry
 
 `text: "…"` types into the **focused** field by sending one `Lit_<char>` keypress per character —
