@@ -200,7 +200,7 @@ e2e screens learn --name <n> capture a draft screen map from the device with arr
 
 `e2e screens learn --name <n>` captures a draft map from the device with **arrow keys only** (lease taken, no Home
 presses; refuses when the app is not in front, a dialog is up or nothing is focused; asks `[y/N]` or needs `--yes`;
-`--dry-run` presses nothing; `--max-presses` (default 150), `--keys` (arrows only) and `--inner-cap` tune the run; never overwrites without `--force`; Ctrl-C writes the partial draft; `--update <file>`
+`--dry-run` presses nothing; `--max-presses` (default 150), `--keys` (arrows only) and `--inner-cap` tune the run; never overwrites without `--force`; Ctrl-C writes the partial draft; the draft says `complete: true` only when the run exhausted with no focusable node unreached and all four arrows tried; `--update <file>`
 prints a diff and writes only with `--force`). `e2e screens check --host <ip>` reads the tree once and reports the
 map whose name matches the screen and its unresolved refs. Exit: 0 ok, 1 error or abnormal stop, 2 usage or refusal,
 3 invalid, 75 busy, 130 Ctrl-C.

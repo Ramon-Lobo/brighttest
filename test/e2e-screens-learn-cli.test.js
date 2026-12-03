@@ -135,7 +135,7 @@ describe('screens learn', () => {
     const doc = JSON.parse(fs.readFileSync(screenFile(), 'utf8'))
     doc.edges.find((e) => e.from === 'a' && e.key === 'Down').note = 'hand written'
     doc.edges.push({ from: 'z', key: 'Down', to: 'a' }) // not observed by the new run
-    doc.complete = true
+    doc.complete = false
     fs.writeFileSync(screenFile(), JSON.stringify(doc))
     const before = fs.readFileSync(screenFile(), 'utf8')
     lines.length = 0
@@ -158,7 +158,7 @@ describe('screens learn', () => {
     const after = JSON.parse(fs.readFileSync(screenFile(), 'utf8'))
     expect(after.edges.find((e) => e.from === 'a' && e.key === 'Down').note).toBe('hand written')
     expect(after.edges.some((e) => e.from === 'z' && e.key === 'Down')).toBe(true)
-    expect(after.complete).toBe(true)
+    expect(after.complete).toBe(false)
   })
 
   it('--keys with a non-arrow key is a usage error before anything else', async () => {
