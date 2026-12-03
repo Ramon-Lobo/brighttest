@@ -130,14 +130,15 @@ parameterized tests sidestep this.
 
 ## Very long `@it` / `@describe` names
 
-**What happens:** nothing is lost. Rooibos cuts a long name in its own console output (about 49 characters in
-its failure tree, about 64 in the start marker, and the end marker loses its `(PASS)`/`(FAIL)` marker). brighttest
-builds each case from the start marker, takes its status from the tree, and reads a still-cut name back from the spec
-file, so every case is listed and written to `--junit`, a failing one with its full name, suite and file.
+**What happens:** Rooibos cuts a long name in its own console output (about 49 characters in its failure tree,
+about 64 in the start marker, and the end marker loses its `(PASS)`/`(FAIL)` marker). brighttest builds each case
+from the start marker, takes its status from the tree, and reads a still-cut name back from the spec file, so a
+failing case keeps its full name, suite and file in the terminal and in `--junit`.
 
-**Limits:** a name built at run time (not a literal `@it("...")` on one line) can still show cut in the terminal and
-in JUnit, and `@params` rows with a very long name can show the same cut name twice. If the counts do not add up,
-JUnit gets one failing `(unreported test N)` entry per missing case instead of a silent pass.
+**Limits:** a name built at run time (not a literal `@it("...")` on one line) stays cut in the terminal and in JUnit.
+A case brighttest cannot match to the report, or a stream line lost on a flaky device connection, fails the run as one
+`(unreported test N)` entry in JUnit instead of being silently missing. The device lane uses the same code but has not
+yet been run on hardware.
 
 **Fix:** none needed. Short names still read better in reports.
 
