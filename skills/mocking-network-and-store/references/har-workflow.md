@@ -24,6 +24,14 @@ Recording passes requests to the real origin, so it needs the human's OK for eac
    the file and read it: check cookies, tokens, user ids and real hostnames. Never commit a HAR without the human's
    OK, and do not paste its contents into a report.
 
+## Record from a device instead
+
+`npx brighttest net capture --duration 60s --har fixtures/net/home.har --as "$BRIGHTTEST_AGENT" --purpose "<why>"`
+records a running app on a leased device (needs a `--net` build, `BRIGHTTEST_HUB_TOKEN` and `upstreamHosts`). The HAR
+holds bodies with only `bodyKeys` and `jsonPaths` applied, and the command warns when none are set; add the rules and
+capture again, or read and clean the file as in step 5. The NDJSON next to it has no bodies. Then use `net convert`
+below, or list the HAR under `fixtures`. Relaunch the app after the capture. Not device-verified at this version.
+
 ## Replay
 
 Add the HAR to `instrument.net.fixtures` (for example `"fixtures/net/*.har"`), drop `--net-record`, and set
