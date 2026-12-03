@@ -20,11 +20,28 @@ const tmp = () => {
 }
 
 // Everything is faked: no device, no network, no hub. A proxy fake keeps the emit the command gave it.
-function harness({ cfg, env = { BRIGHTTEST_HUB_TOKEN: TOKEN }, leaseCode, hubError, hellos = 0, netHellos = 0 } = {}) {
+function harness({
+  cfg,
+  env = { BRIGHTTEST_HUB_TOKEN: TOKEN },
+  leaseCode,
+  hubError,
+  hellos = 0,
+  netHellos = 0,
+  settings,
+} = {}) {
   const dir = tmp()
   const out = []
   const err = []
-  const calls = { acquire: [], hubStart: [], released: 0, hubStopped: 0, proxyClosed: 0 }
+  const calls = {
+    acquire: [],
+    hubStart: [],
+    released: 0,
+    hubStopped: 0,
+    proxyClosed: 0,
+    deferred: 0,
+    undeferred: 0,
+    exit: [],
+  }
   const proc = new EventEmitter()
   proc.pid = 4242
   const lease = {
@@ -64,6 +81,17 @@ function harness({ cfg, env = { BRIGHTTEST_HUB_TOKEN: TOKEN }, leaseCode, hubErr
     env,
     process: proc,
     tmpdir: dir,
+    graceMs: 400,
+    hintMs: 40,
+    deferSigint: () => {
+      calls.deferred++
+      return () => {
+        calls.undeferred++
+      }
+    },
+    exit: (c) => {
+      calls.exit.push(c)
+    },
     deviceCommand: {
       ambiguousHostMessage: () => null,
       resolveTarget: () => ({ host: '192.0.2.10', password: 'pw-secret', source: 'flag', ecpPort: 8060 }),
@@ -88,6 +116,7 @@ function harness({ cfg, env = { BRIGHTTEST_HUB_TOKEN: TOKEN }, leaseCode, hubErr
     stagingDir: path.join(dir, 'stage'),
     instrument: { net: { upstreamHosts: ['api.demo-app.test'] }, hub: { port: 8790 } },
   }
+  if (settings) deps.lease = { resolveSettings: () => settings }
   return { deps, calls, out, err, proc, state, dir, hub, proxy, lease, cfg: cfg || baseCfg, rows }
 }
 
@@ -381,18 +410,159 @@ describe('net capture run', () => {
   })
 })
 
+describe('net capture: file, HAR and signals', () => {
+  const ndjson = (f) => fs.readFileSync(f, 'utf8').trim().split('\n').filter(Boolean)
+  const stopSoon = async (h, opts, fn) => {
+    const p = run(opts, h.cfg, h.deps)
+    await new Promise((r) => setTimeout(r, 20))
+    if (fn) fn()
+    h.proc.emit('SIGINT')
+    return await p
+  }
+
+  it('the NDJSON keeps every exchange, even past the proxy ring of 2000', async () => {
+    const h = harness()
+    const file = path.join(h.dir, 'many.ndjson')
+    await stopSoon(h, { quiet: true, out: file }, () => {
+      for (let i = 0; i < 2500; i++) exchange(h, `n-${i}`)
+    })
+    const lines = ndjson(file)
+    expect(lines).toHaveLength(2500)
+    expect(JSON.parse(lines[0]).id).toBe('n-0')
+    expect(JSON.parse(lines[2499]).id).toBe('n-2499')
+    expect(h.err.join('')).toContain('2500 requests')
+  })
+  it('a net.error after the net.response of the same exchange is one row', async () => {
+    const h = harness()
+    const file = path.join(h.dir, 'dup.ndjson')
+    await stopSoon(h, { quiet: true, out: file }, () => {
+      exchange(h, 'n-1')
+      h.state.emit('net.error', { id: 'n-1', kind: 'upstream', detail: 'late' })
+    })
+    expect(ndjson(file)).toHaveLength(1)
+  })
+  it('text rows never show userinfo or query values', async () => {
+    const h = harness()
+    await stopSoon(h, { out: path.join(h.dir, 't.ndjson') }, () =>
+      exchange(h, 'n-1', { url: 'https://user:pw@api.demo-app.test/a?token=abc&page=2' }),
+    )
+    const text = h.out.join('')
+    expect(text).toContain('api.demo-app.test/a')
+    expect(text).not.toContain('user:pw')
+    expect(text).not.toContain('abc')
+  })
+  it('warns on stderr when --har runs with no body rules, and not when body rules are set', async () => {
+    const a = harness()
+    await stopSoon(a, { har: path.join(a.dir, 'a.har'), quiet: true, out: path.join(a.dir, 'a.ndjson') })
+    expect(a.err.join('')).toContain('the HAR keeps request and response bodies')
+    for (const redact of [{ bodyKeys: ['secret'] }, { jsonPaths: ['$.user.token'] }]) {
+      const b = harness({ cfg: { instrument: { net: { upstreamHosts: ['x.test'], redact } } } })
+      b.cfg.stagingDir = path.join(b.dir, 'stage')
+      await stopSoon(b, { har: path.join(b.dir, 'b.har'), quiet: true, out: path.join(b.dir, 'b.ndjson') })
+      expect(b.err.join('')).not.toContain('the HAR keeps request and response bodies')
+    }
+    const c = harness()
+    await stopSoon(c, { quiet: true, out: path.join(c.dir, 'c.ndjson') })
+    expect(c.err.join('')).not.toContain('the HAR keeps')
+  })
+  it('hints on stderr while no app has dialed the hub, and stops hinting once one has', async () => {
+    const h = harness()
+    const p = run({ quiet: true, out: path.join(h.dir, 'h.ndjson') }, h.cfg, h.deps)
+    await new Promise((r) => setTimeout(r, 150))
+    h.proc.emit('SIGINT')
+    await p
+    expect(h.err.join('')).toContain('no app has dialed this hub yet')
+    const g = harness({ hellos: 1 })
+    const q = run({ quiet: true, out: path.join(g.dir, 'g.ndjson') }, g.cfg, g.deps)
+    await new Promise((r) => setTimeout(r, 150))
+    g.proc.emit('SIGINT')
+    await q
+    expect(g.err.join('')).not.toContain('no app has dialed this hub yet')
+  })
+  it('defers SIGINT for the lease and ends the deferral on release', async () => {
+    const h = harness()
+    await stopSoon(h, { quiet: true, out: path.join(h.dir, 'd.ndjson') })
+    expect(h.calls.deferred).toBe(1)
+    expect(h.calls.undeferred).toBe(1)
+  })
+  it('the lease is released only after the hub stops and the file is closed', async () => {
+    const h = harness()
+    const order = []
+    h.hub.stop = async () => order.push('hub')
+    h.lease.release = () => order.push('release')
+    await stopSoon(h, { quiet: true, out: path.join(h.dir, 'o.ndjson') })
+    expect(order).toEqual(['hub', 'release'])
+  })
+  it('a second signal while stopping ends the process at once and removes the spilled bodies', async () => {
+    const h = harness()
+    fs.mkdirSync(path.join(h.deps.tmpdir, 'brighttest-capture-4242', 'net-bodies'), { recursive: true })
+    let release
+    h.hub.stop = () => new Promise((r) => (release = r)) // stopping takes a while
+    const p = run({ quiet: true, out: path.join(h.dir, 's.ndjson') }, h.cfg, h.deps)
+    await new Promise((r) => setTimeout(r, 20))
+    h.proc.emit('SIGINT')
+    await new Promise((r) => setTimeout(r, 20))
+    h.proc.emit('SIGINT')
+    expect(h.calls.exit).toEqual([130])
+    expect(fs.existsSync(path.join(h.deps.tmpdir, 'brighttest-capture-4242'))).toBe(false)
+    release()
+    await p
+  })
+})
+
+describe('net capture lease limits', () => {
+  it('stays clear of the lease deadline when maxHold is the smaller cap', async () => {
+    const h = harness({ settings: { sessionMaxMs: 3600000, maxHoldMs: 20000 } })
+    const p = run({ duration: '10m', quiet: true, out: path.join(h.dir, 'l.ndjson') }, h.cfg, h.deps)
+    await new Promise((r) => setTimeout(r, 20))
+    h.proc.emit('SIGINT')
+    await p
+    const e = h.err.join('')
+    expect(e).toContain('capped at 10s') // 20s maxHold - 5s expiry margin - 5s start allowance
+    expect(e).toContain('for up to 10s')
+  })
+  it('a lease that reaches its deadline stops the capture and exits 77', async () => {
+    const h = harness()
+    const p = run({ duration: '60s', quiet: true, out: path.join(h.dir, 'x.ndjson') }, h.cfg, h.deps)
+    await new Promise((r) => setTimeout(r, 20))
+    h.lease.onExpire()
+    expect(await p).toBe(77)
+    expect(h.err.join('')).toContain('reached its deadline')
+    expect(h.calls.released).toBe(1)
+  })
+})
+
 describe('net capture with a command', () => {
   const node = process.execPath
+  const sh = (c) => ['bash', '-c', c]
+  const alive = (pid) => {
+    try {
+      process.kill(pid, 0)
+      return true
+    } catch {
+      return false
+    }
+  }
+  const readPid = (f) => Number(fs.readFileSync(f, 'utf8').trim())
+  const killLeft = (f) => {
+    try {
+      process.kill(readPid(f), 'SIGKILL')
+    } catch {
+      /* gone */
+    }
+  }
+
   it('runs the command under the lease env, returns its exit code and stops the capture', async () => {
     const h = harness()
     const seen = []
-    h.lease.spawn = (cmd, args, o) => {
-      seen.push({ cmd, args, env: o.env, stdio: o.stdio })
+    h.deps.spawn = (cmd, args, o) => {
+      seen.push({ cmd, args, env: o.env, stdio: o.stdio, detached: o.detached })
       return require('node:child_process').spawn(cmd, args, o)
     }
     const code = await run(
       {
         cmd: [node, '-e', 'process.exit(process.env.BRIGHTTEST_LEASE === "lease-1" ? 7 : 9)'],
+        ecpPort: '8061',
         quiet: true,
         out: path.join(h.dir, 'c.ndjson'),
       },
@@ -401,10 +571,23 @@ describe('net capture with a command', () => {
     )
     expect(code).toBe(7)
     expect(seen[0].stdio).toBe('inherit')
+    expect(seen[0].detached).toBe(true)
     expect(seen[0].env.BRIGHTTEST_LEASE).toBe('lease-1')
+    expect(seen[0].env.ROKU_HOST).toBe('192.0.2.10')
+    expect(seen[0].env.ROKU_ECP_PORT).toBe('8060') // the resolved port (the fake target says 8060)
     expect(h.calls.hubStopped).toBe(1)
     expect(h.calls.released).toBe(1)
     expect(h.calls.acquire[0].command).toEqual(['brighttest', 'net', 'capture', '--', node, '-e', expect.any(String)])
+  })
+  it('does not pass ROKU_ECP_PORT unless --ecp-port was given', async () => {
+    const h = harness()
+    const seen = []
+    h.deps.spawn = (cmd, args, o) => {
+      seen.push(o.env)
+      return require('node:child_process').spawn(cmd, args, o)
+    }
+    await run({ cmd: [node, '-e', '0'], quiet: true, out: path.join(h.dir, 'p.ndjson') }, h.cfg, h.deps)
+    expect(seen[0].ROKU_ECP_PORT).toBeUndefined()
   })
   it('a command that cannot start gives 127', async () => {
     const h = harness()
@@ -428,6 +611,67 @@ describe('net capture with a command', () => {
     const code = await p
     expect(code).toBe(128 + os.constants.signals.SIGTERM)
     expect(h.calls.hubStopped).toBe(1)
+  })
+  it('the time limit stops the command: exit 1, said in the summary, and the whole process group ends', async () => {
+    const h = harness()
+    const pidFile = path.join(h.dir, 'sleep.pid')
+    try {
+      const code = await run(
+        {
+          duration: '400ms',
+          cmd: sh(`sleep 25 & echo $! > ${pidFile}; wait; true`),
+          quiet: true,
+          out: path.join(h.dir, 'g.ndjson'),
+        },
+        h.cfg,
+        h.deps,
+      )
+      expect(code).toBe(1)
+      expect(h.err.join('')).toContain('the time limit stopped the command before it finished; exit 1')
+      expect(alive(readPid(pidFile))).toBe(false)
+      expect(h.calls.released).toBe(1)
+    } finally {
+      killLeft(pidFile)
+    }
+  })
+  it('a command whose own child outlives it is cleaned up when the command exits by itself', async () => {
+    const h = harness()
+    const pidFile = path.join(h.dir, 'orphan.pid')
+    try {
+      const code = await run(
+        { cmd: sh(`sleep 25 & echo $! > ${pidFile}; true`), quiet: true, out: path.join(h.dir, 'o.ndjson') },
+        h.cfg,
+        h.deps,
+      )
+      expect(code).toBe(0)
+      expect(alive(readPid(pidFile))).toBe(false)
+    } finally {
+      killLeft(pidFile)
+    }
+  })
+  it('a lost lease ends the whole process group of the command and exits 77', async () => {
+    const h = harness()
+    const pidFile = path.join(h.dir, 'lost.pid')
+    try {
+      const p = run(
+        {
+          duration: '60s',
+          cmd: sh(`sleep 25 & echo $! > ${pidFile}; wait; true`),
+          quiet: true,
+          out: path.join(h.dir, 'q.ndjson'),
+        },
+        h.cfg,
+        h.deps,
+      )
+      const t0 = Date.now()
+      while (!fs.existsSync(pidFile) && Date.now() - t0 < 5000) await new Promise((r) => setTimeout(r, 20))
+      await new Promise((r) => setTimeout(r, 50))
+      h.lease.onLost('reclaimed')
+      expect(await p).toBe(77)
+      expect(alive(readPid(pidFile))).toBe(false)
+    } finally {
+      killLeft(pidFile)
+    }
   })
 })
 

@@ -287,24 +287,24 @@ Watch an app's live traffic from a device.
 
 ```text
 net capture [--duration <dur>] [--out <file.ndjson>] [--har <file.har>] [--method <m>] [--url <glob>] [--status <code>]
-            [--json] [--quiet] [--host <ip>] [--wait <dur>] [--as <agent>] [--purpose <text>] [-- <command…>]
+            [--json] [--quiet] [--host <ip>] [--ecp-port <n>] [--wait <dur>] [--as <agent>] [--purpose <text>] [-- <command…>]
 ```
 
 A bounded, foreground owner of the instrument hub: takes the [device lease](/guide/device-lease), serves the hub with a net proxy, prints one line per request, writes a redacted log on stop.
 
-1. `--duration` (default `120s`) is capped by `deviceLease.sessionMax` and `deviceLease.maxHold`; Ctrl-C or SIGTERM also stops it.
-2. `--out` is NDJSON (default `<stagingDir>/net/capture-<yyyymmdd-hhmmss>.ndjson`): `id`, `method`, `url`, `host`, `path`, `status`, `ms`, `bytes`, `source`, `mocked`, `rule`, `error`, `headers`. Never bodies.
-3. `--har` also writes a HAR of passthrough requests (for [`net convert`](#brighttest-net-convert)). Over the recording cap: no HAR, exit 1.
+1. `--duration` (default `120s`) is capped by `deviceLease.sessionMax` and by `deviceLease.maxHold` less 10 seconds; Ctrl-C or SIGTERM also stops it.
+2. `--out` is NDJSON (default `<stagingDir>/net/capture-<yyyymmdd-hhmmss>.ndjson`): `id`, `method`, `url`, `host`, `path`, `status`, `ms`, `bytes`, `source`, `mocked`, `rule`, `error`, `headers`. Never bodies; written as each request completes, so it keeps every request.
+3. `--har` also writes a HAR of passthrough requests (for [`net convert`](#brighttest-net-convert)). The HAR keeps bodies as the other HAR writers do, with only `instrument.net.redact` `bodyKeys` and `jsonPaths` applied (`password=hunter2` stays unless a rule covers it); a warning prints when `--har` runs with none set. Over the recording cap: no HAR, exit 1.
 4. `--method`, `--url` (glob) and `--status` filter only what is printed; the files keep everything. `--json` prints one row per line; `--quiet` prints none.
-5. Always masked (sensitive headers, query values, `instrument.net.redact`, URL userinfo); no raw mode.
-6. `-- <command…>` runs the command under the same lease (`BRIGHTTEST_LEASE`), ends the capture when it exits and returns its exit code. Do not wrap a command that starts its own hub (`e2e run` with net or state steps).
+5. The NDJSON and printed lines are always masked (sensitive headers, query values, `instrument.net.redact`, URL userinfo); no raw mode.
+6. `-- <command…>` runs the command under the same lease (`BRIGHTTEST_LEASE`), ends the capture when it exits and returns its exit code (`ROKU_HOST`, and `ROKU_ECP_PORT` with `--ecp-port`, are set for it). The command's whole process group is ended whenever the capture stops; when `--duration` ends first the exit code is `1`. Do not wrap a command that starts its own hub (`e2e run` with net or state steps).
 7. Rows go to stdout; hints and the summary go to stderr. After 35 seconds with no app contact it says so.
 
 Refuses (exit 2, before the lease) without `BRIGHTTEST_HUB_TOKEN` ([`net token`](#brighttest-net-token)) or with an empty `instrument.net.upstreamHosts`. `--wait` defaults to `0`: busy exits `75`.
 
 After it stops, relaunch the app: threads that reached the hub keep sending to it until the app restarts.
 
-Exit codes: `0` normal end (the command's code with `--`), `1` hub or file failure, `2` usage or config, `75` busy, `77` lease lost, `78` lease directory unusable.
+Exit codes: `0` normal end (the command's code with `--`), `1` hub or file failure or the time limit stopping the command, `2` usage or config, `75` busy, `77` lease lost, `78` lease directory unusable.
 
 ## `brighttest assess`
 

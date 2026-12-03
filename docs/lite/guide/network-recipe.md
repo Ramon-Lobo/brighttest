@@ -48,7 +48,7 @@ npx brighttest net capture --host 192.168.0.50 --duration 60s --har capture.har
 
 1. It takes the device lease, serves the hub and prints one masked line per request, such as `12:01:02 200 GET https://api.example.test/v1/home  passthrough 4.2 KB  143ms`.
 2. It stops at `--duration`, on Ctrl-C, or when a wrapped command ends (`net capture -- <command…>`).
-3. The NDJSON log lands in `.brighttest/net/`; `--har` writes a HAR of requests that reached the real server. No bodies; values masked.
+3. The NDJSON log lands in `.brighttest/net/`; `--har` writes a HAR of requests that reached the real server. The NDJSON has no bodies and keeps every request. The HAR keeps bodies as the other HAR writers do, with only `instrument.net.redact` `bodyKeys` and `jsonPaths` applied; a warning prints when none are set. Headers, query values and userinfo are masked in both.
 4. A host not in `upstreamHosts` is refused (403, shown as `refused`). Turn a HAR into rules with `npx brighttest net convert capture.har -o rules.json`.
 5. Relaunch the app afterwards: it keeps sending to the stopped hub until it restarts.
 

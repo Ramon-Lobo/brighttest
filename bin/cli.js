@@ -274,18 +274,22 @@ brighttest net token --ensure
   created or reused; never the token. Export it with: export BRIGHTTEST_HUB_TOKEN="$(node -p "require('<file>').token")"
 
 brighttest net capture [--duration <dur>] [--out <file.ndjson>] [--har <file.har>] [--method <m>] [--url <glob>]
-                       [--status <code>] [--json] [--quiet] [--host <ip>] [--wait <dur>] [--as <agent>]
-                       [--purpose <text>] [-- <command…>]
+                       [--status <code>] [--json] [--quiet] [--host <ip>] [--ecp-port <n>] [--wait <dur>]
+                       [--as <agent>] [--purpose <text>] [-- <command…>]
   Watch an app's network traffic from the CLI. Takes the device lease, serves the instrument hub with a net proxy
   for up to --duration (default 120s, capped by deviceLease.sessionMax), prints one line per request, and on stop
-  writes a redacted NDJSON log (--out, default <stagingDir>/net/capture-<time>.ndjson; no bodies) and, with --har,
-  a redacted HAR of the passthrough exchanges. --method, --url and --status only filter what is printed; the file
+  writes a redacted NDJSON log as requests complete (--out, default <stagingDir>/net/capture-<time>.ndjson; no
+  bodies) and, with --har, a HAR of the passthrough exchanges. The HAR keeps bodies, with only your
+  instrument.net.redact bodyKeys and jsonPaths applied (a warning says when none are set); headers, query values
+  and URL userinfo are always masked. --method, --url and --status only filter what is printed; the file
   keeps everything. --json prints one row per line; --quiet prints no rows. With -- <command…> the command runs under
-  the same lease (BRIGHTTEST_LEASE) and the capture ends when it exits, with the command's exit code.
+  the same lease (BRIGHTTEST_LEASE) and the capture ends when it exits, with the command's exit code; when
+  --duration ends first, the command's process group is stopped and the exit code is 1.
   Needs BRIGHTTEST_HUB_TOKEN (the value the app was built with) and a non-empty instrument.net.upstreamHosts; the
-  app must be a --net build. Values are always masked. After it stops, relaunch the app: threads that reached the
+  app must be a --net build. NDJSON rows and printed lines are always masked. After it stops, relaunch the app: threads that reached the
   hub keep sending to it until the app restarts.
-  Exit codes: 0 ok, 1 hub or file failure, 2 usage or config, 75 device busy, 77 lease lost, 78 lease directory unusable.`
+  Exit codes: 0 ok (the command's code with --), 1 hub or file failure or the time limit stopping the command, 2 usage or
+  config, 75 device busy, 77 lease lost, 78 lease directory unusable.`
 const NET_SPEC = {
   help: { flags: ['--help', '-h'], type: 'boolean' },
   ensure: { flags: ['--ensure'], type: 'boolean' },
@@ -349,6 +353,7 @@ function netFlags(argv) {
   if (r.o.action === 'capture') {
     if (r.o.file) r.errors.push(`unexpected argument "${r.o.file}"`)
     if (dd >= 0 && !r.o.cmd.length) r.errors.push('-- needs a command to run')
+    if (r.o.ensure) r.errors.push('--ensure is only for net token')
   } else {
     for (const k of NET_CAPTURE_ONLY) {
       if (r.o[k] !== NET_DEFAULTS[k])

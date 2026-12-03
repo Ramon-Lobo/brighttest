@@ -131,6 +131,10 @@ describe('net capture with a real hub (loopback stands in for the device)', () =
     expect(lines[0]).toMatchObject({ method: 'POST', host: `127.0.0.1:${up.port}` })
 
     const harText = fs.readFileSync(har, 'utf8')
+    // The HAR keeps bodies as the other HAR writers do; with no body rules configured they are not masked.
+    expect(harText).toContain('REQBODYSECRET')
+    expect(harText).toContain('RESPONSEBODYSECRET')
+    expect(s.err.join('')).toContain('the HAR keeps request and response bodies')
     expect(JSON.parse(harText).log.entries).toHaveLength(3)
     expect(harText).not.toContain('SIGVALUE')
     expect(harText).not.toContain('SECRETCOOKIE')
@@ -146,6 +150,41 @@ describe('net capture with a real hub (loopback stands in for the device)', () =
     await expect(req(port, `/bt/${TOKEN}/hello`)).rejects.toBeTruthy()
     expect(fs.existsSync(path.join(s.dir, `brighttest-capture-${s.proc.pid}`))).toBe(false)
     expect(s.proc.listenerCount('SIGINT') + s.proc.listenerCount('SIGTERM') + s.proc.listenerCount('exit')).toBe(0)
+  })
+
+  it('with body rules set the HAR masks the matching keys and no warning is printed', async () => {
+    const up = await fakeUpstream()
+    const s = setup(up.port)
+    s.cfg.instrument.net.redact = { bodyKeys: ['secret'] }
+    const har = path.join(s.dir, 'rules.har')
+    const done = run({ har, quiet: true, duration: '30s', out: path.join(s.dir, 'r.ndjson') }, s.cfg, s.deps)
+    const port = await untilHub(s)
+    const base = JSON.parse((await req(port, `/bt/${TOKEN}/hello?role=net`)).body).netBase
+    expect((await req(port, `${base}http://127.0.0.1:${up.port}/items`)).status).toBe(200)
+    s.proc.emit('SIGINT')
+    expect(await done).toBe(0)
+    const harText = fs.readFileSync(har, 'utf8')
+    expect(harText).not.toContain('RESPONSEBODYSECRET')
+    expect(harText).toContain('redacted')
+    expect(s.err.join('')).not.toContain('the HAR keeps request and response bodies')
+  })
+
+  it('the NDJSON keeps every request when the proxy ring evicts older ones', async () => {
+    const up = await fakeUpstream()
+    const s = setup(up.port)
+    const { createNetProxy } = require('../../lib/instrument/net-proxy.js')
+    s.deps.createNetProxy = (o) => createNetProxy({ ...o, ringMax: 3 })
+    const out = path.join(s.dir, 'ring.ndjson')
+    const done = run({ quiet: true, duration: '30s', out }, s.cfg, s.deps)
+    const port = await untilHub(s)
+    const base = JSON.parse((await req(port, `/bt/${TOKEN}/hello?role=net`)).body).netBase
+    for (let i = 0; i < 40; i++) await req(port, `${base}http://127.0.0.1:${up.port}/i/${i}`)
+    s.proc.emit('SIGINT')
+    expect(await done).toBe(0)
+    const lines = fs.readFileSync(out, 'utf8').trim().split('\n')
+    expect(lines).toHaveLength(40)
+    expect(JSON.parse(lines[0]).url).toContain('/i/0')
+    expect(JSON.parse(lines[39]).url).toContain('/i/39')
   })
 
   it('the duration stops it with no signal and frees the hub', async () => {
@@ -196,6 +235,7 @@ describe('brighttest net capture through bin/cli.js', () => {
     expect(r.code).toBe(0)
     expect(r.stdout).toContain('brighttest net capture')
     expect(r.stdout).toContain('--duration')
+    expect(r.stdout).toContain('--ecp-port')
     expect(r.stdout).toContain('upstreamHosts')
   })
   it('refuses a missing token with exit 2 before any device contact', async () => {
@@ -207,5 +247,6 @@ describe('brighttest net capture through bin/cli.js', () => {
     expect((await exec(['net', 'token', '--ensure', '--duration', '5s'])).code).toBe(2)
     expect((await exec(['net', 'capture', '--'])).code).toBe(2)
     expect((await exec(['net', 'capture', 'extra'])).code).toBe(2)
+    expect((await exec(['net', 'capture', '--ensure'])).code).toBe(2)
   })
 })

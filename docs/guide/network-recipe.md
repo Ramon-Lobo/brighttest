@@ -54,7 +54,7 @@ The command takes the device lease, serves the hub and prints one masked line pe
 `12:01:02 200 GET https://api.example.test/v1/home  passthrough 4.2 KB  143ms`. Use the app while it runs (an app
 that is already open starts using the hub within a few seconds of its next request). It stops at `--duration`, on Ctrl-C,
 or when a wrapped command ends (`net capture -- <command…>`). The NDJSON log lands in `.brighttest/net/` and `--har`
-writes a HAR of the requests that reached the real server. Neither holds a body, and values are masked.
+writes a HAR of the requests that reached the real server. The NDJSON holds no bodies and is written as each request completes, so it keeps every request. The HAR does hold request and response bodies, like the other HAR writers (the Studio export and the headless net record): only your `instrument.net.redact` `bodyKeys` and `jsonPaths` are applied to them, so a value such as `password=hunter2` stays as it is unless a rule covers it. The command prints a warning when `--har` runs with no body rules. Headers, query values and URL userinfo are masked in both files.
 
 A request to a host that is not in `upstreamHosts` is refused with a 403 and shown as `refused`; add the host and capture
 again. To turn what you saw into mocks, run `npx brighttest net convert capture.har -o rules.json` and edit the rules.

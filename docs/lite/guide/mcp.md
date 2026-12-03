@@ -114,7 +114,7 @@ The first `net_requests`, `net_mock`, `app_state_set` or `app_state_snapshot` ca
 - Hub cannot start (for example port in use): window released, call fails with `NET_FAILED`.
 - Other sessions get `DEVICE_BUSY` while it is open, so keep it short.
 
-See the [network recipe](/guide/network-recipe) for manual alternatives, including observe-only `[bt:net]` breadcrumbs (`instrument.net.observe: true`).
+See the [network recipe](/guide/network-recipe) for manual alternatives, including observe-only `[bt:net]` breadcrumbs (`instrument.net.observe: true`). Without MCP, `brighttest net capture` is the CLI way to watch a device's traffic: it owns the hub and the lease for a bounded time ([`net capture`](/guide/cli-reference#brighttest-net-capture)).
 
 ### State writes in the window
 
