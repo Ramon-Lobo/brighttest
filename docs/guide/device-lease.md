@@ -342,6 +342,21 @@ Internally the choice is serialized by a short-lived lease named `pool-<id>` tha
 for a moment. It is held only while choosing, never while the device is in use. With `--cross-check` the pick
 happens when the device phase starts, so no device is held during the headless leg.
 
+## Screen maps: `e2e screens learn` and `e2e screens check --host`
+
+Both take the lease the same way `e2e run` does, with `--as`, `--purpose` and `--wait`, and send no Home presses (the
+device stays on the screen you put it on). When someone else holds the device they queue, print the same
+`[brighttest lease] … is held by …` lines, and exit `75` when the wait ends (`--wait 0` does not wait).
+
+`learn` holds the lease while it reads the screen and while it presses, not while it waits for your `[y/N]` answer: it
+releases the lease for the question and takes it again before the first press. If the device was taken in between, it
+queues again. Once it has the lease back it reads the screen a second time and stops with exit 2 if the screen changed.
+
+Ctrl-C during the key presses stops the run: no further key is sent after the interrupt, the device is put back where it
+was, the partial draft is written, and then the lease is released and the command exits `130`. A second Ctrl-C gives up
+at once: the lease is released and the command exits `130` without waiting. Ctrl-C while waiting in the queue leaves the
+queue.
+
 ## Studio
 
 Studio takes the lease on its first device request from an open tab (or any action: a key press, a flow
