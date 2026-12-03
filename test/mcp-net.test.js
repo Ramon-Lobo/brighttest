@@ -268,6 +268,19 @@ describe('MCP net tools', () => {
     expect(payload(res).requests[0].url).toContain('api.example.test/x')
   })
 
+  it('net_requests rows carry bytes and keep the existing fields', async () => {
+    const { c, hit } = await ready()
+    expect(isErr(await c.tool('net_mock', { match: { url: '**/a' }, respond: { status: 200, body: 'hello' } }))).toBe(
+      false,
+    )
+    await hit('/a')
+    const row = payload(await c.tool('net_requests')).requests[0]
+    expect(row.bytes).toBe(5)
+    for (const k of ['id', 'method', 'url', 'status', 'ms', 'source', 'mocked', 'rule', 'error', 'headers'])
+      expect(row, k).toHaveProperty(k)
+    expect(row.mocked).toBe(true)
+  })
+
   it('caps net_requests output bytes and net_mock rules per session, and checks header values', async () => {
     const { c, hit } = await ready({ limits: { maxNetBytes: 400, maxNetRules: 2 } })
     expect(isErr(await c.tool('net_mock', { match: { url: '**/a' }, respond: { status: 200 } }))).toBe(false)
