@@ -176,6 +176,14 @@ describe('app_state_set / app_state_snapshot on the session window', () => {
     expect(r.layers).toEqual({ global: { a: 1 } })
     expect(h.seen.cmds[0].op).toBe('snapshot')
   })
+  it('masks sensitive keys in the snapshot layers like the readers do', async () => {
+    const layers = { global: { token: 'abc123', a: 1, user: { password: 'pw', tier: 'gold' } } }
+    const { c } = await ready({ script: () => ({ result: { layers } }) })
+    const r = payload(await c.tool('app_state_snapshot', { name: 'fresh' }))
+    expect(r.layers).toEqual({
+      global: { token: '<redacted:token>', a: 1, user: { password: '<redacted:password>', tier: 'gold' } },
+    })
+  })
   it('reports a hub that cannot start as NET_FAILED and releases the window', async () => {
     const { a } = await bootStub('healthy', { agentText: AGENT })
     const c = startMcp({

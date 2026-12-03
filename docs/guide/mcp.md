@@ -42,6 +42,8 @@ working directory), or set `ROKU_HOST` in the MCP server configuration. Use `lis
 | `net_requests` | Requests seen by the session's net proxy (method, url, status, duration, `mocked`), with credentials redacted. Filters: `method`, `url` glob, `status`; `limit` caps the output. |
 | `net_mock` | Answer requests that match a `url` glob (and optional `method`) with a canned status and JSON or text body. The mock lasts until the session ends. |
 
+The state tools (`app_state`, `app_state_get`, `app_state_snapshot`) mask values under sensitive key names (token, secret, password, session, auth, cookie, api key) and under the paths in `instrument.state.redact.paths`. They show as `<redacted:key>`, the same masks Studio uses, and a `path` into a masked key returns the mask.
+
 ### Profiling (read-only)
 
 `perf_summary` takes the device lease per call (or reuses an open session window's lease) and only reads: it never launches,
