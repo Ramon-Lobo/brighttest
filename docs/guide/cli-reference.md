@@ -333,7 +333,8 @@ line per request, and on stop writes a redacted log. Nothing runs in the backgro
   `ROKU_ECP_PORT` are set for it). The command runs in its own process group and the whole group is ended whenever
   the capture stops. Without `--duration` the capture lasts as long as the command, up to the cap; when `--duration`
   ends first the command is stopped and the exit code is `1`. Do not wrap a command that starts its own hub, such as `e2e run` with
-  net or state steps: the port is taken.
+  net or state steps: the port is taken. On Windows there are no process groups: the command and its children are ended
+  with `taskkill` on a best-effort basis, and the exit code after Ctrl-C is whatever Windows reports, not 143.
 - Rows go to stdout; the header, hints and summary go to stderr. If no app dials the hub for 35 seconds it says so
   (is the app a `--net` build with this token and port, and is it running).
 
