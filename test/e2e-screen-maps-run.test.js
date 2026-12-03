@@ -494,6 +494,50 @@ describe('map review fixes', () => {
     }
   })
 
+  describe('exit edges while the old map still matches', () => {
+    const nav1 = { id: 'nav1', x: 0, y: 100, w: 200 }
+    const exitMap = (to) =>
+      entry({
+        name: 'settings-menu',
+        match: { present: ['a', 'b', 'c'] },
+        edges: [{ from: 'a', key: 'Left', to }],
+      })
+    const sideNav = entry({ name: 'side-nav', match: { present: ['navOpen'] } })
+    const run = async (screens, maps) => {
+      const d = makeDevice(screens, { screen: 's', focus: 'a' })
+      return focusTo(d, { id: 'nav1' }, { ...FAST, screens: maps }).catch((e) => e)
+    }
+    // Focus moves to nav1 on the same screen: nothing opened.
+    const same = { s: { nodes: [...side, nav1], moves: { 'a|Left': 'nav1' } } }
+    // A detail panel shows (the screen key changes) but it is not the named screen.
+    const panel = {
+      s: { nodes: [...side, nav1], moves: { 'a|Left': { screen: 'o', focus: 'nav1' } } },
+      o: { nodes: [...side, nav1, { id: 'detail', x: 1000, y: 100 }] },
+    }
+
+    it('a named exit that only moves focus on the same screen is drift', async () => {
+      const err = await run(same, [exitMap({ screen: 'side-nav' }), sideNav])
+      expect(err.code).toBe('ROUTE_DRIFT')
+      expect(err.message).toContain('#a + Left should leave the screen for "side-nav", but focus moved to #nav1')
+    })
+
+    it('an exit with no name that only moves focus on the same screen is drift', async () => {
+      const err = await run(same, [exitMap({ screen: null })])
+      expect(err.code).toBe('ROUTE_DRIFT')
+    })
+
+    it('an exit with no name is accepted when the screen key changed', async () => {
+      const err = await run(panel, [exitMap({ screen: null })])
+      expect(err.code).toBeUndefined()
+      expect(err.route[err.route.length - 1]).toMatchObject({ from: '#a', key: 'Left', to: '#nav1' })
+    })
+
+    it('a panel that is not the named screen is drift while the old map still matches', async () => {
+      const err = await run(panel, [exitMap({ screen: 'side-nav' }), sideNav])
+      expect(err.code).toBe('ROUTE_DRIFT')
+    })
+  })
+
   it('a slow settle read is not drift, with or without maps', async () => {
     const screens = { s: { nodes: col('a', 'b', 'c', 'd') } }
     const m = settings({
