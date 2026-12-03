@@ -16,6 +16,12 @@ Versions follow semver; while on 0.x, a minor release may contain breaking chang
 - **E2E:** `brighttest e2e screens check [<file|dir>…] [--json]` validates screen map files offline (no device, no
   lease, no network); default `flows/screens/`. Exit 0 valid, 2 usage, 3 invalid, unreadable, or a directory with no
   maps. A folder literally named `screens` can no longer be run as `e2e screens`; use `e2e ./screens`.
+- **E2E:** `brighttest e2e screens learn --name <name>` captures a draft screen map from the device with arrow keys only
+  (it takes the device lease, sends no Home presses, asks before pressing or needs `--yes`, and never overwrites without
+  `--force`; `--dry-run` presses nothing; Ctrl-C writes the partial draft; `--update <file>` prints a diff and writes only
+  with `--force`). `e2e screens check --host <ip>` reads the tree once under the lease and reports the map whose name
+  matches the screen and its unresolved refs. Exit 0 ok, 1 error or abnormal stop, 2 usage or refusal, 3 invalid, 75
+  device busy, 130 Ctrl-C.
 - **Studio:** server capture: one bounded ffmpeg process on the Studio machine serves a capture device as an MJPEG
   stream (`/api/feed.mjpg`) and a latest-frame JPEG (`/api/feed/latest.jpg`), with `/api/feed/status`, `select` and
   `restart`. No lease, no Roku call, stopped when the last viewer leaves or Studio exits.

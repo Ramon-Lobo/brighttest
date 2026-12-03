@@ -175,6 +175,8 @@ e2e record [-o file]   interactively drive the device and scaffold a flow
 e2e lint <flow…>       warn about selectors that cannot match
 e2e stamp <src> -o <d> copy a project, injecting ids onto un-annotated nodes
 e2e screens check [path…] validate screen maps offline (default flows/screens/; --json)
+e2e screens check --host <ip> one read-only tree read under the device lease: which map's name matches the screen, which refs do not resolve
+e2e screens learn --name <n> capture a draft screen map from the device with arrow keys (see below)
 ```
 
 | Flag | Applies to | Meaning |
@@ -205,6 +207,40 @@ Unknown flags to `e2e` are ignored without a message, so check spelling. Exit co
 failed (also `--fail-on-skip` with a skip, or no flow ran), `2` usage or device-setup error, `75`, `77`, `78` the [device lease exit codes](/guide/device-lease#exit-codes).
 `lint` exits 0 with warnings. See the [flow reference](/e2e/flows), [authoring](/e2e/authoring) and
 [scaling and CI](/e2e/scaling).
+
+### `e2e screens learn` and `e2e screens check --host`
+
+```text
+e2e screens learn --name <name> [--host <ip>] [--app <id>] [--out <file>] [--dry-run] [--yes]
+                  [--max-presses 150] [--keys Up,Down,Left,Right] [--inner-cap 12]
+                  [--update <file>] [--force] [--as <agent>] [--purpose <text>] [--wait <dur>]
+```
+
+`learn` captures a draft map of the screen the device is showing. Put the device on the screen first: it takes the
+device lease and sends no Home presses. It presses **arrow keys only** (`--keys` accepts nothing else; never Select,
+Back, Home or text). It refuses (exit 2) when the app (`--app`, default `dev`) is not in front, a system dialog is in
+front, or nothing is focused. It prints the plan, then asks `Press arrow keys on this screen (up to <budget>)? [y/N]`
+on a terminal; without one it needs `--yes`. The lease is released while the question waits and taken again before
+the first press, and the screen is read again then: if it changed, `learn` stops with exit 2. `--dry-run` reads the
+tree once, presses nothing and prints the edges predicted from geometry. The draft is written to
+`<first e2e.screens folder>/<name>.screen.json` (else `flows/screens/`), always with `complete: false`, and never
+replaces a file without `--force`. Ctrl-C stops the run, puts the device back and writes the partial draft; a second
+Ctrl-C gives up at once. `--update <file>` explores again and prints the diff against that map (edges the file has and
+this run did not see are listed as not observed and kept); it writes only with `--force`, and keeps `complete`,
+provenance, `ref` and `note`.
+
+`check --host <ip>` reads the tree once under the lease (no presses, no Home presses) and reports the map whose name
+is the id of the outermost visible node above the focused one, and which of that map's refs do not resolve. Only that
+name match is used; the full match rules are not applied yet.
+
+| Exit | Meaning |
+|---|---|
+| 0 | Ok: a complete run, or one that ended on the press budget, the wall clock or unreachable nodes |
+| 1 | Unexpected error, or an abnormal stop (could not return to the screen, app left, dialog, crash, focus lost); the draft is still written |
+| 2 | Usage error or refusal (no terminal without `--yes`, output exists without `--force`, screen changed after the question) |
+| 3 | Invalid map, draft or merge |
+| 75 | Device busy |
+| 130 | Stopped with Ctrl-C |
 
 ## `brighttest studio`
 

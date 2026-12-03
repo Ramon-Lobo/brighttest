@@ -629,7 +629,7 @@ Exit codes: 0 ok (a draft written after a complete run, or one that ended on the
 `
 const SCREENS_ACTIONS = {
   check(args, o) {
-    if (o.host)
+    if (o.host !== undefined)
       return require('../lib/e2e/screens-cli').checkHost(args, o, { cfg: loadConfigOrExit(process.cwd(), null) })
     const r = require('../lib/e2e/screen-maps').checkPaths(args)
     if (r.missing.length) {

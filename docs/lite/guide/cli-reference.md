@@ -163,6 +163,8 @@ e2e record [-o file]   interactively drive the device and scaffold a flow
 e2e lint <flow…>       warn about selectors that cannot match
 e2e stamp <src> -o <d> copy a project, injecting ids onto un-annotated nodes
 e2e screens check [path…] validate screen maps offline (default flows/screens/; --json)
+e2e screens check --host <ip> one read-only tree read under the device lease: which map's name matches the screen, which refs do not resolve
+e2e screens learn --name <n> capture a draft screen map from the device with arrow keys (see below)
 ```
 
 | Flag | For | Meaning |
@@ -193,6 +195,15 @@ e2e screens check [path…] validate screen maps offline (default flows/screens/
 :::
 
 **Exit codes (`run`):** `0` passed · `1` a flow failed (also `--fail-on-skip` with a skip, or no flow ran) · `2` usage or device setup · `75`, `77`, `78` [lease](/guide/device-lease#exit-codes). `lint` exits 0 with warnings.
+
+### `e2e screens learn` and `e2e screens check --host`
+
+`e2e screens learn --name <n>` captures a draft map from the device with **arrow keys only** (lease taken, no Home
+presses; refuses when the app is not in front, a dialog is up or nothing is focused; asks `[y/N]` or needs `--yes`;
+`--dry-run` presses nothing; `--max-presses` (default 150), `--keys` (arrows only) and `--inner-cap` tune the run; never overwrites without `--force`; Ctrl-C writes the partial draft; `--update <file>`
+prints a diff and writes only with `--force`). `e2e screens check --host <ip>` reads the tree once and reports the
+map whose name matches the screen and its unresolved refs. Exit: 0 ok, 1 error or abnormal stop, 2 usage or refusal,
+3 invalid, 75 busy, 130 Ctrl-C.
 
 ## `brighttest studio`
 
