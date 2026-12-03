@@ -142,6 +142,50 @@ function parseDoctorArgs(rest) {
   return doctorFlags(rest).o
 }
 
+// `brighttest state get`: one masked read of the app's published state over ECP, under a short command lease.
+const STATE_HELP = `
+brighttest state get — read the app's published state from a running Roku, masked and capped, then exit
+
+Usage: brighttest state get [--layer <global|scene|focus>] [--path <dotted.path>] [--json]
+                            [--host <ip>] [--ecp-port <n>] [--wait <dur>] [--as <agent>] [--purpose <text>]
+
+  --layer <name>    Narrow to one layer (global, scene or focus).
+  --path <a.b.c>    Narrow to a dotted path inside the layer (or inside the whole state when no layer is given).
+  --json            Print the read as one JSON line on stdout; an error as {"error":{"code","message","data"}}.
+  --wait <dur>      Device lease: how long to queue for the device (default 0 = exit 75 at once when busy).
+  --as <agent>      Device lease: holder label (or BRIGHTTEST_AGENT).
+  --purpose <text>  Device lease: what this read is for (shown in \`brighttest device status\`).
+
+  Reads what the app already publishes: no launch, no Home press, no hub, no token. The app must be running an
+  instrumented build. Sensitive keys and instrument.state.redact.paths are masked as <redacted:...>; output is capped
+  at 128 KB (narrow with --layer and --path). Human mode: one header line on stderr, the value as indented JSON on stdout.
+  The device is the first of --host, ROKU_HOST, the project .env or the cached device.
+  Exit codes: 0 ok, 1 read failed, 2 usage error, 3 state not published (not an instrumented build, or the app
+  is not running), 75 device busy, 77 lease lost, 78 lease directory unusable.
+`
+const STATE_SPEC = {
+  layer: { flags: ['--layer'], type: 'string' },
+  path: { flags: ['--path'], type: 'string' },
+  json: { flags: ['--json'], type: 'boolean' },
+  host: { flags: ['--host'], type: 'string' },
+  ecpPort: { flags: ['--ecp-port'], type: 'string' },
+  wait: { flags: ['--wait'], type: 'string' },
+  as: { flags: ['--as'], type: 'string' },
+  purpose: { flags: ['--purpose'], type: 'string' },
+  help: { flags: ['--help', '-h'], type: 'boolean' },
+}
+const STATE_DEFAULTS = {
+  layer: null,
+  path: null,
+  json: false,
+  host: null,
+  ecpPort: null,
+  wait: null,
+  as: null,
+  purpose: null,
+  help: false,
+}
+
 const DEVICES_HELP = `
 brighttest devices — discover Rokus on the network and cache one's credentials
 
@@ -1069,6 +1113,7 @@ Usage:
   brighttest features check [<tree.json>]            Validate a feature tree against its graph; exit 3 when invalid (see: features --help)
   brighttest features render [<tree.json>] [--auto]  Write a self-contained HTML report of a feature tree (see: features --help)
   brighttest doctor --host <ip> [--json]             Check a device's capabilities and print exact fixes
+  brighttest state get [--layer <l>] [--path <p>]    Read the app's published state from a device, masked (see: state --help)
   brighttest setup [--host <ip>] [--write]           Save a Roku as the project's default device (ROKU_HOST in .env)
   brighttest mcp                                     Serve e2e primitives to an AI agent over MCP stdio (see: mcp --help)
   brighttest devices                                 Discover Rokus on the network and cache one's credentials
@@ -1436,6 +1481,24 @@ async function runCommand(argv) {
       return 0
     }
     return await require('../lib/mcp/server').run({ cwd: process.cwd() })
+  }
+  if (argv[0] === 'state') {
+    const sub = argv[1] && !argv[1].startsWith('-') ? argv[1] : null
+    const { o, positionals, errors } = parseWith(STATE_SPEC, STATE_DEFAULTS, argv.slice(sub ? 2 : 1))
+    if (o.help || !sub) {
+      console.log(STATE_HELP)
+      return o.help ? 0 : 2
+    }
+    if (sub !== 'get') {
+      console.error(
+        `[brighttest state] unknown action "${sub}" (only "get" is available; see: brighttest state --help)`,
+      )
+      return 2
+    }
+    for (const p of positionals) errors.push(`unexpected argument "${p}"`)
+    if (errors.length) return usageErrors('state', errors)
+    const cfg = loadConfigOrExit(process.cwd(), null)
+    return await require('../lib/state-command').run(o, cfg)
   }
   if (argv[0] === 'net') {
     const { o: n, errors: netErrors } = netFlags(argv.slice(1))

@@ -128,6 +128,7 @@
     "--keepalive",
     "--keys",
     "--kill",
+    "--layer",
     "--lcov",
     "--lease",
     "--max",
@@ -150,6 +151,7 @@
     "--out",
     "--pass",
     "--password",
+    "--path",
     "--plain",
     "--port",
     "--print",
@@ -280,6 +282,7 @@
     "skills list",
     "skills uninstall",
     "skills update",
+    "state get",
     "studio"
   ]
 }
