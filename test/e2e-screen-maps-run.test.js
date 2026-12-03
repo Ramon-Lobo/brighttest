@@ -677,3 +677,43 @@ describe('map review fixes', () => {
     expect(sources(r)).toEqual(['map'])
   })
 })
+
+describe('file labels print with forward slashes', () => {
+  const back = (map) => ({ ...entry(map), label: `flows\\screens\\${map.name}.screen.json` })
+
+  it('in a drift message', async () => {
+    const screens = { s: { nodes: col('a', 'b', 'c', 'd'), moves: { 'a|Down': 'c' } } }
+    const m = back({
+      name: 'settings-menu',
+      match: { present: ['a', 'b', 'c', 'd'] },
+      edges: [{ from: 'a', key: 'Down', to: 'b' }],
+    })
+    const err = await focusTo(
+      makeDevice(screens, { screen: 's', focus: 'a' }),
+      { id: 'd' },
+      { ...FAST, screens: [m] },
+    ).catch((e) => e)
+    expect(err.code).toBe('ROUTE_DRIFT')
+    expect(err.message).toContain('screen map drift in flows/screens/settings-menu.screen.json /edges/0')
+    expect(err.message).not.toContain('\\')
+  })
+
+  it('in an ambiguous ref message', async () => {
+    const dup = {
+      nodes: [
+        { id: 'k', y: 100 },
+        { id: 'k', y: 200 },
+      ],
+    }
+    const m = back({ name: 'dup', match: { present: ['k'] } })
+    const index = indexTree(parseTree((await makeDevice({ s: dup }, { screen: 's', focus: 'k' }).ecpGet()).text).roots)
+    const err = (() => {
+      try {
+        recognize([m], index)
+      } catch (e) {
+        return e
+      }
+    })()
+    expect(err.message).toContain('in flows/screens/dup.screen.json /match/present/0')
+  })
+})
