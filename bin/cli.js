@@ -271,18 +271,91 @@ const NET_HELP = `brighttest net convert <file.har> [-o <rules.json>]
 brighttest net token --ensure
   Keep the hub token per package: reuse the token stored (0600, under .brighttest/hub-tokens/) for the latest
   \`instrument build --net\`, or generate and store one. Prints the file path, the package hash prefix and
-  created or reused; never the token. Export it with: export BRIGHTTEST_HUB_TOKEN="$(node -p "require('<file>').token")"`
+  created or reused; never the token. Export it with: export BRIGHTTEST_HUB_TOKEN="$(node -p "require('<file>').token")"
+
+brighttest net capture [--duration <dur>] [--out <file.ndjson>] [--har <file.har>] [--method <m>] [--url <glob>]
+                       [--status <code>] [--json] [--quiet] [--host <ip>] [--wait <dur>] [--as <agent>]
+                       [--purpose <text>] [-- <command…>]
+  Watch an app's network traffic from the CLI. Takes the device lease, serves the instrument hub with a net proxy
+  for up to --duration (default 120s, capped by deviceLease.sessionMax), prints one line per request, and on stop
+  writes a redacted NDJSON log (--out, default <stagingDir>/net/capture-<time>.ndjson; no bodies) and, with --har,
+  a redacted HAR of the passthrough exchanges. --method, --url and --status only filter what is printed; the file
+  keeps everything. --json prints one row per line; --quiet prints no rows. With -- <command…> the command runs under
+  the same lease (BRIGHTTEST_LEASE) and the capture ends when it exits, with the command's exit code.
+  Needs BRIGHTTEST_HUB_TOKEN (the value the app was built with) and a non-empty instrument.net.upstreamHosts; the
+  app must be a --net build. Values are always masked. After it stops, relaunch the app: threads that reached the
+  hub keep sending to it until the app restarts.
+  Exit codes: 0 ok, 1 hub or file failure, 2 usage or config, 75 device busy, 77 lease lost, 78 lease directory unusable.`
 const NET_SPEC = {
   help: { flags: ['--help', '-h'], type: 'boolean' },
   ensure: { flags: ['--ensure'], type: 'boolean' },
   out: { flags: ['-o', '--out'], type: 'string' },
+  duration: { flags: ['--duration'], type: 'string' },
+  har: { flags: ['--har'], type: 'string' },
+  method: { flags: ['--method'], type: 'string' },
+  url: { flags: ['--url'], type: 'string' },
+  status: { flags: ['--status'], type: 'string' },
+  json: { flags: ['--json'], type: 'boolean' },
+  quiet: { flags: ['--quiet'], type: 'boolean' },
+  host: { flags: ['--host'], type: 'string' },
+  ecpPort: { flags: ['--ecp-port'], type: 'string' },
+  wait: { flags: ['--wait'], type: 'string' },
+  as: { flags: ['--as'], type: 'string' },
+  purpose: { flags: ['--purpose'], type: 'string' },
 }
-const NET_DEFAULTS = { action: null, file: null, out: null, help: false, ensure: false }
+const NET_DEFAULTS = {
+  action: null,
+  file: null,
+  out: null,
+  help: false,
+  ensure: false,
+  duration: null,
+  har: null,
+  method: null,
+  url: null,
+  status: null,
+  json: false,
+  quiet: false,
+  host: null,
+  ecpPort: null,
+  wait: null,
+  as: null,
+  purpose: null,
+  cmd: [],
+}
+const NET_CAPTURE_ONLY = [
+  'duration',
+  'har',
+  'method',
+  'url',
+  'status',
+  'json',
+  'quiet',
+  'host',
+  'ecpPort',
+  'wait',
+  'as',
+  'purpose',
+]
 function netFlags(argv) {
-  const r = parseWith(NET_SPEC, NET_DEFAULTS, argv)
+  // Everything after the first `--` is the wrapped command (net capture only).
+  const dd = argv.indexOf('--')
+  const head = dd < 0 ? argv : argv.slice(0, dd)
+  const r = parseWith(NET_SPEC, NET_DEFAULTS, head)
+  if (dd >= 0) r.o.cmd = argv.slice(dd + 1)
   r.o.action = r.positionals[0] || null
   r.o.file = r.positionals[1] || null
   if (r.positionals.length > 2) r.errors.push(`unexpected argument "${r.positionals[2]}"`)
+  if (r.o.action === 'capture') {
+    if (r.o.file) r.errors.push(`unexpected argument "${r.o.file}"`)
+    if (dd >= 0 && !r.o.cmd.length) r.errors.push('-- needs a command to run')
+  } else {
+    for (const k of NET_CAPTURE_ONLY) {
+      if (r.o[k] !== NET_DEFAULTS[k])
+        r.errors.push(`--${k.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)} is only for net capture`)
+    }
+    if (r.o.cmd.length) r.errors.push('-- <command> is only for net capture')
+  }
   return r
 }
 function parseNetArgs(argv) {
@@ -1108,6 +1181,7 @@ Usage:
   brighttest e2e run <flow…> --host <ip>             On-device UI e2e tests from YAML flows (see: e2e --help)
   brighttest studio --host <ip>                      Visual studio to author/debug flows on a device (see: studio --help)
   brighttest net convert <file.har> [-o <rules.json>]  Turn a recorded HAR into hand-editable net rules
+  brighttest net capture [--duration <dur>] [--har <f>]  Watch an app's live traffic on a device, masked (see: net --help)
   brighttest assess [<dir>] [--json] [--out <dir>]   Read-only assessment of a Roku project (see: assess --help)
   brighttest features graph [<dir>] [--out <dir>]    Map an app's files, components and calls into a graph (see: features --help)
   brighttest features check [<tree.json>]            Validate a feature tree against its graph; exit 3 when invalid (see: features --help)
@@ -1547,6 +1621,10 @@ async function runCommand(argv) {
         console.error(`[brighttest net] ${e.message}`)
         return 1
       }
+    }
+    if (n.action === 'capture' && !n.help) {
+      const cfg = loadConfigOrExit(process.cwd(), null)
+      return await require('../lib/net-capture').run(n, cfg)
     }
     if (n.help || n.action !== 'convert') {
       console.log(NET_HELP)
