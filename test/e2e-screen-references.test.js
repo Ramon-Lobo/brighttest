@@ -184,32 +184,90 @@ describe('resolving the maps of a run', () => {
     const err = vi.mocked(process.stderr.write)
     const bad = put('flows/bad.e2e.yaml', flowText('[settings-menu, nope]'))
     expect(await runFlows(cfgFor('screens'), [bad])).toBe(2)
-    expect(out(err)).toMatch(/bad\.e2e\.yaml.*\/config\/screens\/1.*"nope"/)
+    expect(out(err)).toMatch(/flows\/bad\.e2e\.yaml \/config\/screens\/1: no screen map named "nope"/)
+    expect(out(err)).not.toMatch(/bad\.e2e\.yaml: .*bad\.e2e\.yaml/)
     err.mockClear()
     const gone = put('flows/gone.e2e.yaml', flowText('[missing.screen.json]'))
     expect(await runFlows(cfgFor('screens'), [gone])).toBe(2)
-    expect(out(err)).toMatch(/gone\.e2e\.yaml/)
+    expect(out(err)).toMatch(/flows\/gone\.e2e\.yaml/)
     expect(calls).toEqual([])
   })
 
-  it('a map that fails validation stops that unit, names the JSON pointer, and the others still run', async () => {
+  it('a map that fails validation stops that unit before the device is touched; the others still run', async () => {
     library()
     put('screens/broken.screen.json', { ...map('broken'), edges: [{ from: 'x', key: 'Sideways', to: 'y' }] })
-    const stop = put('flows/stop.e2e.yaml', flowText(undefined, probe))
+    const stop = put('flows/stop.e2e.yaml', flowText(undefined, '  - launch\n'))
     const fine = put('flows/fine.e2e.yaml', flowText('[]', probe))
     const seen = watch()
-    const o = vi.mocked(process.stdout.write)
+    const err = vi.mocked(process.stderr.write)
     expect(await runFlows(cfgFor('screens'), [stop, fine])).toBe(1)
-    expect(out(o)).toMatch(/stop\.e2e\.yaml[\s\S]*broken\.screen\.json \/edges\/0\/key/)
+    expect(out(err)).toMatch(/flows\/stop\.e2e\.yaml[\s\S]*screens\/broken\.screen\.json \/edges\/0\/key/)
     expect(seen.map((s) => s.flow)).toEqual(['fine.e2e.yaml'])
+    expect(calls).not.toContain('launch')
+    expect(calls).toContain('deviceInfo')
+    expect(out(vi.mocked(process.stdout.write))).not.toMatch(/stop\.e2e\.yaml/) // left out of the plan
   })
 
-  it('a unit that stops on a bad map presses nothing and launches nothing', async () => {
+  it('every unit stopped: no device call at all (not even deviceInfo), exit 2', async () => {
     put('screens/broken.screen.json', '{ not json')
     const stop = put('flows/stop.e2e.yaml', flowText(undefined, '  - launch\n  - home\n'))
-    expect(await runFlows(cfgFor('screens'), [stop])).toBe(1)
-    expect(calls).not.toContain('launch')
-    expect(calls).not.toContain('keypress')
+    const named = put('flows/named.e2e.yaml', flowText('[other]', '  - home\n'))
+    expect(await runFlows(cfgFor('screens'), [stop, named])).toBe(2)
+    expect(calls).toEqual([])
+  })
+
+  it('a flow with [] or only paths is not stopped by a broken library', async () => {
+    put('screens/broken.screen.json', '{ not json')
+    putMap('flows/own.screen.json', 'own')
+    const off = put('flows/off.e2e.yaml', flowText('[]', probe))
+    const own = put('flows/own.e2e.yaml', flowText('[own.screen.json]', probe))
+    const seen = watch()
+    expect(await runFlows(cfgFor('screens'), [off, own])).toBe(0)
+    expect(seen.map((s) => s.names)).toEqual([[], ['own']])
+  })
+
+  it('a name-only flow still reports the findings of a broken library file', async () => {
+    library()
+    put('screens/broken.screen.json', '{ not json')
+    const flow = put('flows/a.e2e.yaml', flowText('[settings-menu]', probe))
+    const err = vi.mocked(process.stderr.write)
+    expect(await runFlows(cfgFor('screens'), [flow])).toBe(2)
+    expect(out(err)).toMatch(/screens\/broken\.screen\.json/)
+    expect(calls).toEqual([])
+  })
+
+  it('a name that points at an invalid library map reports that map findings, not "unknown"', async () => {
+    put('screens/settings-menu.screen.json', {
+      ...map('settings-menu'),
+      edges: [{ from: 'x', key: 'Sideways', to: 'y' }],
+    })
+    const flow = put('flows/a.e2e.yaml', flowText('[settings-menu]', probe))
+    const err = vi.mocked(process.stderr.write)
+    expect(await runFlows(cfgFor('screens'), [flow])).toBe(2)
+    const text = out(err)
+    expect(text).toMatch(/screens\/settings-menu\.screen\.json \/edges\/0\/key/)
+    expect(text).toMatch(/"settings-menu" exists but is invalid/)
+    expect(text).not.toMatch(/no screen map named/)
+    expect(calls).toEqual([])
+  })
+
+  it('library-side errors stop before any device call: missing dir, outside the root, duplicate name', async () => {
+    const flow = put('flows/a.e2e.yaml', flowText(undefined, probe))
+    for (const screens of ['nowhere', '../outside']) {
+      calls.length = 0
+      expect(await runFlows(cfgFor(screens), [flow])).toBe(2)
+      expect(calls).toEqual([])
+    }
+    putMap('one/dup.screen.json', 'dup')
+    putMap('two/dup.screen.json', 'dup')
+    put('two/dup2.screen.json', map('dup'))
+    expect(await runFlows(cfgFor(['one', 'two']), [flow])).toBe(2)
+    expect(calls).toEqual([])
+  })
+
+  it('an unreadable e2e.screens value of only spaces is a config error', () => {
+    expect(() => resolveE2eScreens({ e2e: { screens: '   ' } })).toThrow(ConfigError)
+    expect(() => resolveE2eScreens({ e2e: { screens: ['  '] } })).toThrow(/^e2e\.screens\[0\]/)
   })
 
   it('a subflow narrows while it runs and the parent set comes back', async () => {
@@ -240,6 +298,25 @@ describe('resolving the maps of a run', () => {
     watch()
     expect(await runFlows(cfgFor('screens'), [parent])).toBe(1)
     expect(out(vi.mocked(process.stdout.write))).toMatch(/runFlow sub\.e2e\.yaml: screen maps:.*"nope"/)
+  })
+
+  it('a subflow path is relative to the subflow file, not the parent', async () => {
+    library()
+    putMap('flows/sub/local.screen.json', 'local')
+    put('flows/sub/sub.e2e.yaml', flowText('[local.screen.json]', probe))
+    const parent = put('flows/parent.e2e.yaml', flowText(undefined, '  - runFlow: { file: sub/sub.e2e.yaml }\n'))
+    const seen = watch()
+    expect(await runFlows(cfgFor('screens'), [parent])).toBe(0)
+    expect(seen.map((s) => [s.flow, s.names])).toEqual([['sub.e2e.yaml', ['local']]])
+  })
+
+  it('a subflow without its own screens inherits the parent narrowed set', async () => {
+    library()
+    put('flows/sub.e2e.yaml', flowText(undefined, probe))
+    const parent = put('flows/parent.e2e.yaml', flowText('[settings-menu]', '  - runFlow: { file: sub.e2e.yaml }\n'))
+    const seen = watch()
+    expect(await runFlows(cfgFor('screens'), [parent])).toBe(0)
+    expect(seen.map((s) => s.names)).toEqual([['settings-menu']])
   })
 
   it('flows never write maps', async () => {
