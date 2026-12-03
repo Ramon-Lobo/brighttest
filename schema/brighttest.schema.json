@@ -1,7 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Ramon-Lobo/brighttest",
   "title": "brighttest.json",
-  "description": "Project configuration for brighttest. Every key is optional in the file (defaults fill the rest) and unknown top-level keys are allowed; deviceInfo keys are checked at load.",
+  "description": "Project configuration for brighttest. Every key is optional in the file (defaults fill the rest) and unknown top-level keys are allowed except inside deviceInfo, where an unknown key makes the config fail to load.",
   "type": "object",
   "properties": {
     "rootDir": { "type": "string", "description": "Project root that globs resolve against. Default: '.'." },
@@ -21,7 +22,10 @@
     "deviceLease": { "$ref": "#/$defs/DeviceLeaseConfig" },
     "instrument": { "$ref": "#/$defs/InstrumentConfig" },
     "builds": { "$ref": "#/$defs/BuildsConfig" },
-    "deviceIdleTimeout": { "type": "number", "description": "Device idle watchdog timeout in seconds; 0 disables it." },
+    "deviceIdleTimeout": {
+      "type": "integer",
+      "description": "Device idle watchdog timeout in seconds; 0 disables it."
+    },
     "engineHeapMb": {
       "type": "integer",
       "description": "Heap (MB) of the headless engine child; integer, at least 256."
@@ -115,9 +119,9 @@
           "type": "object",
           "properties": {
             "device": { "type": "string" },
-            "fps": { "type": "number", "description": "Whole number." },
-            "width": { "type": "number", "description": "Whole number." },
-            "quality": { "type": "number", "description": "Whole number." }
+            "fps": { "type": "integer", "description": "Whole number." },
+            "width": { "type": "integer", "description": "Whole number." },
+            "quality": { "type": "integer", "description": "Whole number." }
           }
         },
         "feedWarning": { "type": "string" }

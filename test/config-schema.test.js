@@ -1,7 +1,11 @@
 import { describe, it, expect } from 'vitest'
 import fs from 'node:fs'
 import path from 'node:path'
+import os from 'node:os'
+import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
+
+const require = createRequire(import.meta.url)
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..')
 const schema = JSON.parse(fs.readFileSync(path.join(root, 'schema', 'brighttest.schema.json'), 'utf8'))
@@ -225,6 +229,43 @@ describe('brighttest.schema.json', () => {
       '$.deviceInfo.uiResolution: must be one of 480p, 720p, 1080p',
     ])
     expect(validate(schema, { sourceGlobs: 'source/**/*' })).toEqual(['$.sourceGlobs: expected array, got string'])
+  })
+
+  it('takes enum values from the .d.ts comments and types whole-number keys as integer', () => {
+    // The .d.ts documents each enum as a trailing comment `// 'a' | 'b'`; the schema must list the same values.
+    const fromDts = {}
+    for (const m of dts.matchAll(/^\s*(\w+)\?: string;\s*\/\/\s*((?:'[^']+'(?:\s*\|\s*)?)+)/gm))
+      fromDts[m[1]] = [...m[2].matchAll(/'([^']+)'/g)].map((x) => x[1])
+    const enums = {}
+    for (const [k, v] of Object.entries(schema.$defs.DeviceInfoConfig.properties)) if (v.enum) enums[k] = v.enum
+    expect(Object.keys(fromDts).sort()).toEqual(Object.keys(enums).sort())
+    for (const k of Object.keys(enums)) expect(enums[k], k).toEqual(fromDts[k])
+
+    // Keys that lib/config.js reads as integers (it rejects fractions) must be typed integer.
+    expect(schema.properties.deviceIdleTimeout.type).toBe('integer')
+    expect(schema.properties.engineHeapMb.type).toBe('integer')
+    for (const k of ['fps', 'width', 'quality'])
+      expect(schema.$defs.StudioConfig.properties.feed.properties[k].type).toBe('integer')
+    const { loadConfig } = require('../lib/config')
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-schema-'))
+    try {
+      const load = (cfg) => {
+        fs.writeFileSync(path.join(tmp, 'brighttest.json'), JSON.stringify(cfg))
+        return loadConfig(tmp)
+      }
+      expect(() => load({ deviceIdleTimeout: 1.5 })).toThrow(/integer/)
+      expect(load({ studio: { feed: { fps: 1.5 } } }).studio.feedWarning).toMatch(/integer/)
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true })
+    }
+  })
+
+  it('uses the repository URL from package.json as $id', () => {
+    const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'))
+    const repo = String(pkg.repository.url)
+      .replace(/^git\+/, '')
+      .replace(/\.git$/, '')
+    expect(schema.$id).toBe(repo)
   })
 
   it('is listed in package.json files', () => {
