@@ -59,7 +59,7 @@ firmware may differ.
 
 ## Reading it
 
-Two places show the published state.
+Three places show the published state.
 
 - **`e2e inspect`** prints an **App state** block: `npx brighttest e2e inspect --host <roku-ip> --app dev`
 
@@ -71,6 +71,10 @@ Two places show the published state.
       "watchlist": [ { "id": "tears-of-steel", "position": 1, "length": 734 } ]
     }
   ```
+
+- **`state get`**: `npx brighttest state get --layer scene --path current` reads the published state and exits (`--json` prints one line). It is the
+  CLI twin of MCP `app_state_get`: same masks (`<redacted:key>`), same 128 KB cap, one short command lease (busy: exit `75`),
+  exit `3` when nothing is published. [CLI reference](/guide/cli-reference#brighttest-state-get).
 
 - **Studio**: a live **State** tab (read-only for this snapshot) next to Node/Tree/Selector, and, since every run
   frame captures the snapshot, an *App state at this step* panel in the run trace to scrub step by step.

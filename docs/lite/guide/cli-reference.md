@@ -372,6 +372,20 @@ doctor --engines [--json]
 The test lanes above treat several cached devices with none chosen as an error. The [troubleshooting page](/guide/troubleshooting#brighttest-doctor-is-the-device-ready) says `doctor` warns and uses the last cached one. Pass `--host` to be sure.
 :::
 
+## `brighttest state get`
+
+Read the app's published state over ECP, masked and capped, then exit ([app state](/e2e/app-state#reading-it)).
+
+```text
+state get [--layer <global|scene|focus>] [--path <dotted.path>] [--json]
+          [--host <ip>] [--ecp-port <n>] [--wait <dur>] [--as <agent>] [--purpose <text>]
+```
+
+- No launch, Home press, hub or token. Takes a command lease for one read; `--wait` defaults to `0` (busy: exit `75`, holder on stderr).
+- Needs an instrumented build. Masked like MCP `app_state_get` (sensitive keys and `instrument.state.redact.paths` show as `<redacted:key>`); capped at 128 KB.
+- Human: header on stderr, indented JSON on stdout. `--json`: one line; errors as `{"error":{"code","message","data"}}`.
+- **Exit:** `0` ok · `1` read failed · `2` usage · `3` state not published · `75` busy · `77` lease lost · `78` lease dir.
+
 ## `brighttest issue`
 
 Prepare text for a public issue. Local only: files or stdin (`-`, default) in, files or stdout out; no network, device or lease.

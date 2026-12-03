@@ -67,6 +67,18 @@ App state (__bt_state)
   }
 ```
 
+**`state get`** reads the state the app publishes without a flow, Studio or MCP, and exits. It takes a short command
+lease for the one read (a busy device exits `75`):
+
+```bash
+npx brighttest state get --host <ip> --layer scene --path current
+npx brighttest state get --json            # one line, for scripts and agents
+```
+
+It is the command-line twin of the MCP `app_state_get` tool: same read, same masks (sensitive key names and
+`instrument.state.redact.paths` show as `<redacted:key>`), same 128 KB cap. Exit `3` means the state is not published
+(not an instrumented build, or the app is not running). See the [CLI reference](/guide/cli-reference#brighttest-state-get).
+
 **Studio** shows it two ways: a live **State** tab (the inspector, read only for this snapshot) next to Node/Tree/Selector, and — because every run
 frame captures the snapshot — an *App state at this step* panel in the run trace, so you can scrub the
 timeline and watch state change step by step.

@@ -25,6 +25,7 @@ their turn, across terminals, worktrees, agents and CI jobs on the **same machin
 | `brighttest --cross-check` | device phase only |
 | `brighttest e2e run` | per device, around its flows; presses Home ×2 first |
 | `brighttest e2e inspect` / `e2e record` | whole command |
+| `brighttest state get` | one ECP read of the app state (`--wait` defaults to `0`: busy exits `75`) |
 | `brighttest studio` | while you use it ([Studio](#studio)) |
 | `brighttest device with -- <cmd>` | any other command (`curl`, `npx rooibos`, a script) |
 

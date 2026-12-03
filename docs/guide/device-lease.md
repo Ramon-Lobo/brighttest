@@ -15,6 +15,7 @@ user**.
 | `brighttest --cross-check` | around the device phase only (the headless phase runs without it) |
 | `brighttest e2e run` | per device, around all of that device's flows; presses Home ×2 first |
 | `brighttest e2e inspect` / `e2e record` | for the whole command |
+| `brighttest state get` | one ECP read of the app state (`--wait` defaults to `0`: a busy device exits `75` at once) |
 | `brighttest studio` | while you use it (see [Studio](#studio)) |
 | `brighttest device with -- <cmd>` | around any other command (`curl`, `npx rooibos`, a script) |
 

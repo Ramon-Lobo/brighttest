@@ -27,6 +27,11 @@ listed in `docs/e2e/app-state.md`). The reader accepts at most 256 KB and fails 
 `e2e inspect` prints the published block. `equals` and `contains` compare as strings. Roku lowercases
 `m.global` field names (`lastVerb` becomes `lastverb`).
 
+## Reading state from the command line
+
+`npx brighttest state get [--layer global|scene|focus] [--path a.b] [--json]` reads the published state and exits (short
+lease, busy is exit 75; exit 3 means not an instrumented build). Masked like MCP `app_state_get`; never work around a mask.
+
 ## 2. Instrumented agent: layers, matchers, writes
 
 Build with `brighttest instrument build` and sideload. The agent publishes layers `global`, `scene`, `focus`
