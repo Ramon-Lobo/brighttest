@@ -64,6 +64,22 @@ const runFlows = (cfg, flows, deps = {}) =>
     { createDevice: makeDevice, acquireForLane, ...deps },
   )
 
+describe('finding labels', () => {
+  it('show forward slashes whatever the platform separator is', () => {
+    const f = {
+      file: 'screens\\broken.screen.json',
+      pointer: '/edges/0/key',
+      message: 'name "a" is also used by screens\\other.screen.json',
+    }
+    expect(e2e.screenFindingText(f, '\\')).toBe(
+      'screens/broken.screen.json /edges/0/key: name "a" is also used by screens/other.screen.json',
+    )
+    expect(e2e.screenFindingText({ ...f, file: 'a/b.screen.json', message: 'x\\y' }, '/')).toBe(
+      'a/b.screen.json /edges/0/key: x\\y',
+    )
+  })
+})
+
 describe('e2e.screens in the project config', () => {
   it('no value means no maps', () => {
     expect(resolveE2eScreens({})).toEqual([])
