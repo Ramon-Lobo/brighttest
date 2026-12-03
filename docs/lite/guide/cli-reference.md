@@ -205,7 +205,7 @@ named `screens` must be given as `./screens`). Findings print as `<file>#<pointe
 or a directory with no maps. `e2e.screens` in `brighttest.json` is a path or list of paths (folders or `.screen.json`
 files, relative to the project root, inside it); unset means no maps; a wrong type or empty entry stops `e2e run` with exit 2
 (`e2e.screens must be a path or a list of paths (got ...)`, `e2e.screens[<i>] must be a non-empty path string (got ...)`).
-How runs use maps: [flows](/e2e/flows#screen-maps).
+A flow narrows the library with `config.screens` (`[]` turns maps off). How runs use maps: [flows](/e2e/flows#screen-maps).
 
 ### `e2e screens learn` and `e2e screens check --host`
 

@@ -370,20 +370,28 @@ screen. Optional: a flow with none behaves as above. Draft one with `e2e screens
              { "from": "settingsTile", "key": "Down", "to": null } ] }
 ```
 
-**Which maps a flow uses**
+### Choosing the maps a flow uses
 
 - `e2e.screens` in `brighttest.json`: a folder or `.screen.json` file, or a list, relative to the project root. A folder gives its `*.screen.json` files (no subfolders), by file name. Unset: no maps, and `e2e screens check` with no path reads `flows/screens/`.
 - `config.screens` in a flow: library names or paths ending `.screen.json` (relative to the flow file, inside the project root). `[]` turns maps off. Unset: every library map. A `runFlow:` subflow may carry its own list.
 - Resolved before any device call. A bad reference stops only the flows involved (failed); when none is left no device is contacted and the run exits `2`. A bad `e2e.screens` stops the run with exit `2`.
 - Errors: `e2e.screens must be a path or a list of paths (got ...)`, `e2e.screens[1] must be a non-empty path string (got ...)`, `cannot read: missing`, `no screen map named "x" in the library`, `screen map "x" exists but is invalid (see its findings)`, `... is outside the project root` / `resolves outside the project root (symlink)`, `name "x" is also used by <file>`, `name "x" is chosen twice (...)`. Map file errors carry the JSON pointer.
 
-**Recognition.** Each settled read tries the flow's maps in order: every `present` ref visible, no `absent` ref visible, `focusWithin` (if set) holds. First match wins (others show as `also matched: y` in failures). A `present` ref that names several visible nodes fails and asks for a `nodes` alias. Step detail names the map and counts its moves as `map`: `{id: clear4} (7 presses on screen "demo-menu": map 7)`.
+### Recognition while focusing
 
-**Edges in the plan.** Map edges rank above geometry and below what the run has observed. A `when` edge that holds beats an unconditional one. A `to` list accepts any node (landing on another re-plans). `null` means a key known to do nothing; `{ screen }` is a way out. `composites` give the presses a list or keyboard takes. Every press is still verified by a settled read.
+Each settled read tries the flow's maps in order: every `present` ref visible, no `absent` ref visible, `focusWithin` (if set) holds. First match wins (others show as `also matched: y` in failures). A `present` ref that names several visible nodes fails and asks for a `nodes` alias. Step detail names the map and counts its moves as `map`: `{id: clear4} (7 presses on screen "demo-menu": map 7)`.
 
-**Partial maps.** A (node, key) pair the map does not list gets a geometry edge. Routes are compared by out-of-beam guesses, then presses, then unknown edges, so a short geometry bet can beat a longer all-map route. On the flat panel fixture a partial map took 13 presses (`map 11, geometry 1, reverse 1`: `fieldC` + `Down` was guessed and swallowed); the complete map took 10. Remedies: list the blocked key as a `null` edge (`{ "from": "fieldC", "key": "Down", "to": null }`), list every blocked key, or set `"complete": true` when every exit is listed (geometry edges are dropped; with no listed route the step fails with `no route to <target> ... its map is complete and lists none`). Move kinds: `map`, `hint`, `observed`, `reverse` (the opposite press after leaving the screen, or the reverse of a move seen earlier), `geometry`, `explore`.
+### Map edges in the plan
 
-**ROUTE_DRIFT.** A press that contradicts the recognised map fails the step at once (no retry):
+Map edges rank above geometry and below what the run has observed. A `when` edge that holds beats an unconditional one. A `to` list accepts any node (landing on another re-plans). `null` means a key known to do nothing; `{ screen }` is a way out. `composites` give the presses a list or keyboard takes. Every press is still verified by a settled read.
+
+### Partial maps fall back to geometry
+
+A (node, key) pair the map does not list gets a geometry edge. Routes are compared by out-of-beam guesses, then presses, then unknown edges, so a short geometry bet can beat a longer all-map route. On the flat panel fixture a partial map took 13 presses (`map 11, geometry 1, reverse 1`: `fieldC` + `Down` was guessed and swallowed); the complete map took 10. Remedies: list the blocked key as a `null` edge (`{ "from": "fieldC", "key": "Down", "to": null }`), list every blocked key, or set `"complete": true` when every exit is listed (geometry edges are dropped; with no listed route the step fails with `no route to <target> ... its map is complete and lists none`). Move kinds: `map`, `hint`, `observed`, `reverse` (the opposite press after leaving the screen, or the reverse of a move seen earlier), `geometry`, `explore`.
+
+### When the device disagrees: ROUTE_DRIFT
+
+A press that contradicts the recognised map fails the step at once (no retry):
 
 ```text
 focus: screen map drift in flows/screens/demo-menu.screen.json /edges/1 (screen "demo-menu"):
