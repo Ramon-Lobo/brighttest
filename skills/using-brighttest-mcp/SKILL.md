@@ -41,6 +41,8 @@ that the first `net_*` call or state write (`app_state_set`, `app_state_snapshot
 | `app_state_get` | `layer` (optional), `path` (optional) | Read the agent's published layers over ECP, narrowed by layer and a dotted path. Takes no hub and never opens the window. |
 | `app_state_set` | `layer` (optional), `path` (required), `value` (required), `node` (optional), `ack` (optional) | Write one value in the running instrumented app through the agent's allow-list and type checks. Opens the session hub window. |
 | `app_state_snapshot` | `name` (required) | Take a named snapshot of the state layers and return them (capped, never truncated). Opens the session hub window. |
+
+State tool output is masked: values under sensitive key names (token, password, secret, session, auth, cookie) and `instrument.state.redact.paths` show as `<redacted:key>`. A `path` into a masked key returns the mask; do not try to work around it.
 | `run_flow` | `path` (required) | Run one `*.e2e.yaml` flow, path relative to the project root; returns per-step results. |
 | `net_requests` | `method` (optional), `url` (optional), `status` (optional, 100-599), `limit` (optional, 1-500) | List requests seen by the session's net proxy: method, url, status, duration, whether a mock answered it. Auth headers and tokens are redacted. |
 | `perf_summary` | `samples` (optional, 1-10, default 3), `topTextures` (optional, 0-50, default 10) | Read-only performance sample of the dev channel in front: CPU, memory, page faults, frame rate, texture memory and the largest bitmaps. Takes a lease for the call. |

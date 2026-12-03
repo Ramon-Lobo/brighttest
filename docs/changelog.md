@@ -40,6 +40,11 @@ Versions follow semver; while on 0.x, a minor release may contain breaking chang
   exits 130. Not allowed with `--simulator`.
 
 ### Improvements
+- **MCP:** `app_state`, `app_state_get` and `app_state_snapshot` now mask values under sensitive key names and under
+  `instrument.state.redact.paths` (shown as `<redacted:key>`), the same masks Studio uses; before, MCP returned them in
+  the clear. An unreadable agent node with no legacy node is `STATE_UNREADABLE` (was `STATE_NOT_PUBLISHED` in
+  `app_state_get`), a legacy `__bt_state` that is not an object shows as `<redacted:text>`, and `APP_STATE_TOO_LARGE`
+  always carries `bytes` and `cap`.
 - **Instrument:** the injected runtime is staged without leading indentation (the repo files keep it), which frees
   about 9 KB of the package-size budget with no change in behavior. The agent's registry layer now reuses the parsed
   JSON of a registry value while its stored text is unchanged, and redaction patterns are normalized once instead of on

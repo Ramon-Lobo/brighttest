@@ -58,6 +58,8 @@ Selectors use the flow keys: `id`, `subtype`, `text`, `textContains`, `uri`, `vi
 | `app_state_set` | Write one value (`layer`, `path`, `value`, optional `node`, `ack`) through the agent's allow-list and type checks. Opens the session hub window. |
 | `app_state_snapshot` | Named snapshot of the layers, returned (capped at 128 KB, never truncated); lives only for the call. Opens the session hub window. |
 
+The state tools mask sensitive key names and `instrument.state.redact.paths`; values show as `<redacted:key>` (same masks as Studio).
+
 ### Network
 
 | Tool | What it does |
