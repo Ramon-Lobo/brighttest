@@ -3,6 +3,7 @@ import { focusTo } from '../lib/e2e/navigate.js'
 import { parseTree } from '../lib/e2e/sgnodes.js'
 import { indexTree } from '../lib/e2e/focus-graph.js'
 import { recognize, validateMap } from '../lib/e2e/screen-maps.js'
+import { RouteFacts } from '../lib/e2e/route-facts.js'
 
 // A fake device driven by a table of screens. Each screen lists its nodes (id, x, y, subtype, size) and what a key
 // does from a node: a node id, null (no move) or { screen, focus }. Unlisted Down/Up keys step through the nodes in
@@ -17,7 +18,10 @@ function makeDevice(screens, start) {
     const kids = s.nodes
       .map((n) => {
         const f = n.id === state.focus ? ' focused="true"' : ''
-        return `<${n.subtype || 'Button'} name="${n.id}" bounds="{${n.x ?? 100}, ${n.y}, ${n.w ?? 200}, ${n.h ?? 60}}"${f} />`
+        const items = (n.children || [])
+          .map((c) => `<Label name="${c.id}" bounds="{${n.x ?? 100}, ${c.y}, 200, 40}" />`)
+          .join('')
+        return `<${n.subtype || 'Button'} name="${n.id}" bounds="{${n.x ?? 100}, ${n.y}, ${n.w ?? 200}, ${n.h ?? 60}}"${f}>${items}</${n.subtype || 'Button'}>`
       })
       .join('')
     const group = s.group
@@ -430,5 +434,191 @@ describe('drift', () => {
     })
     const { err } = await drift(screens, { screen: 's', focus: 'a' }, m)
     expect(lines(err)[1]).toContain('should focus second, but focus moved to #c')
+  })
+})
+
+// A device that shows a press only after `reads` more tree reads, like a slow settle.
+function lagged(d, reads) {
+  const press = d.keypress
+  let held = null
+  d.keypress = async (k) => {
+    const before = { screen: d.state.screen, focus: d.state.focus }
+    const r = await press(k)
+    const after = { screen: d.state.screen, focus: d.state.focus }
+    if (after.screen !== before.screen || after.focus !== before.focus) {
+      Object.assign(d.state, before)
+      held = { after, left: reads }
+    }
+    return r
+  }
+  const get = d.ecpGet
+  d.ecpGet = async () => {
+    if (held && held.left-- <= 0) {
+      Object.assign(d.state, held.after)
+      held = null
+    }
+    return get()
+  }
+  return d
+}
+
+describe('map review fixes', () => {
+  const side = [
+    { id: 'a', x: 600, y: 100 },
+    { id: 'b', x: 600, y: 200 },
+    { id: 'c', x: 600, y: 300 },
+  ]
+
+  it('an exit onto an overlay that leaves the old map visible is not drift', async () => {
+    const screens = {
+      s: {
+        nodes: [...side, { id: 'nav1', x: 0, y: 100, w: 200 }],
+        moves: { 'a|Left': { screen: 'o', focus: 'nav1' } },
+      },
+      o: { nodes: [...side, { id: 'navOpen', x: 0, y: 0, w: 300, h: 900 }, { id: 'nav1', x: 0, y: 100, w: 200 }] },
+    }
+    const m = entry({
+      name: 'settings-menu',
+      match: { present: ['a', 'b', 'c'] },
+      edges: [{ from: 'a', key: 'Left', to: { screen: 'side-nav' } }],
+    })
+    const nav = entry({ name: 'side-nav', match: { present: ['navOpen'] } })
+    for (const list of [
+      [m, nav],
+      [nav, m],
+    ]) {
+      const d = makeDevice(screens, { screen: 's', focus: 'a' })
+      const r = await focusTo(d, { id: 'nav1' }, { ...FAST, screens: list })
+      expect(d.state.focus).toBe('nav1')
+      expect(r.route[r.route.length - 1]).toMatchObject({ from: '#a', key: 'Left', to: '#nav1' })
+    }
+  })
+
+  it('a slow settle read is not drift, with or without maps', async () => {
+    const screens = { s: { nodes: col('a', 'b', 'c', 'd') } }
+    const m = settings({
+      edges: [
+        { from: 'a', key: 'Down', to: 'b' },
+        { from: 'b', key: 'Down', to: 'c' },
+        { from: 'c', key: 'Down', to: 'd' },
+      ],
+    })
+    for (const list of [[], [m]]) {
+      const d = lagged(makeDevice(screens, { screen: 's', focus: 'a' }), 2)
+      const r = await focusTo(d, { id: 'd' }, { ...FAST, screens: list })
+      expect(d.state.focus).toBe('d')
+      if (list.length) expect(r.presses).toBe(3)
+    }
+  })
+
+  it('a real drift still raises after the confirming read', async () => {
+    const screens = { s: { nodes: col('a', 'b', 'c', 'd'), moves: { 'a|Down': 'c' } } }
+    const m = settings({ edges: [{ from: 'a', key: 'Down', to: 'b' }] })
+    const d = lagged(makeDevice(screens, { screen: 's', focus: 'a' }), 2)
+    const err = await focusTo(d, { id: 'd' }, { ...FAST, screens: [m] }).catch((e) => e)
+    expect(err.code).toBe('ROUTE_DRIFT')
+  })
+
+  it('an unconditional edge applies when the `when` of another does not hold', async () => {
+    const screens = { s: { nodes: col('a', 'b', 'c', 'd') } }
+    const m = settings({
+      edges: [
+        { from: 'a', key: 'Down', to: 'b' },
+        { from: 'a', key: 'Down', to: 'd', when: { present: ['zzz'] } },
+        { from: 'a', key: 'Up', to: null, when: { absent: ['b'] } },
+      ],
+    })
+    const d = makeDevice(screens, { screen: 's', focus: 'a' })
+    const r = await focusTo(d, { id: 'b' }, { ...FAST, screens: [m] })
+    expect(r.presses).toBe(1)
+    expect(sources(r)).toEqual(['map'])
+  })
+
+  it('a node only the map names is a candidate for its edges', async () => {
+    const nodes = [...col('a', 'b', 'c', 'd'), { id: 'g', subtype: 'Group', x: 900, y: 100 }]
+    const screens = { s: { nodes, moves: { 'a|Down': 'g', 'g|Down': 'd' } } }
+    const m = settings({
+      edges: [
+        { from: 'a', key: 'Down', to: 'g' },
+        { from: 'g', key: 'Down', to: 'd' },
+      ],
+    })
+    const d = makeDevice(screens, { screen: 's', focus: 'a' })
+    const r = await focusTo(d, { id: 'd' }, { ...FAST, screens: [m] })
+    expect(sources(r)).toEqual(['map', 'map'])
+    expect(d.state.focus).toBe('d')
+  })
+
+  const listNodes = [
+    { id: 'lst', subtype: 'MarkupList', y: 100, h: 200, children: [{ id: 'item1', y: 100 }] },
+    { id: 'after', y: 500 },
+  ]
+  const lists = (edges) =>
+    entry({
+      name: 'lists',
+      match: { present: ['lst', 'after'] },
+      composites: { lst: { inner: { Down: 1 } } },
+      edges,
+    })
+
+  it('a composite from the map sets the drain length of its edge', async () => {
+    const m = lists([{ from: 'lst', key: 'Down', to: 'after' }])
+    const start = () =>
+      makeDevice({ s: { nodes: listNodes, moves: { 'lst|Down': 'lst' } } }, { screen: 's', focus: 'lst' })
+    const short = await focusTo(start(), { id: 'after' }, { ...FAST, screens: [m], maxPresses: 1 }).catch((e) => e)
+    expect(short.message).toContain('needs 2 press(es)')
+    const d = start()
+    let n = 0
+    const press = d.keypress
+    d.keypress = async (k) => {
+      n++
+      await press(k)
+      if (n === 2) d.state.focus = 'after'
+      return 200
+    }
+    const r = await focusTo(d, { id: 'after' }, { ...FAST, screens: [m] })
+    expect(r.presses).toBe(2)
+    expect(r.route.map((e) => e.drain)).toEqual([true, true])
+  })
+
+  it('a ref to an item inside a list stands for the list', async () => {
+    const screens = { s: { nodes: listNodes, moves: { 'lst|Down': 'after' } } }
+    const m = lists([{ from: 'item1', key: 'Down', to: 'after' }])
+    const d = makeDevice(screens, { screen: 's', focus: 'lst' })
+    const r = await focusTo(d, { id: 'after' }, { ...FAST, screens: [m] })
+    expect(sources(r)).toEqual(['map'])
+  })
+
+  it('landing on another node of a `to` list than the plan used records its drain', async () => {
+    const nodes = [...listNodes, { id: 'other', y: 700 }, { id: 'tail', y: 900 }]
+    const screens = { s: { nodes, moves: { 'lst|Down': 'other' } } }
+    const m = entry({
+      name: 'lists',
+      match: { present: ['lst', 'after'] },
+      composites: { lst: { inner: { Down: 0 } } },
+      edges: [{ from: 'lst', key: 'Down', to: ['after', 'other'] }],
+    })
+    const part = new RouteFacts().partition('192.0.2.1', 'dev')
+    const d = makeDevice(screens, { screen: 's', focus: 'lst' })
+    await focusTo(d, { id: 'tail' }, { ...FAST, screens: [m], facts: { partition: part, unitId: 'u' } })
+    const f = part.snapshot().find((x) => x.id.endsWith('|Down') && x.to === '#other')
+    expect(f).toBeTruthy()
+    expect(f.drainMax).toBe(0)
+  })
+
+  it('a `to` list plans to the first listed node that is on screen', async () => {
+    const screens = {
+      s: { nodes: [...col('a', 'b', 'c', 'd'), { id: 'off', x: 3000, y: 100 }], moves: { 'a|Down': 'd' } },
+    }
+    const m = entry({
+      name: 'full',
+      match: { present: ['a'] },
+      complete: true,
+      edges: [{ from: 'a', key: 'Down', to: ['off', 'd'] }],
+    })
+    const d = makeDevice(screens, { screen: 's', focus: 'a' })
+    const r = await focusTo(d, { id: 'd' }, { ...FAST, screens: [m] })
+    expect(r.presses).toBe(1)
+    expect(sources(r)).toEqual(['map'])
   })
 })
