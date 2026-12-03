@@ -589,3 +589,45 @@ describe('property: planner agrees with exhaustive search', () => {
     expect(run()).toEqual(run())
   })
 })
+
+describe('map edges and precedence', () => {
+  // a, b, c in a column; geometry says Down from a reaches b.
+  const col3 = () => scene(button('a', 100, 100, { focused: true }), button('b', 100, 200), button('c', 100, 300))
+  const down = (edges) => edges.find((x) => x.from === '#a' && x.key === 'Down')
+
+  it('orders observed, map, reverse of observed, hint, geometry for one (node, key)', () => {
+    const { edges } = analyse(col3())
+    const e = (known) => down(edges({ known }))
+    const map = { from: '#a', key: 'Down', to: '#c', source: 'map' }
+    const observed = { from: '#a', key: 'Down', to: '#b', source: 'observed' }
+    const hint = { from: '#a', key: 'Down', to: '#c', source: 'hint' }
+    const reverse = { from: '#b', key: 'Up', to: '#a', source: 'observed' } // implies #a Down -> #b
+    expect(e([])).toMatchObject({ to: '#b', source: 'geometry' })
+    expect(e([hint])).toMatchObject({ to: '#c', source: 'hint' })
+    expect(e([hint, map])).toMatchObject({ to: '#c', source: 'map' })
+    expect(e([map, observed])).toMatchObject({ to: '#b', source: 'observed' })
+    expect(e([hint, reverse])).toMatchObject({ to: '#b', source: 'reverse' })
+    expect(e([map, reverse])).toMatchObject({ to: '#c', source: 'map' })
+  })
+
+  it('a map edge to null or an exit shadows geometry and is never planned', () => {
+    const { edges } = analyse(col3())
+    expect(down(edges({ known: [{ from: '#a', key: 'Down', to: null, source: 'map' }] }))).toBeUndefined()
+    expect(down(edges({ known: [{ from: '#a', key: 'Down', to: 'exit:side', source: 'map' }] }))).toBeUndefined()
+  })
+
+  it('complete keeps only observed and map edges', () => {
+    const { edges } = analyse(col3())
+    const map = { from: '#a', key: 'Down', to: '#b', source: 'map' }
+    const all = edges({ known: [map], complete: true })
+    expect(all).toHaveLength(1)
+    expect(all[0]).toMatchObject({ from: '#a', source: 'map' })
+    expect(edges({ known: [{ ...map, source: 'hint' }], complete: true })).toHaveLength(0)
+  })
+
+  it('passes a to-list through as alts', () => {
+    const { edges } = analyse(col3())
+    const e = down(edges({ known: [{ from: '#a', key: 'Down', to: '#b', alts: ['#b', '#c'], source: 'map' }] }))
+    expect(e.alts).toEqual(['#b', '#c'])
+  })
+})
