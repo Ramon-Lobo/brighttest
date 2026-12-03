@@ -25,7 +25,7 @@ problem directly (e.g. `expected "true (Boolean)" to be false`).
 1. **Build error / `Use of uninitialized variable`** → the spec isn't under a compiled path. Move it to
    `source/tests/`. Or the `rooibos` plugin didn't load (`Cannot find name 'rooibos'`) — check the project builds.
 2. **A test is missing from the results** (counts don't add up) → an `@it` detached from its function: attach it
-   directly above its function. A long name is not the cause (it is listed). A failing `(unreported test N)` entry
+   directly above its function. A long name is not the cause (it is read back from the spec). A failing `(unreported test N)` entry
    in JUnit means Rooibos counted a test the parser could not name; keep the engine log for the report.
 3. **"no result / 0 passed 0 failed"** → the run didn't complete. Re-run; check the output tail brighttest
    prints. Common causes are a build failure or a spec that crashes the interpreter on load. A run is also

@@ -32,7 +32,9 @@ describe('long @it names in a project with an @SGNode suite', () => {
         'NodeNames',
         true,
         lens.map((n) => it_(nm('node', n), 'm.assertTrue(true)')).join('') +
-          [40, 60].map((n) => it_(nm('nodep', n), 'm.assertTrue(v > 0)', '    @params(1)\n    @params(2)\n')).join(''),
+          [40, 60].map((n) => it_(nm('nodep', n), 'm.assertTrue(v > 0)', '    @params(1)\n    @params(2)\n')).join('') +
+          // rows 1 and 2 of this long-named @params test fail
+          it_(nm('parfail', 70), 'm.assertTrue(v < 2)', '    @params(1)\n    @params(2)\n    @params(3)\n'),
       ),
     )
     fs.writeFileSync(
@@ -51,9 +53,9 @@ describe('long @it names in a project with an @SGNode suite', () => {
     xml = readFile(dir, 'reports/junit.xml')
   }, 240000)
 
-  it('fails the run for the two failing tests only', () => {
+  it('fails the run for the four failing tests only', () => {
     expect(res.status).not.toBe(0)
-    expect(res.output).toMatch(/\d+ passed, 2 failed/)
+    expect(res.output).toMatch(/\d+ passed, 4 failed/)
   })
 
   it('lists every case in the JUnit file and the count equals the summary total', () => {
@@ -63,10 +65,10 @@ describe('long @it names in a project with an @SGNode suite', () => {
         .slice(1)
         .reduce((a, b) => +a + +b),
     )
-    // 2 pure Math tests + 6 node + 4 params rows + 3 plain + 1 failing + 2 sharing a prefix
-    expect(total).toBe(18)
-    expect(xml).toContain('tests="18"')
-    expect(xml).toContain('failures="2"')
+    // 2 pure Math tests + 6 node + 4 params rows + 3 plain + 1 failing + 2 sharing a prefix + 3 rows of a failing 70-character @params test
+    expect(total).toBe(21)
+    expect(xml).toContain('tests="21"')
+    expect(xml).toContain('failures="4"')
     for (const n of lens) expect(xml).toContain(`name="${nm('node', n)}"`)
     for (const n of [58, 59, 60]) expect(xml).toContain(`name="${nm('plain', n)}"`)
     expect(xml).toContain(`name="${nm('nodep', 60)} 0"`)
@@ -79,6 +81,12 @@ describe('long @it names in a project with an @SGNode suite', () => {
     expect(xml).toMatch(fail(`${'s'.repeat(60)} second`))
     expect(xml).toMatch(new RegExp(`<testcase name="${'s'.repeat(60)} first" classname="Edge" file="[^"]+"/>`))
     expect(res.output).toContain(nm('fail', 80))
+    // rows 1 and 2 fail, row 0 passes, each under the full name with its own classname and file
+    const par = nm('parfail', 70)
+    expect(xml).toMatch(new RegExp(`<testcase name="${par} 0" classname="NodeNames" file="[^"]+"/>`))
+    for (const row of [1, 2])
+      expect(xml).toMatch(new RegExp(`<testcase name="${par} ${row}" classname="NodeNames" file="[^"]+"><failure>`))
+    expect(res.output).toMatch(/\b17 passed, 4 failed/)
     expect(xml).not.toContain('(unreported test')
   })
 })

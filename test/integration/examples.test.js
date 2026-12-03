@@ -39,7 +39,7 @@ describe('greenfield-app', () => {
     const res = runCli(copyApp('greenfield-app'))
     expect(res.status).toBe(0)
     expect(res.output).toContain('36 passed, 0 failed')
-    expect(res.output).toContain('7 suites')
+    expect(res.output).toContain('8 suites') // 8: the InputProbe observer node suite has a 62-character name, which used to be dropped from the list
   })
 })
 
