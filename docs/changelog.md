@@ -22,6 +22,10 @@ Versions follow semver; while on 0.x, a minor release may contain breaking chang
   It refuses to start without `BRIGHTTEST_HUB_TOKEN` or with an empty `instrument.net.upstreamHosts`. With `-- <command…>`
   the command runs under the same lease (in its own process group, ended with the capture) and its exit code is returned (on Windows, child cleanup is best effort through `taskkill`, and the exit code after Ctrl-C is not 143); when `--duration` ends first the command is stopped and the exit code is 1. Exit 0 ok, 1 hub or file failure, 2 usage or
   config, 75 busy, 77 lease lost, 78 lease dir. Relaunch the app after it stops.
+- **CLI:** `brighttest net list <file> [--method] [--url] [--status] [--limit] [--json]` and `brighttest net show <file> <row>` read a
+  capture offline (no device, lease or token): the NDJSON from `net capture --out` or a HAR from `net capture --har`, `recordHttp` or
+  `--net-record`. Rows are masked again when read and bodies are never printed (an NDJSON row with a body is refused, a HAR's
+  bodies are ignored); there is no raw mode. Exit 0 ok, 1 unreadable file, unknown shape, bodies or no such row, 2 usage.
 - **CLI:** `brighttest state get [--layer] [--path] [--json]` reads the app's published state over ECP under a short command
   lease and exits (no launch, no Home press, no hub, no token). Masked and capped like the MCP `app_state_get` tool.
   `--wait` defaults to `0`. Exit 0 ok, 1 read failed, 2 usage, 3 state not published, 75 busy, 77 lease lost, 78 lease dir.
