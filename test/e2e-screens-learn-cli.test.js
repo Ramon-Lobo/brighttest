@@ -14,7 +14,7 @@ const CLI = path.resolve(__dirname, '..', 'bin', 'cli.js')
 const { learn, checkHost, defaultAsk, stopCode, printDiff, outputDir } = screensCli
 
 // A fake device showing one column of three buttons: a (top), b, c. Up and Down move focus, Left and Right are blocked.
-function fakeDevice({ app = 'dev', root = 'MainScene', focus = 'a', ids = ['a', 'b', 'c'] } = {}) {
+function fakeDevice({ app = 'dev', root = 'MainScene', focus = 'a', ids = ['a', 'b', 'c'], outer = null } = {}) {
   const dev = { keys: [], reads: 0, focus, app, root, ids }
   const xml = () => {
     const nodes = dev.ids
@@ -23,7 +23,8 @@ function fakeDevice({ app = 'dev', root = 'MainScene', focus = 'a', ids = ['a', 
           `<Button name="${id}" bounds="{100, ${100 + i * 100}, 100, 60}" focusable="true" visible="true"${id === dev.focus ? ' focused="true"' : ''}/>`,
       )
       .join('')
-    return `<sgnodes><status>OK</status><All_Nodes><${dev.root} name="scene" bounds="{0, 0, 1920, 1080}" visible="true">${nodes}</${dev.root}></All_Nodes></sgnodes>`
+    const body = outer ? `<Group name="${outer}" bounds="{0, 0, 1920, 1080}" visible="true">${nodes}</Group>` : nodes
+    return `<sgnodes><status>OK</status><All_Nodes><${dev.root} name="scene" bounds="{0, 0, 1920, 1080}" visible="true">${body}</${dev.root}></All_Nodes></sgnodes>`
   }
   dev.ecpGet = async () => {
     dev.reads++
@@ -361,6 +362,179 @@ learn([], { host: '10.0.0.5', name: 'demo-menu', yes: true }, deps).then((code) 
     expect(out.events[out.events.length - 1]).toBe('release finally')
     expect(out.events.filter((e) => e.startsWith('release'))).toEqual(['release finally'])
     expect(JSON.parse(fs.readFileSync(screenFile(), 'utf8')).complete).toBe(false)
+  })
+})
+
+describe('screens learn: default name and name or match clashes', () => {
+  const noName = { host: '10.0.0.5', yes: true }
+  const libDir = () => path.join(dir, 'flows', 'screens')
+  const mapFile = (name, extra = {}) =>
+    JSON.stringify({
+      schema: 'brighttest-screen/v1',
+      name,
+      provenance: { author: 'capture' },
+      match: { present: ['x'] },
+      edges: [],
+      ...extra,
+    })
+  // a second library folder next to the default one
+  const cfg = { e2e: { screens: ['flows/screens', 'more-screens'] } }
+  const seed = (file, text, folder = libDir()) => {
+    fs.mkdirSync(folder, { recursive: true })
+    fs.writeFileSync(path.join(folder, file), text)
+  }
+  const moreDir = () => path.join(dir, 'more-screens')
+
+  it('without --name the map is named after the screen outer node id and written under that name', async () => {
+    const dev = fakeDevice({ outer: 'home-screen' })
+    expect(await learn([], noName, deps(dev))).toBe(0)
+    const file = path.join(libDir(), 'home-screen.screen.json')
+    expect(JSON.parse(fs.readFileSync(file, 'utf8')).name).toBe('home-screen')
+    expect(lines.join('\n')).toMatch(/screen learn plan for "home-screen"/)
+    expect(lines.join('\n')).toMatch(/outer node id/)
+    expect(fs.existsSync(screenFile())).toBe(false)
+  })
+
+  it('keeps an explicit --name even when the outer node id differs', async () => {
+    const dev = fakeDevice({ outer: 'home-screen' })
+    expect(await learn([], { ...noName, name: 'demo-menu' }, deps(dev))).toBe(0)
+    expect(JSON.parse(fs.readFileSync(screenFile(), 'utf8')).name).toBe('demo-menu')
+    expect(fs.existsSync(path.join(libDir(), 'home-screen.screen.json'))).toBe(false)
+    expect(lines.join('\n')).not.toMatch(/outer node id/)
+  })
+
+  it('a dry run without --name names the plan after the outer node id and writes nothing', async () => {
+    const dev = fakeDevice({ outer: 'home-screen' })
+    expect(await learn([], { host: '10.0.0.5', dryRun: true }, deps(dev))).toBe(0)
+    expect(lines.join('\n')).toMatch(/screen learn plan for "home-screen"/)
+    expect(lines.join('\n')).toMatch(/name:\s+the screen's outer node id/)
+    expect(dev.keys).toEqual([])
+  })
+
+  it('a dry run refuses an outer node id that is not a valid map name', async () => {
+    expect(await learn([], { host: '10.0.0.5', dryRun: true }, deps(fakeDevice({ outer: 'HomeScreen' })))).toBe(2)
+    expect(errs.join('\n')).toMatch(/not a valid map name/)
+  })
+
+  it('refuses a default name already used in another library folder', async () => {
+    fs.mkdirSync(libDir(), { recursive: true })
+    seed('home-screen.screen.json', mapFile('home-screen'), moreDir())
+    const dev = fakeDevice({ outer: 'home-screen' })
+    expect(await learn([], noName, deps(dev, { cfg }))).toBe(2)
+    expect(errs.join('\n')).toMatch(/is already a map named "home-screen"/)
+    expect(dev.keys).toEqual([])
+  })
+
+  it('refuses before pressing when the outer node id is not a valid map name', async () => {
+    const dev = fakeDevice({ outer: 'HomeScreen' })
+    expect(await learn([], noName, deps(dev))).toBe(2)
+    expect(errs.join('\n')).toMatch(/"HomeScreen" is not a valid map name.*--name/)
+    expect(dev.keys).toEqual([])
+    expect(log.at(-1)).toBe('release')
+  })
+
+  it('refuses before pressing when the default name already has a file, until --force', async () => {
+    seed('home-screen.screen.json', mapFile('home-screen'))
+    const dev = fakeDevice({ outer: 'home-screen' })
+    expect(await learn([], noName, deps(dev))).toBe(2)
+    expect(errs.join('\n')).toMatch(/already exists; pass --force/)
+    expect(dev.keys).toEqual([])
+    expect(await learn([], { ...noName, force: true }, deps(fakeDevice({ outer: 'home-screen' })))).toBe(0)
+  })
+
+  it('refuses before pressing when another library folder already has a map with that name, until --force', async () => {
+    fs.mkdirSync(libDir(), { recursive: true })
+    seed('demo-menu.screen.json', mapFile('demo-menu'), moreDir())
+    const dev = fakeDevice()
+    expect(await learn([], { ...base, yes: true }, deps(dev, { cfg }))).toBe(2)
+    expect(errs.join('\n')).toMatch(/more-screens\/demo-menu\.screen\.json is already a map named "demo-menu"/)
+    expect(dev.keys).toEqual([])
+    expect(fs.existsSync(screenFile())).toBe(false)
+    errs.length = 0
+    expect(await learn([], { ...base, yes: true, force: true }, deps(fakeDevice(), { cfg }))).toBe(0)
+    expect(errs.join('\n')).toMatch(/warning: .*more-screens\/demo-menu\.screen\.json is also a map named "demo-menu"/)
+    expect(fs.existsSync(screenFile())).toBe(true)
+  })
+
+  it('a map with another name in the other folder is no name clash', async () => {
+    fs.mkdirSync(libDir(), { recursive: true })
+    seed('other-menu.screen.json', mapFile('other-menu', { match: { present: ['zzz'] } }), moreDir())
+    expect(await learn([], { ...base, yes: true }, deps(fakeDevice(), { cfg }))).toBe(0)
+    expect(errs.join('\n')).not.toMatch(/warning|already/)
+  })
+
+  it('ignores an unreadable or unrelated file when looking for clashes', async () => {
+    seed('broken.screen.json', '{ not json')
+    seed('notes.txt', 'demo-menu')
+    expect(await learn([], { ...base, yes: true }, deps(fakeDevice()))).toBe(0)
+    expect(errs.join('\n')).not.toMatch(/warning/)
+  })
+
+  it('warns, and still writes, when the match rule is identical to another map (any order of refs)', async () => {
+    seed('other-menu.screen.json', mapFile('other-menu', { match: { present: ['c', 'b', 'a'] } }))
+    expect(await learn([], { ...base, yes: true }, deps(fakeDevice()))).toBe(0)
+    expect(errs.join('\n')).toMatch(
+      /warning: the match rule of "demo-menu" is identical to the one in flows\/screens\/other-menu\.screen\.json \("other-menu"\)/,
+    )
+    expect(fs.existsSync(screenFile())).toBe(true)
+  })
+
+  it('treats the same refs in another order as one match rule', async () => {
+    seed('other-menu.screen.json', mapFile('other-menu', { match: { present: ['b', 'a', 'c'] } }))
+    expect(await learn([], { ...base, yes: true }, deps(fakeDevice()))).toBe(0)
+    expect(errs.join('\n')).toMatch(/identical to the one in flows\/screens\/other-menu\.screen\.json/)
+  })
+
+  it('warns about an identical match rule in another library folder too', async () => {
+    fs.mkdirSync(libDir(), { recursive: true })
+    seed('other-menu.screen.json', mapFile('other-menu', { match: { present: ['a', 'b', 'c'] } }), moreDir())
+    expect(await learn([], { ...base, yes: true }, deps(fakeDevice(), { cfg }))).toBe(0)
+    expect(errs.join('\n')).toMatch(/identical to the one in more-screens\/other-menu\.screen\.json/)
+  })
+
+  it('stays quiet when the match rules differ, or only overlap', async () => {
+    seed('other-menu.screen.json', mapFile('other-menu', { match: { present: ['a', 'b'] } }))
+    expect(await learn([], { ...base, yes: true }, deps(fakeDevice()))).toBe(0)
+    expect(errs.join('\n')).not.toMatch(/identical/)
+  })
+
+  it('--update without --name uses the name in the file', async () => {
+    expect(await learn([], { ...base, yes: true }, deps(fakeDevice()))).toBe(0)
+    lines.length = 0
+    const code = await learn([], { host: base.host, yes: true, update: screenFile() }, deps(fakeDevice()))
+    expect(code).toBe(0)
+    expect(lines.join('\n')).toMatch(/diff against the existing map/)
+  })
+})
+
+describe('screens learn: returned to start in the summary', () => {
+  it('prints yes after a run that ends back on the start node', async () => {
+    const dev = fakeDevice({ focus: 'b' })
+    expect(await learn([], { ...base, yes: true }, deps(dev))).toBe(0)
+    expect(lines.join('\n')).toMatch(/returned to start:\s+yes\n/)
+    expect(dev.focus).toBe('b')
+  })
+
+  it('prints skipped with the reason, and keeps the exit code, when the app left', async () => {
+    const dev = fakeDevice()
+    const press = dev.keypress
+    dev.keypress = async (k) => {
+      await press(k)
+      if (dev.keys.length === 2) dev.app = 'other'
+    }
+    expect(await learn([], { ...base, yes: true }, deps(dev))).toBe(1)
+    expect(lines.join('\n')).toMatch(/returned to start:\s+skipped \(the run stopped on app-left\)/)
+    expect(dev.keys.length).toBe(2)
+  })
+
+  it('prints no with the reason, and keeps exit 0, when no learned route leads back', async () => {
+    const dev = fakeDevice({ focus: 'a' })
+    // 3 presses: Up, Down, then the run stops on b; the way back (b Up) was never observed
+    const code = await learn([], { ...base, yes: true, maxPresses: 3 }, deps(dev))
+    expect(code).toBe(0)
+    expect(dev.keys).toEqual(['Up', 'Down'])
+    expect(lines.join('\n')).toMatch(/returned to start:\s+no \(no learned route back to the start node\)/)
+    expect(lines.join('\n')).toMatch(/draft complete:\s+no/)
   })
 })
 
@@ -830,9 +1004,8 @@ describe('bin/cli.js e2e screens', () => {
       expect(r.stdout).toContain(c)
   })
 
-  it('exits 2 on a non-arrow key, a missing name, or no terminal without --yes', () => {
+  it('exits 2 on a non-arrow key or no terminal without --yes', () => {
     expect(run('learn', '--name', 'demo-menu', '--keys', 'Up,Home', '--host', '10.0.0.5', '--yes').status).toBe(2)
-    expect(run('learn', '--host', '10.0.0.5', '--yes').status).toBe(2)
     const r = run('learn', '--name', 'demo-menu', '--host', '10.0.0.5')
     expect(r.status).toBe(2)
     expect(r.stderr).toMatch(/--yes/)

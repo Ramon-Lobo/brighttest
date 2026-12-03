@@ -536,7 +536,9 @@ describe('hardening', () => {
     const dev = fakeDevice({ screens: chain(), at: { screen: 'main', focus: 'a' } })
     const r = await explore(dev, { name: 'x', keys: KEYS3, budget: 9 })
     expect(r.summary.stopReason).toBe('budget')
-    expect(dev.presses.length).toBe(8) // the walk press is sent, the exploring press after it is not
+    // the walk press is sent, the exploring press after it is not; the reserved press then walks back
+    expect(dev.presses.length).toBe(9)
+    expect(r.summary.returnedToStart).toBe('yes')
     expect(toOf(r.draft, 'b', 'Down')).toBeUndefined()
   })
 
@@ -869,5 +871,177 @@ describe('seeded simulation', () => {
     expect(a.dev.presses).toEqual(b.dev.presses)
     expect(a.dev.presses.length).toBeLessThanOrEqual(7)
     expect(a.r.validation.ok).toBe(true)
+  })
+})
+
+describe('return to the start node', () => {
+  const chainScreens = () => ({
+    main: {
+      nodes: [{ id: 'a' }, { id: 'b' }, { id: 'c' }],
+      moves: { 'a|Right': 'b', 'b|Right': 'c', 'b|Left': 'a', 'c|Left': 'b' },
+    },
+  })
+  const RL = ['Right', 'Left']
+
+  it('walks focus back to the start node after an exhausted run and says so', async () => {
+    const dev = fakeDevice({ screens: rowScreens(), at: { screen: 'main', focus: 'a' } })
+    const r = await explore(dev, { name: 'x' })
+    expect(r.summary.stopReason).toBe('exhausted')
+    expect(r.draft.complete).toBe(true)
+    expect(dev.presses.length).toBe(17) // 15 exploring presses end on c, then Left, Left
+    expect(dev.presses.slice(-2)).toEqual(['Left', 'Left'])
+    expect(dev.at()).toEqual({ screen: 'main', focus: 'a' })
+    expect(r.summary.returnedToStart).toBe('yes')
+    expect(r.summary.returnNote).toBeUndefined()
+    expect(r.summary.presses).toBe(17)
+  })
+
+  it('walks back from a start in the middle, over more than one edge', async () => {
+    const dev = fakeDevice({ screens: chainScreens(), at: { screen: 'main', focus: 'b' } })
+    const r = await explore(dev, { name: 'x', keys: RL })
+    expect(dev.at().focus).toBe('b')
+    expect(r.summary.returnedToStart).toBe('yes')
+  })
+
+  it('presses nothing extra when the run already ends on the start node', async () => {
+    const screens = { main: { nodes: [{ id: 'a' }], moves: {} } }
+    const dev = fakeDevice({ screens, at: { screen: 'main', focus: 'a' } })
+    const r = await explore(dev, { name: 'x', keys: RL })
+    expect(r.summary.returnedToStart).toBe('yes')
+    expect(r.summary.presses).toBe(2)
+  })
+
+  it('uses the reserved press to walk back when the run stops on the budget', async () => {
+    const dev = fakeDevice({ screens: chainScreens(), at: { screen: 'main', focus: 'b' } })
+    const r = await explore(dev, { name: 'x', keys: RL, budget: 7 })
+    expect(r.summary.stopReason).toBe('budget')
+    expect(dev.presses).toEqual(['Right', 'Right', 'Left', 'Left', 'Right', 'Left', 'Right'])
+    expect(dev.at().focus).toBe('b')
+    expect(r.summary.returnedToStart).toBe('yes')
+    expect(r.summary.presses).toBe(7)
+  })
+
+  it('reports no, and keeps the stop reason and complete, when the way back is broken', async () => {
+    const screens = chainScreens()
+    const dev = fakeDevice({ screens, at: { screen: 'main', focus: 'b' } })
+    // the way back stops working once exploring is over
+    dev.press = ((orig) => async (k) => {
+      if (dev.presses.length >= 6) delete screens.main.moves['a|Right']
+      await orig(k)
+    })(dev.press)
+    const r = await explore(dev, { name: 'x', keys: RL, budget: 7 })
+    expect(r.summary.stopReason).toBe('budget')
+    expect(r.summary.returnedToStart).toBe('no')
+    expect(r.summary.returnNote).toMatch(/did not move focus/)
+    expect(r.draft.complete).toBe(false)
+    expect(r.validation.ok).toBe(true)
+  })
+
+  it('keeps complete: true on an exhausted run whose way back fails', async () => {
+    const baseline = fakeDevice({ screens: rowScreens(), at: { screen: 'main', focus: 'a' } })
+    const whole = await explore(baseline, { name: 'x' })
+    expect(whole.draft.complete).toBe(true)
+    expect(baseline.presses.length).toBe(17) // 15 exploring presses end on c, 2 walk back to a
+    const screens = rowScreens()
+    const dev = fakeDevice({ screens, at: { screen: 'main', focus: 'a' } })
+    dev.press = ((orig) => async (k) => {
+      if (dev.presses.length >= 15) delete screens.main.moves['b|Left'] // the walk back loses its last step
+      await orig(k)
+    })(dev.press)
+    const r = await explore(dev, { name: 'x' })
+    expect(r.summary.stopReason).toBe('exhausted')
+    expect(r.summary.returnedToStart).toBe('no')
+    expect(r.summary.returnNote).toMatch(/did not move focus/)
+    expect(r.summary.presses).toBe(17) // one dead press, not the whole budget
+    expect(r.draft.complete).toBe(true)
+    expect(r.partial).toBe(false)
+    expect(r.summary.complete).toBe(true)
+  })
+
+  it('reports no without pressing when the budget cannot pay for the way back', async () => {
+    const dev = fakeDevice({ screens: rowScreens(), at: { screen: 'main', focus: 'a' } })
+    // the wall clock runs out once the 15 exploring presses are done (focus is on c, two presses from a); one is left
+    const clock = () => (dev.presses.length >= 15 ? 1e9 : 0)
+    const r = await explore(dev, { name: 'x', wallMs: 1000, budget: 16, clock })
+    expect(r.summary.stopReason).toBe('wall-clock')
+    expect(dev.presses.length).toBe(15)
+    expect(dev.at().focus).toBe('c')
+    expect(r.summary.returnedToStart).toBe('no')
+    expect(r.summary.returnNote).toMatch(/not enough presses/)
+  })
+
+  it('does not press the way back when one press is left and it takes two (another key order)', async () => {
+    const dev = fakeDevice({ screens: rowScreens(), at: { screen: 'main', focus: 'a' } })
+    const clock = () => (dev.presses.length >= 15 ? 1e9 : 0)
+    const r = await explore(dev, { name: 'x', keys: ['Right', 'Left', 'Up', 'Down'], wallMs: 1000, budget: 16, clock })
+    expect(r.keyLog.length).toBe(15)
+    expect(r.summary.returnedToStart).toBe('no')
+  })
+
+  it('walks back after a wall-clock stop when the budget allows', async () => {
+    const dev = fakeDevice({ screens: rowScreens(), at: { screen: 'main', focus: 'a' } })
+    const clock = () => (dev.presses.length >= 15 ? 1e9 : 0)
+    const r = await explore(dev, { name: 'x', wallMs: 1000, budget: 20, clock })
+    expect(r.summary.stopReason).toBe('wall-clock')
+    expect(dev.presses.length).toBe(17)
+    expect(r.summary.returnedToStart).toBe('yes')
+  })
+
+  it('stays inside the press budget', async () => {
+    for (let budget = 2; budget <= 8; budget++) {
+      const dev = fakeDevice({ screens: chainScreens(), at: { screen: 'main', focus: 'a' } })
+      await explore(dev, { name: 'x', keys: RL, budget })
+      expect(dev.presses.length).toBeLessThanOrEqual(budget)
+    }
+  })
+
+  it.each([
+    ['app-left', { appInFront: false }],
+    ['dialog', { dialog: true }],
+    ['crash', { crashed: true }],
+  ])('skips the walk after a %s stop', async (reason, flags) => {
+    const dev = fakeDevice({ screens: chainScreens(), at: { screen: 'main', focus: 'a' } })
+    dev.press = ((orig) => async (k) => {
+      await orig(k)
+      if (dev.presses.length === 2) Object.assign(dev.flags, flags)
+    })(dev.press)
+    const r = await explore(dev, { name: 'x', keys: RL })
+    expect(r.summary.stopReason).toBe(reason)
+    expect(r.summary.returnedToStart).toBe('skipped')
+    expect(r.summary.returnNote).toContain(reason)
+    expect(dev.presses.length).toBe(2)
+  })
+
+  it('skips the walk after an abort', async () => {
+    const dev = fakeDevice({ screens: chainScreens(), at: { screen: 'main', focus: 'a' } })
+    const ac = new AbortController()
+    dev.press = ((orig) => async (k) => {
+      await orig(k)
+      if (dev.presses.length === 2) ac.abort()
+    })(dev.press)
+    const r = await explore(dev, { name: 'x', keys: RL, signal: ac.signal })
+    expect(r.summary.stopReason).toBe('aborted')
+    expect(r.summary.returnedToStart).toBe('skipped')
+    expect(dev.presses.length).toBe(2)
+  })
+
+  it('skips the walk after an adapter error', async () => {
+    const dev = fakeDevice({ screens: chainScreens(), at: { screen: 'main', focus: 'a' } })
+    const orig = dev.press
+    dev.press = async (k) => {
+      if (dev.presses.length === 1) throw new Error('boom')
+      return orig(k)
+    }
+    const r = await explore(dev, { name: 'x', keys: RL })
+    expect(r.summary.stopReason).toBe('error')
+    expect(r.summary.returnedToStart).toBe('skipped')
+  })
+
+  it('never records or changes an edge while walking back', async () => {
+    const dev = fakeDevice({ screens: chainScreens(), at: { screen: 'main', focus: 'a' } })
+    const r = await explore(dev, { name: 'x', keys: RL })
+    expect(toOf(r.draft, 'a', 'Right').observed).toBe(1)
+    expect(toOf(r.draft, 'b', 'Left').observed).toBe(1)
+    expect(r.summary.contradicted).toEqual([])
   })
 })
