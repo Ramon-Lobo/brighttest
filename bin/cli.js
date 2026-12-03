@@ -1485,18 +1485,33 @@ async function runCommand(argv) {
   if (argv[0] === 'state') {
     const sub = argv[1] && !argv[1].startsWith('-') ? argv[1] : null
     const { o, positionals, errors } = parseWith(STATE_SPEC, STATE_DEFAULTS, argv.slice(sub ? 2 : 1))
-    if (o.help || !sub) {
+    if (o.help) {
       console.log(STATE_HELP)
-      return o.help ? 0 : 2
+      return 0
+    }
+    if (!sub) {
+      console.error(STATE_HELP)
+      return 2
+    }
+    // With --json a usage error is also the error object on stdout, like the errors the command itself reports.
+    const asJson = o.json || argv.includes('--json')
+    const usageJson = (messages) => {
+      if (asJson)
+        process.stdout.write(
+          JSON.stringify({ error: { code: 'USAGE', message: messages.join('; '), data: null } }) + '\n',
+        )
     }
     if (sub !== 'get') {
-      console.error(
-        `[brighttest state] unknown action "${sub}" (only "get" is available; see: brighttest state --help)`,
-      )
+      const m = `unknown action "${sub}" (only "get" is available; see: brighttest state --help)`
+      usageJson([m])
+      console.error(`[brighttest state] ${m}`)
       return 2
     }
     for (const p of positionals) errors.push(`unexpected argument "${p}"`)
-    if (errors.length) return usageErrors('state', errors)
+    if (errors.length) {
+      usageJson(errors)
+      return usageErrors('state', errors)
+    }
     const cfg = loadConfigOrExit(process.cwd(), null)
     return await require('../lib/state-command').run(o, cfg)
   }

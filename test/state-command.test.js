@@ -13,13 +13,15 @@ const cli = path.join(__dirname, '..', 'bin', 'cli.js')
 // Unit: fake lease, fake device command, fake readStateView. No device, no network, no sleep.
 function harness({ view, readError, leaseCode, target } = {}) {
   const calls = { acquire: [], read: [], released: 0, announced: 0 }
+  const out = []
+  const err = []
+  // What had been written when the lease was released: nothing may be printed while the device is held.
   const lease = {
     release: () => {
       calls.released++
+      calls.atRelease = { out: out.length, err: err.length }
     },
   }
-  const out = []
-  const err = []
   const deps = {
     stdout: (s) => out.push(s),
     stderr: (s) => err.push(s),
@@ -63,6 +65,7 @@ describe('state get (unit)', () => {
     expect(a.opts.wait).toBe('0')
     expect(a.opts.purpose).toBe('state get')
     expect(h.calls.released).toBe(1)
+    expect(h.calls.atRelease).toEqual({ out: 0, err: 0 })
   })
 
   it('header has no layer or path part when none was asked for', async () => {
@@ -101,6 +104,7 @@ describe('state get (unit)', () => {
     expect(h.err.join('')).toContain('boom')
     expect(h.out).toEqual([])
     expect(h.calls.released).toBe(1)
+    expect(h.calls.atRelease).toEqual({ out: 0, err: 0 })
   })
 
   it('--json error object on stdout, nothing on stderr', async () => {
@@ -110,6 +114,21 @@ describe('state get (unit)', () => {
       error: { code: 'STATE_PATH_NOT_FOUND', message: 'no value at "x"', data: { keys: ['a', 'b'] } },
     })
     expect(h.err).toEqual([])
+    expect(h.calls.atRelease).toEqual({ out: 0, err: 0 })
+  })
+
+  it('a bad --ecp-port (resolveTarget throws) is a usage error, not a crash', async () => {
+    const h = harness({ view })
+    h.deps.deviceCommand.resolveTarget = () => {
+      throw new Error('invalid ECP port "abc"')
+    }
+    expect(await run({}, {}, h.deps)).toBe(2)
+    expect(h.err.join('')).toContain('invalid ECP port "abc"')
+    const j = harness({ view })
+    j.deps.deviceCommand.resolveTarget = h.deps.deviceCommand.resolveTarget
+    expect(await run({ json: true }, {}, j.deps)).toBe(2)
+    expect(JSON.parse(j.out[0]).error).toMatchObject({ code: 'USAGE', data: null })
+    expect(j.calls.acquire).toEqual([])
   })
 
   it('a plain error without a code still exits 1 with a null data field', async () => {
@@ -167,12 +186,16 @@ describe('brighttest state get (CLI, fake Roku)', () => {
     },
   }
   let stub
+  let bare
   let ecpPort
+  let bareEcpPort
   let proj
   let leaseDir
   beforeAll(async () => {
     stub = createFakeRoku({ scenario: 'healthy', agentText: JSON.stringify(doc) })
     ecpPort = (await stub.start()).ecpPort
+    bare = createFakeRoku({ scenario: 'system-dialog-root' }) // no agent node at all: nothing published
+    bareEcpPort = (await bare.start()).ecpPort
     proj = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-state-'))
     leaseDir = path.join(proj, 'leases')
     fs.mkdirSync(leaseDir)
@@ -183,13 +206,14 @@ describe('brighttest state get (CLI, fake Roku)', () => {
   })
   afterAll(async () => {
     await stub.stop()
+    await bare.stop()
     fs.rmSync(proj, { recursive: true, force: true })
   })
-  const bt = (args, env = {}) =>
+  const bt = (args, env = {}, dir = leaseDir) =>
     new Promise((resolve) => {
       const e = {
         ...process.env,
-        BRIGHTTEST_LEASE_DIR: leaseDir,
+        BRIGHTTEST_LEASE_DIR: dir,
         ROKU_HOST: '127.0.0.1',
         ROKU_ECP_PORT: String(ecpPort),
         ...env,
@@ -205,6 +229,20 @@ describe('brighttest state get (CLI, fake Roku)', () => {
       )
     })
 
+  // No holder is left behind: every lease key directory holds only its bookkeeping files, and the log says released.
+  const noHolder = (dir) => {
+    for (const k of fs.readdirSync(dir)) {
+      const p = path.join(dir, k)
+      if (!fs.statSync(p).isDirectory()) continue
+      expect(fs.readdirSync(p).sort()).toEqual(['dir.id', 'events.log', 'queue'])
+    }
+    const logs = fs
+      .readdirSync(dir)
+      .map((k) => path.join(dir, k, 'events.log'))
+      .filter((f) => fs.existsSync(f))
+    expect(logs.map((f) => fs.readFileSync(f, 'utf8')).join('')).toContain('released')
+  }
+
   it('whole state: header on stderr, masked JSON on stdout', async () => {
     const r = await bt(['get'])
     expect(r.status).toBe(0)
@@ -214,6 +252,7 @@ describe('brighttest state get (CLI, fake Roku)', () => {
     expect(v.global.cfg.token).toMatch(/^<redacted:/)
     expect(v.scene.current).toMatch(/^<redacted:/)
     expect(r.stdout).not.toContain('not-a-real-secret')
+    noHolder(leaseDir)
   })
 
   it('--layer and --path narrow the read; --json is one line', async () => {
@@ -236,6 +275,83 @@ describe('brighttest state get (CLI, fake Roku)', () => {
     const r = await bt(['get', '--layer', 'scene', '--path', 'nope', '--json'])
     expect(r.status).toBe(1)
     expect(JSON.parse(r.stdout).error.code).toBe('STATE_PATH_NOT_FOUND')
+    noHolder(leaseDir)
+  })
+
+  it('exit 3 when the app publishes nothing, and the lease is released', async () => {
+    const dir = fs.mkdtempSync(path.join(proj, 'l3-'))
+    const env = { ROKU_ECP_PORT: String(bareEcpPort) }
+    const r = await bt(['get'], env, dir)
+    expect(r.status).toBe(3)
+    expect(r.stdout).toBe('')
+    expect(r.stderr).toMatch(/does not publish state/)
+    const j = await bt(['get', '--json'], env, dir)
+    expect(j.status).toBe(3)
+    expect(JSON.parse(j.stdout).error.code).toBe('STATE_NOT_PUBLISHED')
+    noHolder(dir)
+  })
+
+  it('exit 75 at once when another holder has the device, holder line on stderr', async () => {
+    const dir = fs.mkdtempSync(path.join(proj, 'l75-'))
+    const L = require('../lib/device-lease.js')
+    const held = await L.acquire({
+      dir,
+      key: `127.0.0.1_p${ecpPort}`,
+      agent: 'other#1',
+      purpose: 'planted holder',
+      pid: process.pid,
+      waitMs: 0,
+      exitOnLost: false,
+      timers: false,
+      identity: {},
+    })
+    try {
+      const r = await bt(['get'], {}, dir)
+      expect(r.status).toBe(75)
+      expect(r.stdout).toBe('')
+      expect(r.stderr).toMatch(/other#1|planted holder/)
+      const j = await bt(['get', '--json'], {}, dir)
+      expect(j.status).toBe(75)
+      expect(JSON.parse(j.stdout).error.code).toBe('LEASE_BUSY')
+    } finally {
+      held.release()
+    }
+  })
+
+  it('a bad --ecp-port is a usage error, with and without --json', async () => {
+    const r = await bt(['get', '--ecp-port', 'abc'])
+    expect(r.status).toBe(2)
+    expect(r.stderr).not.toMatch(/\n\s+at /)
+    const j = await bt(['get', '--ecp-port', 'abc', '--json'])
+    expect(j.status).toBe(2)
+    expect(JSON.parse(j.stdout).error.code).toBe('USAGE')
+    const e = await bt(['get'], { ROKU_ECP_PORT: 'abc' })
+    expect(e.status).toBe(2)
+  })
+
+  it.each([
+    [['get', '--json', '--bogus']],
+    [['get', '--json', 'extra']],
+    [['get', '--layer', '--json']],
+    [['nope', '--json']],
+    [['get', '--layer=', '--json']],
+    [['get', '--wait', 'bogus', '--json']],
+  ])('--json usage error %j exits 2 with the error object on stdout', async (args) => {
+    const r = await bt(args)
+    expect(r.status).toBe(2)
+    const o = JSON.parse(r.stdout)
+    expect(o.error).toMatchObject({ code: 'USAGE', data: null })
+    expect(typeof o.error.message).toBe('string')
+  })
+
+  it('without --json a usage error leaves stdout empty; bare state prints help on stderr', async () => {
+    const r = await bt(['get', '--bogus'])
+    expect(r.status).toBe(2)
+    expect(r.stdout).toBe('')
+    const b = await bt([])
+    expect(b.status).toBe(2)
+    expect(b.stdout).toBe('')
+    expect(b.stderr).toContain('brighttest state get')
   })
 
   it('usage errors exit 2', async () => {
