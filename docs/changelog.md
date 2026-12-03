@@ -6,6 +6,9 @@ Versions follow semver; while on 0.x, a minor release may contain breaking chang
 ## Unreleased {#unreleased}
 
 ### Features
+- **CLI:** `brighttest state get [--layer] [--path] [--json]` reads the app's published state over ECP under a short command
+  lease and exits (no launch, no Home press, no hub, no token). Masked and capped like the MCP `app_state_get` tool.
+  `--wait` defaults to `0`. Exit 0 ok, 1 read failed, 2 usage, 3 state not published, 75 busy, 77 lease lost, 78 lease dir.
 - **E2E:** `focus:` plans its route. It predicts which node each arrow key reaches from the settled tree, picks the route
   with the fewest long-shot guesses and then the fewest presses, and re-plans from the real position when focus lands
   elsewhere (on the simulated test panel, not hardware, a target that took 20 presses now takes 10 in the flat layout and 13 in the nested one; on a device both layouts measured 13).

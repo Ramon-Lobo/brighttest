@@ -54,7 +54,7 @@ Selectors use the flow keys: `id`, `subtype`, `text`, `textContains`, `uri`, `vi
 | Tool | What it does |
 |---|---|
 | `app_state` | Self-published state of an instrumented build: the `__bt_agent` node (global, scene, focus layers) first, else the legacy `__bt_state` node. |
-| `app_state_get` | Read the agent's layers over ECP, narrowed by `layer` (global, scene, focus) and dotted `path`. No hub; never opens the window. |
+| `app_state_get` | Read the agent's layers over ECP, narrowed by `layer` (global, scene, focus) and dotted `path`. No hub; never opens the window. CLI twin: `brighttest state get` (same masks). |
 | `app_state_set` | Write one value (`layer`, `path`, `value`, optional `node`, `ack`) through the agent's allow-list and type checks. Opens the session hub window. |
 | `app_state_snapshot` | Named snapshot of the layers, returned (capped at 128 KB, never truncated); lives only for the call. Opens the session hub window. |
 

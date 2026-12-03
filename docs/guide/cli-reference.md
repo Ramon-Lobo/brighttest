@@ -16,6 +16,7 @@ brighttest assess [<dir>]        read-only project assessment
 brighttest features graph        dependency graph of an app's files and components
 brighttest features check        validate a feature tree against its graph
 brighttest doctor                device capability check
+brighttest state get             read the app's published state from a device
 brighttest setup                 save a Roku as the project default (ROKU_HOST in .env)
 brighttest mcp                   MCP stdio server for AI agents
 brighttest devices               discover Rokus, cache credentials
@@ -376,6 +377,23 @@ Reads the device-info only (no password, no lease, no keypresses) and prints the
 serial is hidden unless `--show-serial`. `--engines` runs the engine-capability probe with the resolved brs-node and
 contacts no device. Exit `0` all checks passed, `1` a check failed or the device is unreachable (with `--engines`:
 the probe failed or disagrees with the package metadata), `2` usage. See [troubleshooting](/guide/troubleshooting#brighttest-doctor-is-the-device-ready).
+
+## `brighttest state get`
+
+```text
+state get [--layer <global|scene|focus>] [--path <dotted.path>] [--json]
+          [--host <ip>] [--ecp-port <n>] [--wait <dur>] [--as <agent>] [--purpose <text>]
+```
+
+Reads the state the running app publishes over ECP and exits: no launch, no Home press, no hub, no token. It takes a
+command lease for the one read (`--wait` defaults to `0`, so a busy device exits `75` at once with the holder line on
+stderr) and releases it right after. The device is `--host`, `ROKU_HOST`, the project `.env` or the cached device. The
+app must run an instrumented build. Values are masked the same way as the MCP `app_state_get` tool (sensitive key names
+and `instrument.state.redact.paths` show as `<redacted:key>`) and capped at 128 KB; narrow with `--layer` and `--path`.
+Human mode writes a header line on stderr (`state from agent node, layer scene, 2,314 bytes`) and the value as indented
+JSON on stdout. `--json` writes the whole read as one line; an error is `{"error":{"code","message","data"}}` on stdout.
+Exit `0` ok, `1` read failed (including an unknown layer or path, too large), `2` usage, `3` state not published (not an
+instrumented build, or the app is not running), `75` device busy, `77` lease lost, `78` lease directory unusable.
 
 ## `brighttest issue`
 

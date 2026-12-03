@@ -38,7 +38,7 @@ that the first `net_*` call or state write (`app_state_set`, `app_state_snapshot
 | `navigate_to` | `selector` (required), `maxPresses` (optional, 1-30) | Move D-pad focus onto the first matching node. Returns keys pressed and the final focused node. |
 | `screenshot` | none | Capture the sideloaded app as an inline image. Needs the dev password configured out of band. |
 | `app_state` | none | Read the app's self-published state snapshot (instrumented builds only). |
-| `app_state_get` | `layer` (optional), `path` (optional) | Read the agent's published layers over ECP, narrowed by layer and a dotted path. Takes no hub and never opens the window. |
+| `app_state_get` | `layer` (optional), `path` (optional) | Read the agent's published layers over ECP, narrowed by layer and a dotted path. Takes no hub and never opens the window. CLI twin: `brighttest state get` (same masks). |
 | `app_state_set` | `layer` (optional), `path` (required), `value` (required), `node` (optional), `ack` (optional) | Write one value in the running instrumented app through the agent's allow-list and type checks. Opens the session hub window. |
 | `app_state_snapshot` | `name` (required) | Take a named snapshot of the state layers and return them (capped, never truncated). Opens the session hub window. |
 
