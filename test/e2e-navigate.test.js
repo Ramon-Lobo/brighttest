@@ -816,7 +816,7 @@ describe('focusTo with run-wide facts (panel fake)', () => {
     expect(part.lookup('flow-b', key, '#saveA', 'Down')).toMatchObject({ to: '#saveB', rank: 'unstable' })
   })
 
-  it('without a store a walk is the same as with an empty store', async () => {
+  it('with a single focus step a walk is the same as with an empty store', async () => {
     for (const [start, target] of [
       ['saveA', 'clear4'],
       ['fieldA', 'clear4'],
@@ -829,6 +829,69 @@ describe('focusTo with run-wide facts (panel fake)', () => {
       expect(stored.state.keys).toEqual(alone.state.keys)
       expect(rb.route.map((e) => e.source)).toEqual(ra.route.map((e) => e.source))
     }
+  })
+
+  it('later focus steps of one flow reuse what its own presses learned (deliberate)', async () => {
+    const steps = [{ id: 'clear4' }, { id: 'fieldA' }, { id: 'clear4' }]
+    const walk = async (opts) => {
+      const d = panel('fieldA')
+      let total = 0
+      for (const selector of steps) total += (await focusTo(d, selector, opts)).presses
+      return total
+    }
+    expect(await walk(FAST)).toBe(30)
+    expect(await walk(withFacts(new RouteFacts().partition('192.0.2.1', 'dev'), 'one-flow'))).toBe(29)
+  })
+
+  describe('stored drain counts', () => {
+    const tall = (start) => makePanelDevice({ spec: FLAT, routes: PANEL_ROUTES, start, items: { toggle: 6 } })
+    const learnDrain = async (part) => {
+      const learn = tall('saveB')
+      const r = await focusTo(learn, { id: 'apply' }, withFacts(part, 'f1')) // saveB -> toggle (drain 5) -> saveC -> apply
+      return r.screen.key
+    }
+    const attempt = async (part, unitId, maxPresses) => {
+      const d = tall('toggle')
+      d.state.item = 5 // the list cursor is already on the last item
+      const opts = part ? { ...withFacts(part, unitId), maxPresses } : { ...FAST, maxPresses }
+      try {
+        return { ok: true, presses: (await focusTo(d, { id: 'saveC' }, opts)).presses }
+      } catch (e) {
+        return { ok: false, code: e.code }
+      }
+    }
+
+    it('a stored drain count never makes a tight walk fail that passes without the store', async () => {
+      const part = new RouteFacts().partition('192.0.2.1', 'dev')
+      const key = await learnDrain(part)
+      expect(part.snapshot().find((f) => f.id === `${key}|#toggle|Down`)?.drainMax).toBeGreaterThanOrEqual(5)
+      const bare = await attempt(null, null, 4)
+      expect(bare.ok).toBe(true)
+      expect(await attempt(part, 'f1', 4)).toEqual(bare) // same unit
+      expect(await attempt(part, 'f2', 4)).toEqual(bare) // another flow, hint
+      expect(await attempt(part, 'f3', 4)).toEqual(bare) // confirmed, observed
+    })
+
+    it('has the same pass or fail as no store at every tight budget', async () => {
+      for (const budget of [1, 2, 3, 4, 6]) {
+        const part = new RouteFacts().partition('192.0.2.1', 'dev')
+        await learnDrain(part)
+        await attempt(part, 'f2', 30)
+        const bare = await attempt(null, null, budget)
+        expect((await attempt(part, 'f3', budget)).ok).toBe(bare.ok)
+      }
+    })
+  })
+
+  it('a left-and-undone screen exit is a fact: the next flow skips it', async () => {
+    const part = new RouteFacts().partition('192.0.2.1', 'dev')
+    const first = makeExitDevice()
+    await focusTo(first, { id: 't' }, withFacts(part, 'flow-a'))
+    expect(first.state.keys).toEqual(['Right', 'Left', 'Down', 'Right'])
+    const second = makeExitDevice()
+    const r = await focusTo(second, { id: 't' }, withFacts(part, 'flow-b'))
+    expect(second.state.keys).toEqual(['Down', 'Right'])
+    expect(r.route.map((e) => e.source)).toEqual(['hint', 'hint'])
   })
 
   it('facts do not cross hosts or apps', async () => {
