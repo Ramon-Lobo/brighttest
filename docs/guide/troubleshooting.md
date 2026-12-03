@@ -46,10 +46,11 @@ and re-run.
 **Symptom:** a headless run ends with a V8 `JavaScript heap out of memory` error, or the machine starts swapping.
 
 **Cause:** a large SceneGraph suite holds a lot of live data in the single engine process. The scene and coverage lanes
-give each of its worker isolates half of three quarters of the machine's memory, raised to 4096 MB when that is less, and
-never more than 8192 MB or three quarters of the memory (never below 512). The cap is per isolate because the engine
-runs the app and the coverage task on separate isolates, and each may use up to the cap. A machine with under about
-5.5 GB cannot be given the 4096 MB floor and gets three quarters of its memory instead.
+give the engine the smaller of 8192 MB and three quarters of the machine's memory (never below 512). With `--coverage`
+the cap is per isolate, because the engine runs the app and the coverage task on separate isolates and each may use up
+to the cap: each gets half of three quarters of the memory, raised to 4096 MB when that is less, and never more than
+8192 MB or three quarters of the memory. A machine with under about 5.5 GB cannot be given the 4096 MB floor and gets
+three quarters of its memory instead.
 
 **Fix:** set `engineHeapMb` (integer MB, at least 256) in `brighttest.json`, for example `"engineHeapMb": 4096`. The key
 also applies to the fast headless lane, which otherwise keeps the engine's default heap. A value above the machine's
@@ -65,11 +66,13 @@ written. The console shows `COVERAGE STEP FAILED: all N test(s) passed`, the cra
 `Rendezvous timeout: render thread blocked while serving set task.coverageresults`) and the engine log path
 (`.brighttest/headless-coverage/run-output.log`). The exit code is **3**, not 1: the tests passed, but the coverage you asked for is missing. A CI job can
 tell it from a test failure (1). The passed-test count is kept and the run is not reported as a test crash.
+It applies only when no LCOV was written; a run that left a complete LCOV record behind and was then killed stays a crash (exit 1).
 The same classification applies when every result was printed and the engine was then killed, or exited abnormally,
 after the `Saving unprocessed code cov events` line (for example a memory kill or a heap overflow), even if it printed
 no crash line.
 
-If the brighttest process itself is stopped by a signal (SIGTERM, SIGINT or SIGHUP) while the headless lane runs, it
+If the brighttest process itself is stopped by a signal (SIGTERM, SIGINT or SIGHUP) during a `--coverage` run (or a
+headless SceneGraph scene run, which omits the LCOV clause), it
 prints `INTERRUPTED by <signal>: N passed, M failed so far; the run did not finish and no LCOV was written` to
 stderr, stops the engine and then ends with the signal's own status (143 for SIGTERM). A SIGTERM that ends a job
 with no brighttest message of its own comes from outside brighttest, often a runner that is short of memory.

@@ -14,7 +14,7 @@ const mem = (mb, constrainedMb = 0) => ({
   warn: () => {},
 })
 
-describe('resolveEngineHeapMb default budget (per isolate)', () => {
+describe('resolveEngineHeapMb default budget with coverage (per isolate)', () => {
   // [label, total MB, cgroup limit MB (0 = none), expected MB]
   it.each([
     ['512 MB machine: the 512 minimum', 512, 0, 512],
@@ -35,12 +35,12 @@ describe('resolveEngineHeapMb default budget (per isolate)', () => {
     ['a cgroup limit above total memory is ignored', 4096, 65536, 3072],
     ['a cgroup limit equal to total memory changes nothing', 16384, 16384, 6144],
   ])('%s', (_label, total, limit, expected) => {
-    expect(resolveEngineHeapMb({}, mem(total, limit))).toBe(expected)
+    expect(resolveEngineHeapMb({}, { ...mem(total, limit), coverage: true })).toBe(expected)
   })
 
   it('the two isolates together never ask for more than the machine on a machine that has the floor', () => {
     for (const total of [8192, 12288, 16384, 32768]) {
-      expect(2 * resolveEngineHeapMb({}, mem(total))).toBeLessThanOrEqual(total)
+      expect(2 * resolveEngineHeapMb({}, { ...mem(total), coverage: true })).toBeLessThanOrEqual(total)
     }
   })
 
@@ -50,8 +50,25 @@ describe('resolveEngineHeapMb default budget (per isolate)', () => {
       constrainedMemory: () => {
         throw new Error('nope')
       },
+      coverage: true,
     }
     expect(resolveEngineHeapMb({}, deps)).toBe(6144)
+  })
+})
+
+describe('resolveEngineHeapMb default without coverage keeps the single cap', () => {
+  // [label, total MB, cgroup limit MB, expected MB]: min(8192, 3/4 of memory), floor 512
+  it.each([
+    ['512 MB machine', 512, 0, 512],
+    ['4 GB machine', 4096, 0, 3072],
+    ['7.9 GB machine: 3/4 of memory, not the 4096 floor', 8090, 0, 6067],
+    ['8 GB machine', 8192, 0, 6144],
+    ['16 GB machine', 16384, 0, 8192],
+    ['64 GB machine', 65536, 0, 8192],
+    ['2 GB cgroup limit on a 64 GB host', 65536, 2048, 1536],
+  ])('%s', (_label, total, limit, expected) => {
+    expect(resolveEngineHeapMb({}, mem(total, limit))).toBe(expected)
+    expect(resolveEngineHeapMb({}, { ...mem(total, limit), coverage: false })).toBe(expected)
   })
 })
 

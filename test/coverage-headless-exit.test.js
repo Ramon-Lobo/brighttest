@@ -1,5 +1,8 @@
 import { describe, it, expect } from 'vitest'
 import { createRequire } from 'node:module'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
 
 const require = createRequire(import.meta.url)
 const { report, interruptedLine, COVERAGE_STEP_EXIT } = require('../lib/coverage-headless.js')
@@ -74,7 +77,7 @@ describe('coverage handover crash', () => {
   const crash =
     "[task:1] Rendezvous timeout: render thread blocked while serving set task.coverageresults (thread 1)\npkg:/components/rooibos/CodeCoverage.brs(114,18-33): Rendezvous timeout: render thread blocked while serving set task.coverageresults (thread 1)\n------ Finished 'pkg.zip' execution [EXIT_BRIGHTSCRIPT_CRASH] ------\n"
   const cov = { cases: [], passed: 3, failed: 0 }
-  function runCov(out, exit, logPath) {
+  function runCov(out, exit, logPath, st = cov) {
     const werr = process.stderr.write.bind(process.stderr)
     const wout = process.stdout.write.bind(process.stdout)
     let err = ''
@@ -91,7 +94,7 @@ describe('coverage handover crash', () => {
           opts: {},
           killReason: null,
           coverage: true,
-          state: cov,
+          state: st,
           color: false,
           exit,
           logPath,
@@ -182,6 +185,37 @@ describe('coverage handover crash', () => {
     expect(r.err).not.toMatch(/engineHeapMb/)
   })
 
+  it('an OOM line before the summary is not a heap hint when the engine is killed after the marker', () => {
+    const r = runCov(oom + ok + saving, { code: 134, signal: null })
+    expect(r.code).toBe(3)
+    expect(r.err).toMatch(/COVERAGE STEP FAILED/)
+    expect(r.err).not.toMatch(/engineHeapMb/)
+  })
+
+  it('a complete LCOV record on disk keeps the crash path: exit 1, never "no LCOV was written"', () => {
+    const lcov = 'SF:source/a.brs\nDA:1,1\nLF:1\nLH:1\nend_of_record\n'
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'brighttest-lcov-'))
+    const cwd = process.cwd()
+    try {
+      process.chdir(dir)
+      const r = runCov(ok + saving + lcov, { code: null, signal: 'SIGKILL' })
+      expect(r.code).toBe(1)
+      expect(r.err).toMatch(/RUN CRASHED/)
+      expect(r.err).not.toMatch(/COVERAGE STEP FAILED/)
+      expect(r.err).not.toMatch(/no LCOV was written/)
+      expect(fs.existsSync(path.join(dir, 'coverage', 'lcov.info'))).toBe(true)
+    } finally {
+      process.chdir(cwd)
+      fs.rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('a streamed failure while the summary says all passed stays exit 1', () => {
+    const r = runCov(ok + saving, { code: null, signal: 'SIGKILL' }, undefined, { cases: [], passed: 2, failed: 1 })
+    expect(r.code).toBe(1)
+    expect(r.err).not.toMatch(/COVERAGE STEP FAILED/)
+  })
+
   it('failed tests keep exit 1 even when the engine was also killed after the saving marker', () => {
     const r = runCov(summary(3, 2, 1) + saving, { code: null, signal: 'SIGKILL' })
     expect(r.code).toBe(1)
@@ -189,6 +223,12 @@ describe('coverage handover crash', () => {
 })
 
 describe('interrupted run line', () => {
+  it('omits the LCOV clause when coverage was not requested', () => {
+    const line = interruptedLine('SIGINT', 'headless', { passed: 1, failed: 0 }, false)
+    expect(line).toContain('1 passed, 0 failed so far; the run did not finish')
+    expect(line).not.toContain('LCOV')
+  })
+
   it('names the signal, the tally and that no LCOV was written', () => {
     const line = interruptedLine('SIGTERM', 'headless coverage', { passed: 41, failed: 2 })
     expect(line).toContain('brighttest (headless coverage): INTERRUPTED by SIGTERM')

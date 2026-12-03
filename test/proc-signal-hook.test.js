@@ -58,3 +58,49 @@ describe('lib/proc onSignal', () => {
     expect(r.stdout).toBe('reaped\n')
   })
 })
+
+describe('coverage-headless run() signal hook', () => {
+  const lane = path.resolve(import.meta.dirname, '../lib/coverage-headless.js')
+  const configPath = path.resolve(import.meta.dirname, '../lib/config.js')
+  const bscBuildPath = path.resolve(import.meta.dirname, '../lib/bsc-build.js')
+
+  // The build step raises SIGTERM inside run(); one foreign listener keeps the process alive.
+  const script = (coverage) => `
+    process.on('SIGTERM', () => {})
+    proc.spawnTracked(process.execPath, ['-e', '0'])
+    let active = 0
+    const orig = proc.onSignal
+    proc.onSignal = (fn) => {
+      active++
+      const remove = orig(fn)
+      return () => {
+        active--
+        return remove()
+      }
+    }
+    const config = require(${JSON.stringify(configPath)})
+    config.writeBsConfig = () => ({ bsconfigPath: 'x', pkgPath: 'y' })
+    require(${JSON.stringify(bscBuildPath)}).runBsc = () => {
+      process.emit('SIGTERM')
+      return { ok: false, stdout: '', stderr: '' }
+    }
+    const { run } = require(${JSON.stringify(lane)})
+    run({ rootDir: process.cwd() }, { coverage: ${coverage}, _net: true }).then(() => {
+      console.log('active:' + active)
+    })
+  `
+
+  it('registers a hook for the run, prints the tally on SIGTERM and removes the hook after', () => {
+    const r = runScript(script(true))
+    expect(r.stderr).toMatch(/INTERRUPTED by SIGTERM: 0 passed, 0 failed so far/)
+    expect(r.stderr).toMatch(/no LCOV was written/)
+    expect(r.stdout).toMatch(/active:0/)
+  })
+
+  it('leaves out the LCOV clause on the scene lane', () => {
+    const r = runScript(script(false))
+    expect(r.stderr).toMatch(/INTERRUPTED by SIGTERM: 0 passed, 0 failed so far; the run did not finish\n/)
+    expect(r.stderr).not.toMatch(/LCOV was written/)
+    expect(r.stdout).toMatch(/active:0/)
+  })
+})
