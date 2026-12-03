@@ -35,7 +35,22 @@ The first matching rule wins; a later rule is tried first. `times: 1` stops a ru
 |---|---|
 | Spec or flow | `BTNet_requests()`, or `waitForRequest` / `assertRequest` steps. Redacted log after a run: `.brighttest/net/last-run.ndjson` |
 | Agent | MCP `net_requests`: method, url, status, duration, `bytes`, `mocked`, headers with credentials redacted. Filter by `method`, `url` glob or `status` |
+| CLI | `brighttest net capture`, below |
 | No proxy path (backend cannot use the hub) | Observe-only build, below |
+
+### Watch an app's traffic from the CLI
+
+Needs a `--net` build, `BRIGHTTEST_HUB_TOKEN` (the value the app was built with) and `instrument.net.upstreamHosts`.
+
+```bash
+npx brighttest net capture --host 192.168.0.50 --duration 60s --har capture.har
+```
+
+1. It takes the device lease, serves the hub and prints one masked line per request, such as `12:01:02 200 GET https://api.example.test/v1/home  passthrough 4.2 KB  143ms`.
+2. It stops at `--duration`, on Ctrl-C, or when a wrapped command ends (`net capture -- <command…>`).
+3. The NDJSON log lands in `.brighttest/net/`; `--har` writes a HAR of requests that reached the real server. No bodies; values masked.
+4. A host not in `upstreamHosts` is refused (403, shown as `refused`). Turn a HAR into rules with `npx brighttest net convert capture.har -o rules.json`.
+5. Relaunch the app afterwards: it keeps sending to the stopped hub until it restarts.
 
 ### Observe-only mode
 

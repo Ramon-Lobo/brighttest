@@ -281,6 +281,31 @@ net token --ensure
 
 No-op when `BRIGHTTEST_HUB_TOKEN` is set. Exit 2 without `--ensure`.
 
+## `brighttest net capture`
+
+Watch an app's live traffic from a device.
+
+```text
+net capture [--duration <dur>] [--out <file.ndjson>] [--har <file.har>] [--method <m>] [--url <glob>] [--status <code>]
+            [--json] [--quiet] [--host <ip>] [--wait <dur>] [--as <agent>] [--purpose <text>] [-- <command…>]
+```
+
+A bounded, foreground owner of the instrument hub: takes the [device lease](/guide/device-lease), serves the hub with a net proxy, prints one line per request, writes a redacted log on stop.
+
+1. `--duration` (default `120s`) is capped by `deviceLease.sessionMax` and `deviceLease.maxHold`; Ctrl-C or SIGTERM also stops it.
+2. `--out` is NDJSON (default `<stagingDir>/net/capture-<yyyymmdd-hhmmss>.ndjson`): `id`, `method`, `url`, `host`, `path`, `status`, `ms`, `bytes`, `source`, `mocked`, `rule`, `error`, `headers`. Never bodies.
+3. `--har` also writes a HAR of passthrough requests (for [`net convert`](#brighttest-net-convert)). Over the recording cap: no HAR, exit 1.
+4. `--method`, `--url` (glob) and `--status` filter only what is printed; the files keep everything. `--json` prints one row per line; `--quiet` prints none.
+5. Always masked (sensitive headers, query values, `instrument.net.redact`, URL userinfo); no raw mode.
+6. `-- <command…>` runs the command under the same lease (`BRIGHTTEST_LEASE`), ends the capture when it exits and returns its exit code. Do not wrap a command that starts its own hub (`e2e run` with net or state steps).
+7. Rows go to stdout; hints and the summary go to stderr. After 35 seconds with no app contact it says so.
+
+Refuses (exit 2, before the lease) without `BRIGHTTEST_HUB_TOKEN` ([`net token`](#brighttest-net-token)) or with an empty `instrument.net.upstreamHosts`. `--wait` defaults to `0`: busy exits `75`.
+
+After it stops, relaunch the app: threads that reached the hub keep sending to it until the app restarts.
+
+Exit codes: `0` normal end (the command's code with `--`), `1` hub or file failure, `2` usage or config, `75` busy, `77` lease lost, `78` lease directory unusable.
+
 ## `brighttest assess`
 
 Read-only, offline project assessment ([Assess a project](/guide/assess)).

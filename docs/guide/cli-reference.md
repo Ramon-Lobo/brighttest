@@ -12,6 +12,7 @@ brighttest e2e <action>          on-device UI flows
 brighttest studio                local web app mirroring a device
 brighttest net convert           HAR to net rules
 brighttest net token --ensure    keep the hub token per package
+brighttest net capture           watch an app's live traffic from a device
 brighttest assess [<dir>]        read-only project assessment
 brighttest features graph        dependency graph of an app's files and components
 brighttest features check        validate a feature tree against its graph
@@ -298,6 +299,45 @@ Keeps the hub token per package. `instrument build --net` stores the token it ba
 reuses the token of the latest build, or generates and stores one when there is none, and prints only the file path, the
 package hash prefix (12 hex) and `created` or `reused`. It never prints the token; read it into your shell with the
 `export` line it prints. Does nothing when `BRIGHTTEST_HUB_TOKEN` is already set. Exit 2 without `--ensure`.
+
+## `brighttest net capture`
+
+```text
+net capture [--duration <dur>] [--out <file.ndjson>] [--har <file.har>] [--method <m>] [--url <glob>] [--status <code>]
+            [--json] [--quiet] [--host <ip>] [--wait <dur>] [--as <agent>] [--purpose <text>] [-- <command…>]
+```
+
+Watches the traffic of an app running on a device, from the command line. The command is a bounded, foreground owner
+of the instrument hub: it takes the [device lease](/guide/device-lease), serves the hub with a net proxy, prints one
+line per request, and on stop writes a redacted log. Nothing runs in the background.
+
+- `--duration` is how long it captures (default `120s`). It is capped by `deviceLease.sessionMax` and `deviceLease.maxHold`; the cap is printed
+  when it applies. Ctrl-C or SIGTERM also stops it.
+- `--out` is the NDJSON log (default `<stagingDir>/net/capture-<yyyymmdd-hhmmss>.ndjson`): one request per line with
+  `id`, `method`, `url`, `host`, `path`, `status`, `ms`, `bytes`, `source`, `mocked`, `rule`, `error` and `headers`.
+  Bodies are never written.
+- `--har` also writes a HAR of the requests that went through to the real server (for [`net convert`](#brighttest-net-convert)).
+  When more passed through than the recording cap holds, no HAR is written and the exit code is 1.
+- `--method`, `--url` (a glob) and `--status` only filter what is printed; the files keep every request.
+  `--json` prints one row per line instead of the text line; `--quiet` prints no rows.
+- Output is always masked: sensitive headers, query values and `instrument.net.redact` rules, URL userinfo, and no
+  bodies. There is no raw mode.
+- `-- <command…>` runs the command under the same lease (`BRIGHTTEST_LEASE` is set, so brighttest commands inside re-use it),
+  ends the capture when the command exits and returns the command's exit code. Without `--duration` the capture then
+  lasts as long as the command, up to the cap. Do not wrap a command that starts its own hub, such as `e2e run` with
+  net or state steps: the port is taken.
+- Rows go to stdout; the header, hints and summary go to stderr. If no app dials the hub for 35 seconds it says so
+  (is the app a `--net` build with this token and port, and is it running).
+
+It refuses to start (exit 2, before the lease) without `BRIGHTTEST_HUB_TOKEN` (the value the app was built with; see
+[`net token`](#brighttest-net-token)) or with an empty `instrument.net.upstreamHosts`, because every request the app made through
+the hub would then fail. `--wait` defaults to `0`: a busy device exits `75` at once.
+
+After it stops, relaunch the app. Threads that reached the hub keep sending to it until the app restarts, and the summary
+says so when any did.
+
+Exit codes: `0` normal end, the command's code with `--`, `1` hub or file failure (including a port already in use),
+`2` usage or config, `75` device busy, `77` lease lost, `78` lease directory unusable.
 
 ## `brighttest assess`
 
