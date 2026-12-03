@@ -375,6 +375,105 @@ describe('@params shapes that need more than a plain annotation list', () => {
     expect(junitOf(rep, out)).toContain('tests="2"')
   })
 
+  // Two @params tests in one suite: a healthy one (rows pass) and a second whose row Rooibos reports.
+  const two = (second) => {
+    const g1 = ['    @params(1)', '    @params(2)']
+    const src = []
+    const fns = []
+    for (const [ann, nm] of [
+      [g1, 'healthy'],
+      [second, name],
+    ]) {
+      src.push(...ann, `    @it("${nm}")`, '    function _(v, w)')
+      fns.push(src.length)
+      src.push('      m.assertTrue(true)', '    end function', '')
+    }
+    return { src, fns }
+  }
+  const twoOut = (fns, entries, tree, summary) =>
+    output(
+      'S',
+      [...Array.from({ length: 2 }, () => ({ shown: x('healthy', 70), status: null, line: fns[0] })), ...entries],
+      tree,
+      summary,
+    )
+  const crashEntry = (label, line) => [
+    `  |   |--${label} : ......CRASH (-1ms)`,
+    `  |     |--Crashed at: ${at(line)}`,
+    '  |     |--Message: boom',
+    '  | ',
+  ]
+  const crashSummary = (total, passed) => summaryOf(total, passed, 0).replace('Crashed: 0', 'Crashed: 1')
+  const second = (fns, n) => Array.from({ length: n }, () => ({ shown: name, status: null, line: fns[1] }))
+  const statuses = (rep) => rep.state.cases.map((c) => c.status)
+
+  it('compares crash labels as JSON: an object with a bare key and a float', () => {
+    const o = two(['    @params({a: 1})', '    @params({a: 2})'])
+    const out = twoOut(o.fns, second(o.fns, 2), crashEntry('[{"a":2}]', o.fns[1]), crashSummary(4, 3))
+    expect(statuses(run(out, o.src))).toEqual(['PASS', 'PASS', 'PASS', 'CRASH'])
+    const f = two(['    @params(1.50)', '    @params(2)'])
+    const out2 = twoOut(f.fns, second(f.fns, 2), crashEntry('[1.5]', f.fns[1]), crashSummary(4, 3))
+    expect(statuses(run(out2, f.src))).toEqual(['PASS', 'PASS', 'CRASH', 'PASS'])
+  })
+
+  it('keeps an unmatched crash inside its own test: the healthy test passes, the crashed test fails as result unknown', () => {
+    const o = two(['    @params({a: 1})', '    @params({a: 2})'])
+    const out = twoOut(o.fns, second(o.fns, 2), crashEntry('[{"a":3}]', o.fns[1]), crashSummary(4, 3))
+    const rep = run(out, o.src)
+    expect(statuses(rep)).toEqual(['PASS', 'PASS', 'FAIL', 'FAIL'])
+    expect(rep.state.cases[2].reason).toMatch(/^result unknown:/)
+    expect(junitOf(rep, out)).toContain('tests="4" failures="2"')
+  })
+
+  it('lets a row that already streamed CRASH absorb the entry when its test has no status-less row left', () => {
+    const o = two(['    @params({a: 1})', '    @params({a: 2})'])
+    const entries = [
+      { shown: 'second 0', status: 'PASS', line: o.fns[1] },
+      { shown: 'second 1', status: 'CRASH', line: o.fns[1] },
+    ]
+    const out = twoOut(o.fns, entries, crashEntry('[{"a":3}]', o.fns[1]), crashSummary(4, 3))
+    const rep = run(out, o.src)
+    expect(statuses(rep)).toEqual(['PASS', 'PASS', 'PASS', 'CRASH'])
+    expect(junitOf(rep, out)).toContain('tests="4" failures="1"')
+  })
+
+  it('limits an unreadable spec to the test its Param Line falls under', () => {
+    const o = two(['    @params({a: 1})', '    @params({a: 2})'])
+    const out = twoOut(o.fns, second(o.fns, 2), rowEntry('[{"a":2}]', 9, 'm'), summaryOf(4, 3, 1))
+      .split(pathToFileURL(file).href)
+      .join('file:///C:/proj/Spec.spec.bs')
+    const rep = run(out, o.src)
+    expect(statuses(rep)).toEqual(['PASS', 'PASS', 'FAIL', 'FAIL'])
+    expect(junitOf(rep, out)).toContain('tests="4"')
+  })
+
+  it('does not take a named crash (not a [params] label) for a row', () => {
+    const o = two(['    @params(1)', '    @params(2)'])
+    const out = twoOut(o.fns, second(o.fns, 2), crashEntry('plain crash test', o.fns[1]), crashSummary(4, 3))
+    const rep = run(out, o.src)
+    expect(statuses(rep)).toEqual(['PASS', 'PASS', 'PASS', 'PASS'])
+    expect(junitOf(rep, out)).toContain('plain crash test')
+  })
+
+  it('matches a crash label that holds spaces', () => {
+    const b = build(['    @params("a b")', '    @params("c")'])
+    const crash = crashEntry('["a b"]', b.fn)
+    const out = output('S', stream(b.fn, 2), crash, crashSummary(2, 1))
+    expect(statuses(run(out, b.src))).toEqual(['CRASH', 'PASS'])
+  })
+
+  it('counts parentheses outside strings only: a "(" inside an argument does not swallow the next annotation', () => {
+    const b = build(['    @params("(", 1)', '    @params("b", 2)'])
+    const out = output('S', stream(b.fn, 2), rowEntry('["b",2]', 2, 'm'), summaryOf(2, 1, 1))
+    expect(statuses(run(out, b.src))).toEqual(['PASS', 'FAIL'])
+  })
+
+  it('reads an annotation that continues over four lines', () => {
+    const b = build(['    @params(1,', '      2,', '      3,', '      4)', '    @params(5, 6, 7, 8)'])
+    const out = output('S', stream(b.fn, 2), rowEntry('[1,2,3,4]', 1, 'm'), summaryOf(2, 1, 1))
+    expect(statuses(run(out, b.src))).toEqual(['FAIL', 'PASS'])
+  })
+
   it('reads a name back through the quote form Rooibos prints in its markers', () => {
     const quoted = 'say "hi" ' + 'q'.repeat(70)
     const src = [`    @it("${quoted.replace(/"/g, '""')}")`, '    function _()', '    end function']

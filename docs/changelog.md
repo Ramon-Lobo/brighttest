@@ -76,9 +76,9 @@ Versions follow semver; while on 0.x, a minor release may contain breaking chang
   long names that share a prefix stay apart. A failing `@params` row of such a test is placed by the source line of its
   `@params(...)` annotation (a crashed row, which has none, by its printed params); multi-line annotations,
   `@ignoreParams` and `@onlyParams` are understood. When a row cannot be placed (the spec file is unreadable, or the
-  printed params match no annotation or several) none of that suite's status-less `@params` rows passes: they fail as
+  printed params match no annotation or several) none of that test's status-less `@params` rows passes: they fail as
   `result unknown`, so JUnit keeps Rooibos's test count but can list more failures than Rooibos counted. A failure in a
-  suite that was never streamed stays one failure of its own, labelled with its suite and `@params` line, and the run
+  test that was never streamed stays one failure of its own, labelled with its suite and `@params` line, and the run
   fails. When Rooibos's summary counts more tests than were named (for example a stream line lost on a flaky
   connection), the JUnit file gets one failing `(unreported test N)` entry for each missing count and the run fails
   instead of silently undercounting; the entry does not say which test is missing. A case whose status was cut off and
