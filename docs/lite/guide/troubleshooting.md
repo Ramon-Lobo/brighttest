@@ -220,7 +220,11 @@ The two fixable states:
 
 `brighttest e2e run` runs the same check first. On a Limited or developer-disabled device it stops before the device lease, any launch or any keypress, and prints the same fix text.
 
-### The device cannot reach the hub
+### An `e2e run` says the outer `net capture` owns the hub
+
+`net capture -- <command>` sets `BRIGHTTEST_NET_CAPTURE` (the capture's hub port) for the command. A wrapped `e2e run` on that port starts no hub, and flows with net or state steps fail up front. If you see this without a capture, the variable leaked into your shell or was set by hand: unset it.
+
+## The device cannot reach the hub
 
 - **Symptom:** the instrumented app's hello never arrives, or an `e2e run` with `net` stalls.
 - **Check:** `BRIGHTTEST_DOCTOR_HUB_PROBE=1 brighttest doctor --host <ip>` (needs `ROKU_PASSWORD`; replaces the dev channel, so re-sideload your app after).
