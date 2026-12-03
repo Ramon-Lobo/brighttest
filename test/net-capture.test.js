@@ -550,6 +550,23 @@ describe('net capture with a command', () => {
     const t = fs.readFileSync(f, 'utf8').trim()
     return /^\d+$/.test(t) ? Number(t) : NaN
   }
+  // The pid file can appear a moment after the run ends under load (the shell is slow to start), and a killed process
+  // stays signalable until its parent reaps it: poll both instead of reading or probing once.
+  const pidWhenWritten = async (f, ms = 10000) => {
+    const t0 = Date.now()
+    for (;;) {
+      const pid = fs.existsSync(f) ? readPid(f) : NaN
+      if (pid > 0) return pid
+      if (Date.now() - t0 > ms) throw new Error(`no pid written to ${f} within ${ms} ms`)
+      await new Promise((r) => setTimeout(r, 20))
+    }
+  }
+  const expectGone = async (f, ms = 10000) => {
+    const pid = await pidWhenWritten(f, ms)
+    const t0 = Date.now()
+    while (alive(pid) && Date.now() - t0 < ms) await new Promise((r) => setTimeout(r, 20))
+    expect(alive(pid)).toBe(false)
+  }
   const killLeft = (f) => {
     try {
       process.kill(readPid(f), 'SIGKILL')
@@ -626,7 +643,7 @@ describe('net capture with a command', () => {
       try {
         const code = await run(
           {
-            duration: '400ms',
+            duration: '1500ms',
             cmd: sh(`sleep 25 & echo $! > ${pidFile}; wait; true`),
             quiet: true,
             out: path.join(h.dir, 'g.ndjson'),
@@ -636,7 +653,7 @@ describe('net capture with a command', () => {
         )
         expect(code).toBe(1)
         expect(h.err.join('')).toContain('the time limit stopped the command before it finished; exit 1')
-        expect(alive(readPid(pidFile))).toBe(false)
+        await expectGone(pidFile)
         expect(h.calls.released).toBe(1)
       } finally {
         killLeft(pidFile)
@@ -655,7 +672,7 @@ describe('net capture with a command', () => {
           h.deps,
         )
         expect(code).toBe(0)
-        expect(alive(readPid(pidFile))).toBe(false)
+        await expectGone(pidFile)
       } finally {
         killLeft(pidFile)
       }
@@ -683,7 +700,7 @@ describe('net capture with a command', () => {
         await new Promise((r) => setTimeout(r, 50))
         h.lease.onLost('reclaimed')
         expect(await p).toBe(77)
-        expect(alive(readPid(pidFile))).toBe(false)
+        await expectGone(pidFile)
       } finally {
         killLeft(pidFile)
       }
