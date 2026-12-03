@@ -51,7 +51,34 @@
     "DeviceLeaseConfig": {
       "type": "object",
       "properties": {
-        "pool": { "type": "array", "items": { "type": "string" }, "description": "Device pool entries." }
+        "pool": { "type": "array", "items": { "type": "string" }, "description": "Device pool entries." },
+        "enabled": {
+          "type": "boolean",
+          "description": "False is the same as --no-lease for this project. Default: true."
+        },
+        "wait": {
+          "description": "A number of ms or a duration string such as '90s', '10m' or '1h'. How long a device command queues for the device. Default: '30m'."
+        },
+        "maxHold": {
+          "description": "A number of ms or a duration string. Hard cap on one hold. Default: '60m'."
+        },
+        "sessionIdle": {
+          "description": "A number of ms or a duration string. Session lease idle TTL. Default: '10m'."
+        },
+        "sessionMax": {
+          "description": "A number of ms or a duration string. Session lease hard cap. Default: '45m'."
+        },
+        "hygiene": {
+          "type": "string",
+          "enum": ["home", "none"],
+          "description": "Home twice after acquiring the device. Default: 'home'."
+        },
+        "studioIdle": {
+          "description": "A number of ms or a duration string. Studio releases after this long without user activity. Default: '5m'."
+        },
+        "studioYield": {
+          "description": "A number of ms or a duration string. Studio releases after this long when someone is queued. Default: '60s'."
+        }
       }
     },
     "DeviceInfoConfig": {
@@ -96,6 +123,34 @@
         "publish": {
           "type": "object",
           "properties": { "maxBytes": { "type": "number" }, "intervalMs": { "type": "number" } }
+        },
+        "callable": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "callFunc names the write path may run (BrightScript identifiers, at most 64)."
+        },
+        "dispatch": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Dispatch functions wrapped so their calls are recorded (identifiers, at most 64)."
+        },
+        "tasks": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Task entry functions (opt-in) wrapped so the Task is snapshotted (identifiers, at most 64)."
+        },
+        "registrySections": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Registry section names to include in the state snapshot."
+        },
+        "caps": {
+          "type": "object",
+          "properties": {
+            "depth": { "type": "number" },
+            "arrayItems": { "type": "number" },
+            "stringBytes": { "type": "number" }
+          }
         }
       }
     },

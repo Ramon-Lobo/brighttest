@@ -108,7 +108,7 @@ function compareType(ifaces, node, ts, at) {
       ? []
       : [`${at}: expected string|null`]
   }
-  if (/^(boolean \| \w+|string \| string\[\])$/.test(ts)) {
+  if (/^(boolean \| \w+|string \| string\[\]|string \| number)$/.test(ts)) {
     return resolved.type === undefined && !node.$ref ? [] : [`${at}: union in .d.ts must stay untyped in the schema`]
   }
   if (ts.startsWith('{')) {
@@ -234,10 +234,15 @@ describe('brighttest.schema.json', () => {
   it('takes enum values from the .d.ts comments and types whole-number keys as integer', () => {
     // The .d.ts documents each enum as a trailing comment `// 'a' | 'b'`; the schema must list the same values.
     const fromDts = {}
-    for (const m of dts.matchAll(/^\s*(\w+)\?: string;\s*\/\/\s*((?:'[^']+'(?:\s*\|\s*)?)+)/gm))
-      fromDts[m[1]] = [...m[2].matchAll(/'([^']+)'/g)].map((x) => x[1])
+    for (const sec of dts.split(/(?=^export interface )/m)) {
+      const iface = /^export interface (\w+)/.exec(sec)
+      if (!iface) continue
+      for (const m of sec.matchAll(/^\s*(\w+)\?: string;\s*\/\/\s*((?:'[^']+'(?:\s*\|\s*)?)+)/gm))
+        fromDts[`${iface[1]}.${m[1]}`] = [...m[2].matchAll(/'([^']+)'/g)].map((x) => x[1])
+    }
     const enums = {}
-    for (const [k, v] of Object.entries(schema.$defs.DeviceInfoConfig.properties)) if (v.enum) enums[k] = v.enum
+    for (const [name, def] of Object.entries(schema.$defs))
+      for (const [k, v] of Object.entries(def.properties || {})) if (v.enum) enums[`${name}.${k}`] = v.enum
     expect(Object.keys(fromDts).sort()).toEqual(Object.keys(enums).sort())
     for (const k of Object.keys(enums)) expect(enums[k], k).toEqual(fromDts[k])
 
@@ -258,6 +263,38 @@ describe('brighttest.schema.json', () => {
     } finally {
       fs.rmSync(tmp, { recursive: true, force: true })
     }
+  })
+
+  it('lists every deviceLease key the loader defaults and accepts the documented instrument.state keys', () => {
+    const { loadConfig } = require('../lib/config')
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-schema-'))
+    try {
+      fs.writeFileSync(path.join(tmp, 'brighttest.json'), '{}')
+      const loaded = Object.keys(loadConfig(tmp).deviceLease).sort()
+      expect(loaded).toEqual(
+        Object.keys(schema.$defs.DeviceLeaseConfig.properties)
+          .filter((k) => k !== 'pool')
+          .sort(),
+      )
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true })
+    }
+    const state = {
+      redact: { paths: ['a.b'] },
+      publish: { maxBytes: 2048, intervalMs: 500 },
+      callable: ['doThing'],
+      dispatch: ['dispatch'],
+      tasks: ['runTask'],
+      registrySections: ['demo-app'],
+      caps: { depth: 4, arrayItems: 10, stringBytes: 512 },
+    }
+    expect(validate(schema, { instrument: { state } })).toEqual([])
+    expect(() => require('../lib/instrument/build').validateStateConfig({ state })).not.toThrow()
+    expect(validate(schema.$defs.InstrumentStateConfig, state)).toEqual([])
+    expect(validate(schema, { deviceLease: { enabled: 'no', hygiene: 'x' } })).toEqual([
+      '$.deviceLease.enabled: expected boolean, got string',
+      '$.deviceLease.hygiene: must be one of home, none',
+    ])
   })
 
   it('uses the repository URL from package.json as $id', () => {
