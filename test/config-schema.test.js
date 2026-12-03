@@ -1,7 +1,11 @@
 import { describe, it, expect } from 'vitest'
 import fs from 'node:fs'
 import path from 'node:path'
+import os from 'node:os'
+import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
+
+const require = createRequire(import.meta.url)
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..')
 const schema = JSON.parse(fs.readFileSync(path.join(root, 'schema', 'brighttest.schema.json'), 'utf8'))
@@ -104,7 +108,7 @@ function compareType(ifaces, node, ts, at) {
       ? []
       : [`${at}: expected string|null`]
   }
-  if (/^(boolean \| \w+|string \| string\[\])$/.test(ts)) {
+  if (/^(boolean \| \w+|string \| string\[\]|string \| number)$/.test(ts)) {
     return resolved.type === undefined && !node.$ref ? [] : [`${at}: union in .d.ts must stay untyped in the schema`]
   }
   if (ts.startsWith('{')) {
@@ -225,6 +229,80 @@ describe('brighttest.schema.json', () => {
       '$.deviceInfo.uiResolution: must be one of 480p, 720p, 1080p',
     ])
     expect(validate(schema, { sourceGlobs: 'source/**/*' })).toEqual(['$.sourceGlobs: expected array, got string'])
+  })
+
+  it('takes enum values from the .d.ts comments and types whole-number keys as integer', () => {
+    // The .d.ts documents each enum as a trailing comment `// 'a' | 'b'`; the schema must list the same values.
+    const fromDts = {}
+    for (const sec of dts.split(/(?=^export interface )/m)) {
+      const iface = /^export interface (\w+)/.exec(sec)
+      if (!iface) continue
+      for (const m of sec.matchAll(/^\s*(\w+)\?: string;\s*\/\/\s*((?:'[^']+'(?:\s*\|\s*)?)+)/gm))
+        fromDts[`${iface[1]}.${m[1]}`] = [...m[2].matchAll(/'([^']+)'/g)].map((x) => x[1])
+    }
+    const enums = {}
+    for (const [name, def] of Object.entries(schema.$defs))
+      for (const [k, v] of Object.entries(def.properties || {})) if (v.enum) enums[`${name}.${k}`] = v.enum
+    expect(Object.keys(fromDts).sort()).toEqual(Object.keys(enums).sort())
+    for (const k of Object.keys(enums)) expect(enums[k], k).toEqual(fromDts[k])
+
+    // Keys that lib/config.js reads as integers (it rejects fractions) must be typed integer.
+    expect(schema.properties.deviceIdleTimeout.type).toBe('integer')
+    expect(schema.properties.engineHeapMb.type).toBe('integer')
+    for (const k of ['fps', 'width', 'quality'])
+      expect(schema.$defs.StudioConfig.properties.feed.properties[k].type).toBe('integer')
+    const { loadConfig } = require('../lib/config')
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-schema-'))
+    try {
+      const load = (cfg) => {
+        fs.writeFileSync(path.join(tmp, 'brighttest.json'), JSON.stringify(cfg))
+        return loadConfig(tmp)
+      }
+      expect(() => load({ deviceIdleTimeout: 1.5 })).toThrow(/integer/)
+      expect(load({ studio: { feed: { fps: 1.5 } } }).studio.feedWarning).toMatch(/integer/)
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true })
+    }
+  })
+
+  it('lists every deviceLease key the loader defaults and accepts the documented instrument.state keys', () => {
+    const { loadConfig } = require('../lib/config')
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-schema-'))
+    try {
+      fs.writeFileSync(path.join(tmp, 'brighttest.json'), '{}')
+      const loaded = Object.keys(loadConfig(tmp).deviceLease).sort()
+      expect(loaded).toEqual(
+        Object.keys(schema.$defs.DeviceLeaseConfig.properties)
+          .filter((k) => k !== 'pool')
+          .sort(),
+      )
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true })
+    }
+    const state = {
+      redact: { paths: ['a.b'] },
+      publish: { maxBytes: 2048, intervalMs: 500 },
+      callable: ['doThing'],
+      dispatch: ['dispatch'],
+      tasks: ['runTask'],
+      registrySections: ['demo-app'],
+      caps: { depth: 4, arrayItems: 10, stringBytes: 512 },
+    }
+    expect(validate(schema, { instrument: { state } })).toEqual([])
+    expect(() => require('../lib/instrument/build').validateStateConfig({ state })).not.toThrow()
+    expect(validate(schema.$defs.InstrumentStateConfig, state)).toEqual([])
+    expect(validate(schema, { deviceLease: { enabled: 'no', hygiene: 'x' } })).toEqual([
+      '$.deviceLease.enabled: expected boolean, got string',
+      '$.deviceLease.hygiene: must be one of home, none',
+    ])
+  })
+
+  it('uses the repository URL from package.json as $id', () => {
+    const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'))
+    const repo = String(pkg.repository.url)
+      .replace(/^git\+/, '')
+      .replace(/\.git$/, '')
+    expect(schema.$id).toBe(repo)
   })
 
   it('is listed in package.json files', () => {

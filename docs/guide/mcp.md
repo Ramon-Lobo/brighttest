@@ -90,7 +90,7 @@ session ends. After the release the next device call takes one lease per call ag
 new window. If the hub cannot start (for example its port is in use), the window is released and the call fails with
 `NET_FAILED`. Another session cannot use the device while a window is open (`DEVICE_BUSY`), so keep it short. See the
 [network recipe](./network-recipe) for the manual alternatives, including the observe-only `[bt:net]` breadcrumbs
-(`instrument.net.observe: true`).
+(`instrument.net.observe: true`). Without MCP, `brighttest net capture` is the CLI way to watch a device's traffic: it owns the hub and the device lease for a bounded time and writes the same masked rows; see [`net capture`](/guide/cli-reference#brighttest-net-capture).
 
 **State writes in the window.** `app_state_set` and `app_state_snapshot` need a build made with
 `instrument build --net` and `BRIGHTTEST_HUB_TOKEN` in the server environment (same value as the build; without it they

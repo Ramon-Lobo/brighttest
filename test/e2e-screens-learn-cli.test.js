@@ -94,7 +94,8 @@ describe('screens learn', () => {
     expect(log).toEqual(['acquire hygiene=false as=dev#1 purpose=check wait=30s', 'release'])
     const doc = JSON.parse(fs.readFileSync(screenFile(), 'utf8'))
     expect(doc.name).toBe('demo-menu')
-    expect(doc.complete).toBe(false)
+    expect(doc.complete).toBe(true)
+    expect(lines.join('\n')).toMatch(/draft complete:\s+yes/)
     expect(doc.edges.some((e) => e.from === 'a' && e.key === 'Down' && e.to === 'b')).toBe(true)
     expect(dev.keys.length).toBeGreaterThan(0)
     arrowsOnly(dev)
@@ -135,7 +136,7 @@ describe('screens learn', () => {
     const doc = JSON.parse(fs.readFileSync(screenFile(), 'utf8'))
     doc.edges.find((e) => e.from === 'a' && e.key === 'Down').note = 'hand written'
     doc.edges.push({ from: 'z', key: 'Down', to: 'a' }) // not observed by the new run
-    doc.complete = true
+    doc.complete = false
     fs.writeFileSync(screenFile(), JSON.stringify(doc))
     const before = fs.readFileSync(screenFile(), 'utf8')
     lines.length = 0
@@ -158,7 +159,7 @@ describe('screens learn', () => {
     const after = JSON.parse(fs.readFileSync(screenFile(), 'utf8'))
     expect(after.edges.find((e) => e.from === 'a' && e.key === 'Down').note).toBe('hand written')
     expect(after.edges.some((e) => e.from === 'z' && e.key === 'Down')).toBe(true)
-    expect(after.complete).toBe(true)
+    expect(after.complete).toBe(false)
   })
 
   it('--keys with a non-arrow key is a usage error before anything else', async () => {
@@ -202,6 +203,7 @@ describe('screens learn', () => {
     expect(code).toBe(130)
     expect(JSON.parse(fs.readFileSync(screenFile(), 'utf8')).complete).toBe(false)
     expect(lines.join('\n')).toMatch(/stop reason:\s+aborted/)
+    expect(lines.join('\n')).toMatch(/draft complete:\s+no/)
     arrowsOnly(dev)
   })
 })

@@ -211,7 +211,7 @@ How runs use maps: [flows](/e2e/flows#screen-maps).
 
 `e2e screens learn --name <n>` captures a draft map from the device with **arrow keys only** (lease taken, no Home
 presses; refuses when the app is not in front, a dialog is up or nothing is focused; asks `[y/N]` or needs `--yes`;
-`--dry-run` presses nothing; `--max-presses` (default 150), `--keys` (arrows only) and `--inner-cap` tune the run; never overwrites without `--force`; Ctrl-C writes the partial draft; `--update <file>`
+`--dry-run` presses nothing; `--max-presses` (default 150), `--keys` (arrows only) and `--inner-cap` tune the run; never overwrites without `--force`; Ctrl-C writes the partial draft; the draft says `complete: true` only when the run exhausted with no focusable node unreached and all four arrows tried; `--update <file>`
 prints a diff and writes only with `--force`). `e2e screens check --host <ip>` reads the tree once and reports the
 map whose name matches the screen and its unresolved refs. Exit: 0 ok, 1 error or abnormal stop, 2 usage or refusal,
 3 invalid, 75 busy, 130 Ctrl-C.
@@ -291,6 +291,31 @@ net token --ensure
 3. It prints the file path, package hash prefix (12 hex) and `created` or `reused`, never the token. Load it with the `export` line it prints.
 
 No-op when `BRIGHTTEST_HUB_TOKEN` is set. Exit 2 without `--ensure`.
+
+## `brighttest net capture`
+
+Watch an app's live traffic from a device.
+
+```text
+net capture [--duration <dur>] [--out <file.ndjson>] [--har <file.har>] [--method <m>] [--url <glob>] [--status <code>]
+            [--json] [--quiet] [--host <ip>] [--ecp-port <n>] [--wait <dur>] [--as <agent>] [--purpose <text>] [-- <command…>]
+```
+
+A bounded, foreground owner of the instrument hub: takes the [device lease](/guide/device-lease), serves the hub with a net proxy, prints one line per request, writes a redacted log on stop.
+
+1. `--duration` (default `120s`) is capped by `deviceLease.sessionMax` and by `deviceLease.maxHold` less 10 seconds; Ctrl-C or SIGTERM also stops it.
+2. `--out` is NDJSON (default `<stagingDir>/net/capture-<yyyymmdd-hhmmss>.ndjson`): `id`, `method`, `url`, `host`, `path`, `status`, `ms`, `bytes`, `source`, `mocked`, `rule`, `error`, `headers`. Never bodies; written as each request completes, so it keeps every request.
+3. `--har` also writes a HAR of passthrough requests (for [`net convert`](#brighttest-net-convert)). The HAR keeps bodies as the other HAR writers do, with only `instrument.net.redact` `bodyKeys` and `jsonPaths` applied (`password=hunter2` stays unless a rule covers it); a warning prints when `--har` runs with none set. Over the recording cap: no HAR, exit 1.
+4. `--method`, `--url` (glob) and `--status` filter only what is printed; the files keep everything. `--json` prints one row per line; `--quiet` prints none.
+5. The NDJSON and printed lines are always masked (sensitive headers, query values, `instrument.net.redact`, URL userinfo); no raw mode.
+6. `-- <command…>` runs the command under the same lease (`BRIGHTTEST_LEASE`), ends the capture when it exits and returns its exit code (`ROKU_HOST`, and `ROKU_ECP_PORT` with `--ecp-port`, are set for it). The command's whole process group is ended whenever the capture stops; when `--duration` ends first the exit code is `1`. Do not wrap a command that starts its own hub (`e2e run` with net or state steps). On Windows the command and its children are ended with `taskkill`, best effort, and the exit code after Ctrl-C is not 143.
+7. Rows go to stdout; hints and the summary go to stderr. After 35 seconds with no app contact it says so.
+
+Refuses (exit 2, before the lease) without `BRIGHTTEST_HUB_TOKEN` ([`net token`](#brighttest-net-token)) or with an empty `instrument.net.upstreamHosts`. `--wait` defaults to `0`: busy exits `75`.
+
+After it stops, relaunch the app: threads that reached the hub keep sending to it until the app restarts.
+
+Exit codes: `0` normal end (the command's code with `--`), `1` hub or file failure or the time limit stopping the command, `2` usage or config, `75` busy, `77` lease lost, `78` lease directory unusable.
 
 ## `brighttest assess`
 

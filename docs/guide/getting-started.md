@@ -29,7 +29,7 @@ Defaults work for a conventional layout. To customize, add `brighttest.json` at 
 }
 ```
 
-For editor completion and validation, add `"$schema": "./node_modules/brighttest/schema/brighttest.schema.json"` to the file. The schema ships in the package at `schema/brighttest.schema.json`; every key is optional and unknown top-level keys are allowed (`deviceInfo` keys are checked when the config loads).
+For editor completion and validation, add `"$schema": "./node_modules/brighttest/schema/brighttest.schema.json"` to the file. The schema ships in the package at `schema/brighttest.schema.json`; every key is optional and unknown top-level keys are allowed, but an unknown key inside `deviceInfo` makes the config fail to load.
 
 | Key | Meaning | Default |
 |---|---|---|

@@ -10,7 +10,7 @@ metadata:
 
 # Mocking the network and the store
 
-Load `adopting-brighttest` first if you have not: it holds the hard rules. This skill is for the headless lane only.
+Load `adopting-brighttest` first if you have not: it holds the hard rules. This skill is for the headless lane, plus one read of a real device: `net capture` (see "Capture from a device").
 Everything here is test code and test config. Do not change the app's own network or store code to make a mock
 work; if a mock cannot reach a call site, say so and ask the human.
 
@@ -49,7 +49,18 @@ and zsh. Not device-verified. Anything marked "unverified" was not run.
 | A real API you want to capture once and replay offline | `--net-record`, then list the HAR under `fixtures` | `references/har-workflow.md` |
 | `roChannelStore` (catalogue, purchases) | `csfake/*.xml` plus `FakeServer(true)` | `references/csfake-and-btmedia.md` |
 | A `Video` or `Audio` node's playback states | `BTMedia_*` | `references/csfake-and-btmedia.md` |
+| What a real app on a device is requesting right now | `npx brighttest net capture --duration 60s` (device lease, masked rows) | `references/har-workflow.md` |
 | Your own functions | Rooibos stubs and mocks (`writing-rooibos-tests`) | - |
+
+## Capture from a device
+
+`net capture` is the one command here that touches a Roku, so it follows `using-a-roku-device-safely`. It needs a
+`--net` build, `BRIGHTTEST_HUB_TOKEN` (the value the app was built with) and a non-empty `instrument.net.upstreamHosts`
+(exit 2 otherwise). It takes the lease, serves the hub for `--duration` (default 120 s), prints masked rows and writes
+`.brighttest/net/capture-<time>.ndjson` (no bodies, every request). `--har <file>` also writes a HAR of the passthrough
+requests: it keeps bodies, with only your `bodyKeys` and `jsonPaths` applied (the command warns when none are set), so
+read it before sharing. Turn the HAR into rules with `net convert`. Always pass a duration, do not background it without
+one, and relaunch the app afterwards (it keeps sending to the stopped hub). Not device-verified at this version.
 
 ## What all of it shares
 

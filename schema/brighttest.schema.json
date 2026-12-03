@@ -1,7 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Ramon-Lobo/brighttest",
   "title": "brighttest.json",
-  "description": "Project configuration for brighttest. Every key is optional in the file (defaults fill the rest) and unknown top-level keys are allowed; deviceInfo keys are checked at load.",
+  "description": "Project configuration for brighttest. Every key is optional in the file (defaults fill the rest) and unknown top-level keys are allowed except inside deviceInfo, where an unknown key makes the config fail to load.",
   "type": "object",
   "properties": {
     "rootDir": { "type": "string", "description": "Project root that globs resolve against. Default: '.'." },
@@ -21,7 +22,10 @@
     "deviceLease": { "$ref": "#/$defs/DeviceLeaseConfig" },
     "instrument": { "$ref": "#/$defs/InstrumentConfig" },
     "builds": { "$ref": "#/$defs/BuildsConfig" },
-    "deviceIdleTimeout": { "type": "number", "description": "Device idle watchdog timeout in seconds; 0 disables it." },
+    "deviceIdleTimeout": {
+      "type": "integer",
+      "description": "Device idle watchdog timeout in seconds; 0 disables it."
+    },
     "engineHeapMb": {
       "type": "integer",
       "description": "Heap (MB) of the headless engine child; integer, at least 256."
@@ -47,7 +51,34 @@
     "DeviceLeaseConfig": {
       "type": "object",
       "properties": {
-        "pool": { "type": "array", "items": { "type": "string" }, "description": "Device pool entries." }
+        "pool": { "type": "array", "items": { "type": "string" }, "description": "Device pool entries." },
+        "enabled": {
+          "type": "boolean",
+          "description": "False is the same as --no-lease for this project. Default: true."
+        },
+        "wait": {
+          "description": "A number of ms or a duration string such as '90s', '10m' or '1h'. How long a device command queues for the device. Default: '30m'."
+        },
+        "maxHold": {
+          "description": "A number of ms or a duration string. Hard cap on one hold. Default: '60m'."
+        },
+        "sessionIdle": {
+          "description": "A number of ms or a duration string. Session lease idle TTL. Default: '10m'."
+        },
+        "sessionMax": {
+          "description": "A number of ms or a duration string. Session lease hard cap. Default: '45m'."
+        },
+        "hygiene": {
+          "type": "string",
+          "enum": ["home", "none"],
+          "description": "Home twice after acquiring the device. Default: 'home'."
+        },
+        "studioIdle": {
+          "description": "A number of ms or a duration string. Studio releases after this long without user activity. Default: '5m'."
+        },
+        "studioYield": {
+          "description": "A number of ms or a duration string. Studio releases after this long when someone is queued. Default: '60s'."
+        }
       }
     },
     "DeviceInfoConfig": {
@@ -92,6 +123,34 @@
         "publish": {
           "type": "object",
           "properties": { "maxBytes": { "type": "number" }, "intervalMs": { "type": "number" } }
+        },
+        "callable": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "callFunc names the write path may run (BrightScript identifiers, at most 64)."
+        },
+        "dispatch": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Dispatch functions wrapped so their calls are recorded (identifiers, at most 64)."
+        },
+        "tasks": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Task entry functions (opt-in) wrapped so the Task is snapshotted (identifiers, at most 64)."
+        },
+        "registrySections": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Registry section names to include in the state snapshot."
+        },
+        "caps": {
+          "type": "object",
+          "properties": {
+            "depth": { "type": "number" },
+            "arrayItems": { "type": "number" },
+            "stringBytes": { "type": "number" }
+          }
         }
       }
     },
@@ -115,9 +174,9 @@
           "type": "object",
           "properties": {
             "device": { "type": "string" },
-            "fps": { "type": "number", "description": "Whole number." },
-            "width": { "type": "number", "description": "Whole number." },
-            "quality": { "type": "number", "description": "Whole number." }
+            "fps": { "type": "integer", "description": "Whole number." },
+            "width": { "type": "integer", "description": "Whole number." },
+            "quality": { "type": "integer", "description": "Whole number." }
           }
         },
         "feedWarning": { "type": "string" }
