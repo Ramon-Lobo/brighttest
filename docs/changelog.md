@@ -20,6 +20,12 @@ Versions follow semver; while on 0.x, a minor release may contain breaking chang
   `pressing <key> on #<id> left the screen and <opposite> did not bring it back`), and the step detail names the route
   (`10 presses on screen "panel": geometry 10`). The `not converging` guard is gone: with
   `maxPresses` up to 1000, a device that never settles on the target can use the whole budget.
+- **E2E:** screen maps now work in `e2e run`. List the maps in `e2e.screens` (a folder, a `.screen.json` file, or a list of
+  them) and narrow them per flow with `config.screens` (`[]` turns them off). The maps are resolved before any device call:
+  a flow with an unknown or invalid map fails without touching the device. While focusing, the navigator recognises the
+  screen from a map's `match` rule, plans with its edges (above geometry, below what the run has observed) and names the map in the step detail
+  (`map` moves). A press that contradicts the map fails the step with `ROUTE_DRIFT`, naming the file, the entry and
+  the press; re-learn with `e2e screens learn --update` or fix the entry.
 - **E2E:** `brighttest e2e screens check [<file|dir>…] [--json]` validates screen map files offline (no device, no
   lease, no network); default `flows/screens/`. Exit 0 valid, 2 usage, 3 invalid, unreadable, or a directory with no
   maps. A folder literally named `screens` can no longer be run as `e2e screens`; use `e2e ./screens`.

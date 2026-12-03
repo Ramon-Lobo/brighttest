@@ -352,6 +352,45 @@ screen use that to skip presses already seen to do nothing or to go the wrong wa
 - Per screen: a screen is the set of ids of its visible nodes, so adding or removing a container id makes another screen. The nested and flat panels of the focus fixture are different screens and share nothing.
 - Step detail: `hint` for a press taken from a fact seen once by another flow, `observed` for a confirmed fact or one this flow saw, for example `{id: clear4} (11 presses on screen "panel": hint 11)`.
 
+## Screen maps
+
+A screen map (`*.screen.json`, schema `brighttest-screen/v1`) tells `focus:` which key moves focus where on one
+screen. Optional: a flow with none behaves as above. Draft one with `e2e screens learn`, check it offline with
+`e2e screens check`.
+
+- Shape: `name` (slug equal to the file name without `.screen.json`), `match` (`present` refs that must be visible, at
+  least one; optional `absent`; optional `focusWithin`), optional `nodes` (aliases for selectors), optional
+  `composites` (`inner` presses per key before focus leaves a list or keyboard, `wrap` keys that never leave it) and
+  `edges`: `{ from, key, to }` where `to` is a node ref, a list of refs (any one), `null` (nothing moves) or
+  `{ "screen": name|null }` (focus leaves the screen). An edge may add `when` (`present` / `absent`), `note`, `ref`, `observed`.
+
+```json
+{ "schema": "brighttest-screen/v1", "name": "demo-menu", "match": { "present": ["menuList"] },
+  "edges": [ { "from": "homeTile", "key": "Down", "to": "settingsTile" },
+             { "from": "settingsTile", "key": "Down", "to": null } ] }
+```
+
+**Which maps a flow uses**
+
+- `e2e.screens` in `brighttest.json`: a folder or `.screen.json` file, or a list, relative to the project root. A folder gives its `*.screen.json` files (no subfolders), by file name. Unset: no maps, and `e2e screens check` with no path reads `flows/screens/`.
+- `config.screens` in a flow: library names or paths ending `.screen.json` (relative to the flow file, inside the project root). `[]` turns maps off. Unset: every library map. A `runFlow:` subflow may carry its own list.
+- Resolved before any device call. A bad reference stops only the flows involved (failed); when none is left no device is contacted and the run exits `2`. A bad `e2e.screens` stops the run with exit `2`.
+- Errors: `e2e.screens must be a path or a list of paths (got ...)`, `e2e.screens[1] must be a non-empty path string (got ...)`, `cannot read: missing`, `no screen map named "x" in the library`, `screen map "x" exists but is invalid (see its findings)`, `... is outside the project root` / `resolves outside the project root (symlink)`, `name "x" is also used by <file>`, `name "x" is chosen twice (...)`. Map file errors carry the JSON pointer.
+
+**Recognition.** Each settled read tries the flow's maps in order: every `present` ref visible, no `absent` ref visible, `focusWithin` (if set) holds. First match wins (others show as `also matched: y` in failures). A `present` ref that names several visible nodes fails and asks for a `nodes` alias. Step detail names the map and counts its moves as `map`: `{id: clear4} (7 presses on screen "demo-menu": map 7)`.
+
+**Edges in the plan.** Map edges rank above geometry and below what the run has observed. A `when` edge that holds beats an unconditional one. A `to` list accepts any node (landing on another re-plans). `null` means a key known to do nothing; `{ screen }` is a way out. `composites` give the presses a list or keyboard takes. Every press is still verified by a settled read.
+
+**ROUTE_DRIFT.** A press that contradicts the recognised map fails the step at once (no retry):
+
+```text
+focus: screen map drift in flows/screens/demo-menu.screen.json /edges/1 (screen "demo-menu"):
+settingsTile + Down should not move focus, but focus moved to #aboutTile (press 3 of the route to #aboutTile).
+Update the entry, re-learn the screen (e2e screens learn --update), or remove it.
+```
+
+Drift is: focus not on the edge's `to`; a `null` edge that moved focus; an exit that left focus on the same screen (or reached another named screen); a wrapping composite that let focus leave; a list or keyboard that held focus past its `inner` count. The tree is read once more before drift is reported, and an overlay that keeps the old nodes visible is not drift when the screen changed. Fix: edit the entry, re-learn with `e2e screens learn --name <n> --update <file>` (diff; writes only with `--force`), delete it, or set `config.screens: []`. Maps never change during a run.
+
 ## Text entry
 
 `text:` sends one `Lit_<char>` per character to the **focused** field, skipping the keyboard grid. Works on the

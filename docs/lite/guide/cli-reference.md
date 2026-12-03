@@ -196,6 +196,17 @@ e2e screens learn --name <n> capture a draft screen map from the device with arr
 
 **Exit codes (`run`):** `0` passed · `1` a flow failed (also `--fail-on-skip` with a skip, or no flow ran) · `2` usage or device setup · `75`, `77`, `78` [lease](/guide/device-lease#exit-codes). `lint` exits 0 with warnings.
 
+### `e2e screens check`
+
+`e2e screens check [<file|dir>…] [--json] [--host <ip>]`. Without `--host` it is offline (no device, no lease): it
+validates every map under the paths given, default `flows/screens/` (the `e2e.screens` setting is not read; a folder
+named `screens` must be given as `./screens`). Findings print as `<file>#<pointer>: <severity> <rule>: <message>`;
+`--json` prints `{ ok, maps, errors, warnings }`. Exit 0 valid, 2 usage or a missing path, 3 invalid or unreadable map
+or a directory with no maps. `e2e.screens` in `brighttest.json` is a path or list of paths (folders or `.screen.json`
+files, relative to the project root, inside it); unset means no maps; a wrong type or empty entry stops `e2e run` with exit 2
+(`e2e.screens must be a path or a list of paths (got ...)`, `e2e.screens[<i>] must be a non-empty path string (got ...)`).
+How runs use maps: [flows](/e2e/flows#screen-maps).
+
 ### `e2e screens learn` and `e2e screens check --host`
 
 `e2e screens learn --name <n>` captures a draft map from the device with **arrow keys only** (lease taken, no Home
