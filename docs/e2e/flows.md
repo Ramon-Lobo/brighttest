@@ -234,6 +234,118 @@ was already seen to do nothing, or a guess that was already seen to be wrong.
   this flow saw itself), for example `{id: clear4} (11 presses on screen "panel": hint 11)`. A first flow that
   learns everything itself prints `geometry`, `explore` and `reverse` as before.
 
+## Screen maps
+
+A screen map is a JSON file (`*.screen.json`, schema `brighttest-screen/v1`) that tells `focus:` which key moves focus
+where on one screen, so it does not have to guess from geometry. Maps are optional: a flow with none behaves as
+described above. Write one by hand or draft it from a device with
+[`e2e screens learn`](/guide/cli-reference#e2e-screens-learn-and-e2e-screens-check-host), then check it offline with
+`e2e screens check`.
+
+A map has a `name` (a lowercase slug that must equal the file name without `.screen.json`), a `match` rule that says
+when the map applies (`present`: refs that must be visible, at least one; optional `absent`: refs that must not be;
+optional `focusWithin`: a ref that must hold focus or contain it), optional `nodes` (aliases for selectors, used when an id is
+not unique), optional `composites` (a list or keyboard: `inner` presses per key before focus leaves it, `wrap` keys that
+never leave it) and `edges`. An edge is `{ from, key, to }` for an arrow key, where `to` is a node ref, a list of refs
+(any one of them), `null` (the key moves nothing) or `{ "screen": "<name>" }` / `{ "screen": null }` (focus leaves for
+another screen). An edge may carry a `when` condition (`present` / `absent` refs), a `note`, a `ref` and an `observed`
+count. The file is validated before any device call.
+
+```json
+{
+  "schema": "brighttest-screen/v1",
+  "name": "demo-menu",
+  "match": { "present": ["menuList"] },
+  "edges": [
+    { "from": "homeTile", "key": "Down", "to": "settingsTile" },
+    { "from": "settingsTile", "key": "Down", "to": null },
+    { "from": "settingsTile", "key": "Right", "to": { "screen": "demo-settings" } }
+  ]
+}
+```
+
+### Choosing the maps a flow uses
+
+- **Project library.** The `e2e.screens` setting in `brighttest.json` is a folder or a `.screen.json` file, or a list of
+  them, relative to the project root. A folder contributes its `*.screen.json` files (not subfolders), in file name
+  order. There is no default: with `e2e.screens` unset, no maps are loaded, and `e2e screens check` without a path
+  looks only at `flows/screens/`.
+- **Per flow.** `config.screens` in a flow lists the maps it uses, by library name or by a path ending in
+  `.screen.json` (relative to the flow file, and inside the project root). `config.screens: []` turns maps off for that
+  flow. Unset, the flow uses every map in the library. A flow run with `runFlow:` can carry its own `config.screens`, which narrows the maps for
+  that subflow only.
+- **Resolved before the device.** `e2e run` resolves the library and each flow's maps before it touches a device. A
+  problem stops only the flows involved (reported as failed); the other flows still run. When no
+  flow is left, no device is contacted and the run exits `2`. A problem in `e2e.screens` itself stops the whole run with exit `2`.
+
+Errors you can see (each names the file and, for map files, the JSON pointer of the fault):
+
+| Message | Cause |
+|---|---|
+| `e2e.screens must be a path or a list of paths (got ...)` | wrong type in `brighttest.json` |
+| `e2e.screens[1] must be a non-empty path string (got ...)` | an empty or non-string entry |
+| `cannot read: missing` | a path in `e2e.screens` does not exist |
+| `no screen map named "x" in the library` | `config.screens` names a map the library does not have |
+| `screen map "x" exists but is invalid (see its findings)` | the named file failed validation; its own findings are listed too |
+| `... is outside the project root`, `resolves outside the project root (symlink)` | a path leaves the project |
+| `name "x" is also used by <file>` | two library files share a name |
+| `name "x" is chosen twice (...)` | `config.screens` selects the same map twice |
+
+### Recognition while focusing
+
+At every settled tree read, `focus:` tries the flow's maps in list order. A map is recognised when every `present` ref
+is a visible node, no `absent` ref is, and `focusWithin` (if set) holds. The first match wins; a flow whose `present`
+ref names several visible nodes fails with a message asking for a `nodes` alias. Later matches are listed in failure messages
+(`[screen map "x"; also matched: y]`). The step detail then names the map instead of the guessed screen label, and counts its
+moves as `map`: `{id: clear4} (7 presses on screen "demo-menu": map 7)`.
+
+### Map edges in the plan
+
+A recognised map's edges rank above geometry and below what this run has already observed (including learned routes
+across flows). An edge whose `when` holds beats an unconditional one for the same node and key. A `to` list accepts
+any of its nodes, and landing on another than the planned one re-plans from there. A `null` edge records a key known to
+do nothing, so the planner will not try it. An edge to `{ screen }` is a way out of the screen. `composites` tell the planner how many
+presses a list or keyboard takes before focus leaves it. Every press is still followed by a settled read; the map predicts, it
+never replaces the read.
+
+### Partial maps fall back to geometry
+
+A (node, key) pair the map does not list gets a geometry edge, as without a map. The planner compares routes by
+out-of-beam guesses first, then presses, then unknown edges, so a short geometry bet can beat a longer route made only of
+map edges, and a wrong bet costs presses. On the flat panel fixture a partial map gave 13 presses (`map 11, geometry 1,
+reverse 1`): `fieldC` + `Down` was guessed and swallowed, and the navigator had to undo and re-plan. The complete map
+gave 10. Three remedies:
+
+- list the blocked key as a `null` edge: `{ "from": "fieldC", "key": "Down", "to": null }`;
+- list every blocked key on the screen;
+- set `"complete": true` once every exit is listed. A complete map drops geometry edges for its screen, so only map and
+  observed moves are planned; if no listed route reaches the target the step fails with `no route to <target> ... its
+  map is complete and lists none`.
+
+Move kinds in the step detail are `map`, `hint`, `observed`, `reverse`, `geometry` and `explore`. `reverse` is the
+opposite-key press after leaving the screen, and also a move taken as the reverse of a move seen earlier (this run, or a
+map edge).
+
+### When the device disagrees: ROUTE_DRIFT
+
+If a press contradicts the recognised map, the step fails at once with code `ROUTE_DRIFT` and no retry:
+
+```text
+focus: screen map drift in flows/screens/demo-menu.screen.json /edges/1 (screen "demo-menu"):
+settingsTile + Down should not move focus, but focus moved to #aboutTile (press 3 of the route to #aboutTile).
+Update the entry, re-learn the screen (e2e screens learn --update), or remove it.
+```
+
+What counts as drift: focus did not land on the edge's `to` node(s); a `null` edge moved focus; an exit edge left focus on
+the same screen (or went to a different named screen than the map says); a composite that should wrap on a key let focus
+leave; a list or keyboard held focus longer than its `inner` count allows. Before reporting, the navigator reads the tree once more, so a slow settle is not
+called drift. An overlay that leaves the old map's nodes visible is not drift when the screen changed.
+
+What to do: the message gives the file, the JSON pointer of the entry and the press that disagreed. Either the app
+changed or the map was wrong. Fix the entry by hand, re-learn with `e2e screens learn --name <name> --update <file>`
+(it prints a diff and writes only with `--force`), or delete the entry; delete the map, or set `config.screens: []`,
+to run without it. Maps never change by themselves during a run.
+
 ## Text entry
 
 `text: "…"` types into the **focused** field by sending one `Lit_<char>` keypress per character —
