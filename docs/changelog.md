@@ -6,6 +6,10 @@ Versions follow semver; while on 0.x, a minor release may contain breaking chang
 ## Unreleased {#unreleased}
 
 ### Features
+- **E2E:** flows in one `e2e run` now learn routes from each other. A press that `focus:` saw do nothing, or lead
+  somewhere unexpected, is remembered for later flows on the same screen, device and app, so they skip it (the step detail
+  shows `hint` for a fact seen once and `observed` for a confirmed one). Every press is still verified by a settled read.
+  Facts stay in memory for that run only and are never saved.
 - **CLI:** `brighttest state get [--layer] [--path] [--json]` reads the app's published state over ECP under a short command
   lease and exits (no launch, no Home press, no hub, no token). Masked and capped like the MCP `app_state_get` tool.
   `--wait` defaults to `0`. Exit 0 ok, 1 read failed, 2 usage, 3 state not published, 75 busy, 77 lease lost, 78 lease dir.
