@@ -28,7 +28,9 @@ Versions follow semver; while on 0.x, a minor release may contain breaking chang
   `--force`; `--dry-run` presses nothing; Ctrl-C writes the partial draft; `--update <file>` prints a diff and writes only
   with `--force`). `e2e screens check --host <ip>` reads the tree once under the lease and reports the map whose name
   matches the screen and its unresolved refs. Exit 0 ok, 1 error or abnormal stop, 2 usage or refusal, 3 invalid, 75
-  device busy, 130 Ctrl-C.
+  device busy, 130 Ctrl-C. The draft says `complete: true` when the run exhausted without error, no focusable node was
+  left unreached and all four arrows were tried; a non-focusable container that only holds focusable nodes is not
+  counted as unreached (a focusable custom Group with a Button-type child counts as such a container).
 - **Studio:** server capture: one bounded ffmpeg process on the Studio machine serves a capture device as an MJPEG
   stream (`/api/feed.mjpg`) and a latest-frame JPEG (`/api/feed/latest.jpg`), with `/api/feed/status`, `select` and
   `restart`. No lease, no Roku call, stopped when the last viewer leaves or Studio exits.

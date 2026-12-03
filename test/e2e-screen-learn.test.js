@@ -178,14 +178,32 @@ describe('explore', () => {
   })
 
   // Marks the named groups as focusable, the way a tree can report a container that is never focused itself.
-  const markGroups = (dev, ids) => {
+  const markGroups = (dev, ids, subtype) => {
     const read = dev.readTree
     dev.readTree = async () => {
       const t = await read()
-      for (const n of t[0].children) if (ids.includes(n.id)) n.focusable = true
+      const walk = (list) => {
+        for (const n of list) {
+          if (ids.includes(n.id)) {
+            n.focusable = true
+            if (subtype) n.subtype = subtype
+          }
+          walk(n.children)
+        }
+      }
+      walk(t[0].children)
       return t
     }
   }
+  const pairScreens = (extra = {}) => ({
+    main: {
+      nodes: [
+        { id: 'a', ...extra },
+        { id: 'b', ...extra },
+      ],
+      moves: { 'a|Right': 'b', 'b|Left': 'a' },
+    },
+  })
 
   it('does not list a container as unreached and marks the draft complete when its children are reached', async () => {
     const screens = {
@@ -219,6 +237,81 @@ describe('explore', () => {
     const r = await explore(dev, { name: 'x' })
     expect(r.summary.stopReason).toBe('exhausted')
     expect(r.summary.neverReached).toEqual(['#z'])
+    expect(r.draft.complete).toBe(false)
+  })
+
+  it('keeps complete false when only some arrows were tried', async () => {
+    const screens = {
+      main: { nodes: [{ id: 'a' }, { id: 'b' }], moves: { 'a|Down': 'b', 'b|Up': 'a' } },
+    }
+    const dev = fakeDevice({ screens, at: { screen: 'main', focus: 'a' } })
+    const r = await explore(dev, { name: 'x', keys: ['Down'] })
+    expect(r.summary.stopReason).toBe('exhausted')
+    expect(r.summary.neverReached).toEqual([])
+    expect(r.draft.complete).toBe(false)
+    const row = fakeDevice({ screens: rowScreens(), at: { screen: 'main', focus: 'a' } })
+    const r2 = await explore(row, { name: 'x', keys: ['Right', 'Left'] })
+    expect(r2.summary.stopReason).toBe('exhausted')
+    expect(r2.draft.complete).toBe(false)
+  })
+
+  it('keeps complete false when the run stopped early with every node already reached', async () => {
+    const budget = fakeDevice({ screens: pairScreens(), at: { screen: 'main', focus: 'a' } })
+    const r = await explore(budget, { name: 'x', budget: 6 })
+    expect(r.summary.reached).toEqual(['#a', '#b'])
+    expect(r.summary.neverReached).toEqual([])
+    expect(r.summary.stopReason).toBe('budget')
+    expect(r.draft.complete).toBe(false)
+
+    const aborted = fakeDevice({ screens: pairScreens(), at: { screen: 'main', focus: 'a' } })
+    const ac = new AbortController()
+    aborted.press = ((orig) => async (k) => {
+      await orig(k)
+      if (aborted.presses.length === 5) ac.abort()
+    })(aborted.press)
+    const r2 = await explore(aborted, { name: 'x', signal: ac.signal })
+    expect(r2.summary.neverReached).toEqual([])
+    expect(r2.summary.stopReason).toBe('aborted')
+    expect(r2.draft.complete).toBe(false)
+
+    const clocked = fakeDevice({ screens: pairScreens(), at: { screen: 'main', focus: 'a' } })
+    let now = 0
+    clocked.press = ((orig) => async (k) => {
+      now += 60000
+      return orig(k)
+    })(clocked.press)
+    const r3 = await explore(clocked, { name: 'x', wallMs: 4.5 * 60000, clock: () => now })
+    expect(r3.summary.neverReached).toEqual([])
+    expect(r3.summary.stopReason).toBe('wall-clock')
+    expect(r3.draft.complete).toBe(false)
+  })
+
+  it('lists a lone focusable group that nothing sits under as unreached', async () => {
+    const screens = {
+      main: {
+        nodes: [{ id: 'a' }, { id: 'g', subtype: 'Group', focusable: true }],
+        moves: {},
+      },
+    }
+    const dev = fakeDevice({ screens, at: { screen: 'main', focus: 'a' } })
+    const r = await explore(dev, { name: 'x' })
+    expect(r.summary.neverReached).toEqual(['#g'])
+    expect(r.draft.complete).toBe(false)
+  })
+
+  it('treats a container two levels up as a container', async () => {
+    const dev = fakeDevice({ screens: pairScreens({ group: ['outer', 'inner'] }), at: { screen: 'main', focus: 'a' } })
+    markGroups(dev, ['outer', 'inner'])
+    const r = await explore(dev, { name: 'x' })
+    expect(r.summary.neverReached).toEqual([])
+    expect(r.draft.complete).toBe(true)
+  })
+
+  it('does not treat a button-type ancestor as a container', async () => {
+    const dev = fakeDevice({ screens: pairScreens({ group: ['btn'] }), at: { screen: 'main', focus: 'a' } })
+    markGroups(dev, ['btn'], 'Button')
+    const r = await explore(dev, { name: 'x' })
+    expect(r.summary.neverReached).toEqual(['#btn'])
     expect(r.draft.complete).toBe(false)
   })
 

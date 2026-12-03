@@ -635,8 +635,9 @@ Usage:
           It refuses (exit 2) when the app (or --app) is not in front, a system dialog is in front, or nothing is
           focused. It prints the plan (screen label, focused node, candidates, match rule, keys, budget), then
           asks "Press arrow keys on this screen (up to <budget>)? [y/N]" on a terminal. Without a terminal it
-          needs --yes. Ctrl-C stops, puts the device back and writes the partial draft. The draft always has
-          complete: false.
+          needs --yes. Ctrl-C stops, puts the device back and writes the partial draft. The draft has
+          complete: true only when the run exhausted, had no error, left no focusable node unreached and tried
+          all four arrows; otherwise complete: false.
 
 Options:
   --json             (check) Print one JSON object: { ok, maps, errors, warnings } per finding, or with --host
