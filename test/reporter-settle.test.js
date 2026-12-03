@@ -53,14 +53,30 @@ const failEntry = (name, line, message) => [
   `  |   |--Error Message: ${message}`,
   '  | ',
 ]
-// A failed @params row: named `[k]`, with no `Test :` line.
-const rowEntry = (k, line, message) => [
-  `  -   |--[${k}] : ..............................................FAIL (1ms)`,
-  `  |     |--Failed at: ${at(line + 1)}`,
-  `  |     |--Param Line: 8`,
+// A failed @params row as Rooibos prints it: the label is the params the row ran with, not a row number, and the
+// block carries the source line of the row's `@params(...)` annotation. `failedAt` is the assertion (-1 inside a helper).
+const rowEntry = (label, paramLine, message, failedAt = 7) => [
+  `  -   |--${label} : ..............................................FAIL (1ms)`,
+  `  |     |--Failed at: ${at(failedAt)}`,
+  `  |     |--Param Line: ${paramLine}`,
   `  |     |--Error Message: ${message}`,
   '  | ',
 ]
+// The group header Rooibos prints before the failed rows of a later @params test.
+const groupHeader = (name, line) => [`  - |--${name.slice(0, 49)}  : `, `  |   |--Test : ${at(line)}`]
+// Source of @params tests: returns { src, fn } where fn[i] is the function line of test i (its Location).
+function paramsSrc(tests) {
+  const src = []
+  const fn = []
+  for (const t of tests) {
+    for (const i of t.ignored || []) src.push(`    @ignoreParams(${i})`)
+    for (const v of t.values) src.push(`    @params(${v})`)
+    src.push(`    @it("${t.name}")`, '    function _(v)')
+    fn.push(src.length)
+    src.push('      m.assertTrue(v < 20)', '    end function', '')
+  }
+  return { src, fn }
+}
 function run(out, src) {
   fs.writeFileSync(file, src.join('\n'))
   const rep = makeReporter(cfg, false)
@@ -70,75 +86,234 @@ function run(out, src) {
 }
 const itLine = (name, ...rest) => [`    @it("${name}")`, ...rest]
 
-describe('a failing @params row of a long name', () => {
-  const name = x('par', 70)
-  const src = [`    @it("${name}")`, '    function _(v)', '      m.assertTrue(v < 2)', '    end function']
-  const entries = [0, 1, 2].map(() => ({ shown: name, status: null, line: 2 }))
-  const out = output(
-    'Par',
-    entries,
-    [...rowEntry(2, 2, 'row one failed'), ...rowEntry(3, 2, 'row two failed')],
-    summaryOf(3, 1, 2),
-  )
-
-  it('settles each row by its index: row 0 passes, rows 1 and 2 fail, under the full name', () => {
-    const rep = run(out, src)
-    expect(rep.state.cases.map((c) => [c.name, c.ok])).toEqual([
-      [`${name} 0`, true],
-      [`${name} 1`, false],
-      [`${name} 2`, false],
-    ])
-    expect(rep.state.cases.map((c) => c.message)).toEqual([undefined, 'row one failed', 'row two failed'])
-    expect(rep.state.passed).toBe(1)
-    expect(rep.state.failed).toBe(2)
-  })
-
-  it('reports each failure once, with suite, file and its own message, and JUnit agrees with the summary', () => {
-    const rep = run(out, src)
+describe('failing @params rows of long names (real report shapes)', () => {
+  const rowsOf = (rep) => rep.state.cases.map((c) => [c.name, c.ok, c.message])
+  const stream = (fn, n) => Array.from({ length: n }, () => ({ shown: x('x', 80), status: null, line: fn }))
+  const check = (rep, out) => {
     const { cases } = rep.state
-    const junit = path.join(dir, 'r.xml')
     const lane = laneFailures(out, rep.state.failed, cases)
-    expect(lane.failed).toBe(2)
+    const junit = path.join(dir, 'r.xml')
     buildRooibosJunit({ junit, cases, out, failed: lane.failed, crash: null, sawResult: true, lane: 'headless' })
-    const xml = fs.readFileSync(junit, 'utf8')
+    return { lane, xml: fs.readFileSync(junit, 'utf8') }
+  }
+
+  it('maps rows by their @params line, not by the label: values 10, 20, 30 fail rows 1 and 2', () => {
+    const name = x('pv', 70)
+    const { src, fn } = paramsSrc([{ name, values: [10, 20, 30] }])
+    const entries = [0, 1, 2].map(() => ({ shown: name, status: null, line: fn[0] }))
+    const out = output('S', entries, [...rowEntry('[20]', 2, 'm20'), ...rowEntry('[30]', 3, 'm30')], summaryOf(3, 1, 2))
+    const rep = run(out, src)
+    expect(rowsOf(rep)).toEqual([
+      [`${name} 0`, true, undefined],
+      [`${name} 1`, false, 'm20'],
+      [`${name} 2`, false, 'm30'],
+    ])
+    const { lane, xml } = check(rep, out)
+    expect(lane.failed).toBe(2)
     expect(xml).toContain('tests="3" failures="2"')
-    expect(xml).toContain(`<testcase name="${name} 1" classname="Par" file="Spec.spec.bs"><failure>row one failed`)
-    expect(xml).toContain(`<testcase name="${name} 2" classname="Par" file="Spec.spec.bs"><failure>row two failed`)
-    process.stdout.write.mockClear()
-    printFailures(cfg, out, cases, false)
+    expect(xml).toContain(`<testcase name="${name} 1" classname="S" file="Spec.spec.bs"><failure>m20`)
+    printFailures(cfg, out, rep.state.cases, false)
     expect(printed()).toContain('Failures (2)')
     expect(printed()).not.toContain('✗ [')
   })
 
-  it('prints a passed count that matches the summary (coverage lane headline)', () => {
-    const rep = run(out, src)
-    process.stdout.write.mockClear()
-    const code = report({ out, cfg, opts: {}, killReason: null, coverage: false, state: rep.state, color: false })
-    expect(code).toBe(1)
-    expect(printed()).toContain('1 passed, 2 failed')
-  })
-
-  it('never prints more passed than Rooibos counted', () => {
-    const o = summaryOf(3, 2, 1)
-    const cases = [0, 1, 2].map((i) => ({ suite: 'S', name: `t${i}`, ok: true }))
-    const state = { cases, passed: 3, failed: 0 }
-    report({ out: o, cfg, opts: {}, killReason: null, coverage: false, state, color: false })
-    expect(printed()).toContain('2 passed, 1 failed')
-  })
-
-  it('lists late-settled cases under their own suite header', () => {
-    run(out, src)
-    expect(printed()).toContain('Par  (results read from the report)')
-  })
-
-  it('never settles a row as passed while a [k] failure of the run is left unmatched', () => {
-    // the assertion sits in another file, so the failure cannot be tied to a row by its location
-    const elsewhere = out.replace(
-      new RegExp(`Failed at: ${at(3).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`, 'g'),
-      'Failed at: file:///elsewhere/h.brs:9',
+  it('handles string params: the label is the printed value, row 1 fails and there is no extra entry', () => {
+    const name = x('ps', 70)
+    const { src, fn } = paramsSrc([{ name, values: ['"a"', '"b"'] }])
+    const out = output(
+      'S',
+      stream(fn[0], 2).map((e) => ({ ...e, shown: name })),
+      rowEntry('["b"]', 2, 'mb'),
+      summaryOf(2, 1, 1),
     )
-    const rep = run(elsewhere, src)
-    expect(rep.state.cases.filter((c) => !c.ok)).toHaveLength(2)
+    const rep = run(out, src)
+    expect(rowsOf(rep)).toEqual([
+      [`${name} 0`, true, undefined],
+      [`${name} 1`, false, 'mb'],
+    ])
+    expect(check(rep, out).xml).toContain('tests="2" failures="1"')
+  })
+
+  it('skips @ignoreParams lines when counting rows', () => {
+    const name = x('ip', 70)
+    // lines: 1 @ignoreParams(1), 2 @params(2), 3 @params(3): only two rows run
+    const { src, fn } = paramsSrc([{ name, values: [2, 3], ignored: [1] }])
+    const out = output(
+      'S',
+      stream(fn[0], 2).map((e) => ({ ...e, shown: name })),
+      rowEntry('[3]', 3, 'm3'),
+      summaryOf(3, 1, 1),
+    )
+    const rep = run(out, src)
+    expect(rowsOf(rep)).toEqual([
+      [`${name} 0`, true, undefined],
+      [`${name} 1`, false, 'm3'],
+    ])
+  })
+
+  it('takes the group from the Param Line when the assertion sits in a helper (Failed at ...:-1)', () => {
+    const a = x('lpa', 70)
+    const b = x('lpb', 70)
+    const { src, fn } = paramsSrc([
+      { name: a, values: [1, 2, 3] },
+      { name: b, values: [1, 2, 3] },
+    ])
+    // group b's @params are on lines 9..11; its row 2 (line 11) fails inside a helper
+    const entries = [...stream(fn[0], 3), ...stream(fn[1], 3)].map((e, i) => ({ ...e, shown: i < 3 ? a : b }))
+    const out = output(
+      'S',
+      entries,
+      [...groupHeader(b, fn[1]), ...rowEntry('[3]', 11, 'helper', -1)],
+      summaryOf(6, 5, 1),
+    )
+    const rep = run(out, src)
+    expect(rep.state.cases.filter((c) => !c.ok).map((c) => c.name)).toEqual([`${b} 2`])
+    expect(check(rep, out).lane.failed).toBe(1)
+  })
+
+  it('keeps two adjacent groups apart: the row of one is not read as the Test location of the next', () => {
+    const a = x('ga', 70)
+    const b = x('gb', 70)
+    const { src, fn } = paramsSrc([
+      { name: a, values: [1, 2, 3] },
+      { name: b, values: [1, 2] },
+    ])
+    const entries = [
+      ...stream(fn[0], 3).map((e) => ({ ...e, shown: a })),
+      ...stream(fn[1], 2).map((e) => ({ ...e, shown: b })),
+    ]
+    const out = output(
+      'S',
+      entries,
+      [...rowEntry('[3]', 3, 'ma'), ...groupHeader(b, fn[1]), ...rowEntry('[1]', 9, 'mb')],
+      summaryOf(5, 3, 2),
+    )
+    const rep = run(out, src)
+    expect(rowsOf(rep)).toEqual([
+      [`${a} 0`, true, undefined],
+      [`${a} 1`, true, undefined],
+      [`${a} 2`, false, 'ma'],
+      [`${b} 0`, false, 'mb'],
+      [`${b} 1`, true, undefined],
+    ])
+    expect(check(rep, out).xml).toContain('tests="5" failures="2"')
+  })
+
+  it('claims the row of a failing streamed case (known FAIL status) from its own group', () => {
+    const { src, fn } = paramsSrc([{ name: 'short p', values: [1, 2] }])
+    const entries = [
+      { shown: 'short p 0', status: 'PASS', line: fn[0] },
+      { shown: 'short p 1', status: 'FAIL', line: fn[0] },
+    ]
+    const out = output('S', entries, rowEntry('[2]', 2, 'm2'), summaryOf(2, 1, 1))
+    const rep = run(out, src)
+    printFailures(cfg, out, rep.state.cases, false)
+    expect(printed()).toContain('Failures (1)')
+    expect(check(rep, out).xml).toContain('tests="2" failures="1"')
+  })
+
+  it('never pins a failure of another suite on a pending case: it stays one named failure', () => {
+    const name = x('ok', 70)
+    const { src, fn } = paramsSrc([{ name, values: [1, 2] }])
+    const stray = [...rowEntry('[9]', 2, 'elsewhere')]
+    const out = output(
+      'A',
+      stream(fn[0], 2).map((e) => ({ ...e, shown: name })),
+      stray,
+      summaryOf(3, 2, 1),
+    ).replace(/(\[START TEST REPORT\]\n\n) {2}A [^\n]*/, '$1  Other file:///elsewhere/Other.spec.bs:3')
+    const rep = run(out, src)
+    expect(rep.state.cases.every((c) => c.ok)).toBe(true)
+    const { xml } = check(rep, out)
+    expect(xml).toContain('tests="3" failures="1"')
+    expect(xml).toMatch(/<testcase name="[^"]*\[9\] \(@params row, line 2\)"><failure>elsewhere/)
+    printFailures(cfg, out, rep.state.cases, false)
+    expect(printed()).toContain('Failures (1)')
+  })
+})
+
+describe('placing report entries', () => {
+  const name = x('inh', 70)
+  const { src, fn } = paramsSrc([{ name, values: [1, 2] }])
+  const rows = (suite) => [0, 1].map(() => ({ suite, shown: name, status: null, line: fn[0] }))
+  const parts = (suite) => output(suite, rows(suite), [], '').split('\n')
+
+  it('tells inherited tests apart by the suite of the report header (one Location, two suites)', () => {
+    const a = parts('A').join('\n')
+    const b = parts('B').join('\n')
+    const out =
+      a +
+      '\n' +
+      b +
+      `\n [START TEST REPORT]\n\n  A ${at(3)}\n  B ${at(3)}\n  |-d\n` +
+      rowEntry('[2]', 2, 'mb').join('\n') +
+      '\n' +
+      summaryOf(4, 3, 1)
+    const rep = run(out, src)
+    expect(rep.state.cases.map((c) => [c.suite, c.ok])).toEqual([
+      ['A', true],
+      ['A', true],
+      ['B', true],
+      ['B', false],
+    ])
+  })
+
+  it('does not fail a case whose own END marker says PASS: the entry stays a failure of its own', () => {
+    const short = paramsSrc([{ name: 'short p', values: [1, 2] }])
+    const entries = [0, 1].map((i) => ({ shown: `short p ${i}`, status: 'PASS', line: short.fn[0] }))
+    const out = output('S', entries, rowEntry('[2]', 2, 'm2'), summaryOf(2, 1, 1))
+    const rep = run(out, short.src)
+    expect(rep.state.cases.every((c) => c.ok)).toBe(true)
+    expect(laneFailures(out, rep.state.failed, rep.state.cases).failed).toBe(1)
+    printFailures(cfg, out, rep.state.cases, false)
+    expect(printed()).toContain('Failures (1)')
+  })
+
+  it('passes a case when the run was cut after the report but before the summary', () => {
+    const out = output('S', rows('S'), rowEntry('[2]', 2, 'm2'), '')
+    const rep = run(out, src)
+    expect(rep.state.cases.map((c) => c.ok)).toEqual([true, false])
+  })
+
+  it('prefers the exact entry of a case over a same-named entry without a location', () => {
+    const long = x('same', 80)
+    const text = [
+      '> SUITE: S>>>>>>>>>>',
+      startMark(long),
+      `  Location: ${at(2)}`,
+      endMark(long, null),
+      startMark(long),
+      endMark(long, null),
+      ' [START TEST REPORT]',
+      '',
+      `  S ${at(3)}`,
+      `  - |--${long.slice(0, 49)}.....FAIL (7ms)`,
+      '  |   |--Error Message: no location',
+      '  | ',
+      ...failEntry(long, 2, 'with location'),
+      summaryOf(2, 0, 2),
+    ].join('\n')
+    const rep = run(text, itLine(long, '    function _()', '    end function'))
+    expect(rep.state.cases.map((c) => c.message)).toEqual(['with location', 'no location'])
+  })
+})
+
+describe('the report tree parser stops each entry at its own block', () => {
+  const { parseEngineOutput } = require('../lib/rooibos-output.js')
+  const real = (lines) => parseEngineOutput(lines.join('\n')).failures
+  it('does not read the next group header Test location into a row (separator between)', () => {
+    const [row] = real([...rowEntry('[3]', 3, 'ma'), ...groupHeader('gb', 16), ...rowEntry('[1]', 9, 'mb')])
+    expect(row).toMatchObject({ loc: '', paramLine: 3, message: 'ma' })
+  })
+  it('stops at a group header even without a separator', () => {
+    const [first] = real(['  - |--first one : ....FAIL (1ms)', '  |   |--Error Message: m1', ...groupHeader('gb', 16)])
+    expect(first.loc).toBe('')
+  })
+  it('reads the Test location, Param Line, message and suite of an entry', () => {
+    const out = [`  Suite ${at(3)}`, ...failEntry('named test', 10, 'mm'), ...rowEntry('[1]', 4, 'rr')]
+    const [named, row] = real(out)
+    expect(named).toMatchObject({ suite: 'Suite', loc: at(10), message: 'mm', paramLine: null })
+    expect(row).toMatchObject({ paramLine: 4, message: 'rr', loc: '' })
   })
 })
 
@@ -373,5 +548,18 @@ describe('the device lane settles cut END markers the same way', () => {
     expect(code).toBe(1)
     expect(xml).toContain('tests="2" failures="1"')
     expect(xml).toContain('(unreported test 1)')
+  })
+
+  it('prints no more passed than Rooibos counted', async () => {
+    const out =
+      output(
+        'Dev',
+        [0, 1, 2].map((i) => ({ shown: `short ${i}`, status: 'PASS', line: 2 + i })),
+        failEntry('stray', 40, 'stray failed'),
+        summaryOf(3, 2, 1),
+      ) + '\n[Rooibos Result]\n'
+    const { code } = await runDevice(out, src)
+    expect(code).toBe(1)
+    expect(printed()).toContain('2 passed, 1 failed')
   })
 })

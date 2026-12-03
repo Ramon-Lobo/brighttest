@@ -72,13 +72,17 @@ Versions follow semver; while on 0.x, a minor release may contain breaking chang
 ### Fixes
 - **Headless:** a passing test whose `@it` name is 59 characters or longer is no longer dropped from the terminal
   list and the `--junit` file in a project with an `@SGNode` suite (the summary still counted it). A failing
-  long-named test keeps its full name, `classname` and `file`, a failing `@params` row of a long name is reported as
-  that row, and two long names that share a prefix stay apart. When Rooibos's summary counts more tests than could be
-  named (for example a stream line lost on a flaky connection), the JUnit file gets one failing `(unreported test N)`
-  entry each and the run fails instead of silently undercounting. A case whose status was cut off and that has no
-  report to read (the run ended early) is failed, not passed. Cases whose end marker lost its status are listed after
-  the stream, under their suite, once the report is read. The printed passed count never exceeds Rooibos's own.
-  Verified on the headless and `--coverage` lanes; the device lane runs the same code but has not yet been run on hardware.
+  long-named test keeps its full name, `classname` and `file` when its name can be read back from the spec, and two
+  long names that share a prefix stay apart. A failing `@params` row of such a test is placed by the source line of its
+  `@params(...)` annotation (never by its printed label); when it cannot be placed (the assertion's spec file is not
+  readable, or the report names a suite that did not stream) it is listed as its own failure, labelled with its suite and
+  `@params` line, and the run still fails. When Rooibos's summary counts more tests than were named (for example a
+  stream line lost on a flaky connection), the JUnit file gets one failing `(unreported test N)` entry for each missing
+  count and the run fails instead of silently undercounting; the entry does not say which test is missing. A case whose
+  status was cut off and that has no report to read (the run ended early) is failed, not passed. Cases whose end marker
+  lost its status are listed after the stream, under their suite, once the report is read. The printed passed count
+  never exceeds Rooibos's own. Verified on the headless and `--coverage` lanes; the device lane runs the same code but
+  has not yet been run on hardware.
 - **E2E:** `focus:` steers by scene-space positions (a node's `bounds` plus its ancestors' `translation`) instead of
   parent-relative bounds, so a target in another row of nested `LayoutGroup`s is reached instead of oscillating
   Right/Left until `maxPresses`. Scale and rotation are not applied. Raw `bounds` in selectors are unchanged.

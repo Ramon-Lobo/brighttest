@@ -45,9 +45,7 @@ end function
   64 in the start marker, and the end marker loses its `(PASS)`/`(FAIL)` marker). brighttest builds each case from the
   start marker, takes its status from the tree, and reads a still-cut name back from the spec file, so a failing case
   keeps its full name, suite and file in the terminal and in `--junit`.
-- **Limits:** a name built at run time (not a literal `@it("...")` on one line) stays cut. A case brighttest cannot match
-  to the report, or a stream line lost on a flaky device connection, fails the run as one `(unreported test N)` entry in
-  JUnit instead of being silently missing. The device lane uses the same code but has not yet been run on hardware.
+- **Limits:** a name built at run time (not a literal `@it("...")` on one line) stays cut, and a doubled quote in a name prints as `''` in Rooibos's markers. A failing `@params` row is placed by the source line of its `@params(...)` annotation; one that cannot be placed is listed as its own failure labelled with its suite and line (the run still fails). When Rooibos counts more tests than brighttest could name, the run fails with one `(unreported test N)` entry in JUnit per missing count (it does not say which test). The device lane uses the same code but has not yet been run on hardware.
 - **Fix:** none needed. Short names still read better in reports.
 
 ## Assertions
