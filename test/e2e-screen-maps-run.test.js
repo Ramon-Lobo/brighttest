@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { focusTo } from '../lib/e2e/navigate.js'
 import { parseTree } from '../lib/e2e/sgnodes.js'
 import { indexTree } from '../lib/e2e/focus-graph.js'
-import { recognize, validateMap } from '../lib/e2e/screen-maps.js'
+import { recognize, validateMap, labelPath } from '../lib/e2e/screen-maps.js'
 import { RouteFacts } from '../lib/e2e/route-facts.js'
 
 // A fake device driven by a table of screens. Each screen lists its nodes (id, x, y, subtype, size) and what a key
@@ -679,6 +679,13 @@ describe('map review fixes', () => {
 })
 
 describe('file labels print with forward slashes', () => {
+  it('labelPath converts relative and Windows-style absolute labels', () => {
+    expect(labelPath('flows\\screens\\a.screen.json')).toBe('flows/screens/a.screen.json')
+    expect(labelPath('C:\\proj\\flows\\a.screen.json')).toBe('C:/proj/flows/a.screen.json')
+    expect(labelPath('flows/screens/a.screen.json')).toBe('flows/screens/a.screen.json')
+    expect(labelPath('/abs/outside/a.screen.json')).toBe('/abs/outside/a.screen.json')
+  })
+
   const back = (map) => ({ ...entry(map), label: `flows\\screens\\${map.name}.screen.json` })
 
   it('in a drift message', async () => {
