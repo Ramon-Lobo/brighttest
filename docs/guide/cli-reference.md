@@ -64,13 +64,17 @@ feature; nothing on this page is a claim of device verification.
 | `-v`, `--version` / `-h`, `--help` | Print the version / help and exit 0 |
 
 Exit codes: `0` all tests passed, `1` a failure (including a crashed test, a device run with no result line, a
-timeout or idle abort), `2` usage or engine-resolution error (an unreadable `brighttest.json` currently exits 1; a `--config` path that does not exist is ignored and the defaults are used), and the lease codes `75`, `77`, `78`
+timeout or idle abort), `2` usage or engine-resolution error (an unreadable `brighttest.json` currently exits 1; a `--config` path that does not exist is ignored and the defaults are used), `3` a headless coverage run whose tests all passed but whose coverage step failed (no LCOV; see
+[the troubleshooting entry](/guide/troubleshooting#headless-coverage-says-coverage-step-failed)), and the lease codes `75`, `77`, `78`
 ([device lease](/guide/device-lease#exit-codes)). The engine build is chosen by `BRIGHTTEST_ENGINES`
 (`auto|patched|stock|<package>`) or `engines` in `brighttest.json`; the environment wins. A package name of the other engine kind picks the same flavor of this kind.
 
 Engine heap: the headless scene, coverage and cross-check lanes start the engine with `--max-old-space-size` set to
 `engineHeapMb` (integer MB, at least 256) from `brighttest.json`. Unset, the default is the smaller of 8192 and
-three quarters of the machine's memory (the container limit when one applies), never below 512. The fast headless
+three quarters of the machine's memory (the container limit when one applies), never below 512. With `--coverage` the
+cap applies to each of the engine's worker isolates, so the default there is half of three quarters of the memory,
+raised to 4096 when that is less, and never above 8192, three quarters of the memory, or below 512. With `--coverage`,
+a 7.9 GB machine gets 4096, a 16 GB machine 6144, a 24 GB or larger machine 8192. The fast headless
 lane (no `@SGNode` specs) keeps the engine's own default heap unless the key is set. A bad value exits 2 on the
 headless lanes only; a value above the machine's memory is used with one warning line.
 
