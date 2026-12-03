@@ -381,6 +381,8 @@ screen. Optional: a flow with none behaves as above. Draft one with `e2e screens
 
 **Edges in the plan.** Map edges rank above geometry and below what the run has observed. A `when` edge that holds beats an unconditional one. A `to` list accepts any node (landing on another re-plans). `null` means a key known to do nothing; `{ screen }` is a way out. `composites` give the presses a list or keyboard takes. Every press is still verified by a settled read.
 
+**Partial maps.** A (node, key) pair the map does not list gets a geometry edge. Routes are compared by out-of-beam guesses, then presses, then unknown edges, so a short geometry bet can beat a longer all-map route. On the flat panel fixture a partial map took 13 presses (`map 11, geometry 1, reverse 1`: `fieldC` + `Down` was guessed and swallowed); the complete map took 10. Remedies: list the blocked key as a `null` edge (`{ "from": "fieldC", "key": "Down", "to": null }`), list every blocked key, or set `"complete": true` when every exit is listed (geometry edges are dropped; with no listed route the step fails with `no route to <target> ... its map is complete and lists none`). Move kinds: `map`, `hint`, `observed`, `reverse` (the opposite press after leaving the screen, or the reverse of a move seen earlier), `geometry`, `explore`.
+
 **ROUTE_DRIFT.** A press that contradicts the recognised map fails the step at once (no retry):
 
 ```text

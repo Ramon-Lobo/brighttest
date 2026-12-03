@@ -308,6 +308,24 @@ do nothing, so the planner will not try it. An edge to `{ screen }` is a way out
 presses a list or keyboard takes before focus leaves it. Every press is still followed by a settled read; the map predicts, it
 never replaces the read.
 
+### Partial maps fall back to geometry
+
+A (node, key) pair the map does not list gets a geometry edge, as without a map. The planner compares routes by
+out-of-beam guesses first, then presses, then unknown edges, so a short geometry bet can beat a longer route made only of
+map edges, and a wrong bet costs presses. On the flat panel fixture a partial map gave 13 presses (`map 11, geometry 1,
+reverse 1`): `fieldC` + `Down` was guessed and swallowed, and the navigator had to undo and re-plan. The complete map
+gave 10. Three remedies:
+
+- list the blocked key as a `null` edge: `{ "from": "fieldC", "key": "Down", "to": null }`;
+- list every blocked key on the screen;
+- set `"complete": true` once every exit is listed. A complete map drops geometry edges for its screen, so only map and
+  observed moves are planned; if no listed route reaches the target the step fails with `no route to <target> ... its
+  map is complete and lists none`.
+
+Move kinds in the step detail are `map`, `hint`, `observed`, `reverse`, `geometry` and `explore`. `reverse` is the
+opposite-key press after leaving the screen, and also a move taken as the reverse of a move seen earlier (this run, or a
+map edge).
+
 ### When the device disagrees: ROUTE_DRIFT
 
 If a press contradicts the recognised map, the step fails at once with code `ROUTE_DRIFT` and no retry:
