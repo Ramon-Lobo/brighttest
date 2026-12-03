@@ -232,6 +232,172 @@ describe('failing @params rows of long names (real report shapes)', () => {
   })
 })
 
+describe('@params shapes that need more than a plain annotation list', () => {
+  const name = x('sh', 70)
+  const rowsOf = (rep) => rep.state.cases.map((c) => [c.status, c.ok])
+  // source: annotation lines (written as given), then @it and the function; fn is the function's line
+  const build = (annotations) => {
+    const src = [
+      ...annotations,
+      `    @it("${name}")`,
+      '    function _(v, w)',
+      '      m.assertTrue(true)',
+      '    end function',
+    ]
+    return { src, fn: annotations.length + 2 }
+  }
+  const stream = (fn, n) => Array.from({ length: n }, () => ({ shown: name, status: null, line: fn }))
+  const junitOf = (rep, out) => {
+    const junit = path.join(dir, 'sh.xml')
+    const failed = laneFailures(out, rep.state.failed, rep.state.cases).failed
+    buildRooibosJunit({ junit, cases: rep.state.cases, out, failed, crash: null, sawResult: true, lane: 'headless' })
+    return fs.readFileSync(junit, 'utf8')
+  }
+
+  it('places a crashed row (no Param Line) by Crashed at and its label: row 1 of three', () => {
+    const { src, fn } = paramsSrc([{ name, values: [1, 2, 3] }])
+    const crash = [
+      `  |   |--[2] : ..............................................CRASH (-1ms)`,
+      `  |     |--Crashed at: ${at(fn[0])}`,
+      '  |     |',
+      "  |     |--Message: 'Dot' Operator attempted with invalid component",
+      '  |     |--Stack trace: ',
+      '  |       pkg:/source/tests/S.spec.brs(7)',
+      '  | ',
+    ]
+    const out = output('S', stream(fn[0], 3), crash, summaryOf(3, 2, 0).replace('Crashed: 0', 'Crashed: 1'))
+    const rep = run(out, src)
+    expect(rowsOf(rep)).toEqual([
+      ['PASS', true],
+      ['CRASH', false],
+      ['PASS', true],
+    ])
+    expect(junitOf(rep, out)).toContain('tests="3" failures="1"')
+  })
+
+  it('places a crashed row in the right group when two tests precede it', () => {
+    const { src, fn } = paramsSrc([
+      { name: 'first test', values: [1, 2] },
+      { name, values: [1, 2, 3] },
+    ])
+    const crash = [
+      '  |   |--[3] : ......CRASH (-1ms)',
+      `  |     |--Crashed at: ${at(fn[1])}`,
+      '  |     |--Message: boom',
+      '  | ',
+    ]
+    const entries = [
+      ...Array.from({ length: 2 }, () => ({ shown: x('first test', 70), status: null, line: fn[0] })),
+      ...stream(fn[1], 3),
+    ]
+    const out = output('S', entries, crash, summaryOf(5, 4, 0).replace('Crashed: 0', 'Crashed: 1'))
+    expect(rowsOf(run(out, src))).toEqual([
+      ['PASS', true],
+      ['PASS', true],
+      ['PASS', true],
+      ['PASS', true],
+      ['CRASH', false],
+    ])
+  })
+
+  it('does not guess between two rows with the same params: both fail as result unknown', () => {
+    const { src, fn } = paramsSrc([{ name, values: [1, 1] }])
+    const crash = [
+      '  |   |--[1] : ......CRASH (-1ms)',
+      `  |     |--Crashed at: ${at(fn[0])}`,
+      '  |     |--Message: boom',
+      '  | ',
+    ]
+    const out = output('S', stream(fn[0], 2), crash, summaryOf(2, 1, 0).replace('Crashed: 0', 'Crashed: 1'))
+    const rep = run(out, src)
+    expect(rep.state.cases.map((c) => c.reason && c.reason.slice(0, 15))).toEqual([
+      'result unknown:',
+      'result unknown:',
+    ])
+  })
+
+  it('reads an annotation that continues on the next line (first row, then last row)', () => {
+    const first = build(['    @params(1,', '      3)', '    @params(2, 3)'])
+    const out1 = output('S', stream(first.fn, 2), rowEntry('[1,3]', 1, 'm'), summaryOf(2, 1, 1))
+    expect(rowsOf(run(out1, first.src))).toEqual([
+      ['FAIL', false],
+      ['PASS', true],
+    ])
+    const last = build(['    @params(1, 0)', '    @params(2,', '      3)'])
+    const out2 = output('S', stream(last.fn, 2), rowEntry('[2,3]', 2, 'm'), summaryOf(2, 1, 1))
+    expect(rowsOf(run(out2, last.src))).toEqual([
+      ['PASS', true],
+      ['FAIL', false],
+    ])
+  })
+
+  it('counts only the @onlyParams rows when there are any', () => {
+    const one = build(['    @params(1)', '    @params(2)', '    @onlyParams(3)'])
+    expect(rowsOf(run(output('S', stream(one.fn, 1), rowEntry('[3]', 3, 'm'), summaryOf(1, 0, 1)), one.src))).toEqual([
+      ['FAIL', false],
+    ])
+    const two = build(['    @params(1)', '    @onlyParams(2)', '    @onlyParams(3)'])
+    expect(rowsOf(run(output('S', stream(two.fn, 2), rowEntry('[3]', 3, 'm'), summaryOf(2, 1, 1)), two.src))).toEqual([
+      ['PASS', true],
+      ['FAIL', false],
+    ])
+  })
+
+  it('never shows a row as passed when the spec is unreadable: its rows fail as result unknown, in the file count', () => {
+    const { src, fn } = paramsSrc([{ name, values: [10, 20, 30] }])
+    const gone = output(
+      'S',
+      stream(fn[0], 3),
+      [...rowEntry('[20]', 2, 'm20'), ...rowEntry('[30]', 3, 'm30')],
+      summaryOf(3, 1, 2),
+    )
+      .split(pathToFileURL(file).href)
+      .join('file:///C:/proj/Spec.spec.bs')
+    const rep = run(gone, src)
+    expect(rep.state.cases.every((c) => !c.ok)).toBe(true)
+    expect(rep.state.cases[0].reason).toMatch(/^result unknown: .*@params row/)
+    const xml = junitOf(rep, gone)
+    expect(xml).toContain('tests="3"')
+    expect(xml).not.toContain('(@params row, line')
+  })
+
+  it('fails a row whose label matches no annotation (floats, objects): result unknown, not passed', () => {
+    const { src, fn } = paramsSrc([{ name, values: [1, 2] }])
+    const crash = [
+      '  |   |--[2.5] : ......CRASH (-1ms)',
+      `  |     |--Crashed at: ${at(fn[0])}`,
+      '  |     |--Message: boom',
+      '  | ',
+    ]
+    const out = output('S', stream(fn[0], 2), crash, summaryOf(2, 1, 0).replace('Crashed: 0', 'Crashed: 1'))
+    const rep = run(out, src)
+    expect(rep.state.cases.every((c) => !c.ok)).toBe(true)
+    expect(junitOf(rep, out)).toContain('tests="2"')
+  })
+
+  it('reads a name back through the quote form Rooibos prints in its markers', () => {
+    const quoted = 'say "hi" ' + 'q'.repeat(70)
+    const src = [`    @it("${quoted.replace(/"/g, '""')}")`, '    function _()', '    end function']
+    const out = output('Q', [{ shown: quoted.replace(/"/g, "''"), status: null, line: 2 }], [], summaryOf(1, 1, 0))
+    expect(run(out, src).state.cases[0].name).toBe(quoted)
+  })
+
+  it('keeps a failed @params row whose label equals the name of a streamed case', () => {
+    const o = output('Other', [], rowEntry('[2]', 2, 'x'), summaryOf(2, 1, 1))
+    const junit = path.join(dir, 'ac.xml')
+    buildRooibosJunit({
+      junit,
+      cases: [{ suite: 'S', name: '[2]', ok: true }],
+      out: o,
+      failed: 1,
+      crash: null,
+      sawResult: true,
+      lane: 'headless',
+    })
+    expect(fs.readFileSync(junit, 'utf8')).toMatch(/\(@params row, line 2\)"><failure>x/)
+  })
+})
+
 describe('placing report entries', () => {
   const name = x('inh', 70)
   const { src, fn } = paramsSrc([{ name, values: [1, 2] }])
