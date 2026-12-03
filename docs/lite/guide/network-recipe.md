@@ -34,7 +34,7 @@ The first matching rule wins; a later rule is tried first. `times: 1` stops a ru
 | Where | How |
 |---|---|
 | Spec or flow | `BTNet_requests()`, or `waitForRequest` / `assertRequest` steps. Redacted log after a run: `.brighttest/net/last-run.ndjson` |
-| Agent | MCP `net_requests`: method, url, status, duration, `mocked`, headers with credentials redacted. Filter by `method`, `url` glob or `status` |
+| Agent | MCP `net_requests`: method, url, status, duration, `bytes`, `mocked`, headers with credentials redacted. Filter by `method`, `url` glob or `status` |
 | No proxy path (backend cannot use the hub) | Observe-only build, below |
 
 ### Observe-only mode

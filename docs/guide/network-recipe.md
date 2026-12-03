@@ -25,7 +25,7 @@ An agent can add a rule without a file through the MCP tool `net_mock` (see the 
 
 - Spec or flow: `BTNet_requests()` or the `waitForRequest` / `assertRequest` steps. After a run, the redacted log is
   in `.brighttest/net/last-run.ndjson`.
-- Agent: the MCP tool `net_requests` lists method, url, status, duration, whether a mock answered (`mocked`), and the
+- Agent: the MCP tool `net_requests` lists method, url, status, duration, response `bytes`, whether a mock answered (`mocked`), and the
   headers with credentials redacted. Filter by `method`, `url` glob or `status`.
 - No proxy path available (a backend that cannot go through the hub): build with observe-only mode. Set
   `instrument.net.observe: true` in your brighttest config. The build then never contacts the hub and never rewrites a

@@ -215,7 +215,7 @@ describe('/api/net/requests', () => {
     expect(raw.json.requests[0].url).toContain('abc123secret')
   })
 
-  it('strips URL userinfo from redacted rows (list, lite and entry) and leaves raw=1 as logged', async () => {
+  it('strips URL userinfo from redacted list rows (full and lite) and leaves raw=1 as logged', async () => {
     harness.proxy.ruleSet.add({ id: 'ui', url: 'https://api.example.test/v1/ui*', status: 200, json: { ok: true } })
     const r = await request(harness.base + 'https://bob:hunter2@api.example.test/v1/ui?page=1')
     expect(r.status).toBe(200)
@@ -229,6 +229,22 @@ describe('/api/net/requests', () => {
     }
     const raw = await req('GET', '/api/net/requests?raw=1')
     expect(raw.json.requests[0].url).toContain('bob:hunter2@')
+  })
+
+  it('strips URL userinfo from the entry detail and the HAR, and keeps raw=1 detail as logged', async () => {
+    harness.proxy.ruleSet.add({ id: 'ui2', url: 'https://api.example.test/x*', status: 200, json: { ok: true } })
+    expect((await request(harness.base + 'https://bob:hunter2@api.example.test/x')).status).toBe(200)
+    const id = (await req('GET', '/api/net/requests')).json.requests[0].id
+    const ent = await req('GET', `/api/net/entry?id=${encodeURIComponent(id)}`)
+    expect(ent.status).toBe(200)
+    expect(ent.text).not.toContain('hunter2')
+    expect(ent.json.url).toContain('api.example.test/x')
+    const har = await req('GET', '/api/net/har')
+    expect(har.status).toBe(200)
+    expect(har.text).not.toContain('hunter2')
+    expect(har.text).toContain('api.example.test/x')
+    const raw = await req('GET', `/api/net/entry?id=${encodeURIComponent(id)}&raw=1`)
+    expect(raw.json.url).toContain('bob:hunter2@')
   })
 
   it('carries no hello fields as numbers when the hub reports none', async () => {

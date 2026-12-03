@@ -268,6 +268,21 @@ describe('MCP net tools', () => {
     expect(payload(res).requests[0].url).toContain('api.example.test/x')
   })
 
+  it('an invalid instrument.net.unmatched is ignored: the net tools work and the proxy keeps its default', async () => {
+    const cwd = tmpdir('bt-mcp-badpolicy-')
+    fs.writeFileSync(
+      path.join(cwd, 'brighttest.json'),
+      JSON.stringify({ instrument: { net: { unmatched: 'sometimes' } } }),
+    )
+    const { a } = await bootStub('healthy')
+    const c = startMcp({ a, cwd })
+    await c.initialize()
+    expect(c.server.session.netPassthroughConfig()).toEqual({})
+    expect(c.server.session.netRedactConfig()).toEqual({})
+    expect(isErr(await c.tool('net_requests'))).toBe(false)
+    expect(isErr(await c.tool('net_mock', { match: { url: '**/x' }, respond: { status: 200 } }))).toBe(false)
+  })
+
   it('net_requests rows carry bytes and keep the existing fields', async () => {
     const { c, hit } = await ready()
     expect(isErr(await c.tool('net_mock', { match: { url: '**/a' }, respond: { status: 200, body: 'hello' } }))).toBe(
@@ -276,6 +291,8 @@ describe('MCP net tools', () => {
     await hit('/a')
     const row = payload(await c.tool('net_requests')).requests[0]
     expect(row.bytes).toBe(5)
+    expect(row).not.toHaveProperty('host')
+    expect(row).not.toHaveProperty('path')
     for (const k of ['id', 'method', 'url', 'status', 'ms', 'source', 'mocked', 'rule', 'error', 'headers'])
       expect(row, k).toHaveProperty(k)
     expect(row.mocked).toBe(true)
