@@ -233,7 +233,11 @@ describe('app_state', () => {
   async function readWith(trees) {
     const { appState } = require('../lib/mcp/device-tools.js')
     const device = { ecpGet: async (p) => ({ text: p.includes('node-id=__bt_agent') ? trees.agent : trees.all }) }
-    const self = { limits: { maxStateBytes: 128 * 1024 }, withDevice: (call, fn) => fn({ device }) }
+    const self = {
+      limits: { maxStateBytes: 128 * 1024 },
+      loadCfg: () => ({}),
+      withDevice: (call, fn) => fn({ device }),
+    }
     try {
       return { ok: await appState(self, {}, undefined) }
     } catch (e) {

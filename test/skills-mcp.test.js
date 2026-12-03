@@ -60,6 +60,7 @@ describe('using-brighttest-mcp skill matches the MCP server (TP-MCP-15)', () => 
       ['session', 'common', 'device-tools', 'net-tools', 'builds-tools', 'perf-tools', 'flow-path']
         .map((f) => fs.readFileSync(path.join(__dirname, '..', 'lib', 'mcp', f + '.js'), 'utf8'))
         .join('') +
+      fs.readFileSync(path.join(__dirname, '..', 'lib', 'e2e', 'appstate.js'), 'utf8') + // the state read errors (readStateView)
       fs.readFileSync(path.join(__dirname, '..', 'lib', 'e2e', 'state-steps.js'), 'utf8') // STATE_CMD_FAILED / STATE_ACK_TIMEOUT pass through from the state layer
     const sect = SKILL.slice(SKILL.indexOf('## Typed errors'), SKILL.indexOf('## Suggested loop'))
     const codes = ticks(sect).filter((c) => /^[A-Z_]+$/.test(c))
