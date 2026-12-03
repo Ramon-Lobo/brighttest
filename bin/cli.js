@@ -578,14 +578,16 @@ Usage:
                                [--update <file>] [--force] [--as <agent>] [--purpose <text>] [--wait <dur>]
 
   check   Load and validate every screen map offline (no device, no lease, no network). Default path:
-          the first folder of the project's e2e.screens setting, else flows/screens/ in the current directory.
+          flows/screens/ in the current directory (the e2e.screens setting is not read by the offline check).
           Each finding prints with its JSON pointer.
-          With --host: also one read-only tree read under the device lease (no key presses, no Home presses) that
+          With --host: the maps are the ones named, else the e2e.screens setting, else flows/screens/. Also one read-only tree read under the device lease (no key presses, no Home presses) that
           reports which map recognises the screen now and which of its refs do not resolve. Recognition there is
           by name only: a map is recognised when its name is the id of the outermost visible node above the focused
           one. The full match rules are not applied yet.
   learn   Capture a draft map of the screen the device is showing, using arrow keys only (never Select, Back or
-          Home). Takes the device lease and sends no Home presses, so put the device on the screen first.
+          Home). Takes the device lease and sends no Home presses, so put the device on the screen first. The lease
+          is released while the question waits and taken again before the first press (the app, dialog and focus
+          are checked again then).
           It refuses (exit 2) when the app (or --app) is not in front, a system dialog is in front, or nothing is
           focused. It prints the plan (screen label, focused node, candidates, match rule, keys, budget), then
           asks "Press arrow keys on this screen (up to <budget>)? [y/N]" on a terminal. Without a terminal it
@@ -608,19 +610,22 @@ Options:
   --inner-cap <n>    (learn) Most presses to spend draining one inner list axis (default 12)
   --update <file>    (learn) Explore again and print the diff against that map. Writes only with --force.
                      The diff lists edges the file has and this run did not observe as "not observed": the
-                     merge keeps them. Kept as they are: complete, provenance, match, ref and note
+                     merge keeps them (an edge whose key this run saw wrap is "dropped"). Kept as they are: complete, provenance, match, ref and note
   --force            (learn) Overwrite the output file, or write the --update merge
   --as <agent>, --purpose <text>, --wait <dur>   Device lease options (see: device --help)
 
 A folder literally named screens must be given as ./screens (a bare "e2e screens" is this command).
 
-Exit codes: 0 ok (a partial draft that was written also exits 0)
+Exit codes: 0 ok (a draft written after a complete run, or one that ended on the press budget, the wall clock or
+              unreachable nodes, also exits 0)
             2 usage error, a path that does not exist, or a refusal (app not in front, dialog, nothing focused,
               no terminal and no --yes, output exists without --force, not confirmed)
             3 a map is invalid, unreadable, or a directory holds no maps; or the draft/merge failed validation
             75 the device is busy (lease wait ended)
             130 stopped with Ctrl-C (the partial draft is written first)
-            1 unexpected error (including a run that stopped on a device error)
+            1 unexpected error, or a run that stopped abnormally (it left the screen and could not return, the app
+              left, a dialog or a crash appeared, focus was lost, or a device error); the draft is still written
+              and the stop reason printed
 `
 const SCREENS_ACTIONS = {
   check(args, o) {
@@ -649,6 +654,25 @@ const SCREENS_ACTIONS = {
     return require('../lib/e2e/screens-cli').learn(args, o, { cfg: loadConfigOrExit(process.cwd(), null) })
   },
 }
+const SCREENS_ACTION_FLAGS = {
+  check: ['json', 'host'],
+  learn: [
+    'name',
+    'host',
+    'app',
+    'out',
+    'update',
+    'keys',
+    'maxPresses',
+    'innerCap',
+    'dryRun',
+    'yes',
+    'force',
+    'as',
+    'purpose',
+    'wait',
+  ],
+}
 function runScreens(rest) {
   const r = parseFlags(SCREENS_SPEC, rest)
   if (r.values.help) {
@@ -659,6 +683,10 @@ function runScreens(rest) {
   const errors = [...r.errors]
   if (!action) errors.push(`needs an action: ${Object.keys(SCREENS_ACTIONS).join(', ')}`)
   else if (!Object.hasOwn(SCREENS_ACTIONS, action)) errors.push(`unknown action "${action}"`)
+  if (!errors.length && Object.hasOwn(SCREENS_ACTION_FLAGS, action))
+    for (const key of Object.keys(r.values))
+      if (!SCREENS_ACTION_FLAGS[action].includes(key))
+        errors.push(`${SCREENS_SPEC[key].flags[0]} is not an option of "${action}"`)
   if (errors.length) return usageErrors('e2e screens', errors)
   return SCREENS_ACTIONS[action](args, r.values)
 }

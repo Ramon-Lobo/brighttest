@@ -1,16 +1,21 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { spawnSync } from 'node:child_process'
-import screensCli from '../lib/e2e/screens-cli.js'
+import { PassThrough } from 'node:stream'
+import { createRequire } from 'node:module'
+
+const require = createRequire(import.meta.url)
+const screensCli = require('../lib/e2e/screens-cli.js')
+const learnLib = require('../lib/e2e/screen-learn.js')
 
 const CLI = path.resolve(__dirname, '..', 'bin', 'cli.js')
-const { learn, checkHost } = screensCli
+const { learn, checkHost, defaultAsk, stopCode, printDiff, outputDir } = screensCli
 
 // A fake device showing one column of three buttons: a (top), b, c. Up and Down move focus, Left and Right are blocked.
 function fakeDevice({ app = 'dev', root = 'MainScene', focus = 'a', ids = ['a', 'b', 'c'] } = {}) {
-  const dev = { keys: [], reads: 0, focus }
+  const dev = { keys: [], reads: 0, focus, app, root }
   const xml = () => {
     const nodes = ids
       .map(
@@ -18,13 +23,13 @@ function fakeDevice({ app = 'dev', root = 'MainScene', focus = 'a', ids = ['a', 
           `<Button name="${id}" bounds="{100, ${100 + i * 100}, 100, 60}" focusable="true" visible="true"${id === dev.focus ? ' focused="true"' : ''}/>`,
       )
       .join('')
-    return `<sgnodes><status>OK</status><All_Nodes><${root} name="scene" bounds="{0, 0, 1920, 1080}" visible="true">${nodes}</${root}></All_Nodes></sgnodes>`
+    return `<sgnodes><status>OK</status><All_Nodes><${dev.root} name="scene" bounds="{0, 0, 1920, 1080}" visible="true">${nodes}</${dev.root}></All_Nodes></sgnodes>`
   }
   dev.ecpGet = async () => {
     dev.reads++
     return { status: 200, text: xml() }
   }
-  dev.activeApp = async () => ({ id: app, home: false })
+  dev.activeApp = async () => ({ id: dev.app, home: false })
   dev.keypress = async (key) => {
     dev.keys.push(key)
     const i = ids.indexOf(dev.focus)
@@ -201,6 +206,377 @@ describe('screens learn', () => {
   })
 })
 
+describe('screens learn: lease, prompt and fresh checks', () => {
+  const tty = (dev, ask, extra = {}) => deps(dev, { isTTY: true, ask, ...extra })
+
+  it('does not hold the lease while the prompt waits, and takes it again with the same options', async () => {
+    const dev = fakeDevice()
+    const during = []
+    const code = await learn(
+      [],
+      { ...base, as: 'dev#1', purpose: 'p', wait: '5s' },
+      tty(dev, async () => (during.push([...log]), true)),
+    )
+    expect(code).toBe(0)
+    expect(during[0].filter((l) => l.startsWith('acquire')).length).toBe(1)
+    expect(during[0][during[0].length - 1]).toBe('release')
+    expect(log.filter((l) => l.startsWith('acquire'))).toEqual([
+      'acquire hygiene=false as=dev#1 purpose=p wait=5s',
+      'acquire hygiene=false as=dev#1 purpose=p wait=5s',
+    ])
+    expect(log[log.length - 1]).toBe('release')
+    arrowsOnly(dev)
+  })
+
+  it('exits 75 and presses nothing when the retake finds the device busy', async () => {
+    const dev = fakeDevice()
+    let n = 0
+    const d = tty(dev, async () => true, {
+      acquireForLane: async () => (++n === 1 ? { lease: { release: () => log.push('release') } } : { code: 75 }),
+    })
+    expect(await learn([], base, d)).toBe(75)
+    expect(dev.keys).toEqual([])
+    expect(log).toEqual(['release'])
+  })
+
+  it('checks again after the prompt: a dialog that appeared while it waited stops the run before any press', async () => {
+    const dev = fakeDevice()
+    const code = await learn(
+      [],
+      base,
+      tty(dev, async () => {
+        dev.root = 'SystemDialog'
+        return true
+      }),
+    )
+    expect(code).toBe(2)
+    expect(dev.keys).toEqual([])
+    expect(errs.join('\n')).toMatch(/system dialog/)
+  })
+
+  it('checks again after the prompt: the app leaving and focus going away are caught too', async () => {
+    for (const change of [(d) => (d.app = 'other'), (d) => (d.focus = 'none')]) {
+      const dev = fakeDevice()
+      const code = await learn(
+        [],
+        base,
+        tty(dev, async () => (change(dev), true)),
+      )
+      expect(code).toBe(2)
+      expect(dev.keys).toEqual([])
+    }
+  })
+
+  it('treats a closed prompt (Ctrl-C or end of input) as no: exit 2 with a message', async () => {
+    const dev = fakeDevice()
+    expect(
+      await learn(
+        [],
+        base,
+        tty(dev, () => defaultAsk('q? ', { input: eofInput(), output: new PassThrough() })),
+      ),
+    ).toBe(2)
+    expect(errs.join('\n')).toMatch(/not confirmed/)
+    expect(dev.keys).toEqual([])
+  })
+
+  const eofInput = () => {
+    const input = new PassThrough()
+    setTimeout(() => input.end(), 10)
+    return input
+  }
+  it('reads y and n at the prompt', async () => {
+    for (const [text, want] of [
+      ['y\n', true],
+      ['yes\n', true],
+      ['n\n', false],
+      ['\n', false],
+    ]) {
+      const input = new PassThrough()
+      const p = defaultAsk('q? ', { input, output: new PassThrough() })
+      input.write(text)
+      expect(await p).toBe(want)
+    }
+  })
+
+  it('releases the lease when something throws while it is held', async () => {
+    const dev = fakeDevice()
+    const d = deps(dev, {
+      out: () => {
+        throw new Error('stdout closed')
+      },
+    })
+    await expect(learn([], { ...base, yes: true }, d)).rejects.toThrow('stdout closed')
+    expect(log[log.length - 1]).toBe('release')
+  })
+})
+
+describe('screens learn: Ctrl-C with the real signal wiring', () => {
+  it('keeps the lease until the run has stopped, writes the partial draft, then exits 130', () => {
+    const script = path.join(dir, 'sigint-child.cjs')
+    fs.writeFileSync(
+      script,
+      `
+const path = require('path')
+const root = process.argv[2]
+const registry = require(path.join(root, 'lib/lease/registry.js'))
+const { learn } = require(path.join(root, 'lib/e2e/screens-cli.js'))
+const ids = ['a', 'b', 'c']
+const dev = { focus: 'a', n: 0 }
+const events = []
+dev.ecpGet = async () => ({ status: 200, text: '<sgnodes><status>OK</status><All_Nodes><MainScene name="scene" bounds="{0, 0, 1920, 1080}" visible="true">' +
+  ids.map((id, i) => '<Button name="' + id + '" bounds="{100, ' + (100 + i * 100) + ', 100, 60}" focusable="true" visible="true"' + (id === dev.focus ? ' focused="true"' : '') + '/>').join('') +
+  '</MainScene></All_Nodes></sgnodes>' })
+dev.activeApp = async () => ({ id: 'dev', home: false })
+dev.keypress = async (key) => {
+  events.push('press ' + key)
+  const i = ids.indexOf(dev.focus)
+  if (key === 'Down' && i < 2) dev.focus = ids[i + 1]
+  if (key === 'Up' && i > 0) dev.focus = ids[i - 1]
+  if (++dev.n === 1) { process.kill(process.pid, 'SIGINT'); await new Promise((r) => setTimeout(r, 100)) }
+}
+const lease = { record: { holder: { childPids: [] } }, release: (why) => events.push('release ' + (why || 'finally')) }
+const deps = {
+  cwd: process.argv[3], cfg: null, isTTY: false, out: () => {}, err: () => {},
+  createDevice: () => dev,
+  acquireForLane: async () => { registry.registerHeld(lease); return { lease } },
+}
+learn([], { host: '10.0.0.5', name: 'demo-menu', yes: true }, deps).then((code) => {
+  console.log(JSON.stringify({ code, events }))
+})
+`,
+    )
+    const r = spawnSync(process.execPath, [script, path.resolve(__dirname, '..'), dir], {
+      encoding: 'utf8',
+      timeout: 30000,
+    })
+    expect(r.signal).toBe(null)
+    const out = JSON.parse(r.stdout.trim().split('\n').pop())
+    expect(out.code).toBe(130)
+    expect(out.events[out.events.length - 1]).toBe('release finally')
+    expect(out.events.filter((e) => e.startsWith('release'))).toEqual(['release finally'])
+    expect(JSON.parse(fs.readFileSync(screenFile(), 'utf8')).complete).toBe(false)
+  })
+})
+
+describe('screens learn: exit codes by stop reason', () => {
+  it('maps every stop reason', () => {
+    for (const r of ['exhausted', 'budget', 'wall-clock', 'unreachable']) expect(stopCode(r)).toBe(0)
+    expect(stopCode('aborted')).toBe(130)
+    for (const r of ['return-failed', 'walk-left-screen', 'app-left', 'dialog', 'crash', 'focus-lost', 'error'])
+      expect(stopCode(r)).toBe(1)
+  })
+
+  it('a budget-limited run writes its draft and exits 0', async () => {
+    const dev = fakeDevice()
+    expect(await learn([], { ...base, yes: true, maxPresses: 3 }, deps(dev))).toBe(0)
+    expect(lines.join('\n')).toMatch(/stop reason:\s+budget/)
+    expect(fs.existsSync(screenFile())).toBe(true)
+  })
+
+  const abnormal = {
+    'app-left': (d) => (d.app = 'other'),
+    dialog: (d) => (d.root = 'SystemDialog'),
+    'focus-lost': (d) => (d.focus = 'none'),
+  }
+  for (const [reason, change] of Object.entries(abnormal)) {
+    it(`${reason} exits 1 after writing the draft and printing the reason`, async () => {
+      const dev = fakeDevice()
+      const press = dev.keypress
+      dev.keypress = async (k) => {
+        await press(k)
+        change(dev)
+      }
+      expect(await learn([], { ...base, yes: true }, deps(dev))).toBe(1)
+      expect(lines.join('\n')).toContain(`stop reason:         ${reason}`)
+      expect(fs.existsSync(screenFile())).toBe(true)
+    })
+  }
+
+  it('a device error mid-run exits 1 and still writes the draft', async () => {
+    const dev = fakeDevice()
+    const get = dev.ecpGet
+    dev.ecpGet = async () => {
+      if (dev.keys.length >= 1) throw new Error('connection reset')
+      return get()
+    }
+    expect(await learn([], { ...base, yes: true }, deps(dev))).toBe(1)
+    expect(lines.join('\n')).toMatch(/stop reason:\s+error/)
+    expect(fs.existsSync(screenFile())).toBe(true)
+  })
+})
+
+describe('screens learn: output and write failures', () => {
+  it('picks the first e2e.screens entry that is a folder, skipping map files', () => {
+    fs.mkdirSync(path.join(dir, 'maps'))
+    expect(outputDir({ e2e: { screens: ['one.screen.json', 'maps'] } }, dir)).toBe('maps')
+    expect(outputDir({ e2e: { screens: ['one.screen.json'] } }, dir)).toBe(path.join('flows', 'screens'))
+    expect(outputDir({ e2e: { screens: ['new-dir', 'maps'] } }, dir)).toBe('maps')
+    expect(outputDir({ e2e: { screens: ['new-dir'] } }, dir)).toBe('new-dir')
+  })
+
+  it('learn writes into the folder when the first setting entry is a map file', async () => {
+    fs.mkdirSync(path.join(dir, 'maps'))
+    const cfg = { e2e: { screens: ['one.screen.json', 'maps'] } }
+    expect(await learn([], { ...base, yes: true }, deps(fakeDevice(), { cfg }))).toBe(0)
+    expect(fs.existsSync(path.join(dir, 'maps', 'demo-menu.screen.json'))).toBe(true)
+  })
+
+  it('exits 2 before the lease when the output folder cannot exist (a file is in the way)', async () => {
+    fs.writeFileSync(path.join(dir, 'blocked'), 'x')
+    const dev = fakeDevice()
+    expect(await learn([], { ...base, yes: true, out: 'blocked/demo-menu.screen.json' }, deps(dev))).toBe(2)
+    expect(errs.join('\n')).toMatch(/cannot write to/)
+    expect(log).toEqual([])
+    expect(dev.keys).toEqual([])
+  })
+
+  it.skipIf(process.getuid && process.getuid() === 0)(
+    'exits 2 before the lease when the folder is read-only',
+    async () => {
+      const ro = path.join(dir, 'ro')
+      fs.mkdirSync(ro)
+      fs.chmodSync(ro, 0o500)
+      try {
+        const dev = fakeDevice()
+        expect(await learn([], { ...base, yes: true, out: 'ro/demo-menu.screen.json' }, deps(dev))).toBe(2)
+        expect(log).toEqual([])
+      } finally {
+        fs.chmodSync(ro, 0o700)
+      }
+    },
+  )
+
+  it('saves the draft to a temp file when the write fails after the exploration', async () => {
+    const dev = fakeDevice()
+    const press = dev.keypress
+    dev.keypress = async (k) => {
+      await press(k)
+      if (!fs.existsSync(path.join(dir, 'o2.lock'))) {
+        fs.writeFileSync(path.join(dir, 'o2.lock'), '')
+        fs.rmSync(path.join(dir, 'o'), { recursive: true })
+        fs.writeFileSync(path.join(dir, 'o'), 'now a file')
+      }
+    }
+    fs.mkdirSync(path.join(dir, 'o'))
+    expect(await learn([], { ...base, yes: true, out: 'o/demo-menu.screen.json' }, deps(dev))).toBe(1)
+    const m = /saved to (.+)$/m.exec(errs.join('\n'))
+    expect(m).not.toBe(null)
+    expect(JSON.parse(fs.readFileSync(m[1], 'utf8')).name).toBe('demo-menu')
+    fs.rmSync(m[1])
+  })
+
+  it('never overwrites a file that appeared during the run without --force, and leaves no temp file', async () => {
+    const dev = fakeDevice()
+    const press = dev.keypress
+    dev.keypress = async (k) => {
+      await press(k)
+      fs.mkdirSync(path.dirname(screenFile()), { recursive: true })
+      fs.writeFileSync(screenFile(), 'created meanwhile')
+    }
+    expect(await learn([], { ...base, yes: true }, deps(dev))).toBe(2)
+    expect(fs.readFileSync(screenFile(), 'utf8')).toBe('created meanwhile')
+    expect(fs.readdirSync(path.dirname(screenFile())).filter((n) => n.endsWith('.tmp'))).toEqual([])
+    expect(errs.join('\n')).toMatch(/saved to/)
+    for (const m of errs.join('\n').matchAll(/saved to (.+)$/gm)) fs.rmSync(m[1], { force: true })
+  })
+
+  it('a successful write leaves no temp file', async () => {
+    expect(await learn([], { ...base, yes: true }, deps(fakeDevice()))).toBe(0)
+    expect(fs.readdirSync(path.dirname(screenFile()))).toEqual(['demo-menu.screen.json'])
+  })
+})
+
+describe('screens learn: validation gates and usage checks', () => {
+  afterEach(() => vi.restoreAllMocks())
+  const summary = { reached: [], neverReached: [], exits: 0, presses: 0, stopReason: 'exhausted', contradicted: [] }
+
+  it('an invalid draft exits 3 and writes nothing', async () => {
+    vi.spyOn(learnLib, 'explore').mockResolvedValue({
+      draft: { name: 'demo-menu' },
+      validation: { ok: false, findings: [{ severity: 'error', rule: 'S1', message: 'bad' }] },
+      partial: false,
+      keyLog: [],
+      summary,
+    })
+    expect(await learn([], { ...base, yes: true }, deps(fakeDevice()))).toBe(3)
+    expect(fs.existsSync(screenFile())).toBe(false)
+  })
+
+  it('an invalid merge exits 3 and leaves the file as it was', async () => {
+    expect(await learn([], { ...base, yes: true }, deps(fakeDevice()))).toBe(0)
+    const before = fs.readFileSync(screenFile(), 'utf8')
+    vi.spyOn(learnLib, 'mergeUpdate').mockReturnValue({
+      map: { name: 'demo-menu' },
+      diff: {
+        empty: true,
+        edges: { added: [], changed: [], removed: [] },
+        composites: { added: [], changed: [], removed: [] },
+      },
+      validation: { ok: false, findings: [{ severity: 'error', rule: 'S1', message: 'bad' }] },
+    })
+    const o = { ...base, yes: true, update: screenFile(), force: true }
+    expect(await learn([], o, deps(fakeDevice()))).toBe(3)
+    expect(fs.readFileSync(screenFile(), 'utf8')).toBe(before)
+  })
+
+  it('--update with --out, and --update with --dry-run, are usage errors', async () => {
+    expect(await learn([], { ...base, yes: true }, deps(fakeDevice()))).toBe(0)
+    log.length = 0
+    const dev = fakeDevice()
+    expect(await learn([], { ...base, yes: true, update: screenFile(), out: 'y.screen.json' }, deps(dev))).toBe(2)
+    expect(errs.join('\n')).toMatch(/--update and --out/)
+    errs.length = 0
+    expect(await learn([], { ...base, update: screenFile(), dryRun: true }, deps(dev))).toBe(2)
+    expect(errs.join('\n')).toMatch(/--update and --dry-run/)
+    expect(log).toEqual([])
+    expect(dev.reads).toBe(0)
+  })
+
+  it('--update with a file of another name exits 2 before the lease', async () => {
+    expect(await learn([], { ...base, yes: true }, deps(fakeDevice()))).toBe(0)
+    log.length = 0
+    expect(await learn([], { ...base, name: 'other-menu', yes: true, update: screenFile() }, deps(fakeDevice()))).toBe(
+      2,
+    )
+    expect(errs.join('\n')).toMatch(/not "other-menu"/)
+    expect(log).toEqual([])
+  })
+
+  it('--max-presses outside 1 to 1000 exits 2', async () => {
+    for (const n of [0, 1001]) {
+      const dev = fakeDevice()
+      expect(await learn([], { ...base, yes: true, maxPresses: n }, deps(dev))).toBe(2)
+      expect(log).toEqual([])
+    }
+  })
+
+  it('an empty --host is a usage error for learn and check', async () => {
+    expect(await learn([], { ...base, yes: true, host: '' }, deps(fakeDevice()))).toBe(2)
+    expect(await checkHost([], { host: '  ' }, deps(fakeDevice()))).toBe(2)
+    expect(log).toEqual([])
+  })
+
+  it('the diff says when the merge drops an edge this run saw wrap', () => {
+    const diff = {
+      empty: false,
+      edges: {
+        added: [],
+        changed: [],
+        removed: [
+          { from: 'a', key: 'Down', to: 'b' },
+          { from: 'z', key: 'Up', to: 'a' },
+        ],
+      },
+      composites: { added: [], changed: [], removed: [] },
+    }
+    printDiff({ out: (l) => lines.push(l) }, diff, { composites: { a: { wrap: ['Down'] } } })
+    const text = lines.join('\n')
+    expect(text).toMatch(/dropped edge:\s+a Down -> "b" \(this run saw Down wrap on a/)
+    expect(text).toMatch(/not observed:\s+z Up -> "a".*kept in the file/)
+  })
+})
+
 describe('screens check --host', () => {
   const lib = (names) => {
     fs.mkdirSync(path.join(dir, 'flows', 'screens'), { recursive: true })
@@ -236,6 +612,15 @@ describe('screens check --host', () => {
     expect(text).toMatch(/name match only/)
     expect(text).toMatch(/recognised by map: panel/)
     expect(text).toMatch(/ref does not resolve: gone/)
+  })
+
+  it('a tree read error exits 1', async () => {
+    lib({ other: map('other') })
+    const dev = fakeDevice()
+    dev.ecpGet = async () => {
+      throw new Error('connection reset')
+    }
+    expect(await checkHost([], { host: '10.0.0.5' }, deps(dev))).toBe(1)
   })
 
   it('reports no recognised map and exits 75 when busy', async () => {
@@ -284,6 +669,14 @@ describe('bin/cli.js e2e screens', () => {
     const r = run('learn', '--name', 'demo-menu', '--host', '10.0.0.5')
     expect(r.status).toBe(2)
     expect(r.stderr).toMatch(/--yes/)
+  })
+
+  it('rejects flags that belong to the other action, and an empty --host', () => {
+    expect(run('check', '--force').status).toBe(2)
+    expect(run('check', '--name', 'x').status).toBe(2)
+    expect(run('learn', '--name', 'demo-menu', '--json', '--yes', '--host', '10.0.0.5').status).toBe(2)
+    expect(run('learn', '--name', 'demo-menu', '--yes', '--host=').status).toBe(2)
+    expect(run('check', '--host=').status).toBe(2)
   })
 
   it('offline check is unchanged', () => {
