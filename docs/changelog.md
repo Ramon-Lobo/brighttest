@@ -74,15 +74,18 @@ Versions follow semver; while on 0.x, a minor release may contain breaking chang
   list and the `--junit` file in a project with an `@SGNode` suite (the summary still counted it). A failing
   long-named test keeps its full name, `classname` and `file` when its name can be read back from the spec, and two
   long names that share a prefix stay apart. A failing `@params` row of such a test is placed by the source line of its
-  `@params(...)` annotation (never by its printed label); when it cannot be placed (the assertion's spec file is not
-  readable, or the report names a suite that did not stream) it is listed as its own failure, labelled with its suite and
-  `@params` line, and the run still fails. When Rooibos's summary counts more tests than were named (for example a
-  stream line lost on a flaky connection), the JUnit file gets one failing `(unreported test N)` entry for each missing
-  count and the run fails instead of silently undercounting; the entry does not say which test is missing. A case whose
-  status was cut off and that has no report to read (the run ended early) is failed, not passed. Cases whose end marker
-  lost its status are listed after the stream, under their suite, once the report is read. The printed passed count
-  never exceeds Rooibos's own. Verified on the headless and `--coverage` lanes; the device lane runs the same code but
-  has not yet been run on hardware.
+  `@params(...)` annotation (a crashed row, which has none, by its printed params); multi-line annotations,
+  `@ignoreParams` and `@onlyParams` are understood. When a row cannot be placed (the spec file is unreadable, or the
+  printed params match no annotation or several) none of that suite's status-less `@params` rows passes: they fail as
+  `result unknown`, so JUnit keeps Rooibos's test count but can list more failures than Rooibos counted. A failure in a
+  suite that was never streamed stays one failure of its own, labelled with its suite and `@params` line, and the run
+  fails. When Rooibos's summary counts more tests than were named (for example a stream line lost on a flaky
+  connection), the JUnit file gets one failing `(unreported test N)` entry for each missing count and the run fails
+  instead of silently undercounting; the entry does not say which test is missing. A case whose status was cut off and
+  that has no report to read (the run ended early) is failed, not passed. Cases whose end marker lost its status are
+  listed after the stream, under their suite, once the report is read. The printed passed count never exceeds
+  Rooibos's own. Verified on the headless and `--coverage` lanes; the device lane runs the same code but has not yet
+  been run on hardware.
 - **E2E:** `focus:` steers by scene-space positions (a node's `bounds` plus its ancestors' `translation`) instead of
   parent-relative bounds, so a target in another row of nested `LayoutGroup`s is reached instead of oscillating
   Right/Left until `maxPresses`. Scale and rotation are not applied. Raw `bounds` in selectors are unchanged.
