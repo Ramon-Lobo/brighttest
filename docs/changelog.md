@@ -10,6 +10,13 @@ Versions follow semver; while on 0.x, a minor release may contain breaking chang
   somewhere unexpected, is remembered for later flows on the same screen, device and app, so they skip it (the step detail
   shows `hint` for a fact seen once and `observed` for a confirmed one). Every press is still verified by a settled read.
   Facts stay in memory for that run only and are never saved.
+- **CLI:** `brighttest net capture [--duration] [--out] [--har] [--method] [--url] [--status] [--json] [--quiet] [-- <command…>]`
+  watches an app's live traffic from a device. It takes the device lease, serves the instrument hub with a net proxy for up
+  to `--duration` (default 120 s, capped by the lease limits), prints one masked line per request and writes a redacted
+  NDJSON log as requests complete (no bodies; it keeps every request) and, with `--har`, a HAR of the passthrough requests. The HAR keeps bodies like the other HAR writers, with only `instrument.net.redact` `bodyKeys` and `jsonPaths` applied, and the command warns when none are set. Headers, query values and URL userinfo are masked in both files; there is no raw mode.
+  It refuses to start without `BRIGHTTEST_HUB_TOKEN` or with an empty `instrument.net.upstreamHosts`. With `-- <command…>`
+  the command runs under the same lease (in its own process group, ended with the capture) and its exit code is returned; when `--duration` ends first the command is stopped and the exit code is 1. Exit 0 ok, 1 hub or file failure, 2 usage or
+  config, 75 busy, 77 lease lost, 78 lease dir. Relaunch the app after it stops.
 - **CLI:** `brighttest state get [--layer] [--path] [--json]` reads the app's published state over ECP under a short command
   lease and exits (no launch, no Home press, no hub, no token). Masked and capped like the MCP `app_state_get` tool.
   `--wait` defaults to `0`. Exit 0 ok, 1 read failed, 2 usage, 3 state not published, 75 busy, 77 lease lost, 78 lease dir.

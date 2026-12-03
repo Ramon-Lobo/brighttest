@@ -404,6 +404,8 @@ The response never carries a password, the hub token, a device serial or a lease
 
 ### Network details
 
+Without Studio, `brighttest net capture` prints the same traffic from the CLI ([`net capture`](/guide/cli-reference#brighttest-net-capture)); the two cannot hold the device at once.
+
 Click a Network row (or press Enter) to open a details pane.
 
 **Pane layout**

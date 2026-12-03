@@ -106,6 +106,7 @@ error unchanged.
 ## When not to use it
 
 - Full or repeated runs, CI, multi-device matrices: use `brighttest e2e` and the Rooibos lanes from the CLI.
+- A CLI-only user (no MCP client) who wants live traffic: `npx brighttest net capture --duration 60s` takes the lease, serves the hub and prints masked rows; live app state: `npx brighttest state get`. Both exit when done.
 - Headless logic tests: no device is involved; use the `writing-rooibos-tests` skill.
 - Setup and first-run problems: use `setting-up-brighttest` and `debugging-failing-tests`. A password, host or file path as a tool argument is not supported.
 - Lease rules, exit codes and what an agent must never do on a shared device: use `using-a-roku-device-safely`.
