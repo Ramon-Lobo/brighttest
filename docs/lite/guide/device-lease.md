@@ -316,6 +316,17 @@ List devices in `deviceLease.pool`; `brighttest --device any` or `device with --
 - A brief `pool-<id>` lease serializes the choice (may show in `device status`). `--cross-check` picks at the device
   phase, so nothing is held during the headless leg.
 
+## Screen maps: `e2e screens learn` and `e2e screens check --host`
+
+Both take the lease like `e2e run` (`--as`, `--purpose`, `--wait`) and send no Home presses. A busy device queues them
+with the usual `[brighttest lease] … is held by …` lines; exit `75` when the wait ends.
+
+`learn` releases the lease while it waits for your `[y/N]` answer and takes it again before the first press (it reads
+the screen again then, and exits 2 if it changed).
+
+Ctrl-C while pressing: no more keys are sent, the device is put back, the partial draft is written, the lease is
+released, exit `130`. A second Ctrl-C gives up at once (lease released, exit `130`). In the queue it just leaves.
+
 ## Studio
 
 Studio holds the lease only while you use it.
