@@ -8,6 +8,13 @@ const SHUTDOWN = '[Rooibos Shutdown]\n'
 const summary = (total, passed, failed = 0) =>
   `Total:   ${total}\nPassed:  ${passed}\nCrashed: 0\nFailed:  ${failed}\nIgnored: 0\nRESULT: ${failed ? 'Fail' : 'Success'}\n`
 
+// Streamed cases for a run whose summary declares `n` passed tests (the parser must account for each one).
+const streamed = (n) => ({
+  cases: Array.from({ length: n }, (_, i) => ({ suite: 'S', name: `t${i}`, ok: true })),
+  passed: n,
+  failed: 0,
+})
+
 function run(out, exit, state = { cases: [], passed: 0, failed: 0 }) {
   const write = process.stdout.write.bind(process.stdout)
   const werr = process.stderr.write.bind(process.stderr)
@@ -48,12 +55,12 @@ describe('exit status and declared-vs-run count', () => {
   })
 
   it('leaves a normal run unchanged', () => {
-    expect(run(summary(2, 2) + SHUTDOWN, { code: null, signal: 'SIGKILL' }).code).toBe(0)
-    expect(run(summary(2, 2) + SHUTDOWN, undefined).code).toBe(0)
+    expect(run(summary(2, 2) + SHUTDOWN, { code: null, signal: 'SIGKILL' }, streamed(2)).code).toBe(0)
+    expect(run(summary(2, 2) + SHUTDOWN, undefined, streamed(2)).code).toBe(0)
   })
 
   it('does not treat a non-zero exit after the Shutdown marker as a crash', () => {
-    expect(run(summary(1, 1) + SHUTDOWN, { code: 1, signal: null }).code).toBe(0)
+    expect(run(summary(1, 1) + SHUTDOWN, { code: 1, signal: null }, streamed(1)).code).toBe(0)
   })
 
   it('still fails a normal run that has a failing test', () => {

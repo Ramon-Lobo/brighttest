@@ -94,10 +94,14 @@ function greet(name, clock) : hour = clock.nowHour() : ' ...
 
 ## Very long `@it` / `@describe` names
 
-- **Symptom:** a test seems to vanish from results — counts don't add up, and it's neither passed nor failed.
-- **Cause:** Rooibos prints results to a fixed-width console line; a very long name pushes the trailing
-  `(PASS)`/`(FAIL)` marker off the end, so the parser can't classify it.
-- **Fix:** keep test names short and specific.
+- **What happens:** nothing is lost. Rooibos cuts a long name in its own console output (about 49 characters in
+  its failure tree, about 64 in the start marker, and the end marker loses its `(PASS)`/`(FAIL)` marker), so
+  brighttest builds each case from the start marker, takes its status from the tree, and reads a still-cut name back
+  from the spec file. Every case is listed and written to `--junit`, a failing one with its full name, suite and file.
+- **Limits:** a name built at run time (not a literal `@it("...")` on one line) can still show cut in the terminal and
+  JUnit, and `@params` rows with a very long name can show the same cut name twice. If the counts do not add up,
+  JUnit gets one failing `(unreported test N)` entry per missing case instead of a silent pass.
+- **Fix:** none needed; short names still read better.
 
 ## Expecting coverage from the default lane
 

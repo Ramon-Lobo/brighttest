@@ -70,6 +70,12 @@ Versions follow semver; while on 0.x, a minor release may contain breaking chang
   every call reads and none is stored, so a screen change is not hidden by a tree read before the redraw.
 
 ### Fixes
+- **Headless / device:** a passing test whose `@it` name is 59 characters or longer is no longer dropped from the
+  terminal list and the `--junit` file in a project with an `@SGNode` suite (the summary still counted it). A failing
+  long-named test keeps its full name, `classname` and `file`. When Rooibos's summary counts more tests than could be
+  named, the JUnit file gets one failing `(unreported test N)` entry each (and the run fails) instead of a silent
+  undercount. Cases whose end marker lost its status are listed after the stream, under their suite, once the report
+  is read.
 - **E2E:** `focus:` steers by scene-space positions (a node's `bounds` plus its ancestors' `translation`) instead of
   parent-relative bounds, so a target in another row of nested `LayoutGroup`s is reached instead of oscillating
   Right/Left until `maxPresses`. Scale and rotation are not applied. Raw `bounds` in selectors are unchanged.

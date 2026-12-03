@@ -130,13 +130,16 @@ parameterized tests sidestep this.
 
 ## Very long `@it` / `@describe` names
 
-**Symptom:** a test seems to vanish from the results — counts don't add up, and it's neither passed nor
-failed.
+**What happens:** nothing is lost. Rooibos cuts a long name in its own console output (about 49 characters in
+its failure tree, about 64 in the start marker, and the end marker loses its `(PASS)`/`(FAIL)` marker). brighttest
+builds each case from the start marker, takes its status from the tree, and reads a still-cut name back from the spec
+file, so every case is listed and written to `--junit`, a failing one with its full name, suite and file.
 
-**Cause:** Rooibos prints results to a fixed-width console line. A very long name pushes the trailing
-`(PASS)`/`(FAIL)` marker off the end, so the result parser can't classify it.
+**Limits:** a name built at run time (not a literal `@it("...")` on one line) can still show cut in the terminal and
+in JUnit, and `@params` rows with a very long name can show the same cut name twice. If the counts do not add up,
+JUnit gets one failing `(unreported test N)` entry per missing case instead of a silent pass.
 
-**Fix:** keep test names short and to the point. It reads better in reports anyway.
+**Fix:** none needed. Short names still read better in reports.
 
 ## Surprised the default run boots a scene
 
