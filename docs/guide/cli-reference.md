@@ -226,8 +226,8 @@ the first press, and the screen is read again then: if it changed, `learn` stops
 tree once, presses nothing and prints the edges predicted from geometry. The draft is written to
 `<first e2e.screens folder>/<name>.screen.json` (else `flows/screens/`), with `complete: true` only when the run
 exhausted every key, hit no error, left no focusable node unreached and tried all four arrows (otherwise `complete: false`;
-a non-focusable container that only holds focusable nodes is not counted, and a focusable custom Group with a
-Button-type child counts as such a container), and never
+a node that is not a focus widget (Button, list, grid, keyboard) and has a focusable node inside it is treated as a
+container and not listed as unreached, even when it is marked focusable), and never
 replaces a file without `--force`. Ctrl-C stops the run, puts the device back and writes the partial draft; a second
 Ctrl-C gives up at once. `--update <file>` explores again and prints the diff against that map (edges the file has and
 this run did not see are listed as not observed and kept); it writes only with `--force`, and keeps `complete`,
