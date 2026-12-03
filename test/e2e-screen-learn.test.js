@@ -161,7 +161,7 @@ describe('explore', () => {
     const r = await explore(dev, { name: 'row-screen' })
     expect(r.summary.stopReason).toBe('exhausted')
     expect(r.partial).toBe(false)
-    expect(r.draft.complete).toBe(false)
+    expect(r.draft.complete).toBe(true)
     expect(r.draft.provenance.author).toBe('capture')
     expect(r.validation.ok).toBe(true)
     const e = r.draft.edges
@@ -175,6 +175,51 @@ describe('explore', () => {
     expect(r.summary.neverReached).toEqual([])
     expect(r.summary.presses).toBe(dev.presses.length)
     expect(dev.at()).toEqual({ screen: 'main', focus: expect.any(String) })
+  })
+
+  // Marks the named groups as focusable, the way a tree can report a container that is never focused itself.
+  const markGroups = (dev, ids) => {
+    const read = dev.readTree
+    dev.readTree = async () => {
+      const t = await read()
+      for (const n of t[0].children) if (ids.includes(n.id)) n.focusable = true
+      return t
+    }
+  }
+
+  it('does not list a container as unreached and marks the draft complete when its children are reached', async () => {
+    const screens = {
+      main: {
+        nodes: [
+          { id: 'a', group: ['panel'] },
+          { id: 'b', group: ['panel'] },
+        ],
+        moves: { 'a|Right': 'b', 'b|Left': 'a' },
+      },
+    }
+    const dev = fakeDevice({ screens, at: { screen: 'main', focus: 'a' } })
+    markGroups(dev, ['panel'])
+    const r = await explore(dev, { name: 'x' })
+    expect(r.summary.stopReason).toBe('exhausted')
+    expect(r.summary.reached).toEqual(['#a', '#b'])
+    expect(r.summary.neverReached).toEqual([])
+    expect(r.draft.complete).toBe(true)
+    expect(r.validation.ok).toBe(true)
+  })
+
+  it('keeps complete false and lists a focusable node that cannot be reached', async () => {
+    const screens = {
+      main: {
+        nodes: [{ id: 'a', group: ['panel'] }, { id: 'b', group: ['panel'] }, { id: 'z' }],
+        moves: { 'a|Right': 'b', 'b|Left': 'a' },
+      },
+    }
+    const dev = fakeDevice({ screens, at: { screen: 'main', focus: 'a' } })
+    markGroups(dev, ['panel'])
+    const r = await explore(dev, { name: 'x' })
+    expect(r.summary.stopReason).toBe('exhausted')
+    expect(r.summary.neverReached).toEqual(['#z'])
+    expect(r.draft.complete).toBe(false)
   })
 
   it('presses arrow keys only and honours the keys order and subset', async () => {
@@ -721,7 +766,7 @@ describe('seeded simulation', () => {
     expect(r.validation.ok).toBe(true)
     expect(validateMap(r.draft).ok).toBe(true)
     expect(dev.presses.every((k) => KEYS.includes(k))).toBe(true)
-    expect(r.draft.complete).toBe(false)
+    expect(r.draft.complete).toBe(r.summary.neverReached.length === 0)
   })
 
   it.each(seeds)('seed %i is deterministic and respects a small budget', async (seed) => {
