@@ -40,7 +40,30 @@ function validate(node, value, at = '$') {
   return errs
 }
 
-// Parse `export interface X { ... }` bodies into { X: [{name, optional}] } (top-level members only).
+// Split a type body into top-level members `name?: type` (nested braces/brackets/generics kept whole).
+function parseMembers(body) {
+  const src = body.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '')
+  const parts = []
+  let depth = 0
+  let cur = ''
+  for (const c of src) {
+    if ('{[<('.includes(c)) depth++
+    else if ('}]>)'.includes(c)) depth--
+    if ((c === ';' || c === '\n') && depth === 0) {
+      parts.push(cur)
+      cur = ''
+    } else cur += c
+  }
+  parts.push(cur)
+  const members = []
+  for (const part of parts) {
+    const m = /^\s*(\w+)(\?)?:\s*([\s\S]+?)\s*$/.exec(part)
+    if (m) members.push({ name: m[1], optional: !!m[2], type: m[3] })
+  }
+  return members
+}
+
+// Parse `export interface X { ... }` into { X: members } (index signatures are skipped).
 function parseInterfaces(src) {
   const out = {}
   const re = /export interface (\w+) \{/g
@@ -48,17 +71,97 @@ function parseInterfaces(src) {
   while ((m = re.exec(src))) {
     let depth = 1
     let i = re.lastIndex
-    let body = ''
+    const start = i
     while (depth > 0 && i < src.length) {
       const c = src[i++]
       if (c === '{') depth++
       else if (c === '}') depth--
-      if (depth > 0) body += depth === 1 ? c : c === '\n' ? c : ' '
     }
-    out[m[1]] = [...body.matchAll(/^\s*(\w+)(\?)?:/gm)].map((x) => ({ name: x[1], optional: !!x[2] }))
+    out[m[1]] = parseMembers(src.slice(start, i - 1))
   }
   return out
 }
+
+// Compare a .d.ts type text with a schema node. Returns mismatch strings; throws on an unmapped type so new
+// kinds of type cannot slip through unchecked.
+function compareType(ifaces, node, ts, at) {
+  const resolved = node.$ref ? schema.$defs[node.$ref.replace('#/$defs/', '')] : node
+  if (/^\w+$/.test(ts) && ifaces[ts]) {
+    return node.$ref === `#/$defs/${ts}` ? [] : [`${at}: expected $ref to ${ts}`]
+  }
+  if (ts === 'string' || ts === 'boolean')
+    return resolved.type === ts ? [] : [`${at}: schema type ${resolved.type}, .d.ts ${ts}`]
+  if (ts === 'number')
+    return ['number', 'integer'].includes(resolved.type) ? [] : [`${at}: schema type ${resolved.type}, .d.ts number`]
+  if (ts === 'string[]') {
+    return resolved.type === 'array' && resolved.items && resolved.items.type === 'string'
+      ? []
+      : [`${at}: expected array of string`]
+  }
+  if (ts === 'Record<string, unknown>') return resolved.type === 'object' ? [] : [`${at}: expected object`]
+  if (ts === 'string | null') {
+    return JSON.stringify([].concat(resolved.type || []).sort()) === '["null","string"]'
+      ? []
+      : [`${at}: expected string|null`]
+  }
+  if (/^(boolean \| \w+|string \| string\[\])$/.test(ts)) {
+    return resolved.type === undefined && !node.$ref ? [] : [`${at}: union in .d.ts must stay untyped in the schema`]
+  }
+  if (ts.startsWith('{')) {
+    if (resolved.type !== 'object') return [`${at}: expected object`]
+    return compareMembers(ifaces, resolved, parseMembers(ts.slice(1, -1)), at)
+  }
+  throw new Error(`${at}: unmapped .d.ts type "${ts}"; teach compareType about it`)
+}
+
+function compareMembers(ifaces, node, members, at) {
+  const errs = []
+  const props = node.properties || {}
+  const names = members.map((f) => f.name)
+  for (const n of names) if (!(n in props)) errs.push(`${at}.${n}: missing from schema`)
+  for (const n of Object.keys(props)) if (!names.includes(n)) errs.push(`${at}.${n}: not in .d.ts`)
+  for (const f of members)
+    if (f.name in props) errs.push(...compareType(ifaces, props[f.name], f.type, `${at}.${f.name}`))
+  return errs
+}
+
+// Non-optional .d.ts fields are merged-config defaults, so the schema has no `required`. Pinning them here
+// makes an optional <-> required change in the .d.ts fail until the schema and this list are reviewed.
+function requiredPaths(ifaces, members, at, out = []) {
+  for (const f of members) {
+    if (!f.optional) out.push(`${at}.${f.name}`)
+    if (f.type.startsWith('{')) requiredPaths(ifaces, parseMembers(f.type.slice(1, -1)), `${at}.${f.name}`, out)
+  }
+  return out
+}
+
+const COVERED = [
+  'BrighttestConfig',
+  'DeviceLeaseConfig',
+  'DeviceInfoConfig',
+  'BuildsConfig',
+  'InstrumentNetConfig',
+  'InstrumentStateConfig',
+  'InstrumentConfig',
+]
+const EXPECTED_NON_OPTIONAL = [
+  'BrighttestConfig.rootDir',
+  'BrighttestConfig.sourceGlobs',
+  'BrighttestConfig.testsFilePattern',
+  'BrighttestConfig.stagingDir',
+  'BrighttestConfig.deviceLease',
+  'BrighttestConfig.instrument',
+  'BrighttestConfig.builds',
+  'BrighttestConfig.studio.feed.fps',
+  'BrighttestConfig.studio.feed.width',
+  'BrighttestConfig.studio.feed.quality',
+  'BuildsConfig.dir',
+  'BuildsConfig.record',
+  'BuildsConfig.maxCount',
+  'BuildsConfig.maxTotalMB',
+  'BuildsConfig.maxZipMB',
+  'InstrumentConfig.strict',
+]
 
 describe('brighttest.schema.json', () => {
   it('validates every example brighttest.json', () => {
@@ -70,31 +173,19 @@ describe('brighttest.schema.json', () => {
     }
   })
 
-  it('names every field of BrighttestConfig and the nested interfaces', () => {
+  it('matches the names and types of BrighttestConfig and the nested interfaces', () => {
     const ifaces = parseInterfaces(dts)
-    const defFor = { BrighttestConfig: schema }
-    for (const name of Object.keys(schema.$defs)) defFor[name] = schema.$defs[name]
-    const covered = [
-      'BrighttestConfig',
-      'DeviceLeaseConfig',
-      'DeviceInfoConfig',
-      'BuildsConfig',
-      'InstrumentNetConfig',
-      'InstrumentStateConfig',
-      'InstrumentConfig',
-    ]
-    for (const name of covered) {
-      const props = Object.keys(defFor[name].properties)
-      expect(props.sort(), name).toEqual(ifaces[name].map((f) => f.name).sort())
+    for (const name of COVERED) {
+      const node = name === 'BrighttestConfig' ? schema : schema.$defs[name]
+      expect(compareMembers(ifaces, node, ifaces[name], name), name).toEqual([])
     }
-    // studio is an inline type in BrighttestConfig; check its keys against the StudioConfig def.
-    expect(Object.keys(schema.$defs.StudioConfig.properties).sort()).toEqual(['feed', 'feedWarning'])
-    expect(Object.keys(schema.$defs.StudioConfig.properties.feed.properties).sort()).toEqual([
-      'device',
-      'fps',
-      'quality',
-      'width',
-    ])
+    expect(Object.keys(schema.$defs).sort()).toEqual([...COVERED.slice(1), 'StudioConfig'].sort())
+  })
+
+  it('pins which .d.ts fields are non-optional', () => {
+    const ifaces = parseInterfaces(dts)
+    const found = COVERED.flatMap((n) => requiredPaths(ifaces, ifaces[n], n))
+    expect(found.sort()).toEqual([...EXPECTED_NON_OPTIONAL].sort())
   })
 
   it('has no required list: the file is partial and defaults fill the non-optional interface fields', () => {

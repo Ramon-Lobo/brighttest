@@ -1,22 +1,38 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://brighttest.dev/schema/brighttest.schema.json",
   "title": "brighttest.json",
-  "description": "Project configuration for brighttest. Every key is optional in the file (defaults fill the rest) and unknown keys are allowed.",
+  "description": "Project configuration for brighttest. Every key is optional in the file (defaults fill the rest) and unknown top-level keys are allowed; deviceInfo keys are checked at load.",
   "type": "object",
   "properties": {
     "rootDir": { "type": "string", "description": "Project root that globs resolve against. Default: '.'." },
-    "sourceGlobs": { "type": "array", "items": { "type": "string" }, "description": "Files compiled into the test build." },
-    "testsFilePattern": { "type": "string", "description": "Spec file pattern written to the generated bsconfig.json." },
-    "stagingDir": { "type": "string", "description": "Scratch dir for generated builds and config. Default: '.brighttest'." },
+    "sourceGlobs": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Files compiled into the test build."
+    },
+    "testsFilePattern": {
+      "type": "string",
+      "description": "Spec file pattern written to the generated bsconfig.json."
+    },
+    "stagingDir": {
+      "type": "string",
+      "description": "Scratch dir for generated builds and config. Default: '.brighttest'."
+    },
     "deviceLease": { "$ref": "#/$defs/DeviceLeaseConfig" },
     "instrument": { "$ref": "#/$defs/InstrumentConfig" },
     "builds": { "$ref": "#/$defs/BuildsConfig" },
-    "deviceIdleTimeout": { "type": "number", "description": "Device idle timeout." },
-    "engineHeapMb": { "type": "integer", "description": "Heap (MB) of the headless engine child; integer, at least 256." },
+    "deviceIdleTimeout": { "type": "number", "description": "Device idle watchdog timeout in seconds; 0 disables it." },
+    "engineHeapMb": {
+      "type": "integer",
+      "description": "Heap (MB) of the headless engine child; integer, at least 256."
+    },
     "deviceInfo": { "$ref": "#/$defs/DeviceInfoConfig" },
     "studio": { "$ref": "#/$defs/StudioConfig" },
-    "instrumentExclude": { "type": "array", "items": { "type": "string" }, "description": "Globs excluded from instrumentation." }
+    "instrumentExclude": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Globs excluded from instrumentation."
+    }
   },
   "$defs": {
     "DeviceLeaseConfig": {
@@ -77,7 +93,9 @@
         "enabled": { "type": "boolean" },
         "exclude": { "type": "array", "items": { "type": "string" } },
         "strictAccept": { "type": "array", "items": { "type": "string" } },
-        "state": { "description": "A boolean, or an object shaped like #/$defs/InstrumentStateConfig (not enforced: a union cannot be expressed with the keyword subset)." },
+        "state": {
+          "description": "A boolean, or an object shaped like #/$defs/InstrumentStateConfig (not enforced: a union cannot be expressed with the keyword subset)."
+        },
         "net": { "$ref": "#/$defs/InstrumentNetConfig" }
       }
     },
@@ -88,9 +106,9 @@
           "type": "object",
           "properties": {
             "device": { "type": "string" },
-            "fps": { "type": "number" },
-            "width": { "type": "number" },
-            "quality": { "type": "number" }
+            "fps": { "type": "number", "description": "Whole number." },
+            "width": { "type": "number", "description": "Whole number." },
+            "quality": { "type": "number", "description": "Whole number." }
           }
         },
         "feedWarning": { "type": "string" }
