@@ -46,20 +46,36 @@ and re-run.
 **Symptom:** a headless run ends with a V8 `JavaScript heap out of memory` error, or the machine starts swapping.
 
 **Cause:** a large SceneGraph suite holds a lot of live data in the single engine process. The scene and coverage lanes
-give it the smaller of 8192 MB and three quarters of the machine's memory (never below 512), so a small machine gets a
-smaller heap than a large one.
+give the engine the smaller of 8192 MB and three quarters of the machine's memory (never below 512). With `--coverage`
+the cap is per isolate, because the engine runs the app and the coverage task on separate isolates and each may use up
+to the cap: each gets half of three quarters of the memory, raised to 4096 MB when that is less, and never more than
+8192 MB or three quarters of the memory. A machine with under about 5.5 GB cannot be given the 4096 MB floor and gets
+three quarters of its memory instead.
 
 **Fix:** set `engineHeapMb` (integer MB, at least 256) in `brighttest.json`, for example `"engineHeapMb": 4096`. The key
 also applies to the fast headless lane, which otherwise keeps the engine's default heap. A value above the machine's
 memory is accepted with a warning.
+
+A heap overflow after the tests finished, while the coverage results are saved, is reported as a coverage step failure
+(next section) with a hint to raise `engineHeapMb`. See also [CI memory for the coverage lane](#ci-memory-for-the-headless-coverage-lane).
 
 ## Headless coverage says "COVERAGE STEP FAILED"
 
 Every test passed, then the engine crashed while Rooibos handed the coverage results to the scene, so no LCOV was
 written. The console shows `COVERAGE STEP FAILED: all N test(s) passed`, the crash line (for example
 `Rendezvous timeout: render thread blocked while serving set task.coverageresults`) and the engine log path
-(`.brighttest/headless-coverage/run-output.log`). The exit code is still 1, because the coverage you asked for is missing,
-but the passed-test count is kept and the run is not reported as a test crash.
+(`.brighttest/headless-coverage/run-output.log`). The exit code is **3**, not 1: the tests passed, but the coverage you asked for is missing. A CI job can
+tell it from a test failure (1). The passed-test count is kept and the run is not reported as a test crash.
+It applies only when no LCOV was written; a run that left a complete LCOV record behind and was then killed stays a crash (exit 1).
+The same classification applies when every result was printed and the engine was then killed, or exited abnormally,
+after the `Saving unprocessed code cov events` line (for example a memory kill or a heap overflow), even if it printed
+no crash line.
+
+If the brighttest process itself is stopped by a signal (SIGTERM, SIGINT or SIGHUP) during a `--coverage` run (or a
+headless SceneGraph scene run, which omits the LCOV clause), it
+prints `INTERRUPTED by <signal>: N passed, M failed so far; the run did not finish and no LCOV was written` to
+stderr, stops the engine and then ends with the signal's own status (143 for SIGTERM). A SIGTERM that ends a job
+with no brighttest message of its own comes from outside brighttest, often a runner that is short of memory.
 
 The simulator gives the render thread a fixed 10 s to take a field set. Rooibos sets the whole coverage model (every
 instrumented file, line, function and branch) in one field, so a project with hundreds of instrumented files on a slow
@@ -67,6 +83,29 @@ or busy machine can run past it. It is not configurable through the engine CLI. 
 
 - Run the default lane for pass/fail and the coverage lane as a separate step you can retry.
 - Retry the coverage step, or give it a faster runner.
+- When the cause is memory, see the next section.
+
+## CI memory for the headless coverage lane
+
+The coverage lane runs the whole app, instrumented, inside one engine process that has several worker isolates, so it
+needs far more memory than the default lane. These are rules of thumb measured on synthetic apps; measure your own:
+
+- About 1.7 GB for the engine with an empty coverage model.
+- About 35 KB for every instrumented line (an app with 90,000 instrumented lines needs about 3 GB for the model).
+- About 1.6 GB more for each Task node that is actually running in a suite (a Task that is declared but never started
+  costs nothing). The default lane pays about a sixth of that.
+- The peak comes in the saving phase, after the last test, so a run can pass its tests and then be stopped.
+
+A runner with 2 vCPU and about 8 GB is at the limit for an app of a few hundred files, and a run there can be stopped by
+the runner (exit 143, no brighttest message) or end in a coverage step failure (exit 3). What helps, in order:
+
+- Use a 4 vCPU / 16 GB runner for the coverage lane.
+- Run the default lane for pass/fail and the coverage lane as a separate best-effort step (`continue-on-error` or an
+  allowed failure) that does not decide the build.
+- Set `"engineHeapMb": 4096` in `brighttest.json`. In one measured case a heap of 4096 MB completed where 3072 MB ran
+  out of heap in a worker; below about 4 GB the saving phase tends to fail. This lowers the peak but does not remove the
+  need for memory.
+- Exclude vendored or generated code from instrumentation (`instrument.exclude`) to shrink the model.
 
 ## `assertEqual` fails on equal-looking numbers
 
