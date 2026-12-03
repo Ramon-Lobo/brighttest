@@ -139,6 +139,7 @@ describe('draft equals the graph', () => {
       expect(r.draft.provenance.author).toBe('capture')
       expect(strip(r.draft)).toEqual(sorted(want.edges))
       expect(r.draft.edges.every((e) => e.observed >= 1)).toBe(true)
+      if (name === 'grid with wrap') expect(r.draft.composites.grid.wrap).toEqual(['Up', 'Left', 'Right'])
       expect(r.summary.reached.sort()).toEqual(want.reachable.map((id) => `#${id}`).sort())
     })
   }
@@ -210,6 +211,7 @@ function randomGraph(seed) {
 }
 
 describe('seeded graphs', () => {
+  const stops = []
   for (let seed = 1; seed <= 25; seed++) {
     it(`seed ${seed}: valid, reproducible, ground truth, within budget`, async () => {
       const g = randomGraph(seed)
@@ -220,9 +222,17 @@ describe('seeded graphs', () => {
       expect(one.draft).toEqual(two.draft)
       expect(one.keyLog.length).toBeLessThanOrEqual(budget)
       expect(one.keyLog.every((k) => ARROWS.has(k))).toBe(true)
-      if (one.summary.stopReason === 'exhausted') expect(strip(one.draft)).toEqual(sorted(truth(g, g.start).edges))
+      const want = strip({ edges: truth(g, g.start).edges }).map((e) => JSON.stringify(e))
+      const got = strip(one.draft).map((e) => JSON.stringify(e))
+      if (one.summary.stopReason === 'exhausted') expect(got).toEqual(want)
+      else expect(got.every((e) => want.includes(e))).toBe(true)
+      stops.push(one.summary.stopReason)
     })
   }
+
+  it('exhausts a fair share of the seeds, so the ground-truth check is not skipped', () => {
+    expect(stops.filter((r) => r === 'exhausted').length).toBeGreaterThanOrEqual(10)
+  })
 
   it('never exceeds a small budget', async () => {
     for (let seed = 1; seed <= 25; seed++) {
@@ -332,5 +342,162 @@ describe('mergeUpdate', () => {
     expect(validation.ok).toBe(true)
     expect(map.edges[0].ref).toBe('hand-ref')
     expect(validateMap(map).ok).toBe(true)
+  })
+})
+
+describe('merge follows the validator', () => {
+  const mk = (edges, composites) => ({ ...base(), edges, ...(composites ? { composites } : { composites: undefined }) })
+
+  it('drops a kept wrap entry when the draft saw the key leave', () => {
+    const existing = mk([{ from: 'a', key: 'Down', to: 'b' }], { b: { wrap: ['Right'] } })
+    const draft = mk([{ from: 'b', key: 'Right', to: 'c', observed: 1 }])
+    const { map, validation } = mergeUpdate(existing, draft)
+    expect(validation.ok).toBe(true)
+    expect(map.edges.find((e) => e.from === 'b' && e.key === 'Right').to).toBe('c')
+    expect(map.composites).toBeUndefined()
+  })
+
+  it('drops a kept edge when the draft saw the key wrap', () => {
+    const existing = mk([{ from: 'b', key: 'Right', to: 'c', ref: 'go' }])
+    const draft = mk([{ from: 'a', key: 'Down', to: 'b', observed: 1 }], { b: { wrap: ['Right'] } })
+    const { map, validation } = mergeUpdate(existing, draft)
+    expect(validation.ok).toBe(true)
+    expect(map.edges.find((e) => e.from === 'b')).toBeUndefined()
+    expect(map.composites.b.wrap).toEqual(['Right'])
+  })
+
+  it('keeps the other wrap entries of a node when one is overridden', () => {
+    const existing = mk([], { b: { wrap: ['Right', 'Left'], inner: { Down: 2 } } })
+    const draft = mk([{ from: 'b', key: 'Right', to: 'c', observed: 1 }])
+    const { map, validation } = mergeUpdate(existing, draft)
+    expect(validation.ok).toBe(true)
+    expect(map.composites.b).toEqual({ wrap: ['Left'], inner: { Down: 2 } })
+  })
+
+  it('treats an empty when as no condition', () => {
+    const existing = mk([{ from: 'a', key: 'Down', to: 'b', ref: 'r' }])
+    const draft = mk([{ from: 'a', key: 'Down', to: 'c', when: {}, observed: 1 }])
+    const d = diffMaps(existing, draft)
+    expect(d.edges.changed).toHaveLength(1)
+    expect(d.edges.added).toHaveLength(0)
+    expect(d.edges.removed).toHaveLength(0)
+  })
+
+  it('does not count reordered when lists, to lists or composite keys as changes', () => {
+    const w = (present) => ({ present })
+    const existing = mk(
+      [
+        { from: 'a', key: 'Down', to: ['b', 'c'], when: w(['x', 'y']) },
+        { from: 'a', key: 'Up', to: 'b' },
+      ],
+      { a: { inner: { Down: 1, Up: 2 }, wrap: ['Left', 'Right'] } },
+    )
+    const draft = mk(
+      [
+        { from: 'a', key: 'Down', to: ['c', 'b'], when: w(['y', 'x']), observed: 1 },
+        { from: 'a', key: 'Up', to: 'b', observed: 1 },
+      ],
+      { a: { wrap: ['Right', 'Left'], inner: { Up: 2, Down: 1 } } },
+    )
+    expect(diffMaps(existing, draft).empty).toBe(true)
+  })
+
+  it('keeps two edges with the same from and key apart when their when differs', () => {
+    const e = (present, to) => ({ from: 'a', key: 'Down', to, when: { present } })
+    const existing = mk([e(['x'], 'b'), e(['y'], 'c')])
+    const draft = mk([
+      { ...e(['x'], 'a'), observed: 1 },
+      { ...e(['y'], 'c'), observed: 1 },
+    ])
+    const d = diffMaps(existing, draft)
+    expect(d.edges.changed).toEqual([{ from: 'a', key: 'Down', to: 'a', when: { present: ['x'] }, was: 'b' }])
+    expect(d.edges.added).toEqual([])
+    expect(d.edges.removed).toEqual([])
+    const { map, validation } = mergeUpdate(existing, draft)
+    expect(validation.ok).toBe(true)
+    expect(map.edges.map((x) => x.to)).toEqual(['a', 'c'])
+  })
+
+  it('drops the note and ref of a changed edge but keeps its when', () => {
+    const existing = mk([{ from: 'a', key: 'Down', to: 'b', when: { present: ['x'] }, ref: 'r', note: 'n' }])
+    const draft = mk([{ from: 'a', key: 'Down', to: 'c', when: { present: ['x'] }, observed: 2 }])
+    const { map } = mergeUpdate(existing, draft)
+    expect(map.edges).toEqual([{ from: 'a', key: 'Down', to: 'c', when: { present: ['x'] }, observed: 2 }])
+  })
+
+  it('keeps the existing spelling of the when on a changed edge', () => {
+    const existing = mk([{ from: 'a', key: 'Down', to: 'b', when: { present: ['y', 'x'] } }])
+    const draft = mk([{ from: 'a', key: 'Down', to: 'c', when: { present: ['x', 'y'] }, observed: 1 }])
+    expect(mergeUpdate(existing, draft).map.edges[0].when).toEqual({ present: ['y', 'x'] })
+  })
+
+  it('orders every diff list the same whatever the input order', () => {
+    const e = (from, key, to) => ({ from, key, to })
+    const existing = mk(
+      [
+        e('a', 'Up', 'b'),
+        e('a', 'Left', 'b'),
+        e('b', 'Up', 'a'),
+        e('c', 'Down', 'a'),
+        e('a', 'Down', 'b'),
+        e('a', 'Right', 'b'),
+      ],
+      {
+        p: { wrap: ['Up'] },
+        q: { wrap: ['Up'] },
+        r: { wrap: ['Up'] },
+        s: { wrap: ['Up'] },
+        t: { wrap: ['Up'] },
+        u: { wrap: ['Up'] },
+      },
+    )
+    const draft = mk(
+      [
+        e('a', 'Up', 'c'),
+        e('a', 'Left', 'c'),
+        e('b', 'Up', 'c'),
+        e('d', 'Down', 'a'),
+        e('d', 'Up', 'a'),
+        e('e', 'Up', 'a'),
+      ],
+      {
+        p: { wrap: ['Left'] },
+        q: { wrap: ['Left'] },
+        r: { wrap: ['Up'] },
+        v: { wrap: ['Up'] },
+        w: { wrap: ['Up'] },
+        x: { wrap: ['Up'] },
+      },
+    )
+    const want = diffMaps(existing, draft)
+    const flip = (m) => ({
+      ...m,
+      edges: [...m.edges].reverse(),
+      composites: Object.fromEntries(Object.entries(m.composites).reverse()),
+    })
+    expect(JSON.stringify(diffMaps(flip(existing), flip(draft)))).toBe(JSON.stringify(want))
+    const pairs = (l) => l.map((x) => (x.ref !== undefined ? x.ref : `${x.from}${x.key}`))
+    expect(pairs(want.edges.changed)).toEqual(['aUp', 'aLeft', 'bUp'])
+    expect(pairs(want.edges.added)).toEqual(['dUp', 'dDown', 'eUp'])
+    expect(pairs(want.edges.removed)).toEqual(['aDown', 'aRight', 'cDown'])
+    expect(pairs(want.composites.added)).toEqual(['v', 'w', 'x'])
+    expect(pairs(want.composites.removed)).toEqual(['s', 't', 'u'])
+    expect(pairs(want.composites.changed)).toEqual(['p', 'q'])
+  })
+
+  it('refuses malformed maps with a clear message and shares nothing with its inputs', () => {
+    expect(() => mergeUpdate(null, base())).toThrow(/existing map must be an object/)
+    expect(() => mergeUpdate(base(), null)).toThrow(/draft map must be an object/)
+    expect(() => mergeUpdate({ ...base(), edges: {} }, base())).toThrow(/edges must be a list/)
+    expect(diffMaps(null, base()).edges.added).toHaveLength(3)
+    const existing = base()
+    const draft = draftOf()
+    const { map } = mergeUpdate(existing, draft)
+    map.provenance.author = 'hand'
+    map.match.present.push('z')
+    map.edges.forEach((e) => e.to && typeof e.to === 'object' && (e.to.screen = 'x'))
+    map.composites.a.inner.Down = 99
+    expect(existing).toEqual(base())
+    expect(draft).toEqual(draftOf())
   })
 })
