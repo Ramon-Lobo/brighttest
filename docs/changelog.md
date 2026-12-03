@@ -47,7 +47,7 @@ Versions follow semver; while on 0.x, a minor release may contain breaking chang
 
 ### Improvements
 - **MCP:** `net_requests` rows gain `bytes` (the response size, `null` until the exchange completes).
-- **Studio:** the redacted network list, entry detail and HAR export strip `user:pass@` from request URLs; the raw view is unchanged. List rows gain `mocked`, and a missing `status`, `ms`, `source`, `rule` or `error` is now `null` instead of absent.
+- **Network:** the Studio list and entry detail, and every HAR file (Studio export, `--net-record`, the e2e `recordHttp` step), strip `user:pass@` from request URLs; the Studio raw view is unchanged. List rows gain `mocked`, and a missing `status`, `ms`, `source`, `rule` or `error` is now `null` instead of absent.
 - **MCP:** `app_state`, `app_state_get` and `app_state_snapshot` now mask values under sensitive key names and under
   `instrument.state.redact.paths` (shown as `<redacted:key>`), the same masks Studio uses; before, MCP returned them in
   the clear. An unreadable agent node with no legacy node is `STATE_UNREADABLE` (was `STATE_NOT_PUBLISHED` in
