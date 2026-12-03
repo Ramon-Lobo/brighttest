@@ -57,7 +57,8 @@ or when a wrapped command ends (`net capture -- <command…>`). The NDJSON log l
 writes a HAR of the requests that reached the real server. The NDJSON holds no bodies and is written as each request completes, so it keeps every request. The HAR does hold request and response bodies, like the other HAR writers (the Studio export and the headless net record): only your `instrument.net.redact` `bodyKeys` and `jsonPaths` are applied to them, so a value such as `password=hunter2` stays as it is unless a rule covers it. The command prints a warning when `--har` runs with no body rules. Headers, query values and URL userinfo are masked in both files.
 
 A request to a host that is not in `upstreamHosts` is refused with a 403 and shown as `refused`; add the host and capture
-again. To turn what you saw into mocks, run `npx brighttest net convert capture.har -o rules.json` and edit the rules.
+again. To read a capture later without the device, run `npx brighttest net list capture.har` and `npx brighttest net show capture.har 3`
+(masked again, no bodies). To turn what you saw into mocks, run `npx brighttest net convert capture.har -o rules.json` and edit the rules.
 When it stops, relaunch the app: it keeps sending to the stopped hub until it restarts.
 
 ## 3. Make it fail

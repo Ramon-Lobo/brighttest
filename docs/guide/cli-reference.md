@@ -13,6 +13,7 @@ brighttest studio                local web app mirroring a device
 brighttest net convert           HAR to net rules
 brighttest net token --ensure    keep the hub token per package
 brighttest net capture           watch an app's live traffic from a device
+brighttest net list|show         read a capture file offline
 brighttest assess [<dir>]        read-only project assessment
 brighttest features graph        dependency graph of an app's files and components
 brighttest features check        validate a feature tree against its graph
@@ -370,6 +371,26 @@ says so when any did.
 Exit codes: `0` normal end, the command's code with `--`, `1` hub or file failure (including a port already in use) or
 the time limit stopping the command,
 `2` usage or config, `75` device busy, `77` lease lost, `78` lease directory unusable.
+
+## `brighttest net list` and `brighttest net show`
+
+```text
+net list <file> [--method <m>] [--url <glob>] [--status <code>] [--limit <n>] [--json]
+net show <file> <row> [--json]
+```
+
+Read a capture offline: no device, no lease, no token. `<file>` is the NDJSON that
+[`net capture --out`](#brighttest-net-capture) writes, or a HAR (from `net capture --har`, `recordHttp` or `--net-record`).
+
+- `net list` prints the last `--limit` rows (default 100) that match the filters, one line each starting with the row id.
+  `--method`, `--url` (a glob) and `--status` only choose which rows print (`--url` matches the whole `scheme://host/path`, so a host glob such as `**api.example.test**` filters by host); `--json` prints one row per line. A count goes to stderr.
+- `net show` prints one row and its request headers. The `<row>` is the id `net list` shows: the capture's own request id
+  for an NDJSON, and 1, 2, 3 in file order for a HAR.
+- Rows are masked again when read: URL userinfo, sensitive headers and query values stay hidden, and a value already
+  masked stays masked. The `instrument.net.redact` `headers` and `query` names of the project config (when one is found) apply too. There is no raw mode.
+- Bodies are never printed. An NDJSON row that carries a body is refused, and a HAR's bodies are ignored.
+- Exit codes: `0` ok, `1` the file cannot be read, has an unknown shape or holds bodies, or has no such row, `2` usage
+  (no file, no row for `show`, a bad `--status` or `--limit`).
 
 ## `brighttest assess`
 
