@@ -5,6 +5,10 @@ Versions follow semver; while on 0.x, a minor release may contain breaking chang
 
 ## Unreleased {#unreleased}
 
+### Breaking changes
+- **Headless coverage:** a run whose tests all passed but whose coverage step failed now exits **3** (was 1). Scripts that
+  treat any non-zero code the same are unaffected; scripts that test for exactly 1 should also accept 3. [Upgrade notes](#upgrade-unreleased)
+
 ### Features
 - **E2E:** flows in one `e2e run` now learn routes from each other. A press that `focus:` saw do nothing, or lead
   somewhere unexpected, is remembered for later flows on the same screen, device and app, so they skip it (the step detail
@@ -84,6 +88,13 @@ Versions follow semver; while on 0.x, a minor release may contain breaking chang
   every call reads and none is stored, so a screen change is not hidden by a tree read before the redraw.
 
 ### Fixes
+- **Headless coverage:** the default engine heap is now a per-isolate budget (half of three quarters of memory, at least
+  4096 MB, at most 8192 MB) instead of three quarters of memory for each of the engine's worker isolates, which let two
+  isolates ask for more than the whole machine. An explicit `engineHeapMb` still wins.
+- **Headless coverage:** a failed coverage step (all tests passed, then the engine crashed, ran out of heap or was
+  killed after the coverage results began to be saved) now exits **3** instead of 1, so CI can tell it from a test
+  failure; a heap overflow there names `engineHeapMb`. A SIGTERM, SIGINT or SIGHUP to brighttest now prints the pass and
+  fail tally so far before the process ends. The troubleshooting guide gains CI memory sizing for the coverage lane.
 - **Headless:** a passing test whose `@it` name is 59 characters or longer is no longer dropped from the terminal
   list and the `--junit` file in a project with an `@SGNode` suite (the summary still counted it). A failing
   long-named test keeps its full name, `classname` and `file` when its name can be read back from the spec, and two
@@ -137,6 +148,10 @@ Versions follow semver; while on 0.x, a minor release may contain breaking chang
   The test lanes keep refusing in that case.
 - **Studio:** the screen monitor no longer shows a broken-image icon when there is no picture (no device, or a failed
   screenshot). It shows "No device connected" or "No screen yet", and a failed screenshot no longer replaces the last good one.
+
+### Upgrade notes {#upgrade-unreleased}
+- If a CI step tests for exit code 1 on a headless coverage run, also accept 3: it means every test passed but the
+  coverage step failed and no LCOV was written. See [Troubleshooting](./guide/troubleshooting.md#headless-coverage-says-coverage-step-failed).
 
 ## v0.8.0 - 2026-11-27 {#v0-8-0}
 

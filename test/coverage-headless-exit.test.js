@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { createRequire } from 'node:module'
 
 const require = createRequire(import.meta.url)
-const { report } = require('../lib/coverage-headless.js')
+const { report, interruptedLine, COVERAGE_STEP_EXIT } = require('../lib/coverage-headless.js')
 
 const SHUTDOWN = '[Rooibos Shutdown]\n'
 const summary = (total, passed, failed = 0) =>
@@ -110,7 +110,7 @@ describe('coverage handover crash', () => {
       { code: 1, signal: null },
       '/work/.brighttest/headless-coverage/run-output.log',
     )
-    expect(r.code).toBe(1)
+    expect(r.code).toBe(3)
     expect(r.err).toMatch(/COVERAGE STEP FAILED: all 3 test\(s\) passed/)
     expect(r.err).toMatch(/Rendezvous timeout: render thread blocked while serving set task\.coverageresults/)
     expect(r.err).toMatch(/engine log: .*run-output\.log/)
@@ -127,5 +127,73 @@ describe('coverage handover crash', () => {
   it('still reports failed tests as failures when the handover also crashed', () => {
     const r = runCov(summary(3, 2, 1) + saving + crash, { code: 1, signal: null })
     expect(r.err).not.toMatch(/COVERAGE STEP FAILED/)
+  })
+
+  const oom =
+    '<--- Last few GCs --->\nFATAL ERROR: Reached heap limit Allocation failed - JavaScript heap out of memory\n'
+  const workerOom = 'Worker terminated due to reaching memory limit: JS heap out of memory\n'
+
+  it('exits with the coverage-step code, not 1, and says no test failed', () => {
+    const r = runCov(ok + saving + crash, { code: 1, signal: null })
+    expect(COVERAGE_STEP_EXIT).toBe(3)
+    expect(r.code).toBe(COVERAGE_STEP_EXIT)
+  })
+
+  it('treats a kill after the saving marker with no crash line as a coverage step failure', () => {
+    const r = runCov(ok + saving, { code: null, signal: 'SIGKILL' })
+    expect(r.code).toBe(3)
+    expect(r.err).toMatch(/COVERAGE STEP FAILED: all 3 test\(s\) passed/)
+    expect(r.err).toMatch(/process killed by SIGKILL/)
+    expect(r.err).not.toMatch(/RUN CRASHED/)
+  })
+
+  it('treats a non-zero exit after the saving marker with no crash line as a coverage step failure', () => {
+    const r = runCov(ok + saving, { code: 137, signal: null })
+    expect(r.code).toBe(3)
+    expect(r.err).toMatch(/process exited with code 137/)
+  })
+
+  it('does not call a kill before the saving marker a coverage step failure', () => {
+    const r = runCov(ok, { code: null, signal: 'SIGKILL' })
+    expect(r.code).toBe(1)
+    expect(r.err).toMatch(/RUN CRASHED \(process killed by SIGKILL\)/)
+    expect(r.err).not.toMatch(/COVERAGE STEP FAILED/)
+  })
+
+  it('a clean exit after the saving marker without LCOV stays a plain failure', () => {
+    const r = runCov(ok + saving, { code: 0, signal: null })
+    expect(r.code).toBe(1)
+    expect(r.err).not.toMatch(/COVERAGE STEP FAILED/)
+  })
+
+  it.each([
+    ['a main isolate heap overflow', oom],
+    ['a worker isolate heap overflow', workerOom],
+  ])('surfaces %s after the saving marker as a coverage step failure with the engineHeapMb hint', (_n, line) => {
+    const r = runCov(ok + saving + line, { code: 134, signal: null })
+    expect(r.code).toBe(3)
+    expect(r.err).toMatch(/COVERAGE STEP FAILED/)
+    expect(r.err).toMatch(/out of memory|memory limit/)
+    expect(r.err).toMatch(/raise engineHeapMb/)
+  })
+
+  it('gives no heap hint for a crash that is not a heap overflow', () => {
+    const r = runCov(ok + saving + crash, { code: 1, signal: null })
+    expect(r.err).not.toMatch(/engineHeapMb/)
+  })
+
+  it('failed tests keep exit 1 even when the engine was also killed after the saving marker', () => {
+    const r = runCov(summary(3, 2, 1) + saving, { code: null, signal: 'SIGKILL' })
+    expect(r.code).toBe(1)
+  })
+})
+
+describe('interrupted run line', () => {
+  it('names the signal, the tally and that no LCOV was written', () => {
+    const line = interruptedLine('SIGTERM', 'headless coverage', { passed: 41, failed: 2 })
+    expect(line).toContain('brighttest (headless coverage): INTERRUPTED by SIGTERM')
+    expect(line).toContain('41 passed, 2 failed so far')
+    expect(line).toContain('no LCOV was written')
+    expect(line.endsWith('\n')).toBe(true)
   })
 })

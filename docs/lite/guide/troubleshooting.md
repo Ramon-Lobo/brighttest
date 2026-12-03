@@ -25,6 +25,7 @@ One row per problem on this page. Follow the link for the details.
 | [`RUN CRASHED (EXIT_BRIGHTSCRIPT_CRASH)`](#headless-run-says-run-crashed-exit-brightscript-crash) | Fix the error line above the crash |
 | [Headless engine out of memory](#headless-engine-runs-out-of-memory) | Set `engineHeapMb` |
 | [`COVERAGE STEP FAILED`](#headless-coverage-says-coverage-step-failed) | Retry the coverage step; run the default lane for pass/fail |
+| [CI memory for the coverage lane](#ci-memory-for-the-headless-coverage-lane) | Bigger runner, `engineHeapMb`, separate best-effort step |
 | [`assertEqual` fails on equal-looking numbers](#assertequal-fails-on-equal-looking-numbers) | Compare with `m.assertTrue(x = ...)` |
 | [`--printLcov` wrote no file](#printlcov-produced-no-file-and-how-lcov-actually-works) | Use brighttest's `--lcov` |
 | [Which interpreter runs my tests?](#interpreter-notes) | `brs-node`, not `@rokucommunity/brs` |
@@ -78,16 +79,23 @@ Four distinct causes, all handled by the tool now.
 
 ### Headless engine runs out of memory
 
-- **Cause:** a large SceneGraph suite holds a lot of data in the engine process. The scene and coverage lanes get the smaller of 8192 MB and 3/4 of machine memory (floor 512).
+- **Cause:** a large SceneGraph suite holds a lot of data in the engine process. Each engine worker isolate gets half of 3/4 of machine memory, at least 4096 MB, at most 8192 MB and 3/4 of memory (floor 512; a machine under about 5.5 GB gets 3/4 of its memory). A heap overflow while the coverage results are saved is a coverage step failure (exit 3) with a hint to raise `engineHeapMb`.
 - **What you see:** a V8 `JavaScript heap out of memory` error, or swapping.
 - **Fix:** set `engineHeapMb` (integer MB, at least 256) in `brighttest.json`. It also applies to the fast headless lane, which otherwise keeps the engine default heap.
 
 ### Headless coverage says "COVERAGE STEP FAILED"
 
-- **Cause:** every test passed, then the engine crashed while Rooibos handed the coverage results to the scene (for example `Rendezvous timeout: render thread blocked while serving set task.coverageresults`). No LCOV is written.
-- **What you see:** `COVERAGE STEP FAILED: all N test(s) passed`, the crash line and the engine log path (`.brighttest/headless-coverage/run-output.log`). Exit code 1, passed counts kept.
+- **Cause:** every test passed, then the engine crashed while Rooibos handed the coverage results to the scene (for example `Rendezvous timeout: render thread blocked while serving set task.coverageresults`). No LCOV is written. The same applies when every result was printed and the engine was then killed or exited abnormally after the `Saving unprocessed code cov events` line (a memory kill, a heap overflow).
+- **What you see:** `COVERAGE STEP FAILED: all N test(s) passed`, the crash line and the engine log path (`.brighttest/headless-coverage/run-output.log`). Exit code **3** (not 1; a test failure is 1), passed counts kept. If brighttest itself is stopped by SIGTERM, SIGINT or SIGHUP it first prints `INTERRUPTED by <signal>: N passed, M failed so far; the run did not finish and no LCOV was written`, then ends with the signal's status (143 for SIGTERM). A SIGTERM with no brighttest message comes from outside, often a runner short of memory.
 - **Why:** the simulator gives the render thread a fixed 10 s to take a field set, and Rooibos sets the whole coverage model in one field. A project with hundreds of instrumented files on a slow or busy machine can run past it. The engine CLI has no option for it.
-- **Fix:** run the default lane for pass/fail and the coverage lane as a separate step you can retry or use a faster runner.
+- **Fix:** run the default lane for pass/fail and the coverage lane as a separate step you can retry or use a faster runner. When memory is the cause, see the next entry.
+
+### CI memory for the headless coverage lane
+
+- **Cause:** the coverage lane runs the instrumented app in one engine process with several worker isolates.
+- **Rules of thumb (measured on synthetic apps):** about 1.7 GB base, about 35 KB per instrumented line, about 1.6 GB for each Task node that actually runs in a suite (the default lane pays about a sixth). The peak comes in the saving phase after the last test.
+- **What you see:** on a 2 vCPU / about 8 GB runner, a run stopped by the runner (exit 143, no brighttest message) or a coverage step failure (exit 3).
+- **Fix:** use a 4 vCPU / 16 GB runner; or run the default lane for pass/fail and coverage as a separate best-effort step; set `"engineHeapMb": 4096` (4096 MB completed where 3072 MB ran out of heap in a worker; it lowers the peak but does not remove the need for memory); exclude vendored code with `instrument.exclude`.
 
 ### `assertEqual` fails on equal-looking numbers
 
