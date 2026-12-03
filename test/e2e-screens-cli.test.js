@@ -109,7 +109,7 @@ describe('e2e screens check: exit codes', () => {
     expect(run([]).code).toBe(2)
     expect(run([]).err).toContain('needs an action')
     expect(run(['learn']).code).toBe(2)
-    expect(run(['learn']).err).toContain('--name')
+    expect(run(['learn']).err).toContain('--yes')
     expect(run(['nope']).err).toContain('unknown action "nope"')
     expect(run(['check', '--bogus']).code).toBe(2)
     expect(run(['check', path.join(dir, 'nope')]).code).toBe(2)

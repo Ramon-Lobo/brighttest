@@ -323,7 +323,8 @@ Both take the lease like `e2e run` (`--as`, `--purpose`, `--wait`) and send no H
 with the usual `[brighttest lease] … is held by …` lines; exit `75` when the wait ends.
 
 `learn` releases the lease while it waits for your `[y/N]` answer and takes it again before the first press (it reads
-the screen again then, and exits 2 if it changed).
+the screen again then, and exits 2 if it changed). After its last key it walks focus back to the node it started on,
+still under the lease.
 
 Ctrl-C while pressing: no more keys are sent, the device is put back, the partial draft is written, the lease is
 released, exit `130`. A second Ctrl-C gives up at once (lease released, exit `130`). In the queue it just leaves.

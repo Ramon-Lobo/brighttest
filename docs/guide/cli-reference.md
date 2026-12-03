@@ -236,7 +236,7 @@ exit `2`: `e2e.screens must be a path or a list of paths (got ...)` or `e2e.scre
 ### `e2e screens learn` and `e2e screens check --host`
 
 ```text
-e2e screens learn --name <name> [--host <ip>] [--app <id>] [--out <file>] [--dry-run] [--yes]
+e2e screens learn [--name <name>] [--host <ip>] [--app <id>] [--out <file>] [--dry-run] [--yes]
                   [--max-presses 150] [--keys Up,Down,Left,Right] [--inner-cap 12]
                   [--update <file>] [--force] [--as <agent>] [--purpose <text>] [--wait <dur>]
 ```
@@ -256,6 +256,20 @@ replaces a file without `--force`. Ctrl-C stops the run, puts the device back an
 Ctrl-C gives up at once. `--update <file>` explores again and prints the diff against that map (edges the file has and
 this run did not see are listed as not observed and kept); it writes only with `--force`, and keeps `complete`,
 provenance, `ref` and `note`.
+
+Without `--name`, the map is named after the screen's outer node id (the id of the outermost visible node above the
+focused one), so `check --host` recognises it with no renaming; an explicit `--name` is kept as given. When that id is
+not a valid name (lowercase letters, digits and dashes), `learn` refuses before pressing and asks for `--name`. Before
+pressing, `learn` also refuses (exit 2, without `--force`) when a map with that name already exists in the target folder
+or in another e2e.screens folder; with `--force` it warns and writes. After the run it warns, and still writes, when
+the draft's match rule (the same present refs and the same focus-within node) is identical to that of another map in those
+folders, because both would match the same screens.
+
+After the last key the run walks focus back to the node it started on, over the edges it just learned and within the
+same press budget (the last press is kept in reserve for this). The summary line `returned to start: yes|no|skipped`
+says how that went, and the run's result carries the same value. A walk that does not get back is only reported: the
+exit code and `complete` do not change. The walk is skipped, with the reason, when the run stopped where pressing is
+unsafe (the app left, a dialog or crash appeared, Ctrl-C, focus or the screen was lost, or an error).
 
 `check --host <ip>` reads the tree once under the lease (no presses, no Home presses) and reports the map whose name
 is the id of the outermost visible node above the focused one, and which of that map's refs do not resolve. Only that

@@ -11,6 +11,13 @@ Versions follow semver; while on 0.x, a minor release may contain breaking chang
 
 ### Features
 - **E2E:** an `e2e run` wrapped by `net capture -- <command>` no longer tries to start a second hub (no more "port is already in use"). Flows with net or state steps now fail up front, saying the capture owns the hub; other flows run normally.
+- **E2E:** `e2e screens learn` ends by walking focus back to the node it started on, over the edges it just learned and within
+  the same press budget, and the summary says `returned to start: yes|no|skipped`. A walk that fails is only reported (exit
+  code and `complete` do not change); it is skipped when the run stopped where pressing is unsafe (app left, dialog, crash,
+  Ctrl-C, lost focus or error). Without `--name` the map is now named after the screen's outer node id, so
+  `e2e screens check --host` recognises it with no renaming (an explicit `--name` is kept; an id that is not a valid name
+  asks for `--name`). `learn` refuses before pressing when a map with that name already exists in the target or another
+  `e2e.screens` folder (`--force` warns instead) and warns when the new map's match rule is identical to another map's.
 - **E2E:** flows in one `e2e run` now learn routes from each other. A press that `focus:` saw do nothing, or lead
   somewhere unexpected, is remembered for later flows on the same screen, device and app, so they skip it (the step detail
   shows `hint` for a fact seen once and `observed` for a confirmed one). Every press is still verified by a settled read.

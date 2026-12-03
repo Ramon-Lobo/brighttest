@@ -352,6 +352,8 @@ device stays on the screen you put it on). When someone else holds the device th
 `learn` holds the lease while it reads the screen and while it presses, not while it waits for your `[y/N]` answer: it
 releases the lease for the question and takes it again before the first press. If the device was taken in between, it
 queues again. Once it has the lease back it reads the screen a second time and stops with exit 2 if the screen changed.
+After its last key it spends a few more presses, still under the lease, walking focus back to the node it started on
+(`returned to start` in the summary).
 
 Ctrl-C during the key presses stops the run: no further key is sent after the interrupt, the device is put back where it
 was, the partial draft is written, and then the lease is released and the command exits `130`. A second Ctrl-C gives up

@@ -720,7 +720,7 @@ brighttest e2e screens — screen maps for the focus navigator (one *.screen.jso
 
 Usage:
   brighttest e2e screens check [<file|dir>…] [--json] [--host <ip>]
-  brighttest e2e screens learn --name <name> [--host <ip>] [--app <id>] [--out <file>] [--dry-run] [--yes]
+  brighttest e2e screens learn [--name <name>] [--host <ip>] [--app <id>] [--out <file>] [--dry-run] [--yes]
                                [--max-presses 150] [--keys Up,Down,Left,Right] [--inner-cap 12]
                                [--update <file>] [--force] [--as <agent>] [--purpose <text>] [--wait <dur>]
 
@@ -740,15 +740,17 @@ Usage:
           asks "Press arrow keys on this screen (up to <budget>)? [y/N]" on a terminal. Without a terminal it
           needs --yes. Ctrl-C stops, puts the device back and writes the partial draft. The draft has
           complete: true only when the run exhausted, had no error, left no focusable node unreached and tried
-          all four arrows; otherwise complete: false.
+          all four arrows; otherwise complete: false. At the end it walks focus back to the node it started on
+          (within the press budget) and prints returned to start: yes|no|skipped; that never changes the exit code.
 
 Options:
   --json             (check) Print one JSON object: { ok, maps, errors, warnings } per finding, or with --host
                      { ok, host, screen, recognisedBy, map, unresolvedRefs, errors }
   --host <ip>        Device (else ROKU_HOST, or the one cached device)
-  --name <name>      (learn) Screen name: lowercase letters, digits, dashes
+  --name <name>      (learn) Screen name: lowercase letters, digits, dashes. Optional: defaults to the id of the
+                     screen's outermost visible node, which is the name "check --host" matches
   --app <id>         (learn) App that must be in front (default: dev)
-  --out <file>       (learn) Where to write. Default: <first e2e.screens folder>/<name>.screen.json, else
+  --out <file>       (learn) Where to write. Default: <first e2e.screens folder>/<name>.screen.json (name as above), else
                      flows/screens/<name>.screen.json. Never overwrites without --force
   --dry-run          (learn) Stop after the plan: one tree read, no key presses; also prints the edges predicted
                      from geometry
