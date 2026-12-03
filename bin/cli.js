@@ -289,7 +289,16 @@ brighttest net capture [--duration <dur>] [--out <file.ndjson>] [--har <file.har
   app must be a --net build. NDJSON rows and printed lines are always masked. After it stops, relaunch the app: threads that reached the
   hub keep sending to it until the app restarts.
   Exit codes: 0 ok (the command's code with --), 1 hub or file failure or the time limit stopping the command, 2 usage or
-  config, 75 device busy, 77 lease lost, 78 lease directory unusable.`
+  config, 75 device busy, 77 lease lost, 78 lease directory unusable.
+
+brighttest net list <file> [--method <m>] [--url <glob>] [--status <code>] [--limit <n>] [--json]
+brighttest net show <file> <row> [--json]
+  Read a capture offline (no device, no lease, no token): the NDJSON that net capture --out writes, or a HAR from
+  net capture --har, recordHttp or --net-record. list prints the last --limit rows (default 100) that match the
+  filters, one line each; show prints one row and its request headers by the id list shows (a HAR's ids are 1..n in file
+  order). Everything is masked again when read (URL userinfo, sensitive headers and query values) and bodies are never
+  printed: an NDJSON row that carries a body is refused, a HAR's bodies are ignored. There is no raw mode.
+  Exit codes: 0 ok, 1 file unreadable, of unknown shape or with bodies, or no such row, 2 usage.`
 const NET_SPEC = {
   help: { flags: ['--help', '-h'], type: 'boolean' },
   ensure: { flags: ['--ensure'], type: 'boolean' },
@@ -299,6 +308,7 @@ const NET_SPEC = {
   method: { flags: ['--method'], type: 'string' },
   url: { flags: ['--url'], type: 'string' },
   status: { flags: ['--status'], type: 'string' },
+  limit: { flags: ['--limit'], type: 'string' },
   json: { flags: ['--json'], type: 'boolean' },
   quiet: { flags: ['--quiet'], type: 'boolean' },
   host: { flags: ['--host'], type: 'string' },
@@ -310,9 +320,11 @@ const NET_SPEC = {
 const NET_DEFAULTS = {
   action: null,
   file: null,
+  row: null,
   out: null,
   help: false,
   ensure: false,
+  limit: null,
   duration: null,
   har: null,
   method: null,
@@ -349,12 +361,25 @@ function netFlags(argv) {
   if (dd >= 0) r.o.cmd = argv.slice(dd + 1)
   r.o.action = r.positionals[0] || null
   r.o.file = r.positionals[1] || null
-  if (r.positionals.length > 2) r.errors.push(`unexpected argument "${r.positionals[2]}"`)
-  if (r.o.action === 'capture') {
+  const maxPositionals = r.o.action === 'show' ? 3 : 2
+  if (r.o.action === 'show') r.o.row = r.positionals[2] || null
+  if (r.positionals.length > maxPositionals) r.errors.push(`unexpected argument "${r.positionals[maxPositionals]}"`)
+  if (r.o.action === 'list' || r.o.action === 'show') {
+    const allowed = r.o.action === 'list' ? ['method', 'url', 'status', 'limit', 'json'] : ['json']
+    for (const k of [...NET_CAPTURE_ONLY, 'limit', 'ensure', 'out']) {
+      if (r.o[k] !== NET_DEFAULTS[k] && !allowed.includes(k)) {
+        const flag = k === 'out' ? '--out' : `--${k.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}`
+        r.errors.push(`${flag} does not apply to net ${r.o.action}`)
+      }
+    }
+    if (r.o.cmd.length) r.errors.push('-- <command> is only for net capture')
+  } else if (r.o.action === 'capture') {
     if (r.o.file) r.errors.push(`unexpected argument "${r.o.file}"`)
     if (dd >= 0 && !r.o.cmd.length) r.errors.push('-- needs a command to run')
     if (r.o.ensure) r.errors.push('--ensure is only for net token')
+    if (r.o.limit !== null) r.errors.push('--limit is only for net list')
   } else {
+    if (r.o.limit !== null) r.errors.push('--limit is only for net list')
     for (const k of NET_CAPTURE_ONLY) {
       if (r.o[k] !== NET_DEFAULTS[k])
         r.errors.push(`--${k.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)} is only for net capture`)
@@ -1188,6 +1213,7 @@ Usage:
   brighttest studio --host <ip>                      Visual studio to author/debug flows on a device (see: studio --help)
   brighttest net convert <file.har> [-o <rules.json>]  Turn a recorded HAR into hand-editable net rules
   brighttest net capture [--duration <dur>] [--har <f>]  Watch an app's live traffic on a device, masked (see: net --help)
+  brighttest net list <file> | net show <file> <row>  Read a capture file offline, masked (see: net --help)
   brighttest assess [<dir>] [--json] [--out <dir>]   Read-only assessment of a Roku project (see: assess --help)
   brighttest features graph [<dir>] [--out <dir>]    Map an app's files, components and calls into a graph (see: features --help)
   brighttest features check [<tree.json>]            Validate a feature tree against its graph; exit 3 when invalid (see: features --help)
@@ -1632,6 +1658,10 @@ async function runCommand(argv) {
       const cfg = loadConfigOrExit(process.cwd(), null)
       return await require('../lib/net-capture').run(n, cfg)
     }
+    if ((n.action === 'list' || n.action === 'show') && !n.help) {
+      const nc = require('../lib/net-capture')
+      return n.action === 'list' ? nc.runList(n) : nc.runShow(n)
+    }
     if (n.help || n.action !== 'convert') {
       console.log(NET_HELP)
       return n.help ? 0 : 2
@@ -1843,6 +1873,7 @@ if (require.main === module) {
 module.exports = {
   run,
   parseNetArgs,
+  netFlags,
   studioStartOptions,
   studioConfigWithFeed,
   parseArgs,
