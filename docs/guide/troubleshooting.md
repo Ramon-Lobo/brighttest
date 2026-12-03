@@ -171,6 +171,10 @@ When the device answers, doctor also prints the hub it would use (bind address, 
 `brighttest e2e run` runs the same check first. On a Limited or developer-disabled device it stops before the
 device lease, any launch or any keypress, and prints the same fix text.
 
+## An `e2e run` says the outer `net capture` owns the hub
+
+`net capture -- <command>` sets `BRIGHTTEST_NET_CAPTURE` (the capture's hub port) for the command. A wrapped `e2e run` on that port starts no hub, and flows with net or state steps fail up front. If you see this without a capture, the variable leaked into your shell or was set by hand: unset it.
+
 ## The device cannot reach the hub
 
 The instrumented app's hello never arrives, or an `e2e run` with `net` stalls. Run `BRIGHTTEST_DOCTOR_HUB_PROBE=1

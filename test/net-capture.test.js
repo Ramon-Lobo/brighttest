@@ -584,7 +584,7 @@ describe('net capture with a command', () => {
     expect(seen[0].stdio).toBe('inherit')
     expect(seen[0].detached).toBe(process.platform !== 'win32') // a process group leader where groups exist
     expect(seen[0].env.BRIGHTTEST_LEASE).toBe('lease-1')
-    expect(seen[0].env.BRIGHTTEST_NET_CAPTURE).toBe('1') // tells a wrapped e2e run the capture owns the hub
+    expect(seen[0].env.BRIGHTTEST_NET_CAPTURE).toBe('8790') // the capture's hub port: a wrapped e2e run on it leaves the hub alone
     expect(seen[0].env.ROKU_HOST).toBe('192.0.2.10')
     expect(seen[0].env.ROKU_ECP_PORT).toBe('8060') // the resolved port (the fake target says 8060)
     expect(h.calls.hubStopped).toBe(1)

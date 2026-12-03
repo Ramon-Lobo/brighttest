@@ -3,6 +3,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import e2e from '../lib/e2e/run.js'
+import { createRequire } from 'node:module'
 import { loadConfig } from '../lib/config.js'
 
 // Under `net capture -- <command>` the child sees BRIGHTTEST_NET_CAPTURE; the wrapped run must not start a hub.
@@ -36,6 +37,7 @@ const go = async (flows, startLanHub, opts = {}) => {
     { createDevice, acquireForLane, startLanHub, env: { BRIGHTTEST_NET_CAPTURE: marker } },
   )
 }
+const require = createRequire(import.meta.url)
 const out = () => process.stdout.write.mock.calls.map((a) => String(a[0])).join('')
 
 describe('e2e run under net capture', () => {
@@ -59,14 +61,42 @@ describe('e2e run under net capture', () => {
     expect(out()).not.toMatch(/already in use/)
     expect(out()).toMatch(/instrument hub, which the outer `net capture` owns/)
   })
-  it('fails a state flow up front, and runs the flows that need no hub', async () => {
+  it('fails a state flow once, up front, records it, and runs the flows that need no hub', async () => {
     marker = '1'
     const startLanHub = vi.fn()
-    const code = await go([stateFlow, quiet], startLanHub)
+    const junit = path.join(dir, 'r.xml')
+    const code = await go([stateFlow, quiet], startLanHub, { junit })
     expect(code).toBe(1)
     const text = out()
     expect(text.match(/instrument hub, which the outer/g)).toHaveLength(1)
-    expect(text).toMatch(/quiet\.e2e\.yaml/) // only the state flow, not the plain one
+    expect(text).not.toMatch(/which is not running/) // the state step never reached its own hub check
+    expect(text).toMatch(/quiet\.e2e\.yaml/) // the flow that needs no hub ran
+    const xml = fs.readFileSync(junit, 'utf8')
+    expect(xml.match(/<testcase /g)).toHaveLength(2) // one record per flow, none twice
+    expect(xml.match(/type="HUB_OWNED_BY_CAPTURE"/g)).toHaveLength(1)
+    expect(xml).toMatch(/<testcase [^>]*state[^>]*>\s*<failure[^>]*type="HUB_OWNED_BY_CAPTURE"/)
+  })
+  it("a marker naming this run's hub port guards; one naming another port starts the hub normally", async () => {
+    const same = String(require('../lib/instrument/hub').hubAddress(cfg).port)
+    marker = same
+    const guarded = vi.fn()
+    await go([netFlow], guarded)
+    expect(guarded).not.toHaveBeenCalled()
+    expect(out()).toMatch(/outer `net capture` owns/)
+    vi.mocked(process.stdout.write).mockClear()
+    marker = String(Number(same) + 1)
+    const startLanHub = vi.fn(async () => ({ stop: async () => {} }))
+    await go([netFlow], startLanHub)
+    expect(startLanHub).toHaveBeenCalledTimes(1)
+    expect(out()).not.toMatch(/outer `net capture` owns/)
+  })
+  it('says the hub is left to the capture when lanHub is skipped and no flow needs one', async () => {
+    marker = '1'
+    await go([quiet], vi.fn(), { lanHub: true })
+    expect(out()).toMatch(/hub left to the outer net capture/)
+    vi.mocked(process.stdout.write).mockClear()
+    await go([quiet], vi.fn())
+    expect(out()).not.toMatch(/hub left to the outer net capture/)
   })
   it('does not fail net flows up front without the marker', async () => {
     const startLanHub = vi.fn(async () => ({ stop: async () => {} }))
