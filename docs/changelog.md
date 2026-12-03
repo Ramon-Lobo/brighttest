@@ -15,7 +15,7 @@ Versions follow semver; while on 0.x, a minor release may contain breaking chang
   to `--duration` (default 120 s, capped by the lease limits), prints one masked line per request and writes a redacted
   NDJSON log as requests complete (no bodies; it keeps every request) and, with `--har`, a HAR of the passthrough requests. The HAR keeps bodies like the other HAR writers, with only `instrument.net.redact` `bodyKeys` and `jsonPaths` applied, and the command warns when none are set. Headers, query values and URL userinfo are masked in both files; there is no raw mode.
   It refuses to start without `BRIGHTTEST_HUB_TOKEN` or with an empty `instrument.net.upstreamHosts`. With `-- <command…>`
-  the command runs under the same lease (in its own process group, ended with the capture) and its exit code is returned; when `--duration` ends first the command is stopped and the exit code is 1. Exit 0 ok, 1 hub or file failure, 2 usage or
+  the command runs under the same lease (in its own process group, ended with the capture) and its exit code is returned (on Windows, child cleanup is best effort through `taskkill`, and the exit code after Ctrl-C is not 143); when `--duration` ends first the command is stopped and the exit code is 1. Exit 0 ok, 1 hub or file failure, 2 usage or
   config, 75 busy, 77 lease lost, 78 lease dir. Relaunch the app after it stops.
 - **CLI:** `brighttest state get [--layer] [--path] [--json]` reads the app's published state over ECP under a short command
   lease and exits (no launch, no Home press, no hub, no token). Masked and capped like the MCP `app_state_get` tool.

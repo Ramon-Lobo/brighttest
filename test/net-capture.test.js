@@ -533,9 +533,11 @@ describe('net capture lease limits', () => {
 })
 
 describe('net capture with a command', () => {
+  // The skipIf tests below need POSIX signals (SIGTERM exit 143) or process groups with bash and sleep; Windows has neither.
   const node = process.execPath
-  const sh = (c) => ['bash', '-c', c]
+  const sh = (c) => ['/bin/sh', '-c', c]
   const alive = (pid) => {
+    if (!(pid > 0)) throw new Error(`bad pid ${pid}`)
     try {
       process.kill(pid, 0)
       return true
@@ -543,7 +545,11 @@ describe('net capture with a command', () => {
       return false
     }
   }
-  const readPid = (f) => Number(fs.readFileSync(f, 'utf8').trim())
+  // NaN until the shell has written a whole pid (the file exists, empty, a moment before): never pid 0, which means "my group".
+  const readPid = (f) => {
+    const t = fs.readFileSync(f, 'utf8').trim()
+    return /^\d+$/.test(t) ? Number(t) : NaN
+  }
   const killLeft = (f) => {
     try {
       process.kill(readPid(f), 'SIGKILL')
@@ -571,7 +577,7 @@ describe('net capture with a command', () => {
     )
     expect(code).toBe(7)
     expect(seen[0].stdio).toBe('inherit')
-    expect(seen[0].detached).toBe(true)
+    expect(seen[0].detached).toBe(process.platform !== 'win32') // a process group leader where groups exist
     expect(seen[0].env.BRIGHTTEST_LEASE).toBe('lease-1')
     expect(seen[0].env.ROKU_HOST).toBe('192.0.2.10')
     expect(seen[0].env.ROKU_ECP_PORT).toBe('8060') // the resolved port (the fake target says 8060)
@@ -599,7 +605,7 @@ describe('net capture with a command', () => {
     expect(code).toBe(127)
     expect(h.calls.released).toBe(1)
   })
-  it('Ctrl-C ends a long command and does not leave it running', async () => {
+  it.skipIf(process.platform === 'win32')('Ctrl-C ends a long command and does not leave it running', async () => {
     const h = harness()
     const p = run(
       { cmd: [node, '-e', 'setInterval(()=>{},1000)'], quiet: true, out: path.join(h.dir, 'k.ndjson') },
@@ -612,66 +618,108 @@ describe('net capture with a command', () => {
     expect(code).toBe(128 + os.constants.signals.SIGTERM)
     expect(h.calls.hubStopped).toBe(1)
   })
-  it('the time limit stops the command: exit 1, said in the summary, and the whole process group ends', async () => {
+  it.skipIf(process.platform === 'win32')(
+    'the time limit stops the command: exit 1, said in the summary, and the whole process group ends',
+    async () => {
+      const h = harness()
+      const pidFile = path.join(h.dir, 'sleep.pid')
+      try {
+        const code = await run(
+          {
+            duration: '400ms',
+            cmd: sh(`sleep 25 & echo $! > ${pidFile}; wait; true`),
+            quiet: true,
+            out: path.join(h.dir, 'g.ndjson'),
+          },
+          h.cfg,
+          h.deps,
+        )
+        expect(code).toBe(1)
+        expect(h.err.join('')).toContain('the time limit stopped the command before it finished; exit 1')
+        expect(alive(readPid(pidFile))).toBe(false)
+        expect(h.calls.released).toBe(1)
+      } finally {
+        killLeft(pidFile)
+      }
+    },
+  )
+  it.skipIf(process.platform === 'win32')(
+    'a command whose own child outlives it is cleaned up when the command exits by itself',
+    async () => {
+      const h = harness()
+      const pidFile = path.join(h.dir, 'orphan.pid')
+      try {
+        const code = await run(
+          { cmd: sh(`sleep 25 & echo $! > ${pidFile}; true`), quiet: true, out: path.join(h.dir, 'o.ndjson') },
+          h.cfg,
+          h.deps,
+        )
+        expect(code).toBe(0)
+        expect(alive(readPid(pidFile))).toBe(false)
+      } finally {
+        killLeft(pidFile)
+      }
+    },
+  )
+  it.skipIf(process.platform === 'win32')(
+    'a lost lease ends the whole process group of the command and exits 77',
+    async () => {
+      const h = harness()
+      const pidFile = path.join(h.dir, 'lost.pid')
+      try {
+        const p = run(
+          {
+            duration: '60s',
+            cmd: sh(`sleep 25 & echo $! > ${pidFile}; wait; true`),
+            quiet: true,
+            out: path.join(h.dir, 'q.ndjson'),
+          },
+          h.cfg,
+          h.deps,
+        )
+        const t0 = Date.now()
+        while (!(fs.existsSync(pidFile) && readPid(pidFile) > 0) && Date.now() - t0 < 5000)
+          await new Promise((r) => setTimeout(r, 20))
+        await new Promise((r) => setTimeout(r, 50))
+        h.lease.onLost('reclaimed')
+        expect(await p).toBe(77)
+        expect(alive(readPid(pidFile))).toBe(false)
+      } finally {
+        killLeft(pidFile)
+      }
+    },
+  )
+  it('the time limit stops a long command (portable): exit 1 and the summary says so', async () => {
     const h = harness()
-    const pidFile = path.join(h.dir, 'sleep.pid')
-    try {
-      const code = await run(
-        {
-          duration: '400ms',
-          cmd: sh(`sleep 25 & echo $! > ${pidFile}; wait; true`),
-          quiet: true,
-          out: path.join(h.dir, 'g.ndjson'),
-        },
-        h.cfg,
-        h.deps,
-      )
-      expect(code).toBe(1)
-      expect(h.err.join('')).toContain('the time limit stopped the command before it finished; exit 1')
-      expect(alive(readPid(pidFile))).toBe(false)
-      expect(h.calls.released).toBe(1)
-    } finally {
-      killLeft(pidFile)
-    }
+    const code = await run(
+      {
+        duration: '400ms',
+        cmd: [node, '-e', 'setInterval(()=>{},1000)'],
+        quiet: true,
+        out: path.join(h.dir, 'pt.ndjson'),
+      },
+      h.cfg,
+      h.deps,
+    )
+    expect(code).toBe(1)
+    expect(h.err.join('')).toContain('the time limit stopped the command before it finished; exit 1')
+    expect(h.calls.released).toBe(1)
   })
-  it('a command whose own child outlives it is cleaned up when the command exits by itself', async () => {
+  it('a lost lease stops a long command (portable) and exits 77', async () => {
     const h = harness()
-    const pidFile = path.join(h.dir, 'orphan.pid')
-    try {
-      const code = await run(
-        { cmd: sh(`sleep 25 & echo $! > ${pidFile}; true`), quiet: true, out: path.join(h.dir, 'o.ndjson') },
-        h.cfg,
-        h.deps,
-      )
-      expect(code).toBe(0)
-      expect(alive(readPid(pidFile))).toBe(false)
-    } finally {
-      killLeft(pidFile)
-    }
-  })
-  it('a lost lease ends the whole process group of the command and exits 77', async () => {
-    const h = harness()
-    const pidFile = path.join(h.dir, 'lost.pid')
-    try {
-      const p = run(
-        {
-          duration: '60s',
-          cmd: sh(`sleep 25 & echo $! > ${pidFile}; wait; true`),
-          quiet: true,
-          out: path.join(h.dir, 'q.ndjson'),
-        },
-        h.cfg,
-        h.deps,
-      )
-      const t0 = Date.now()
-      while (!fs.existsSync(pidFile) && Date.now() - t0 < 5000) await new Promise((r) => setTimeout(r, 20))
-      await new Promise((r) => setTimeout(r, 50))
-      h.lease.onLost('reclaimed')
-      expect(await p).toBe(77)
-      expect(alive(readPid(pidFile))).toBe(false)
-    } finally {
-      killLeft(pidFile)
-    }
+    const p = run(
+      {
+        duration: '60s',
+        cmd: [node, '-e', 'setInterval(()=>{},1000)'],
+        quiet: true,
+        out: path.join(h.dir, 'pl.ndjson'),
+      },
+      h.cfg,
+      h.deps,
+    )
+    await new Promise((r) => setTimeout(r, 300))
+    h.lease.onLost('reclaimed')
+    expect(await p).toBe(77)
   })
 })
 
