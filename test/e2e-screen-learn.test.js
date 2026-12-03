@@ -301,7 +301,7 @@ describe('explore', () => {
 
   it('treats a container two levels up as a container', async () => {
     const dev = fakeDevice({ screens: pairScreens({ group: ['outer', 'inner'] }), at: { screen: 'main', focus: 'a' } })
-    markGroups(dev, ['outer', 'inner'])
+    markGroups(dev, ['outer'])
     const r = await explore(dev, { name: 'x' })
     expect(r.summary.neverReached).toEqual([])
     expect(r.draft.complete).toBe(true)
