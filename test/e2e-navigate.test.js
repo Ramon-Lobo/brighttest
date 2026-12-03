@@ -3,6 +3,7 @@ import { focusTo, routeBound, center, distance, sameNode, subtreeFocused } from 
 import { parseTree, screenBounds, flatten } from '../lib/e2e/sgnodes.js'
 import { parseFlow } from '../lib/e2e/flow.js'
 import { focusRouteDetail } from '../lib/e2e/run.js'
+import { RouteFacts } from '../lib/e2e/route-facts.js'
 
 // An in-memory 3x3 grid "device" that mimics the nav fixture: keypress moves a clamped focus cursor,
 // and ecpGet returns a synthetic sgnodes tree with the focused cell flagged. This exercises the focus
@@ -755,5 +756,95 @@ describe('routeBound (the up-front budget check)', () => {
   })
   it('one geometry edge makes the bound inexact', () => {
     expect(routeBound([edge({ source: 'observed' }), edge({ source: 'geometry' })]).known).toBe(false)
+  })
+})
+
+describe('focusTo with run-wide facts (panel fake)', () => {
+  const panel = (start) => makePanelDevice({ spec: FLAT, routes: PANEL_ROUTES, start, items: { toggle: 3 } })
+  const withFacts = (partition, unitId) => ({ ...FAST, facts: { partition, unitId } })
+  const sources = (r) => [...new Set(r.route.map((e) => e.source))]
+
+  it('a later flow skips a press an earlier flow learned was wasted, and still verifies every press', async () => {
+    const part = new RouteFacts().partition('192.0.2.1', 'dev')
+    const first = panel('fieldA')
+    const r1 = await focusTo(first, { id: 'clear4' }, withFacts(part, 'flow-a'))
+    expect(r1.presses).toBe(12)
+    expect(sources(r1)).toEqual(['geometry'])
+
+    const second = panel('fieldA')
+    const r2 = await focusTo(second, { id: 'clear4' }, withFacts(part, 'flow-b'))
+    expect(second.state.focus).toBe('clear4')
+    expect(r2.presses).toBe(11)
+    expect(second.state.keys[0]).toBe('Left')
+    expect(sources(r2)).toEqual(['hint']) // seen once, by another flow
+    expect(r2.route.every((e) => e.to)).toBe(true) // every press ended in a settled read
+
+    const third = panel('fieldA')
+    const r3 = await focusTo(third, { id: 'clear4' }, withFacts(part, 'flow-c'))
+    expect(r3.presses).toBe(11)
+    expect(sources(r3)).toEqual(['observed']) // confirmed by two flows
+    expect(focusRouteDetail(r3.presses, r3.route, r3.screen)).toBe('11 presses on screen "panel": observed 11')
+  })
+
+  it('a fact the device contradicts becomes unstable, is not used as observed and the walk still arrives', async () => {
+    const part = new RouteFacts().partition('192.0.2.1', 'dev')
+    const learn = panel('saveA')
+    const learned = await focusTo(learn, { id: 'saveB' }, withFacts(part, 'flow-a'))
+    const screenKey = learned.screen.key
+    // Another flow recorded that Down from saveA reaches apply; the device actually goes to saveB.
+    part.record('flow-x', screenKey, '#saveA', 'Down', '#apply')
+    expect(part.lookup('flow-b', screenKey, '#saveA', 'Down')).toMatchObject({ to: '#apply', rank: 'unstable' })
+
+    const d = panel('saveA')
+    const r = await focusTo(d, { id: 'saveB' }, withFacts(part, 'flow-b'))
+    expect(d.state.focus).toBe('saveB')
+    expect(r.route[0]).toMatchObject({ from: '#saveA', key: 'Down', to: '#saveB' })
+    expect(r.route[0].source).not.toBe('observed')
+    expect(r.route[0].source).not.toBe('hint')
+    expect(part.lookup('flow-b', screenKey, '#saveA', 'Down').rank).toBe('unstable') // never confirmed again
+  })
+
+  it('a wrong hint is checked by the settled read, re-planned from the real position and recorded', async () => {
+    const part = new RouteFacts().partition('192.0.2.1', 'dev')
+    const key = (await focusTo(panel('saveA'), { id: 'saveB' }, FAST)).screen.key
+    part.record('flow-a', key, '#saveA', 'Down', '#saveC') // a wrong hint: the device goes to saveB
+    const d = panel('saveA')
+    const r = await focusTo(d, { id: 'saveC' }, withFacts(part, 'flow-b'))
+    expect(d.state.focus).toBe('saveC')
+    expect(r.route[0]).toMatchObject({ from: '#saveA', key: 'Down', to: '#saveB', source: 'hint' })
+    expect(r.route.length).toBeGreaterThan(1)
+    expect(part.lookup('flow-b', key, '#saveA', 'Down')).toMatchObject({ to: '#saveB', rank: 'unstable' })
+  })
+
+  it('without a store a walk is the same as with an empty store', async () => {
+    for (const [start, target] of [
+      ['saveA', 'clear4'],
+      ['fieldA', 'clear4'],
+      ['clear3', 'fieldB'],
+    ]) {
+      const alone = panel(start)
+      const ra = await focusTo(alone, { id: target }, FAST)
+      const stored = panel(start)
+      const rb = await focusTo(stored, { id: target }, withFacts(new RouteFacts().partition('h', 'a'), 'only'))
+      expect(stored.state.keys).toEqual(alone.state.keys)
+      expect(rb.route.map((e) => e.source)).toEqual(ra.route.map((e) => e.source))
+    }
+  })
+
+  it('facts do not cross hosts or apps', async () => {
+    const facts = new RouteFacts()
+    const a = facts.partition('192.0.2.1', 'dev')
+    const r1 = await focusTo(panel('fieldA'), { id: 'clear4' }, withFacts(a, 'flow-a'))
+    const otherHost = facts.partition('192.0.2.2', 'dev')
+    const otherApp = facts.partition('192.0.2.1', 'demo-app')
+    for (const part of [otherHost, otherApp]) {
+      expect(part.size).toBe(0)
+      const d = panel('fieldA')
+      const r = await focusTo(d, { id: 'clear4' }, withFacts(part, 'flow-b'))
+      expect(r.presses).toBe(r1.presses) // learned nothing from the first partition
+      expect(sources(r)).toEqual(['geometry'])
+    }
+    expect(a.size).toBeGreaterThan(0)
+    expect(facts.partition('192.0.2.1', 'dev')).toBe(a)
   })
 })
