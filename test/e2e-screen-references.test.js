@@ -57,11 +57,14 @@ afterEach(() => {
 })
 
 const out = (spy) => spy.mock.calls.map((c) => String(c[0])).join('')
+// The run opens its LAN hub on the configured port (default 8790). Listen on an ephemeral port instead so parallel test
+// files (or two copies of this one) never collide on it.
+const startLanHub = (o) => require('../lib/instrument/hub.js').startLanHub({ ...o, port: 0 })
 const runFlows = (cfg, flows, deps = {}) =>
   e2e.run(
     cfg,
     { e2eAction: 'run', flows, host: 'h1', screenshotsMode: 'off', logs: false, cwd: dir },
-    { createDevice: makeDevice, acquireForLane, ...deps },
+    { createDevice: makeDevice, acquireForLane, startLanHub, ...deps },
   )
 
 describe('finding labels', () => {
