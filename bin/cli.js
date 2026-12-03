@@ -1660,7 +1660,18 @@ async function runCommand(argv) {
     }
     if ((n.action === 'list' || n.action === 'show') && !n.help) {
       const nc = require('../lib/net-capture')
-      return n.action === 'list' ? nc.runList(n) : nc.runShow(n)
+      // The project's own masking rules apply when a config is found; no config is fine.
+      let redact = {}
+      try {
+        const nr = require('../lib/instrument/net-headless').netProxyOptions(loadConfig(process.cwd(), null), {
+          lenient: true,
+          check: false,
+        }).redact
+        redact = { headers: nr.headers, query: nr.query }
+      } catch {
+        /* no usable config: the default masking */
+      }
+      return n.action === 'list' ? nc.runList(n, { redact }) : nc.runShow(n, { redact })
     }
     if (n.help || n.action !== 'convert') {
       console.log(NET_HELP)

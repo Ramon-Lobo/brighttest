@@ -1,4 +1,5 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
+import { spawnSync } from 'node:child_process'
 import { createRequire } from 'node:module'
 import fs from 'node:fs'
 import os from 'node:os'
@@ -311,5 +312,124 @@ describe('net list and show arguments', () => {
     expect(parse('list', 'f', '--host', '1.2.3.4').errors[0]).toContain('--host does not apply')
     expect(parse('capture', '--limit', '2').errors[0]).toContain('--limit is only for net list')
     expect(parse('convert', 'f.har', '--limit', '2').errors[0]).toContain('--limit is only for net list')
+  })
+})
+
+describe('userinfo in odd URL forms', () => {
+  const forms = [
+    ' https://usr:hunter2@h.example.test/x',
+    'https:usr:pw2@h.example.test/x',
+    'https:\\\\usr:pw3@h.example.test/x',
+  ]
+  it.each(forms)('never prints the userinfo of %j', (url) => {
+    const f = writeNdjson([{ id: 'u1', method: 'GET', url }])
+    const text = list({ file: f }).out
+    const json = list({ file: f, json: true }).out
+    for (const out of [text, json, show({ file: f, row: 'u1' }).out]) expect(out).not.toMatch(/usr|hunter2|pw2|pw3/)
+    expect(text).toContain('h.example.test/x')
+  })
+})
+
+describe("the project's masking rules", () => {
+  const raw = [
+    { id: 'p1', method: 'GET', url: 'https://h.example.test/a?api_key=k123&page=1', headers: { 'x-session': 's456' } },
+  ]
+  it('applies custom query and header names given by the config', () => {
+    const f = writeNdjson(raw)
+    const without = list({ file: f, json: true }).out
+    expect(without).toContain('k123')
+    const o = { stdout: () => {} }
+    const out = []
+    const code = nc.runList(
+      { file: f, json: true },
+      { stdout: (s) => out.push(s), stderr: () => {}, redact: { query: ['api_key'], headers: ['x-session'] } },
+    )
+    expect(code).toBe(0)
+    expect(out.join('')).not.toMatch(/k123|s456/)
+    expect(o).toBeTruthy()
+    expect(out.join('')).toContain('page=1')
+  })
+
+  it('applies the config found by the command (bin/cli.js)', () => {
+    const f = writeNdjson(raw)
+    fs.writeFileSync(
+      path.join(tmp, 'brighttest.json'),
+      JSON.stringify({ instrument: { net: { redact: { query: ['api_key'], headers: ['x-session'] } } } }),
+    )
+    const cli = path.join(HERE, '..', 'bin', 'cli.js')
+    const r = spawnSync(process.execPath, [cli, 'net', 'list', f, '--json'], {
+      cwd: tmp,
+      encoding: 'utf8',
+      env: { ...process.env, ROKU_PASSWORD: '' },
+    })
+    expect(r.status).toBe(0)
+    expect(r.stdout).not.toMatch(/k123|s456/)
+    expect(r.stdout).toContain('page=1')
+  })
+
+  it('still lists with no config at all', () => {
+    const f = writeNdjson(raw)
+    const cli = path.join(HERE, '..', 'bin', 'cli.js')
+    const r = spawnSync(process.execPath, [cli, 'net', 'list', f], { cwd: tmp, encoding: 'utf8' })
+    expect(r.status).toBe(0)
+  })
+})
+
+describe('reader edge cases', () => {
+  it.each(['body', 'bodyTruncated', 'requestBody', 'responseBody', 'postData', 'content'])(
+    'refuses an NDJSON row with a "%s" key',
+    (key) => {
+      const f = writeNdjson([{ ...captureRows()[0], [key]: 'x' }])
+      const r = list({ file: f })
+      expect(r.code).toBe(1)
+      expect(r.err).toContain(`"${key}"`)
+    },
+  )
+
+  it('refuses a file over the size cap and reads one just under it', () => {
+    const f = writeNdjson(captureRows())
+    const real = fs.statSync
+    const spy = vi.spyOn(fs, 'statSync').mockImplementation((p, ...a) => {
+      const st = real.call(fs, p, ...a)
+      return p === f ? { isFile: () => true, size: nc.MAX_READ_BYTES + 1 } : st
+    })
+    try {
+      const r = list({ file: f })
+      expect(r.code).toBe(1)
+      expect(r.err).toContain('over 64 MB')
+      spy.mockImplementation((p, ...a) =>
+        p === f ? { isFile: () => true, size: nc.MAX_READ_BYTES } : real.call(fs, p, ...a),
+      )
+      expect(list({ file: f }).code).toBe(0)
+    } finally {
+      spy.mockRestore()
+    }
+  })
+
+  it('reads CRLF lines with trailing blank lines', () => {
+    const f = path.join(tmp, 'crlf.ndjson')
+    fs.writeFileSync(
+      f,
+      captureRows()
+        .slice(0, 2)
+        .map((r) => JSON.stringify(r))
+        .join('\r\n') + '\r\n\r\n',
+    )
+    const r = list({ file: f })
+    expect(r.code).toBe(0)
+    expect(r.out.trimEnd().split('\n')).toHaveLength(2)
+    expect(r.out).not.toContain('\r')
+  })
+
+  it('reads a single NDJSON line that has a log key as NDJSON, not as a HAR', () => {
+    const f = writeNdjson([{ id: 'l1', method: 'GET', url: 'https://h.example.test/x', log: { entries: 'no' } }])
+    const r = list({ file: f })
+    expect(r.code).toBe(0)
+    expect(r.out).toMatch(/^l1 /)
+    const g = writeNdjson(
+      [{ id: 'l2', method: 'GET', url: 'https://h.example.test/y', log: { entries: [] } }],
+      'g.ndjson',
+    )
+    expect(list({ file: g }).out).toMatch(/^l2 /)
   })
 })

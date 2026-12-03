@@ -361,11 +361,11 @@ Read a capture offline: no device, no lease, no token. `<file>` is the NDJSON th
 [`net capture --out`](#brighttest-net-capture) writes, or a HAR (from `net capture --har`, `recordHttp` or `--net-record`).
 
 - `net list` prints the last `--limit` rows (default 100) that match the filters, one line each starting with the row id.
-  `--method`, `--url` (a glob) and `--status` only choose which rows print; `--json` prints one row per line. A count goes to stderr.
+  `--method`, `--url` (a glob) and `--status` only choose which rows print (`--url` matches the whole `scheme://host/path`, so a host glob such as `**api.example.test**` filters by host); `--json` prints one row per line. A count goes to stderr.
 - `net show` prints one row and its request headers. The `<row>` is the id `net list` shows: the capture's own request id
   for an NDJSON, and 1, 2, 3 in file order for a HAR.
 - Rows are masked again when read: URL userinfo, sensitive headers and query values stay hidden, and a value already
-  masked stays masked. There is no raw mode.
+  masked stays masked. The `instrument.net.redact` `headers` and `query` names of the project config (when one is found) apply too. There is no raw mode.
 - Bodies are never printed. An NDJSON row that carries a body is refused, and a HAR's bodies are ignored.
 - Exit codes: `0` ok, `1` the file cannot be read, has an unknown shape or holds bodies, or has no such row, `2` usage
   (no file, no row for `show`, a bad `--status` or `--limit`).

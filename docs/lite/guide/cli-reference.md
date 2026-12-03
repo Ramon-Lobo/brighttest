@@ -316,7 +316,7 @@ net show <file> <row> [--json]
 ```
 
 1. `<file>` is the NDJSON from [`net capture --out`](#brighttest-net-capture), or a HAR (`net capture --har`, `recordHttp`, `--net-record`).
-2. `net list` prints the last `--limit` rows (default 100) matching `--method`, `--url` (glob) and `--status`, one line each starting with the row id; `--json` prints one row per line.
+2. `net list` prints the last `--limit` rows (default 100) matching `--method`, `--url` (glob over `scheme://host/path`; use a host glob such as `**api.example.test**` to filter by host) and `--status`, one line each starting with the row id; `--json` prints one row per line.
 3. `net show` prints one row and its request headers by the id `net list` shows (the capture's request id for NDJSON; 1, 2, 3 in file order for a HAR).
 4. Rows are masked again when read (URL userinfo, sensitive headers and query values); a masked value stays masked. No raw mode.
 5. Bodies are never printed: an NDJSON row with a body is refused, a HAR's bodies are ignored.
