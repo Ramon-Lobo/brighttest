@@ -124,6 +124,8 @@ Defaults fit a conventional layout. To customize, add `brighttest.json` at the p
 }
 ```
 
+For editor completion, add `"$schema": "./node_modules/brighttest/schema/brighttest.schema.json"`. Every key is optional and unknown top-level keys are allowed (`deviceInfo` keys are checked at load).
+
 | Key | Meaning | Default |
 |---|---|---|
 | `rootDir` | Project root that globs resolve against | `.` |
