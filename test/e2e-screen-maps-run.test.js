@@ -532,6 +532,17 @@ describe('map review fixes', () => {
       expect(err.route[err.route.length - 1]).toMatchObject({ from: '#a', key: 'Left', to: '#nav1' })
     })
 
+    it('a named exit whose map the flow does not carry is accepted when the screen key changed', async () => {
+      const err = await run(panel, [exitMap({ screen: 'side-nav' })])
+      expect(err.code).toBeUndefined()
+      expect(err.route[err.route.length - 1]).toMatchObject({ from: '#a', key: 'Left', to: '#nav1' })
+    })
+
+    it('a named exit whose map the flow does not carry is drift when nothing changed', async () => {
+      const err = await run(same, [exitMap({ screen: 'side-nav' })])
+      expect(err.code).toBe('ROUTE_DRIFT')
+    })
+
     it('a panel that is not the named screen is drift while the old map still matches', async () => {
       const err = await run(panel, [exitMap({ screen: 'side-nav' }), sideNav])
       expect(err.code).toBe('ROUTE_DRIFT')
