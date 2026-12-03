@@ -552,28 +552,80 @@ function parseE2eArgs(rest) {
 // `brighttest e2e screens <action>` — screen maps (offline library tools). Actions are a table so more can be added.
 const SCREENS_SPEC = {
   json: { flags: ['--json'], type: 'boolean' },
+  name: { flags: ['--name'], type: 'string' },
+  host: { flags: ['--host'], type: 'string' },
+  app: { flags: ['--app'], type: 'string' },
+  out: { flags: ['--out'], type: 'string' },
+  update: { flags: ['--update'], type: 'string' },
+  keys: { flags: ['--keys'], type: 'string' },
+  maxPresses: { flags: ['--max-presses'], type: 'int' },
+  innerCap: { flags: ['--inner-cap'], type: 'int' },
+  dryRun: { flags: ['--dry-run'], type: 'boolean' },
+  yes: { flags: ['--yes'], type: 'boolean' },
+  force: { flags: ['--force'], type: 'boolean' },
+  as: { flags: ['--as'], type: 'string' },
+  purpose: { flags: ['--purpose'], type: 'string' },
+  wait: { flags: ['--wait'], type: 'string' },
   help: { flags: ['--help', '-h'], type: 'boolean' },
 }
 const SCREENS_HELP = `
 brighttest e2e screens — screen maps for the focus navigator (one *.screen.json file per screen)
 
 Usage:
-  brighttest e2e screens check [<file|dir>…] [--json]
+  brighttest e2e screens check [<file|dir>…] [--json] [--host <ip>]
+  brighttest e2e screens learn --name <name> [--host <ip>] [--app <id>] [--out <file>] [--dry-run] [--yes]
+                               [--max-presses 150] [--keys Up,Down,Left,Right] [--inner-cap 12]
+                               [--update <file>] [--force] [--as <agent>] [--purpose <text>] [--wait <dur>]
 
   check   Load and validate every screen map offline (no device, no lease, no network). Default path:
-          flows/screens/ in the current directory (until the project
-          setting exists). Each finding prints with its JSON pointer.
+          the first folder of the project's e2e.screens setting, else flows/screens/ in the current directory.
+          Each finding prints with its JSON pointer.
+          With --host: also one read-only tree read under the device lease (no key presses, no Home presses) that
+          reports which map recognises the screen now and which of its refs do not resolve. Recognition there is
+          by name only: a map is recognised when its name is the id of the outermost visible node above the focused
+          one. The full match rules are not applied yet.
+  learn   Capture a draft map of the screen the device is showing, using arrow keys only (never Select, Back or
+          Home). Takes the device lease and sends no Home presses, so put the device on the screen first.
+          It refuses (exit 2) when the app (or --app) is not in front, a system dialog is in front, or nothing is
+          focused. It prints the plan (screen label, focused node, candidates, match rule, keys, budget), then
+          asks "Press arrow keys on this screen (up to <budget>)? [y/N]" on a terminal. Without a terminal it
+          needs --yes. Ctrl-C stops, puts the device back and writes the partial draft. The draft always has
+          complete: false.
 
 Options:
-  --json   Print one JSON object: { ok, maps, errors, warnings } with file, pointer, rule and message per finding
+  --json             (check) Print one JSON object: { ok, maps, errors, warnings } per finding, or with --host
+                     { ok, host, screen, recognisedBy, map, unresolvedRefs, errors }
+  --host <ip>        Device (else ROKU_HOST, or the one cached device)
+  --name <name>      (learn) Screen name: lowercase letters, digits, dashes
+  --app <id>         (learn) App that must be in front (default: dev)
+  --out <file>       (learn) Where to write. Default: <first e2e.screens folder>/<name>.screen.json, else
+                     flows/screens/<name>.screen.json. Never overwrites without --force
+  --dry-run          (learn) Stop after the plan: one tree read, no key presses; also prints the edges predicted
+                     from geometry
+  --yes              (learn) Do not ask for confirmation (required without a terminal)
+  --max-presses <n>  (learn) Press budget, 1 to 1000 (default 150)
+  --keys <list>      (learn) Arrow keys to try, comma separated (default Up,Down,Left,Right); other keys are a usage error
+  --inner-cap <n>    (learn) Most presses to spend draining one inner list axis (default 12)
+  --update <file>    (learn) Explore again and print the diff against that map. Writes only with --force.
+                     The diff lists edges the file has and this run did not observe as "not observed": the
+                     merge keeps them. Kept as they are: complete, provenance, match, ref and note
+  --force            (learn) Overwrite the output file, or write the --update merge
+  --as <agent>, --purpose <text>, --wait <dur>   Device lease options (see: device --help)
 
 A folder literally named screens must be given as ./screens (a bare "e2e screens" is this command).
 
-Exit codes: 0 every map is valid (warnings allowed) | 2 usage error or a path that does not exist
-            3 a map is invalid, unreadable, or a directory holds no maps
+Exit codes: 0 ok (a partial draft that was written also exits 0)
+            2 usage error, a path that does not exist, or a refusal (app not in front, dialog, nothing focused,
+              no terminal and no --yes, output exists without --force, not confirmed)
+            3 a map is invalid, unreadable, or a directory holds no maps; or the draft/merge failed validation
+            75 the device is busy (lease wait ended)
+            130 stopped with Ctrl-C (the partial draft is written first)
+            1 unexpected error (including a run that stopped on a device error)
 `
 const SCREENS_ACTIONS = {
   check(args, o) {
+    if (o.host)
+      return require('../lib/e2e/screens-cli').checkHost(args, o, { cfg: loadConfigOrExit(process.cwd(), null) })
     const r = require('../lib/e2e/screen-maps').checkPaths(args)
     if (r.missing.length) {
       for (const m of r.missing) console.error(`[brighttest e2e screens] no such file or directory: ${m}`)
@@ -592,6 +644,9 @@ const SCREENS_ACTIONS = {
       `${ok ? 'ok' : 'invalid'}: ${n(r.maps, 'valid map')}, ${n(r.errors.length, 'error')}, ${n(r.warnings.length, 'warning')}`,
     )
     return ok ? 0 : 3
+  },
+  learn(args, o) {
+    return require('../lib/e2e/screens-cli').learn(args, o, { cfg: loadConfigOrExit(process.cwd(), null) })
   },
 }
 function runScreens(rest) {
@@ -623,6 +678,7 @@ Usage:
   brighttest e2e lint <flow…>       Warn about selectors that cannot match (e.g. subtype: Group)
   brighttest e2e stamp <src> -o <d> Copy a project, injecting ids onto un-annotated nodes (E2E build)
   brighttest e2e screens check      Validate the screen maps offline (see: e2e screens --help)
+  brighttest e2e screens learn      Capture a draft screen map from the device with arrow keys (see: e2e screens --help)
 
 Node detail (inspect with a selector — targets a node you see on screen):
   --id <x> / --subtype <s> / --text <t> / --text-contains <t> / --uri <u> / --focused / --index <n>
