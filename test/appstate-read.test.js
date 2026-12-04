@@ -161,3 +161,34 @@ describe('agent state read path', () => {
     expect(urls).toHaveLength(1)
   })
 })
+
+describe('narrowView (pure)', () => {
+  const { narrowView } = require('../lib/e2e/appstate.js')
+  const layers = { global: { a: { b: 1 }, list: [1, 2] }, scene: { current: 'Home' } }
+  it('picks a layer then a path, case-insensitively, and counts what it shows', () => {
+    expect(narrowView(layers, {})).toMatchObject({ value: layers, truncated: [] })
+    const n = narrowView(layers, { layer: 'GLOBAL', path: 'A.b' })
+    expect(n).toMatchObject({ value: 1, bytes: 1 })
+  })
+  it('filters truncated paths to the chosen layer', () => {
+    const t = ['global.x', 'scene.y']
+    expect(narrowView(layers, { layer: 'scene', truncated: t }).truncated).toEqual(['scene.y'])
+    expect(narrowView(layers, { truncated: t }).truncated).toEqual(t)
+  })
+  it('throws typed errors with their data', () => {
+    expect(() => narrowView(layers, { layer: 'x' })).toThrow(
+      expect.objectContaining({ code: 'STATE_LAYER_NOT_FOUND', data: { layers: ['global', 'scene'] } }),
+    )
+    expect(() => narrowView(layers, { layer: 'global', path: 'a.zz' })).toThrow(
+      expect.objectContaining({ code: 'STATE_PATH_NOT_FOUND', data: { keys: ['b'] } }),
+    )
+    expect(() => narrowView(layers, { maxBytes: 10 })).toThrow(
+      expect.objectContaining({ code: 'APP_STATE_TOO_LARGE', data: expect.objectContaining({ cap: 10 }) }),
+    )
+  })
+  it('a legacy source has no layers to pick', () => {
+    expect(() => narrowView({ a: 1 }, { layer: 'global', source: 'legacy' })).toThrow(
+      expect.objectContaining({ code: 'STATE_LAYER_NOT_FOUND', data: { layers: [] } }),
+    )
+  })
+})

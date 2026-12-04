@@ -54,6 +54,8 @@ and zsh. Not device-verified. Anything marked "unverified" was not run.
 
 ## Capture from a device
 
+When a Studio already holds the device, do not queue behind it: `npx brighttest net list --studio --host <ip>` lists Studio's live requests (masked, no bodies, no lease of its own; exit 69 when no Studio holds the device, 75 when a non-Studio holder does). It reads; it does not capture to a file.
+
 `net capture` is the one command here that touches a Roku, so it follows `using-a-roku-device-safely`. It needs a
 `--net` build, `BRIGHTTEST_HUB_TOKEN` (the value the app was built with) and a non-empty `instrument.net.upstreamHosts`
 (exit 2 otherwise). It takes the lease, serves the hub for `--duration` (default 120 s), prints masked rows and writes

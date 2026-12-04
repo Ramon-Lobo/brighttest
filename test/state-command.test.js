@@ -367,3 +367,145 @@ describe('brighttest state get (CLI, fake Roku)', () => {
     expect(r.stdout).toContain('--layer')
   })
 })
+
+// --studio: a fake Studio client, no lease, no ECP.
+describe('state get --studio (unit)', () => {
+  const layersBody = (over = {}) => ({
+    layers: {
+      global: { state: { channel: 'demo-app', cfg: { token: '<redacted:token>', pin: '1234' } }, truncated: [] },
+      scene: { state: { current: 'Home', n: 2 }, truncated: ['scene.big'] },
+    },
+    treeAgeMs: 120,
+    agentError: null,
+    agentReadFailed: false,
+    ...over,
+  })
+  function studio({ body = layersBody(), getError, findError } = {}) {
+    const h = harness({ view })
+    const calls = { find: [], get: [] }
+    h.deps.acquireForLane = async () => {
+      throw new Error('no lease may be taken with --studio')
+    }
+    h.deps.appstate = require('../lib/e2e/appstate')
+    h.deps.studioClient = {
+      findStudio: async (a) => {
+        calls.find.push(a)
+        if (findError) throw findError
+        return { base: 'http://127.0.0.1:8701', port: 8701, via: 'lease', host: a.host }
+      },
+      getJson: async (base, p) => {
+        calls.get.push({ base, p })
+        if (getError) throw getError
+        return body
+      },
+    }
+    return { ...h, calls }
+  }
+  const cfg = { instrument: { state: { redact: { paths: ['global.cfg.pin'] } } } }
+
+  it('reads /api/state?fresh=1, re-masks with the local config and prints via, studio and treeAgeMs', async () => {
+    const h = studio()
+    expect(await run({ studio: true, json: true }, cfg, h.deps)).toBe(0)
+    expect(h.calls.get).toEqual([{ base: 'http://127.0.0.1:8701', p: '/api/state?fresh=1' }])
+    expect(h.calls.find[0]).toMatchObject({ host: '192.0.2.10' })
+    const o = JSON.parse(h.out[0])
+    expect(o).toMatchObject({
+      source: 'agent',
+      via: 'studio',
+      studio: 'http://127.0.0.1:8701',
+      treeAgeMs: 120,
+      seq: null,
+    })
+    expect(o.value.global.cfg.pin).toBe('<redacted:pin>')
+    expect(o.value.global.cfg.token).toBe('<redacted:token>')
+    expect(h.out.join('')).not.toContain('1234')
+    expect(o.truncated).toEqual(['scene.big'])
+  })
+  it('a path masked only by the local config is hidden (Studio sent it plain)', async () => {
+    const h = studio()
+    expect(await run({ studio: true, layer: 'global', path: 'cfg.pin' }, cfg, h.deps)).toBe(0)
+    expect(h.out.join('')).toBe('"<redacted:pin>"\n')
+    expect(h.err.join('')).toBe(
+      'state from agent node via Studio :8701, layer global, path cfg.pin, 16 bytes, tree 120 ms old\n',
+    )
+  })
+  it('narrows like a direct read and maps layer and path misses to exit 1', async () => {
+    const h = studio()
+    expect(await run({ studio: true, layer: 'scene', json: true }, cfg, h.deps)).toBe(0)
+    const o = JSON.parse(h.out[0])
+    expect(o.layer).toBe('scene')
+    expect(o.truncated).toEqual(['scene.big'])
+    const g = studio()
+    expect(await run({ studio: true, layer: 'global', json: true }, cfg, g.deps)).toBe(0)
+    expect(JSON.parse(g.out[0]).truncated).toEqual([])
+    const m = studio()
+    expect(await run({ studio: true, layer: 'nope', json: true }, cfg, m.deps)).toBe(1)
+    expect(JSON.parse(m.out[0]).error).toMatchObject({
+      code: 'STATE_LAYER_NOT_FOUND',
+      data: { layers: ['global', 'scene'] },
+    })
+    const p = studio()
+    expect(await run({ studio: true, path: 'zzz', json: true }, cfg, p.deps)).toBe(1)
+    expect(JSON.parse(p.out[0]).error.code).toBe('STATE_PATH_NOT_FOUND')
+  })
+  it('applies the 128 KB cap after masking', async () => {
+    const h = studio({ body: layersBody({ layers: { global: { state: { blob: 'x'.repeat(130 * 1024) } } } }) })
+    expect(await run({ studio: true, json: true }, cfg, h.deps)).toBe(1)
+    expect(JSON.parse(h.out[0]).error.code).toBe('APP_STATE_TOO_LARGE')
+  })
+  it('layers null without agentReadFailed is STATE_NOT_PUBLISHED, exit 3', async () => {
+    const h = studio({ body: layersBody({ layers: null }) })
+    expect(await run({ studio: true, json: true }, cfg, h.deps)).toBe(3)
+    const e = JSON.parse(h.out[0]).error
+    expect(e.code).toBe('STATE_NOT_PUBLISHED')
+    expect(e.message).toMatch(/__bt_agent only/)
+  })
+  it("layers null with agentReadFailed is STATE_UNREADABLE with Studio's error, exit 1", async () => {
+    const h = studio({ body: layersBody({ layers: null, agentReadFailed: true, agentError: 'ECP read timed out' }) })
+    expect(await run({ studio: true, json: true }, cfg, h.deps)).toBe(1)
+    const e = JSON.parse(h.out[0]).error
+    expect(e.code).toBe('STATE_UNREADABLE')
+    expect(e.message).toMatch(/ECP read timed out/)
+  })
+  it.each([
+    ['STUDIO_NO_HUB', 1],
+    ['DEVICE_BUSY', 75],
+    ['STUDIO_UNREACHABLE', 1],
+  ])('a %s from the read is exit %i', async (code, exit) => {
+    const h = studio({ getError: coded(code, 'from studio') })
+    expect(await run({ studio: true, json: true }, cfg, h.deps)).toBe(exit)
+    expect(JSON.parse(h.out[0]).error).toMatchObject({ code, message: 'from studio' })
+  })
+  it.each([
+    ['STUDIO_NOT_FOUND', 69],
+    ['DEVICE_BUSY', 75],
+    ['LEASE_DIR', 78],
+    ['USAGE', 2],
+  ])('discovery %s is exit %i, with no data read', async (code, exit) => {
+    const h = studio({ findError: coded(code, 'no') })
+    expect(await run({ studio: true }, cfg, h.deps)).toBe(exit)
+    expect(h.calls.get).toEqual([])
+    expect(h.err.join('')).toContain('no')
+  })
+  it('--studio-url goes to the client as the url and the host is optional', async () => {
+    const h = studio()
+    h.deps.deviceCommand.resolveTarget = () => ({ host: '192.0.2.99', ecpPort: 8060 })
+    expect(await run({ studioUrl: 'http://127.0.0.1:8701' }, cfg, h.deps)).toBe(0)
+    expect(h.calls.find[0]).toMatchObject({ url: 'http://127.0.0.1:8701', host: undefined })
+    const g = studio()
+    expect(await run({ studioUrl: 'http://127.0.0.1:8701', host: '192.0.2.10' }, cfg, g.deps)).toBe(0)
+    expect(g.calls.find[0].host).toBe('192.0.2.10')
+  })
+  it('refuses --wait, --as and --purpose, and takes no lease', async () => {
+    for (const k of ['wait', 'as', 'purpose']) {
+      const h = studio()
+      expect(await run({ studio: true, [k]: 'x' }, cfg, h.deps)).toBe(2)
+      expect(h.calls.find).toEqual([])
+    }
+  })
+  it('without a host and without a url it is a usage error', async () => {
+    const h = studio({ findError: coded('USAGE', 'no device host') })
+    h.deps.deviceCommand.resolveTarget = () => ({ host: null, ecpPort: 8060 })
+    expect(await run({ studio: true }, cfg, h.deps)).toBe(2)
+  })
+})

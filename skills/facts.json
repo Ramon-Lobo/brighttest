@@ -176,6 +176,8 @@
     "--skip-sgnode",
     "--status",
     "--strict",
+    "--studio",
+    "--studio-url",
     "--subtype",
     "--tail",
     "--text",

@@ -148,6 +148,8 @@ brighttest state get — read the app's published state from a running Roku, mas
 
 Usage: brighttest state get [--layer <global|scene|focus>] [--path <dotted.path>] [--json]
                             [--host <ip>] [--ecp-port <n>] [--wait <dur>] [--as <agent>] [--purpose <text>]
+       brighttest state get --studio [--studio-url <url>] [--layer <name>] [--path <dotted.path>] [--json]
+                            [--host <ip>] [--ecp-port <n>]
 
   --layer <name>    Narrow to one layer (global, scene or focus).
   --path <a.b.c>    Narrow to a dotted path inside the layer (or inside the whole state when no layer is given).
@@ -155,13 +157,19 @@ Usage: brighttest state get [--layer <global|scene|focus>] [--path <dotted.path>
   --wait <dur>      Device lease: how long to queue for the device (default 0 = exit 75 at once when busy).
   --as <agent>      Device lease: holder label (or BRIGHTTEST_AGENT).
   --purpose <text>  Device lease: what this read is for (shown in \`brighttest device status\`).
+  --studio          Read through the Studio on this machine that already holds the device, instead of taking the lease.
+                    Takes no lease and starts nothing; values are masked by Studio and again here. Not with --wait,
+                    --as or --purpose.
+  --studio-url <u>  Use that Studio (http://127.0.0.1:<port>, localhost or [::1] only); implies --studio.
 
   Reads what the app already publishes: no launch, no Home press, no hub, no token. The app must be running an
   instrumented build. Sensitive keys and instrument.state.redact.paths are masked as <redacted:...>; output is capped
   at 128 KB (narrow with --layer and --path). Human mode: one header line on stderr, the value as indented JSON on stdout.
   The device is the first of --host, ROKU_HOST, the project .env or the cached device.
   Exit codes: 0 ok, 1 read failed, 2 usage error, 3 state not published (not an instrumented build, or the app
-  is not running), 75 device busy, 77 lease lost, 78 lease directory unusable.
+  is not running), 75 device busy, 77 lease lost, 78 lease directory unusable. With --studio also: 69 no Studio holds
+  the device (it is free; run without --studio), 75 the device is held by something that is not a Studio, 1 for a
+  Studio that is unreachable or has no instrument hub. Studio reads the agent node only (no legacy __bt_state).
 `
 const STATE_SPEC = {
   layer: { flags: ['--layer'], type: 'string' },
@@ -172,6 +180,8 @@ const STATE_SPEC = {
   wait: { flags: ['--wait'], type: 'string' },
   as: { flags: ['--as'], type: 'string' },
   purpose: { flags: ['--purpose'], type: 'string' },
+  studio: { flags: ['--studio'], type: 'boolean' },
+  studioUrl: { flags: ['--studio-url'], type: 'string' },
   help: { flags: ['--help', '-h'], type: 'boolean' },
 }
 const STATE_DEFAULTS = {
@@ -183,6 +193,8 @@ const STATE_DEFAULTS = {
   wait: null,
   as: null,
   purpose: null,
+  studio: false,
+  studioUrl: null,
   help: false,
 }
 
@@ -295,12 +307,21 @@ brighttest net capture [--duration <dur>] [--out <file.ndjson>] [--har <file.har
 
 brighttest net list <file> [--method <m>] [--url <glob>] [--status <code>] [--limit <n>] [--json]
 brighttest net show <file> <row> [--json]
+brighttest net list --studio [--studio-url <url>] [--method <m>] [--url <glob>] [--status <code>] [--limit <n>]
+                    [--json] [--host <ip>] [--ecp-port <n>]
   Read a capture offline (no device, no lease, no token): the NDJSON that net capture --out writes, or a HAR from
   net capture --har, recordHttp or --net-record. list prints the last --limit rows (default 100) that match the
   filters, one line each; show prints one row and its request headers by the id list shows (a HAR's ids are 1..n in file
   order). Everything is masked again when read (URL userinfo, sensitive headers and query values) and bodies are never
   printed: an NDJSON row that carries a body is refused, a HAR's bodies are ignored. There is no raw mode.
-  Exit codes: 0 ok, 1 file unreadable, of unknown shape or with bodies, or no such row, 2 usage.`
+  list --studio reads the live rows from the Studio on this machine that already holds the device (no file, no
+  lease, nothing started): the newest rows without bodies, masked by Studio and again here, filtered here; --limit is 1
+  to 500 (default 500) and output over 128 KB is refused (narrow with --limit or filters). --studio-url
+  (http://127.0.0.1:<port>, localhost or [::1] only) implies --studio. Not with a file, --wait, --as or --purpose,
+  and only on net list.
+  Exit codes: 0 ok, 1 file unreadable, of unknown shape or with bodies, or no such row (with --studio: Studio
+  unreachable, no hub, or output over the cap), 2 usage, 69 no Studio holds the device, 75 the device is held by
+  something that is not a Studio, 78 lease directory unusable.`
 const NET_SPEC = {
   help: { flags: ['--help', '-h'], type: 'boolean' },
   ensure: { flags: ['--ensure'], type: 'boolean' },
@@ -318,6 +339,8 @@ const NET_SPEC = {
   wait: { flags: ['--wait'], type: 'string' },
   as: { flags: ['--as'], type: 'string' },
   purpose: { flags: ['--purpose'], type: 'string' },
+  studio: { flags: ['--studio'], type: 'boolean' },
+  studioUrl: { flags: ['--studio-url'], type: 'string' },
 }
 const NET_DEFAULTS = {
   action: null,
@@ -339,6 +362,8 @@ const NET_DEFAULTS = {
   wait: null,
   as: null,
   purpose: null,
+  studio: false,
+  studioUrl: null,
   cmd: [],
 }
 const NET_CAPTURE_ONLY = [
@@ -366,8 +391,25 @@ function netFlags(argv) {
   const maxPositionals = r.o.action === 'show' ? 3 : 2
   if (r.o.action === 'show') r.o.row = r.positionals[2] || null
   if (r.positionals.length > maxPositionals) r.errors.push(`unexpected argument "${r.positionals[maxPositionals]}"`)
+  r.o.studio = r.o.studio || r.o.studioUrl !== null
+  if (r.o.studio && r.o.action !== 'list') r.errors.push('--studio is only for net list')
+  if (r.o.studio && r.o.action === 'list') {
+    if (r.o.file) r.errors.push('--studio reads a running Studio: a capture file and --studio are exclusive')
+    for (const k of ['wait', 'as', 'purpose'])
+      if (r.o[k] !== null) r.errors.push(`--${k} does not apply with --studio (no lease is taken)`)
+  }
   if (r.o.action === 'list' || r.o.action === 'show') {
-    const allowed = r.o.action === 'list' ? ['method', 'url', 'status', 'limit', 'json'] : ['json']
+    const allowed =
+      r.o.action === 'list'
+        ? [
+            'method',
+            'url',
+            'status',
+            'limit',
+            'json',
+            ...(r.o.studio ? ['host', 'ecpPort', 'wait', 'as', 'purpose'] : []),
+          ]
+        : ['json']
     for (const k of [...NET_CAPTURE_ONLY, 'limit', 'ensure', 'out']) {
       if (r.o[k] !== NET_DEFAULTS[k] && !allowed.includes(k)) {
         const flag = k === 'out' ? '--out' : `--${k.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}`
@@ -1219,13 +1261,13 @@ Usage:
   brighttest studio --host <ip>                      Visual studio to author/debug flows on a device (see: studio --help)
   brighttest net convert <file.har> [-o <rules.json>]  Turn a recorded HAR into hand-editable net rules
   brighttest net capture [--duration <dur>] [--har <f>]  Watch an app's live traffic on a device, masked (see: net --help)
-  brighttest net list <file> | net show <file> <row>  Read a capture file offline, masked (see: net --help)
+  brighttest net list <file> | net show <file> <row>  Read a capture file offline, masked; net list --studio reads a running Studio (see: net --help)
   brighttest assess [<dir>] [--json] [--out <dir>]   Read-only assessment of a Roku project (see: assess --help)
   brighttest features graph [<dir>] [--out <dir>]    Map an app's files, components and calls into a graph (see: features --help)
   brighttest features check [<tree.json>]            Validate a feature tree against its graph; exit 3 when invalid (see: features --help)
   brighttest features render [<tree.json>] [--auto]  Write a self-contained HTML report of a feature tree (see: features --help)
   brighttest doctor --host <ip> [--json]             Check a device's capabilities and print exact fixes
-  brighttest state get [--layer <l>] [--path <p>]    Read the app's published state from a device, masked (see: state --help)
+  brighttest state get [--layer <l>] [--path <p>]    Read the app's published state from a device, masked; --studio reads via a running Studio (see: state --help)
   brighttest setup [--host <ip>] [--write]           Save a Roku as the project's default device (ROKU_HOST in .env)
   brighttest mcp                                     Serve e2e primitives to an AI agent over MCP stdio (see: mcp --help)
   brighttest devices                                 Discover Rokus on the network and cache one's credentials
@@ -1620,6 +1662,10 @@ async function runCommand(argv) {
       return 2
     }
     for (const p of positionals) errors.push(`unexpected argument "${p}"`)
+    o.studio = o.studio || o.studioUrl !== null
+    if (o.studio)
+      for (const k of ['wait', 'as', 'purpose'])
+        if (o[k] !== null) errors.push(`--${k} does not apply with --studio (no lease is taken)`)
     if (errors.length) {
       usageJson(errors)
       return usageErrors('state', errors)
@@ -1677,6 +1723,7 @@ async function runCommand(argv) {
       } catch {
         /* no usable config: the default masking */
       }
+      if (n.action === 'list' && n.studio) return await nc.runListStudio(n, { redact })
       return n.action === 'list' ? nc.runList(n, { redact }) : nc.runShow(n, { redact })
     }
     if (n.help || n.action !== 'convert') {

@@ -40,6 +40,7 @@ Run anything that can take minutes in the background with a deadline, and poll w
 
 - Lanes (`--device`, `--cross-check`, `e2e run`, `e2e inspect`, `e2e record`), `studio`, `instrument build --sideload` and the MCP device tools take it themselves. Do not wrap `studio` in `device with`.
 - `net capture` takes the lease itself and holds it for the whole capture. It is bounded by `--duration` (default 120 s, capped by the lease limits), so always give it one, never background it without one, and do not wrap it in `device with`. After it stops, relaunch the app.
+- `state get --studio` and `net list --studio` take no lease: they read through the Studio that already holds the device (exit 69 when none does, 75 when a non-Studio holds it). Use them to look at a device Studio holds; do not wrap them in `device with`.
 - Any other command (a script, `curl`, a runner) goes inside `device with --`.
 - Several steps in a row: `device lock` prints a token; run each step with `device with --lease <token>`;
   end with `device unlock --lease <token>`. The token expires on idle, so renew it with `device renew`.
