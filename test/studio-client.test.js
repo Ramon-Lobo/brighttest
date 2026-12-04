@@ -133,6 +133,61 @@ describe('getJson', () => {
   })
 })
 
+describe('getJson limits', () => {
+  it('refuses a body over the 16 MB cap', async () => {
+    const s = await start((req, res) => {
+      res.writeHead(200, { 'Content-Type': 'application/json' })
+      res.end('"' + 'x'.repeat(17 * 1024 * 1024) + '"')
+    })
+    await expect(client.getJson(s.base, '/big', { timeoutMs: 20000 })).rejects.toMatchObject({
+      code: 'STUDIO_UNREACHABLE',
+      message: expect.stringMatching(/sent more than 16 MB/),
+    })
+  })
+  it('cuts off a Studio that trickles bytes at the total timeout', async () => {
+    let timer
+    const s = await start((req, res) => {
+      res.writeHead(200, { 'Content-Type': 'application/json' })
+      res.write('[')
+      timer = setInterval(() => res.write('1,'), 30)
+    })
+    const t = Date.now()
+    await expect(client.getJson(s.base, '/slow', { timeoutMs: 400 })).rejects.toMatchObject({
+      code: 'STUDIO_UNREACHABLE',
+      message: expect.stringMatching(/did not answer/),
+    })
+    clearInterval(timer)
+    expect(Date.now() - t).toBeLessThan(2000)
+  })
+  it('gives up on a connection that is never accepted at the connect timeout, not the total one', async () => {
+    const t = Date.now()
+    await expect(
+      client.getJson('http://10.255.255.1:81', '/x', { timeoutMs: 5000, connectMs: 150 }),
+    ).rejects.toMatchObject({ code: 'STUDIO_UNREACHABLE' })
+    expect(Date.now() - t).toBeLessThan(2500)
+  })
+  it('does not follow a redirect', async () => {
+    const other = await start((req, res) => json(res, 200, lease()))
+    const s = await start((req, res) => {
+      res.writeHead(302, { Location: `${other.base}/api/lease` })
+      res.end()
+    })
+    await expect(client.getJson(s.base, '/api/lease')).rejects.toMatchObject({
+      code: 'STUDIO_UNREACHABLE',
+      message: expect.stringMatching(/answered 302/),
+    })
+    expect(other.seen).toHaveLength(0)
+  })
+  it('the confirmation of a Studio that never answers ends at about 2 s, not the 15 s read timeout', async () => {
+    const s = await start(() => {})
+    const t = Date.now()
+    await expect(client.findStudio({ url: s.base })).rejects.toMatchObject({ code: 'STUDIO_NOT_FOUND' })
+    const ms = Date.now() - t
+    expect(ms).toBeGreaterThan(1500)
+    expect(ms).toBeLessThan(5000)
+  })
+})
+
 describe('findStudio', () => {
   let held
   const fakeLease = (rec) => ({
@@ -204,6 +259,15 @@ describe('findStudio', () => {
       client.findStudio({ host: '192.0.2.10', deps: deps(holder('studio :1', { stale: true })) }),
     ).rejects.toMatchObject({ code: 'STUDIO_NOT_FOUND' })
   })
+  it.each(['studio :99999', 'studio :0', 'studio :00000'])(
+    'a corrupt port in the lease purpose (%s) is STUDIO_NOT_FOUND, not a usage error',
+    async (purpose) => {
+      await expect(client.findStudio({ host: '192.0.2.10', deps: deps(holder(purpose)) })).rejects.toMatchObject({
+        code: 'STUDIO_NOT_FOUND',
+        message: expect.stringMatching(/invalid Studio port/),
+      })
+    },
+  )
   it('a stale holder that is not a Studio is not DEVICE_BUSY', async () => {
     await expect(
       client.findStudio({ host: '192.0.2.10', deps: deps(holder('with vitest', { stale: true })) }),

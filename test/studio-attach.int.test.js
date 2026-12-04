@@ -70,7 +70,7 @@ beforeAll(async () => {
   fs.writeFileSync(
     path.join(proj, 'brighttest.json'),
     JSON.stringify({
-      instrument: { state: { redact: { paths: ['global.user.tier'] } }, net: { redact: { headers: ['x-demo-key'] } } },
+      instrument: { state: { redact: { paths: ['global.user.tier'] } }, net: { redact: { headers: ['x-team-id'] } } },
     }),
   )
   fake = createFakeRoku({ scenario: 'healthy', ecpPort: 0, installerPort: 0, consolePort: 0, debugPort: 0 })
@@ -109,7 +109,7 @@ beforeAll(async () => {
   })
   harness.proxy.ruleSet.add({ id: 'a', url: 'https://api.example.test/v1/*', status: 200, json: { ok: true } })
   await request(harness.base + 'https://user:hunter2@api.example.test/v1/home?page=1', {
-    headers: { 'x-demo-key': 'key-abc-123', 'x-ok': 'fine' },
+    headers: { 'x-team-id': 'key-abc-123', 'x-ok': 'fine' },
   })
   server = await studio.start({
     host: '127.0.0.1',

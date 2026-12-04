@@ -539,7 +539,7 @@ Reads the same view through the [Studio](/guide/studio#read-studio-s-state-and-t
 `state get` would exit `75`. The CLI takes no lease and sends no device traffic of its own: it finds the Studio from the
 device's lease record (holder purpose `studio :<port>`; a plain `studio` purpose probes ports 8700 to 8709), checks with
 `GET /api/lease` that it holds that device, then reads `GET /api/state?fresh=1`. `--studio-url` (`http://127.0.0.1:<port>`,
-`localhost` or `[::1]`, nothing else) skips the lease record and implies `--studio`; `--host` is then optional but must match when given.
+`localhost` or `[::1]`, nothing else) skips the lease record and implies `--studio`; `--host` is then optional but must match when given. Give `--host` the same way Studio was started (a hostname and an IP address for one device can show as "holds another device").
 The values are masked by Studio and masked again here with the local `instrument.state.redact.paths`, then narrowed and capped at
 128 KB like a direct read. `--json` adds `via: "studio"`, `studio` (the URL) and `treeAgeMs`; `seq` is `null`. Studio reads the `__bt_agent` node only,
 so an app that publishes only the legacy `__bt_state` node gives exit `3`. `--wait`, `--as` and `--purpose` are refused (exit `2`): no lease is taken.

@@ -469,7 +469,7 @@ state get --studio [--studio-url <url>] [--layer <name>] [--path <dotted.path>] 
 
 - Reads through the [Studio](/guide/studio#read-studio-s-state-and-traffic-from-the-cli) on this machine that already holds the device (a plain `state get` would exit `75`). No lease, no device traffic of its own.
 - Finds Studio from the device's lease record (purpose `studio :<port>`; plain `studio` probes ports 8700 to 8709), confirms with `GET /api/lease`, reads `GET /api/state?fresh=1`.
-- `--studio-url` (`http://127.0.0.1:<port>`, `localhost` or `[::1]`) skips the lease record and implies `--studio`; `--host` is optional but must match when given.
+- `--studio-url` (`http://127.0.0.1:<port>`, `localhost` or `[::1]`) skips the lease record and implies `--studio`; `--host` is optional but must match when given. Give `--host` the same way Studio was started (a hostname and an IP address for one device can show as "holds another device").
 - Masked by Studio and again here (`instrument.state.redact.paths`), narrowed and capped at 128 KB. `--json` adds `via: "studio"`, `studio` and `treeAgeMs`; `seq` is `null`. Agent node only: a legacy `__bt_state` app gives exit `3`.
 - `--wait`, `--as` and `--purpose` are refused (exit `2`).
 - Extra exit codes: `69` no Studio holds the device (free, simulator Studio, or yielded), `75` held by a non-Studio or lost, `1` Studio unreachable, no hub (`STUDIO_NO_HUB`) or a failed agent read.
