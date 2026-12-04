@@ -204,6 +204,11 @@ describe('findStudio', () => {
       client.findStudio({ host: '192.0.2.10', deps: deps(holder('studio :1', { stale: true })) }),
     ).rejects.toMatchObject({ code: 'STUDIO_NOT_FOUND' })
   })
+  it('a stale holder that is not a Studio is not DEVICE_BUSY', async () => {
+    await expect(
+      client.findStudio({ host: '192.0.2.10', deps: deps(holder('with vitest', { stale: true })) }),
+    ).rejects.toMatchObject({ code: 'STUDIO_NOT_FOUND' })
+  })
   it('an unreadable lease directory is LEASE_DIR', async () => {
     await expect(client.findStudio({ host: '192.0.2.10', deps: deps(new Error('EACCES')) })).rejects.toMatchObject({
       code: 'LEASE_DIR',
