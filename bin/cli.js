@@ -805,7 +805,9 @@ Options:
   --update <file>    (learn) Explore again and print the diff against that map. Writes only with --force.
                      Without --name, the name in the file is used.
                      The diff lists edges the file has and this run did not observe as "not observed": the
-                     merge keeps them (an edge whose key this run saw wrap is "dropped"). Kept as they are: complete, provenance, match, ref and note
+                     merge keeps them (an edge whose key this run saw wrap is "dropped"). Kept as they are: complete, provenance, match and nodes.
+                     An unchanged edge keeps its ref and note; a changed edge and a composite this run saw replace the file's entry
+                     (a changed edge loses its ref and note)
   --force            (learn) Overwrite the output file, or write the --update merge. Also overrides the refusal
                      when another map in the library already has the name (it then warns)
   --as <agent>, --purpose <text>, --wait <dur>   Device lease options (see: device --help)
