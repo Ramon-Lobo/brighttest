@@ -162,14 +162,26 @@ describe('net capture preflight (no lease, no hub)', () => {
     await refused({ env: { BRIGHTTEST_HUB_TOKEN: 'nope' } }, {}, 'BRIGHTTEST_HUB_TOKEN')
   })
   it('refuses an empty upstreamHosts and names the key', async () => {
-    await refused({ cfg: { instrument: { net: { upstreamHosts: [] } } } }, {}, 'instrument.net.upstreamHosts')
-    await refused({ cfg: { instrument: {} } }, {}, 'instrument.net.upstreamHosts')
+    await refused(
+      { cfg: { instrument: { net: { upstreamHosts: [] } } } },
+      {},
+      'NO_UPSTREAM_HOSTS: instrument.net.upstreamHosts',
+    )
+    await refused({ cfg: { instrument: {} } }, {}, 'NO_UPSTREAM_HOSTS: instrument.net.upstreamHosts')
   })
   it('refuses an invalid net config', async () => {
-    await refused({ cfg: { instrument: { net: { upstreamHosts: ['x.test'], unmatched: 'bogus' } } } }, {}, 'unmatched')
+    await refused(
+      { cfg: { instrument: { net: { upstreamHosts: ['x.test'], unmatched: 'bogus' } } } },
+      {},
+      'NET_CONFIG: net config',
+    )
   })
   it('refuses a bad hub port', async () => {
-    await refused({ cfg: { instrument: { net: { upstreamHosts: ['x.test'] }, hub: { port: 99999 } } } }, {}, 'port')
+    await refused(
+      { cfg: { instrument: { net: { upstreamHosts: ['x.test'] }, hub: { port: 99999 } } } },
+      {},
+      'HUB_CONFIG: ',
+    )
   })
   it('refuses a bad duration, status, url glob and file arguments', async () => {
     await refused({}, { duration: 'soon' }, '--duration')
@@ -178,6 +190,9 @@ describe('net capture preflight (no lease, no hub)', () => {
     expect(bare.err.join('')).toContain('USAGE: --duration')
     await refused({}, { duration: 60 }, 'needs a unit')
     await refused({}, { duration: '0' }, 'needs a unit')
+    await refused({}, { duration: '60.5' }, 'needs a unit')
+    await refused({}, { duration: ' 60 ' }, 'needs a unit')
+    await refused({}, { duration: 60.5 }, 'needs a unit')
     await refused({}, { status: '20' }, '--status')
     await refused({}, { url: '' }, '--url')
     await refused({}, { out: '' }, '--out')
