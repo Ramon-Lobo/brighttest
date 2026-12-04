@@ -230,6 +230,108 @@
   },
   "nodeMin": 22,
   "schema": "brighttest-facts/v1",
+  "screenMaps": {
+    "arrowKeys": [
+      "Up",
+      "Down",
+      "Left",
+      "Right"
+    ],
+    "authors": [
+      "app",
+      "agent",
+      "capture"
+    ],
+    "caps": {
+      "createdFrom": 300,
+      "description": 300,
+      "edges": 2000,
+      "inner": 200,
+      "matchRefs": 50,
+      "name": 48,
+      "ref": 100,
+      "text": 300,
+      "toList": 8,
+      "tool": 40,
+      "whenRefs": 50
+    },
+    "driftCode": "ROUTE_DRIFT",
+    "fileSuffix": ".screen.json",
+    "keys": {
+      "composite": [
+        "inner",
+        "wrap"
+      ],
+      "edge": [
+        "from",
+        "key",
+        "to",
+        "when",
+        "ref",
+        "note",
+        "observed"
+      ],
+      "match": [
+        "present",
+        "absent",
+        "focusWithin"
+      ],
+      "provenance": [
+        "author",
+        "createdFrom",
+        "date",
+        "tool"
+      ],
+      "selector": [
+        "id",
+        "subtype",
+        "text",
+        "textContains",
+        "uri",
+        "index"
+      ],
+      "top": [
+        "$schema",
+        "schema",
+        "name",
+        "description",
+        "provenance",
+        "match",
+        "nodes",
+        "composites",
+        "complete",
+        "edges"
+      ],
+      "when": [
+        "present",
+        "absent"
+      ]
+    },
+    "maxBytes": 1048576,
+    "rules": [
+      "S1",
+      "S2",
+      "S3",
+      "S4",
+      "S5",
+      "S6",
+      "S7",
+      "S8",
+      "S9",
+      "S10",
+      "S11",
+      "S12",
+      "S13",
+      "S14",
+      "S15"
+    ],
+    "schema": "brighttest-screen/v1",
+    "warnings": [
+      "W1",
+      "W2",
+      "W3"
+    ]
+  },
   "skills": [
     "adopting-brighttest",
     "adopting-brighttest-brownfield",
