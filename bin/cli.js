@@ -759,9 +759,11 @@ Options:
   --keys <list>      (learn) Arrow keys to try, comma separated (default Up,Down,Left,Right); other keys are a usage error
   --inner-cap <n>    (learn) Most presses to spend draining one inner list axis (default 12)
   --update <file>    (learn) Explore again and print the diff against that map. Writes only with --force.
+                     Without --name, the name in the file is used.
                      The diff lists edges the file has and this run did not observe as "not observed": the
                      merge keeps them (an edge whose key this run saw wrap is "dropped"). Kept as they are: complete, provenance, match, ref and note
-  --force            (learn) Overwrite the output file, or write the --update merge
+  --force            (learn) Overwrite the output file, or write the --update merge. Also overrides the refusal
+                     when another map in the library already has the name (it then warns)
   --as <agent>, --purpose <text>, --wait <dur>   Device lease options (see: device --help)
 
 A folder literally named screens must be given as ./screens (a bare "e2e screens" is this command).

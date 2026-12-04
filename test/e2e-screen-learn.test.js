@@ -536,9 +536,9 @@ describe('hardening', () => {
     const dev = fakeDevice({ screens: chain(), at: { screen: 'main', focus: 'a' } })
     const r = await explore(dev, { name: 'x', keys: KEYS3, budget: 9 })
     expect(r.summary.stopReason).toBe('budget')
-    // the walk press is sent, the exploring press after it is not; the reserved press then walks back
-    expect(dev.presses.length).toBe(9)
-    expect(r.summary.returnedToStart).toBe('yes')
+    // the walk press is sent, the exploring press after it is not
+    expect(dev.presses.length).toBe(8) // the reserved press stays unspent: the way back needs one
+    expect(r.summary.returnedToStart).toBe('no')
     expect(toOf(r.draft, 'b', 'Down')).toBeUndefined()
   })
 
@@ -911,30 +911,82 @@ describe('return to the start node', () => {
     expect(r.summary.presses).toBe(2)
   })
 
-  it('uses the reserved press to walk back when the run stops on the budget', async () => {
+  it('keeps the last press of the budget in reserve, so a budget stop does not walk back', async () => {
     const dev = fakeDevice({ screens: chainScreens(), at: { screen: 'main', focus: 'b' } })
     const r = await explore(dev, { name: 'x', keys: RL, budget: 7 })
     expect(r.summary.stopReason).toBe('budget')
-    expect(dev.presses).toEqual(['Right', 'Right', 'Left', 'Left', 'Right', 'Left', 'Right'])
-    expect(dev.at().focus).toBe('b')
-    expect(r.summary.returnedToStart).toBe('yes')
-    expect(r.summary.presses).toBe(7)
+    expect(dev.presses.length).toBe(6)
+    expect(dev.at().focus).toBe('a')
+    expect(r.summary.returnedToStart).toBe('no')
+    expect(r.summary.returnNote).toMatch(/not enough presses/)
   })
 
-  it('reports no, and keeps the stop reason and complete, when the way back is broken', async () => {
-    const screens = chainScreens()
-    const dev = fakeDevice({ screens, at: { screen: 'main', focus: 'b' } })
-    // the way back stops working once exploring is over
+  const timeUpAfter = (dev, n) => () => (dev.presses.length >= n ? 1e9 : 0)
+
+  it('walks back with exactly the presses the reserve allows, and not with one fewer', async () => {
+    const yes = fakeDevice({ screens: rowScreens(), at: { screen: 'main', focus: 'a' } })
+    const ok = await explore(yes, { name: 'x', wallMs: 1000, budget: 18, clock: timeUpAfter(yes, 15) })
+    expect(yes.presses.length).toBe(17)
+    expect(ok.summary.returnedToStart).toBe('yes')
+    const no = fakeDevice({ screens: rowScreens(), at: { screen: 'main', focus: 'a' } })
+    const short = await explore(no, { name: 'x', wallMs: 1000, budget: 17, clock: timeUpAfter(no, 15) })
+    expect(no.presses.length).toBe(15)
+    expect(short.summary.returnedToStart).toBe('no')
+  })
+
+  it('reports no, and keeps the stop reason, when the way back is broken', async () => {
+    const screens = rowScreens()
+    const dev = fakeDevice({ screens, at: { screen: 'main', focus: 'a' } })
     dev.press = ((orig) => async (k) => {
-      if (dev.presses.length >= 6) delete screens.main.moves['a|Right']
+      if (dev.presses.length >= 15) delete screens.main.moves['b|Left'] // the walk back loses its last step
       await orig(k)
     })(dev.press)
-    const r = await explore(dev, { name: 'x', keys: RL, budget: 7 })
-    expect(r.summary.stopReason).toBe('budget')
+    const r = await explore(dev, { name: 'x', wallMs: 1000, budget: 30, clock: timeUpAfter(dev, 15) })
+    expect(r.summary.stopReason).toBe('wall-clock')
     expect(r.summary.returnedToStart).toBe('no')
     expect(r.summary.returnNote).toMatch(/did not move focus/)
-    expect(r.draft.complete).toBe(false)
+    expect(r.summary.presses).toBe(17) // one dead press, not the whole budget
     expect(r.validation.ok).toBe(true)
+  })
+
+  it('stops pressing at once on Ctrl-C during the walk back, and reports aborted', async () => {
+    const dev = fakeDevice({ screens: rowScreens(), at: { screen: 'main', focus: 'a' } })
+    const ac = new AbortController()
+    dev.press = ((orig) => async (k) => {
+      await orig(k)
+      if (dev.presses.length === 16) ac.abort() // after the first press back
+    })(dev.press)
+    const r = await explore(dev, {
+      name: 'x',
+      wallMs: 1000,
+      budget: 30,
+      clock: timeUpAfter(dev, 15),
+      signal: ac.signal,
+    })
+    expect(dev.presses.length).toBe(16)
+    expect(r.summary.stopReason).toBe('aborted')
+    expect(r.summary.returnedToStart).toBe('no')
+    expect(r.summary.returnNote).toBe('aborted')
+    expect(r.draft.complete).toBe(false)
+    expect(r.partial).toBe(true)
+  })
+
+  it('sends the opposite key once when a press on the way back leaves the screen, and records no edge', async () => {
+    const screens = rowScreens()
+    screens.side.moves['s1|Right'] = { screen: 'main', focus: 'c' }
+    const dev = fakeDevice({ screens, at: { screen: 'main', focus: 'a' } })
+    dev.press = ((orig) => async (k) => {
+      if (dev.presses.length >= 15) screens.main.moves['c|Left'] = { screen: 'side', focus: 's1' }
+      await orig(k)
+    })(dev.press)
+    const r = await explore(dev, { name: 'x', wallMs: 1000, budget: 30, clock: timeUpAfter(dev, 15) })
+    expect(dev.presses.slice(15)).toEqual(['Left', 'Right'])
+    expect(dev.at()).toEqual({ screen: 'main', focus: 'c' })
+    expect(r.summary.stopReason).toBe('wall-clock')
+    expect(r.summary.returnedToStart).toBe('no')
+    expect(r.summary.returnNote).toMatch(/left the screen/)
+    expect(r.draft.edges.some((e) => e.from === 'c' && e.key === 'Left' && typeof e.to === 'object')).toBe(false)
+    expect(r.summary.exits).toBe(1) // only the exit the exploring found
   })
 
   it('keeps complete: true on an exhausted run whose way back fails', async () => {

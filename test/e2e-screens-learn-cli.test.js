@@ -498,6 +498,91 @@ describe('screens learn: default name and name or match clashes', () => {
     expect(errs.join('\n')).not.toMatch(/identical/)
   })
 
+  it('does not count absent refs as the same match rule', async () => {
+    seed('other-menu.screen.json', mapFile('other-menu', { match: { present: ['a', 'b', 'c'], absent: ['q'] } }))
+    expect(await learn([], { ...base, yes: true }, deps(fakeDevice()))).toBe(0)
+    expect(errs.join('\n')).not.toMatch(/identical/)
+    fs.rmSync(path.join(libDir(), 'other-menu.screen.json'))
+    fs.rmSync(screenFile())
+    seed('other-menu.screen.json', mapFile('other-menu', { match: { present: ['a', 'b', 'c'], absent: [] } }))
+    errs.length = 0
+    expect(await learn([], { ...base, yes: true }, deps(fakeDevice()))).toBe(0)
+    expect(errs.join('\n')).toMatch(/identical/)
+  })
+
+  it('compares focusWithin: the same present refs under another outer node are another rule', async () => {
+    const dev = () => fakeDevice({ outer: 'home-screen' })
+    const probe = await learn([], { ...base, yes: true, out: path.join('probe', 'demo-menu.screen.json') }, deps(dev()))
+    expect(probe).toBe(0)
+    const draft = JSON.parse(fs.readFileSync(path.join(dir, 'probe', 'demo-menu.screen.json'), 'utf8'))
+    expect(draft.match.focusWithin).toBe('home-screen')
+    seed('other-menu.screen.json', mapFile('other-menu', { match: { present: draft.match.present } }))
+    errs.length = 0
+    expect(await learn([], { ...base, yes: true }, deps(dev()))).toBe(0)
+    expect(errs.join('\n')).not.toMatch(/identical/)
+    fs.rmSync(path.join(libDir(), 'other-menu.screen.json'))
+    fs.rmSync(screenFile())
+    seed('other-menu.screen.json', mapFile('other-menu', { match: draft.match }))
+    expect(await learn([], { ...base, yes: true }, deps(dev()))).toBe(0)
+    expect(errs.join('\n')).toMatch(/identical/)
+  })
+
+  it('a dry run shows a name clash as a warning in the plan and still exits 0', async () => {
+    fs.mkdirSync(libDir(), { recursive: true })
+    seed('demo-menu.screen.json', mapFile('demo-menu'), moreDir())
+    const dev = fakeDevice()
+    expect(await learn([], { ...base, dryRun: true }, deps(dev, { cfg }))).toBe(0)
+    expect(errs.join('\n')).toMatch(
+      /warning: .*demo-menu\.screen\.json is also a map named "demo-menu" \(a real run refuses/,
+    )
+    expect(dev.keys).toEqual([])
+  })
+
+  describe('--update reaching the file by another path', () => {
+    const learned = async () => {
+      expect(await learn([], { ...base, yes: true }, deps(fakeDevice()))).toBe(0)
+      lines.length = 0
+      errs.length = 0
+    }
+
+    it('through a symlinked folder is not a clash with itself, with or without --force', async () => {
+      await learned()
+      try {
+        fs.symlinkSync(libDir(), path.join(dir, 'link'), 'dir')
+      } catch {
+        return // this platform cannot make symlinks
+      }
+      const via = path.join('link', 'demo-menu.screen.json')
+      const first = await learn([], { host: base.host, yes: true, update: via }, deps(fakeDevice()))
+      expect([first, errs.join('\n')]).toEqual([0, ''])
+      expect(errs.join('\n')).not.toMatch(/already|also a map/)
+      expect(await learn([], { host: base.host, yes: true, update: via, force: true }, deps(fakeDevice()))).toBe(0)
+      expect(errs.join('\n')).not.toMatch(/already|also a map/)
+    })
+
+    it('through a differently cased folder is not a clash with itself', async () => {
+      await learned()
+      const upper = path.join(dir, 'FLOWS')
+      if (!fs.existsSync(upper)) return // a case-sensitive file system: another case is another file
+      const via = path.join('FLOWS', 'Screens', 'demo-menu.screen.json')
+      const code = await learn([], { host: base.host, yes: true, update: via, force: true }, deps(fakeDevice()))
+      expect(code).toBe(0)
+      expect(errs.join('\n')).not.toMatch(/already|also a map/)
+    })
+
+    it('still sees another folder map with that name', async () => {
+      await learned()
+      seed('demo-menu.screen.json', mapFile('demo-menu'), moreDir())
+      const code = await learn(
+        [],
+        { host: base.host, yes: true, update: path.join('flows', 'screens', 'demo-menu.screen.json') },
+        deps(fakeDevice(), { cfg }),
+      )
+      expect(code).toBe(2)
+      expect(errs.join('\n')).toMatch(/more-screens\/demo-menu\.screen\.json is already a map/)
+    })
+  })
+
   it('--update without --name uses the name in the file', async () => {
     expect(await learn([], { ...base, yes: true }, deps(fakeDevice()))).toBe(0)
     lines.length = 0
