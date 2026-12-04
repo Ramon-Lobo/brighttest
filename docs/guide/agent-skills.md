@@ -25,6 +25,7 @@ plus `references/`), and the content is authored once and adapted to whichever a
 | `using-a-roku-device-safely` | Before any command that touches a real Roku: the device lease, exit codes 75, 77 and 78, doctor, ECP Permissive, ports, keepalive and the 10-minute stall, secrets, and what an agent must never do. |
 | `using-brighttest-studio` | Using `brighttest studio` in the browser: live SceneGraph, remote, flow runs with a step trace, and the Profile page. |
 | `writing-e2e-flows` | Authoring/running on-device UI flows (`*.e2e.yaml`): the inspect → write → run workflow, steps, selectors (`id` not `testId`), focus navigation, `record`/`stamp`, multi-device sharding, and CI. |
+| `writing-focus-route-maps` | Writing and reviewing screen maps (`flows/screens/*.screen.json`) so `focus:` steps route through menus the app steers in code: reading `onKeyEvent` and `setFocus` into edges with a source `ref`, reviewing an `e2e screens learn` draft, and checking with `e2e screens check`. |
 | `wiring-brighttest-into-ci` | Adding brighttest to GitHub Actions: the headless gate with JUnit and LCOV, the `instrument verify` release gate, the strict debug build, an opt-in device job on a self-hosted runner under the lease (exit 75), and the Windows status. |
 
 ## Install
@@ -72,7 +73,7 @@ The four bundled agents, each preloaded with the skills it needs:
 | `adoption-assessor` | Read-only assessment and feature map of an app: does brighttest fit, what state is it in, which path, which features to test first. Edits no app file (in the features folder it writes only `graph.json`, `tree.json`, `report.html` and that folder's `.gitignore`) and never touches a device. | `assessing-a-roku-app`, `adopting-brighttest`, `mapping-a-roku-app` |
 | `ci-integrator` | Adds brighttest to CI, including the release-verify step. Edits CI files and package.json scripts only; never pushes. | `wiring-brighttest-into-ci`, `instrumenting-a-roku-app` |
 | `device-debugger` | Leased, bounded investigation on a real Roku. Needs a `BRIGHTTEST_AGENT` name and reports NOT VERIFIED when no device is reachable. | `using-a-roku-device-safely`, `using-brighttest-mcp`, `debugging-failing-tests` |
-| `test-author` | Writes Rooibos specs, e2e flows, fixtures and csfake mocks, and proves each new test can fail. Headless unless given a lease name and purpose. | `writing-rooibos-tests`, `writing-e2e-flows`, `mocking-network-and-store` |
+| `test-author` | Writes Rooibos specs, e2e flows, fixtures and csfake mocks, and proves each new test can fail. Headless unless given a lease name and purpose. | `writing-rooibos-tests`, `writing-e2e-flows`, `writing-focus-route-maps`, `mocking-network-and-store` |
 
 All four bundled agents are written for Claude only (`hosts: [claude]`). Copilot gets skills and the instructions
 block; it would also get `.github/agents/<name>.agent.md` for any definition that lists `copilot` in `hosts`, but none

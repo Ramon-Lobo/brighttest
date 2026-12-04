@@ -160,6 +160,12 @@ Follow these five or your flows will fail to connect, flake, or silently pass. S
 5. **Stamp a copy, never the shipping build.** Injected ids are for tests only; keep the release build
    clean and prefer meaningful hand-written ids on the nodes you assert on most.
 
+## Menus that route focus in code
+
+If `focus:` wastes presses, fails with `no route to` or `ROUTE_DRIFT`, or crosses a menu whose keys the app routes
+in `onKeyEvent`, load `writing-focus-route-maps`: it writes and reviews screen maps (`flows/screens/`) that the
+navigator uses before it falls back to geometry.
+
 ## Reference files — read the one you need
 
 - **[references/flow-reference.md](references/flow-reference.md)** — every step (incl. `holdKey`, `requires`, state, net, log and media steps), all selector keys/filters,
