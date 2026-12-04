@@ -1,0 +1,206 @@
+# Screen maps
+
+::: info At a glance
+**What it is for:** telling `focus:` which arrow key moves focus where on one screen, instead of guessing from geometry.
+
+**You will:**
+- Learn a map on a device with `e2e screens learn`
+- Or write one by hand in `brighttest-screen/v1`
+- Use maps in flows through `e2e.screens`
+- Keep them fresh with `check --host` and `--update`
+
+**First command:** `brighttest e2e screens learn --dry-run`
+:::
+
+The examples use a made-up `demo-app`.
+
+## What a screen map is
+
+A map is one JSON file, `<name>.screen.json`, in the schema `brighttest-screen/v1`. It describes one screen or menu:
+how to recognise it (`match`), the nodes on it, and an edge for each arrow key that matters (`from` a node, `key`, `to`
+a node, nothing, or another screen).
+
+- Maps are optional. A flow with no maps behaves exactly as described in [Focus navigation](/e2e/flows#focus-navigation).
+- A map predicts; it never replaces the read. Every press is still followed by a settled tree read.
+- A map that disagrees with the device fails the step with `ROUTE_DRIFT`, so a stale map is loud, not silent.
+
+## Learn a map on a device
+
+`e2e screens learn` captures a draft map of the screen the device is showing, using arrow keys only. It never presses
+Select, Back or Home, so put the device on the screen first.
+
+```sh
+brighttest e2e screens learn --host 192.168.0.50 --dry-run
+brighttest e2e screens learn --host 192.168.0.50 --yes
+```
+
+Start with `--dry-run`: it reads the tree once, presses nothing, and prints the plan (screen label, focused node,
+candidates, match rule, keys, press budget) and the edges predicted from geometry. Then run it for real. On a terminal
+it asks `Press arrow keys on this screen (up to <budget>)? [y/N]`; without a terminal it needs `--yes`.
+
+Things to know:
+
+- **Lease.** It takes the [device lease](/guide/device-lease), releases it while the question waits, and takes it again
+  before the first press, reading the screen again then. If the screen changed, it stops with exit `2`.
+- **Refusals.** It refuses (exit `2`) when the app is not in front (`--app`, default `dev`), a system dialog is in
+  front, or nothing is focused.
+- **Name.** Without `--name`, the map is named after the id of the screen's outermost visible node, which is the name
+  `e2e screens check --host` matches. With `--name <name>` your name is kept as given. A name is lowercase letters,
+  digits and dashes; if the outer node id is not a valid name, `learn` refuses before pressing and asks for `--name`.
+- **Where it goes.** `<first e2e.screens folder>/<name>.screen.json`, else `flows/screens/<name>.screen.json`. `--out <file>`
+  picks another path.
+- **Overwrite and clashes.** It never replaces a file without `--force`. It also refuses (exit `2`) when another map in
+  the library already has the name; `--force` writes anyway with a warning. After the run it warns when the draft's
+  match rule is identical to another map's, because both would match the same screens.
+- **Budget and keys.** `--max-presses` (1 to 1000, default 150), `--keys` (arrow keys only, default
+  `Up,Down,Left,Right`) and `--inner-cap` (most presses spent draining one list or keyboard axis, default 12).
+- **Return to start.** After the last key it walks focus back to the node it started on, over the edges it learned and
+  within the same press budget. The summary says `returned to start: yes|no|skipped`. This is only reported: it never
+  changes the exit code or `complete`. It is skipped, with the reason, when pressing is unsafe (the app left, a dialog
+  or crash appeared, Ctrl-C, focus or the screen was lost, or an error).
+- **Ctrl-C.** It stops, puts the device back and writes the partial draft, then exits `130`. A second Ctrl-C gives up at
+  once.
+
+The draft says `"complete": true` only when the run exhausted every key, hit no error, left no focusable node unreached
+and tried all four arrows. Otherwise it says `"complete": false`. Always review a draft before you rely on it.
+
+### Exit codes
+
+| Exit | Meaning |
+|---|---|
+| 0 | Ok: a draft written after a complete run, or one that ended on the press budget, the wall clock or unreachable nodes |
+| 1 | Unexpected error, or an abnormal stop (left the screen and could not return, app left, dialog, crash, focus lost); the draft is still written |
+| 2 | Usage error or refusal (app not in front, dialog, nothing focused, no terminal without `--yes`, output exists without `--force`, screen changed after the question) |
+| 3 | The draft or merge failed validation |
+| 75 | The device is busy: see the [lease exit codes](/guide/device-lease#exit-codes) |
+| 130 | Stopped with Ctrl-C (the partial draft is written first) |
+
+## Write a map by hand
+
+You can also write a map yourself. Save it as `flows/screens/demo-menu.screen.json` (the `name` must equal the file
+name without `.screen.json`):
+
+```json
+{
+  "schema": "brighttest-screen/v1",
+  "name": "demo-menu",
+  "match": { "present": ["menuList"] },
+  "edges": [
+    { "from": "homeTile", "key": "Down", "to": "settingsTile" },
+    { "from": "settingsTile", "key": "Down", "to": null },
+    { "from": "settingsTile", "key": "Right", "to": { "screen": "demo-settings" } }
+  ]
+}
+```
+
+The parts:
+
+- **`match`**: when the map applies. `present` lists refs that must be visible (at least one); optional `absent` lists
+  refs that must not be; optional `focusWithin` is a ref that must hold focus or contain it.
+- **`nodes`**: optional aliases that turn a ref into a selector (`id`, `subtype`, `text`, `textContains`, `uri`,
+  `index`), for when an id is not unique. A ref without an alias is a node id.
+- **`composites`**: optional, for a list or keyboard whose inner cursor is invisible: `inner` presses per key before
+  focus leaves it, and `wrap` keys that never leave it.
+- **`edges`**: `{ from, key, to }`. `to` is a node ref, a list of refs (any one of them), `null` (the key moves
+  nothing) or `{ "screen": "<name>" }` / `{ "screen": null }` (focus leaves for another screen). An edge can add
+  `when` (`present` and `absent` refs), `note`, `ref` and `observed`.
+
+Check the file offline, with no device and no lease:
+
+```sh
+brighttest e2e screens check flows/screens
+brighttest e2e screens check flows/screens --json
+```
+
+Without a path it checks `flows/screens/` in the current directory (the `e2e.screens` setting is not read offline). A
+folder literally named `screens` must be written `./screens`. Exit `0` valid, `2` usage error or a path that does not
+exist, `3` a map is invalid or unreadable, or a directory holds no maps. Each finding names the file and the JSON
+pointer of the fault.
+
+### Complete or partial
+
+- **Partial** (`complete` unset or `false`): list the edges you know. Any (node, key) pair you leave out gets a geometry
+  guess, as without a map.
+- **Complete** (`"complete": true`): you claim every exit is listed. The planner drops geometry edges for that screen
+  and uses only map and observed moves. If no listed route reaches the target, the step fails with `no route to <target>`,
+  naming the map as complete.
+
+Set `complete` by hand only when it is true: an edge left out of a complete map is a route the navigator will never try.
+
+## Use maps in flows
+
+Point the project at the maps in `brighttest.json`:
+
+```json
+{ "e2e": { "screens": ["flows/screens"] } }
+```
+
+`e2e.screens` is a path or a list of paths (folders or `.screen.json` files, relative to the project root, inside it).
+Unset means no maps. A bad value stops `e2e run` with exit `2`.
+
+Then write flows as usual. `focus:` recognises the screen on every settled read, and the step detail names the map:
+
+```yaml
+appId: dev
+steps:
+  - launch
+  - focus: { id: clearButton }   # {id: clearButton} (7 presses on screen "demo-menu": map 7)
+```
+
+To narrow the maps a flow uses, set `config.screens` in the flow to a list of library names or paths ending in
+`.screen.json`; `config.screens: []` turns maps off for that flow.
+
+### How the planner uses a map
+
+When it picks a press, the navigator ranks what it knows, best first: what this run observed, then the map's edges,
+then the reverse of a move seen earlier, then a hint from another flow, then geometry. It compares routes by
+out-of-beam guesses first, then presses, then unknown edges.
+
+A partial map therefore falls back to geometry for every pair it does not list, and a short geometry guess can beat a
+longer route made only of map edges. A wrong guess costs presses: the navigator undoes it and re-plans. Three remedies:
+
+- list the blocked key as a `null` edge, for example `{ "from": "fieldC", "key": "Down", "to": null }`;
+- list every blocked key on the screen;
+- set `"complete": true` once every exit is listed.
+
+### When the device disagrees
+
+If a press contradicts the recognised map, the step fails at once with `ROUTE_DRIFT` and the message gives the file, the
+JSON pointer of the entry and the press that disagreed. Either the app changed or the map was wrong. Maps never change by
+themselves during a run.
+
+## Keep maps fresh
+
+Two commands help.
+
+```sh
+brighttest e2e screens check --host 192.168.0.50
+brighttest e2e screens learn --host 192.168.0.50 --update flows/screens/demo-menu.screen.json
+```
+
+- **`check --host`** reads the tree once under the lease (no key presses, no Home presses). It reports which map
+  recognises the screen now and which of its refs do not resolve. Recognition there is by name only: a map is
+  recognised when its name is the id of the outermost visible node above the focused one. The full match rules are not
+  applied yet. Put the device on the screen first. Maps are the ones named, else the `e2e.screens` setting, else
+  `flows/screens/`.
+- **`learn --update <file>`** explores the screen again and prints the diff against that map. It writes only with
+  `--force`. Without `--name` the name in the file is used, and that file never counts as a name clash. Edges the file
+  has and this run did not see are listed as "not observed" and kept (an edge whose key this run saw wrap is "dropped").
+  The merge keeps `complete`, provenance, `match`, `ref` and `note` as they are.
+
+Re-learn after a layout change, and when a step fails with `ROUTE_DRIFT`. Run `e2e screens check` in CI to catch a map
+that no longer validates.
+
+## What is not available yet
+
+A draft builder that turns the focus walks of a run into draft maps exists in the library only. No command or flag
+exposes it yet, so the way to get a draft today is `e2e screens learn`.
+
+## Related
+
+- [Flow reference: screen maps](/e2e/flows#screen-maps): matching, library, errors and `ROUTE_DRIFT`
+- [Authoring flows](/e2e/authoring): `inspect`, `record` and making an app selectable
+- [CLI reference: e2e screens](/guide/cli-reference#e2e-screens-check): every flag and exit code
+- [Device lease](/guide/device-lease): why `learn` and `check --host` can wait or exit `75`
+
+**Full guide:** [Screen maps](full:/e2e/screen-maps) — the original wording.

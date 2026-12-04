@@ -217,6 +217,8 @@ failed (also `--fail-on-skip` with a skip, or no flow ran), `2` usage or device-
 
 ### `e2e screens check`
 
+For a walkthrough see the [screen maps guide](/e2e/screen-maps).
+
 ```text
 e2e screens check [<file|dir>…] [--json] [--host <ip>]
 ```

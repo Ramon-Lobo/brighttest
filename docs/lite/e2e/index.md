@@ -158,6 +158,7 @@ It complements Rooibos lanes. Keep unit tests fast and headless; use e2e for the
 
 - [Flow reference](/e2e/flows): file format, steps, selectors, focus, text entry
 - [Authoring flows](/e2e/authoring): `inspect`, `record`, `stamp`
+- [Screen maps](/e2e/screen-maps): learn or write a focus map
 - [Scaling & CI](/e2e/scaling): multiple devices, deep-link matrices, screenshots/video, CI
 - [App state](/e2e/app-state): assert on the app's own state
 

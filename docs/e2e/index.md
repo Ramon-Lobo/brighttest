@@ -118,6 +118,7 @@ reaching Studio through a LAN hostname or a reverse proxy will be refused.
 
 - **[Flow reference](/e2e/flows)** — the flow file format, every step, selectors, focus navigation, text entry.
 - **[Authoring flows](/e2e/authoring)** — `inspect`, `record`, and making an app selectable (`stamp`).
+- **[Screen maps](/e2e/screen-maps)** — learn or write a map of which key moves focus where, and use it in `focus:` steps.
 - **[Scaling & CI](/e2e/scaling)** — multiple devices, deep-link matrices, screenshots/video, and CI.
 
 ::: tip This lane is additive
