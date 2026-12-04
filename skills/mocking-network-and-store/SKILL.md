@@ -59,8 +59,8 @@ and zsh. Not device-verified. Anything marked "unverified" was not run.
 (exit 2 otherwise). It takes the lease, serves the hub for `--duration` (default 120 s), prints masked rows and writes
 `.brighttest/net/capture-<time>.ndjson` (no bodies, every request). `--har <file>` also writes a HAR of the passthrough
 requests: it keeps bodies, with only your `bodyKeys` and `jsonPaths` applied (the command warns when none are set), so
-read it before sharing. Turn the HAR into rules with `net convert`. Always pass a duration, do not background it without
-one, and relaunch the app afterwards (it keeps sending to the stopped hub). Not device-verified at this version.
+read it before sharing. Turn the HAR into rules with `net convert`. Always pass a duration with a unit (`60s`; a bare number is refused), do not background it without
+one, and relaunch the app afterwards (it may keep its capture settings until relaunched). Not device-verified at this version.
 
 ## What all of it shares
 

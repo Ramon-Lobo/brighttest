@@ -375,7 +375,7 @@ line per request, and on stop writes a redacted log. Nothing runs in the backgro
   ends first the command is stopped and the exit code is `1`. An `e2e run` wrapped this way starts no hub of its own
   (the child sees an environment variable marking the capture); flows with net or state steps fail up front, because they need that hub. Other commands that start a hub (Studio, an MCP session's net window) still conflict with a capture on the same port. On Windows there are no process groups: the command and its children are ended
   with `taskkill` on a best-effort basis, and the exit code after Ctrl-C is whatever Windows reports, not 143.
-- Refusals (exit 2, before the lease) print their code first, for example `USAGE: --duration needs a unit …`. The codes are `USAGE`, `NO_HUB_TOKEN`, `NET_CONFIG`, `NO_UPSTREAM_HOSTS` and `HUB_CONFIG`.
+- The capture's own refusals (exit 2, before the lease) print their code first, for example `USAGE: --duration needs a unit …`; argument-parser errors and lease errors keep their `[brighttest net]` and `[brighttest lease]` form. The codes are `USAGE`, `NO_HUB_TOKEN`, `NET_CONFIG`, `NO_UPSTREAM_HOSTS` and `HUB_CONFIG`.
 - After it stops, relaunch the app: it may keep its capture settings until it is relaunched. The hub address is baked into the build, so a build made on one LAN is unreachable from a device on another network.
 - Rows go to stdout; the header, hints and summary go to stderr. If no app dials the hub for 35 seconds it says so
   (is the app a `--net` build with this token and port, and is it running).

@@ -288,7 +288,7 @@ brighttest net capture [--duration <dur>] [--out <file.ndjson>] [--har <file.har
   Needs BRIGHTTEST_HUB_TOKEN (the value the app was built with) and a non-empty instrument.net.upstreamHosts; the
   app must be a --net build. NDJSON rows and printed lines are always masked. After it stops, relaunch the app: it may keep its capture
   settings until it is relaunched. A bare number for --duration is refused: write 60s, 2m or 500ms. A hub address baked into a
-  build on one LAN is unreachable from a device on another network. A refusal line starts with its code (USAGE, NO_HUB_TOKEN,
+  build on one LAN is unreachable from a device on another network. The capture's own refusals start with their code (USAGE, NO_HUB_TOKEN,
   NET_CONFIG, NO_UPSTREAM_HOSTS or HUB_CONFIG).
   Exit codes: 0 ok (the command's code with --), 1 hub or file failure or the time limit stopping the command, 2 usage or
   config, 75 device busy, 77 lease lost, 78 lease directory unusable.

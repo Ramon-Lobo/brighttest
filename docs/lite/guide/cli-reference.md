@@ -318,7 +318,7 @@ A bounded, foreground owner of the instrument hub: takes the [device lease](/gui
 
 Refuses (exit 2, before the lease) without `BRIGHTTEST_HUB_TOKEN` ([`net token`](#brighttest-net-token)) or with an empty `instrument.net.upstreamHosts`. `--wait` defaults to `0`: busy exits `75`.
 
-Refusal lines start with the code: `USAGE`, `NO_HUB_TOKEN`, `NET_CONFIG`, `NO_UPSTREAM_HOSTS` or `HUB_CONFIG`.
+The capture's own refusals start with the code (argument-parser and lease errors keep their `[brighttest net]` and `[brighttest lease]` form): `USAGE`, `NO_HUB_TOKEN`, `NET_CONFIG`, `NO_UPSTREAM_HOSTS` or `HUB_CONFIG`.
 
 After it stops, relaunch the app: it may keep its capture settings until it is relaunched. The hub address is baked into the build, so a build made on one LAN is unreachable from a device on another network.
 
