@@ -861,11 +861,11 @@ describe('net list --studio (unit)', () => {
   })
   it('userinfo and a header masked only by the local config are hidden', async () => {
     const s = setup({
-      redact: { headers: ['x-demo-key'] },
+      redact: { headers: ['x-team-id'] },
       body: wrap([
         row(1, {
           url: 'https://user:hunter2@api.example.test/a?demo_q=zzz',
-          headers: { 'X-Demo-Key': 'abc123', 'X-Ok': 'fine' },
+          headers: { 'X-Team-Id': 'abc123', 'X-Ok': 'fine' },
         }),
       ]),
     })
@@ -917,6 +917,14 @@ describe('net list --studio (unit)', () => {
     expect(await s.go({})).toBe(exit)
     expect(s.err.join('')).toContain(`${code}: said so`)
     expect(s.out).toEqual([])
+  })
+  it('--studio-url ignores a host from the environment or cache (only --host counts)', async () => {
+    const a = setup({ body: wrap([row(1)]) })
+    expect(await a.go({ studioUrl: 'http://127.0.0.1:8702' })).toBe(0)
+    expect(a.calls.find[0]).toMatchObject({ url: 'http://127.0.0.1:8702', host: undefined })
+    const b = setup({ body: wrap([row(1)]) })
+    expect(await b.go({ studioUrl: 'http://127.0.0.1:8702', host: '192.0.2.10' })).toBe(0)
+    expect(b.calls.find[0].host).toBe('192.0.2.10')
   })
   it('a malformed list is exit 1', async () => {
     const s = setup({ body: { total: 1, requests: [{ nope: 1 }] } })
