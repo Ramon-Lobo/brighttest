@@ -214,9 +214,10 @@ presses; refuses when the app is not in front, a dialog is up or nothing is focu
 `--dry-run` presses nothing; `--max-presses` (default 150), `--keys` (arrows only) and `--inner-cap` tune the run; never overwrites without `--force`; Ctrl-C writes the partial draft; the draft says `complete: true` only when the run exhausted with no focusable node unreached and all four arrows tried; `--update <file>`
 prints a diff and writes only with `--force`). Without `--name` the map is named after the screen's outer node id (a name
 that is not valid, or one already used in the target or another `e2e.screens` folder, is refused before pressing; with `--force`
-the second case only warns; an identical `match` rule in another map warns after the run). The run ends by walking focus back to
+the second case only warns, as does `--dry-run`; `--update` without `--name` uses the name in the file; an identical `match`
+rule (present, absent, focus-within) in another map warns after the run). The run ends by walking focus back to
 where it started within the same press budget and prints `returned to start: yes|no|skipped` (a failed or skipped return changes
-neither the exit code nor `complete`). `e2e screens check --host <ip>` reads the tree once and reports the
+neither the exit code nor `complete`; Ctrl-C during the walk still exits 130; a press that leaves the screen is undone once). `e2e screens check --host <ip>` reads the tree once and reports the
 map whose name matches the screen and its unresolved refs. Exit: 0 ok, 1 error or abnormal stop, 2 usage or refusal,
 3 invalid, 75 busy, 130 Ctrl-C.
 
