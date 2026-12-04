@@ -156,6 +156,7 @@ describe('net capture preflight (no lease, no hub)', () => {
   it('refuses a missing hub token and names the fix', async () => {
     const h = await refused({ env: {} }, {}, 'BRIGHTTEST_HUB_TOKEN')
     expect(h.err.join('')).toContain('net token --ensure')
+    expect(h.err.join('')).toContain('NO_HUB_TOKEN: BRIGHTTEST_HUB_TOKEN')
   })
   it('refuses a malformed hub token', async () => {
     await refused({ env: { BRIGHTTEST_HUB_TOKEN: 'nope' } }, {}, 'BRIGHTTEST_HUB_TOKEN')
@@ -173,6 +174,10 @@ describe('net capture preflight (no lease, no hub)', () => {
   it('refuses a bad duration, status, url glob and file arguments', async () => {
     await refused({}, { duration: 'soon' }, '--duration')
     await refused({}, { duration: '0s' }, '--duration')
+    const bare = await refused({}, { duration: '60' }, 'needs a unit')
+    expect(bare.err.join('')).toContain('USAGE: --duration')
+    await refused({}, { duration: 60 }, 'needs a unit')
+    await refused({}, { duration: '0' }, 'needs a unit')
     await refused({}, { status: '20' }, '--status')
     await refused({}, { url: '' }, '--url')
     await refused({}, { out: '' }, '--out')
@@ -397,6 +402,8 @@ describe('net capture run', () => {
     const e = h.err.join('')
     expect(e).toContain('1 request, 0 refused, hellos agent 1 / net 2')
     expect(e).toContain('relaunch the app')
+    expect(e).toContain('may keep its capture settings')
+    expect(e).not.toContain('network fails')
     expect(h.calls.released).toBe(1)
     expect(h.calls.atRelease.err).toBeLessThan(h.err.length) // summary lines came after the release
     const n = harness({ hellos: 1, netHellos: 0 })

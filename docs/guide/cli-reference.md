@@ -356,7 +356,7 @@ Watches the traffic of an app running on a device, from the command line. The co
 of the instrument hub: it takes the [device lease](/guide/device-lease), serves the hub with a net proxy, prints one
 line per request, and on stop writes a redacted log. Nothing runs in the background.
 
-- `--duration` is how long it captures (default `120s`). It is capped by `deviceLease.sessionMax` and by `deviceLease.maxHold` less 10 seconds (so the lease never expires first); the cap is printed
+- `--duration` is how long it captures (default `120s`). It needs a unit (`60s`, `2m`, `500ms`): a bare number such as `60` is refused with exit 2. It is capped by `deviceLease.sessionMax` and by `deviceLease.maxHold` less 10 seconds (so the lease never expires first); the cap is printed
   when it applies. Ctrl-C or SIGTERM also stops it.
 - `--out` is the NDJSON log (default `<stagingDir>/net/capture-<yyyymmdd-hhmmss>.ndjson`): one request per line with
   `id`, `method`, `url`, `host`, `path`, `status`, `ms`, `bytes`, `source`, `mocked`, `rule`, `error` and `headers`.
@@ -377,6 +377,8 @@ line per request, and on stop writes a redacted log. Nothing runs in the backgro
   ends first the command is stopped and the exit code is `1`. An `e2e run` wrapped this way starts no hub of its own
   (the child sees an environment variable marking the capture); flows with net or state steps fail up front, because they need that hub. Other commands that start a hub (Studio, an MCP session's net window) still conflict with a capture on the same port. On Windows there are no process groups: the command and its children are ended
   with `taskkill` on a best-effort basis, and the exit code after Ctrl-C is whatever Windows reports, not 143.
+- Refusals (exit 2, before the lease) print their code first, for example `USAGE: --duration needs a unit …`. The codes are `USAGE`, `NO_HUB_TOKEN`, `NET_CONFIG`, `NO_UPSTREAM_HOSTS` and `HUB_CONFIG`.
+- After it stops, relaunch the app: it may keep its capture settings until it is relaunched. The hub address is baked into the build, so a build made on one LAN is unreachable from a device on another network.
 - Rows go to stdout; the header, hints and summary go to stderr. If no app dials the hub for 35 seconds it says so
   (is the app a `--net` build with this token and port, and is it running).
 

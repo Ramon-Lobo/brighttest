@@ -10,6 +10,7 @@ Versions follow semver; while on 0.x, a minor release may contain breaking chang
   treat any non-zero code the same are unaffected; scripts that test for exactly 1 should also accept 3. [Upgrade notes](#upgrade-unreleased)
 
 ### Features
+- **Net capture:** a bare number for `--duration` (such as `60`, which meant 60 ms) is now refused with exit 2 and asks for a unit (`60s`, `2m`, `500ms`). Exit 2 refusal lines now start with their code (`USAGE`, `NO_HUB_TOKEN`, ...). The relaunch hint no longer says the app's network fails until relaunch: the app may keep its capture settings. The guides say a hub address baked into a build on one LAN is unreachable from another network.
 - **E2E:** an `e2e run` wrapped by `net capture -- <command>` no longer tries to start a second hub (no more "port is already in use"). Flows with net or state steps now fail up front, saying the capture owns the hub; other flows run normally.
 - **E2E:** `e2e screens learn` ends by walking focus back to the node it started on, over the edges it just learned and within
   the same press budget, and the summary says `returned to start: yes|no|skipped`. A walk that fails is only reported (exit
