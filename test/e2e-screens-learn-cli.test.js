@@ -1089,6 +1089,15 @@ describe('bin/cli.js e2e screens', () => {
       expect(r.stdout).toContain(c)
   })
 
+  it('help says an unchanged edge keeps ref and note and a changed edge replaces them', () => {
+    const text = run('--help').stdout.replace(/\s+/g, ' ')
+    expect(text).toContain('Kept as they are: complete, provenance, match and nodes.')
+    expect(text).toContain(
+      "An unchanged edge keeps its ref and note; a changed edge and a composite this run saw replace the file's entry",
+    )
+    expect(text).not.toMatch(/provenance, match, ref and note/)
+  })
+
   it('exits 2 on a non-arrow key or no terminal without --yes', () => {
     expect(run('learn', '--name', 'demo-menu', '--keys', 'Up,Home', '--host', '10.0.0.5', '--yes').status).toBe(2)
     const r = run('learn', '--name', 'demo-menu', '--host', '10.0.0.5')

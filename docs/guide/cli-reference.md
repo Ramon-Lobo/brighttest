@@ -256,8 +256,8 @@ a node that is not a focus widget (Button, list, grid, keyboard) and has a focus
 container and not listed as unreached, even when it is marked focusable), and never
 replaces a file without `--force`. Ctrl-C stops the run, puts the device back and writes the partial draft; a second
 Ctrl-C gives up at once. `--update <file>` explores again and prints the diff against that map (edges the file has and
-this run did not see are listed as not observed and kept); it writes only with `--force`, and keeps `complete`,
-provenance, `ref` and `note`.
+this run did not see are listed as not observed and kept); it writes only with `--force`. `complete`, provenance, `match` and `nodes` stay as they are. An unchanged edge keeps its `ref` and
+`note`; a changed edge and a composite this run saw replace the file's entry (a changed edge loses its `ref` and `note`).
 
 Without `--name`, the map is named after the screen's outer node id (the id of the outermost visible node above the
 focused one), so `check --host` recognises it with no renaming; an explicit `--name` is kept as given. When that id is
