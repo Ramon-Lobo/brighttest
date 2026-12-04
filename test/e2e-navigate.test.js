@@ -4,6 +4,7 @@ import { parseTree, screenBounds, flatten } from '../lib/e2e/sgnodes.js'
 import { parseFlow } from '../lib/e2e/flow.js'
 import { focusRouteDetail } from '../lib/e2e/run.js'
 import { RouteFacts } from '../lib/e2e/route-facts.js'
+import { createTrace, buildDraft } from '../lib/e2e/route-draft.js'
 
 // An in-memory 3x3 grid "device" that mimics the nav fixture: keypress moves a clamped focus cursor,
 // and ecpGet returns a synthetic sgnodes tree with the focused cell flagged. This exercises the focus
@@ -88,6 +89,35 @@ describe('focusTo path-finding (simulated grid)', () => {
   it('throws a clear error when the target is not on screen', async () => {
     const d = makeGridDevice(1, 1)
     await expect(focusTo(d, { id: 'nonexistent' }, FAST)).rejects.toThrow(/not found on screen/)
+  })
+  it('collects a trace of the walk without changing it, and the trace builds a draft', async () => {
+    const plain = makeGridDevice(1, 1)
+    const base = await focusTo(plain, { id: 'cell00' }, FAST)
+    const d = makeGridDevice(1, 1)
+    const trace = createTrace()
+    const r = await focusTo(d, { id: 'cell00' }, { ...FAST, trace })
+    expect(r).toEqual(base)
+    expect(trace.steps.map((s) => `${s.from} ${s.key} ${s.to}`)).toEqual(
+      r.route.map((e) => `${e.from} ${e.key} ${e.to}`),
+    )
+    expect(trace.steps).toHaveLength(2)
+    expect(trace.screens.size).toBe(1)
+    const { drafts } = buildDraft(trace)
+    expect(drafts).toHaveLength(1)
+    expect(drafts[0].map.match.present).toEqual([
+      'cell00',
+      'cell01',
+      'cell02',
+      'cell10',
+      'cell11',
+      'cell12',
+      'cell20',
+      'cell21',
+      'cell22',
+      'root',
+    ])
+    expect(drafts[0].map.edges).toHaveLength(2)
+    expect(drafts[0].validation.ok).toBe(true)
   })
 })
 
