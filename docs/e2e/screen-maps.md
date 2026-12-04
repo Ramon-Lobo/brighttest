@@ -3,7 +3,7 @@
 A screen map tells the focus navigator which arrow key moves focus where on one screen, so a `focus:` step does not
 have to guess from geometry. This page is the how-to: learn a map on a device, write one by hand, use it in flows and
 keep it fresh. The [flow reference](/e2e/flows#screen-maps) has the matching rules and error messages, and the
-[CLI reference](/guide/cli-reference#e2e-screens-check) has every flag. The examples use a made-up `demo-app`.
+[CLI reference](/guide/cli-reference#e2e-screens-learn-and-e2e-screens-check-host) has every flag. The examples use a made-up `demo-app`.
 
 ## What a screen map is
 
@@ -44,12 +44,12 @@ Things to know:
   the library already has the name; `--force` writes anyway with a warning. After the run it warns when the draft's
   match rule is identical to another map's, because both would match the same screens.
 - **Budget and keys.** `--max-presses` (1 to 1000, default 150), `--keys` (arrow keys only, default
-  `Up,Down,Left,Right`) and `--inner-cap` (most presses spent draining one list or keyboard axis, default 12).
+  `Up,Down,Left,Right`) and `--inner-cap` (most presses spent draining one list or keyboard axis, default 12; a value above 199 is silently capped at 199).
 - **Return to start.** After the last key it walks focus back to the node it started on, over the edges it learned and
   within the same press budget. The summary says `returned to start: yes|no|skipped`. This is only reported: it never
   changes the exit code or `complete`. It is skipped, with the reason, when pressing is unsafe (the app left, a dialog
   or crash appeared, Ctrl-C, focus or the screen was lost, or an error).
-- **Ctrl-C.** It stops, puts the device back and writes the partial draft, then exits `130`. A second Ctrl-C gives up at
+- **Ctrl-C.** Pressed during the run, it stops, puts the device back and writes the partial draft, then exits `130`. A second Ctrl-C gives up at
   once.
 
 The draft says `"complete": true` only when the run exhausted every key, hit no error, left no focusable node unreached
@@ -59,10 +59,10 @@ and tried all four arrows. Otherwise it says `"complete": false`. Always review 
 
 | Exit | Meaning |
 |---|---|
-| 0 | Ok: a draft written after a complete run, or one that ended on the press budget, the wall clock or unreachable nodes |
-| 1 | Unexpected error, or an abnormal stop (left the screen and could not return, app left, dialog, crash, focus lost); the draft is still written |
-| 2 | Usage error or refusal (app not in front, dialog, nothing focused, no terminal without `--yes`, output exists without `--force`, screen changed after the question) |
-| 3 | The draft or merge failed validation |
+| 0 | Ok: a draft written after a complete run, or one that ended on the press budget, the wall clock or unreachable nodes. Also `--dry-run`, and `--update` without `--force` (nothing is written) |
+| 1 | Unexpected error, or an abnormal stop (left the screen and could not return, app left, dialog, crash, focus lost); the draft is still written. Also a failed write: the draft goes to a temp file, or to stdout |
+| 2 | Usage error or refusal (app not in front, dialog, nothing focused, no terminal without `--yes`, output exists without `--force`, screen changed after the question, not confirmed (`N`, or Ctrl-C, at the prompt), `--update` with `--dry-run` or `--out`, the file appeared meanwhile when writing) |
+| 3 | The draft or merge failed validation, or the `--update` file fails validation |
 | 75 | The device is busy: see the [lease exit codes](/guide/device-lease#exit-codes) |
 | 130 | Stopped with Ctrl-C (the partial draft is written first) |
 
@@ -96,15 +96,15 @@ The parts:
   nothing) or `{ "screen": "<name>" }` / `{ "screen": null }` (focus leaves for another screen). An edge can add
   `when` (`present` and `absent` refs), `note`, `ref` and `observed`.
 
-Check the file offline, with no device and no lease:
+Check the file offline, with no device and no lease. This example prints a warning that its exit screen `demo-settings` is
+not in the library, and still exits `0`; add a `demo-settings` map or ignore it:
 
 ```sh
 brighttest e2e screens check flows/screens
 brighttest e2e screens check flows/screens --json
 ```
 
-Without a path it checks `flows/screens/` in the current directory (the `e2e.screens` setting is not read offline). A
-folder literally named `screens` must be written `./screens`. Exit `0` valid, `2` usage error or a path that does not
+Without a path it checks `flows/screens/` in the current directory (the `e2e.screens` setting is not read offline). Exit `0` valid, `2` usage error or a path that does not
 exist, `3` a map is invalid or unreadable, or a directory holds no maps. Each finding names the file and the JSON
 pointer of the fault.
 
@@ -177,7 +177,9 @@ brighttest e2e screens learn --host 192.168.0.50 --update flows/screens/demo-men
 - **`learn --update <file>`** explores the screen again and prints the diff against that map. It writes only with
   `--force`. Without `--name` the name in the file is used, and that file never counts as a name clash. Edges the file
   has and this run did not see are listed as "not observed" and kept (an edge whose key this run saw wrap is "dropped").
-  The merge keeps `complete`, provenance, `match`, `ref` and `note` as they are.
+  In the merge, `complete`, provenance, `match` and `nodes` stay as they are. An unchanged edge keeps its `ref` and
+  `note`; an edge whose target changed takes the new result and loses them. A composite this run saw replaces the
+  file's entry.
 
 Re-learn after a layout change, and when a step fails with `ROUTE_DRIFT`. Run `e2e screens check` in CI to catch a map
 that no longer validates.
@@ -191,5 +193,5 @@ exposes it yet, so the way to get a draft today is `e2e screens learn`.
 
 - [Flow reference: screen maps](/e2e/flows#screen-maps): matching, library, errors and `ROUTE_DRIFT`
 - [Authoring flows](/e2e/authoring): `inspect`, `record` and making an app selectable
-- [CLI reference: e2e screens](/guide/cli-reference#e2e-screens-check): every flag and exit code
+- [CLI reference: e2e screens](/guide/cli-reference#e2e-screens-learn-and-e2e-screens-check-host): every flag and exit code
 - [Device lease](/guide/device-lease): why `learn` and `check --host` can wait or exit `75`
