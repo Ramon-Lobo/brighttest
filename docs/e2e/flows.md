@@ -236,7 +236,7 @@ was already seen to do nothing, or a guess that was already seen to be wrong.
 
 ## Screen maps
 
-A screen map is a JSON file (`*.screen.json`, schema `brighttest-screen/v1`) that tells `focus:` which key moves focus
+The [screen maps guide](/e2e/screen-maps) walks through learning, writing and keeping maps. A screen map is a JSON file (`*.screen.json`, schema `brighttest-screen/v1`) that tells `focus:` which key moves focus
 where on one screen, so it does not have to guess from geometry. Maps are optional: a flow with none behaves as
 described above. Write one by hand or draft it from a device with
 [`e2e screens learn`](/guide/cli-reference#e2e-screens-learn-and-e2e-screens-check-host), then check it offline with

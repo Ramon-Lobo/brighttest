@@ -171,6 +171,7 @@ const FULL_SIDEBAR_UNPREFIXED = [
       { text: 'Overview', link: '/e2e/' },
       { text: 'Flow reference', link: '/e2e/flows' },
       { text: 'Authoring flows', link: '/e2e/authoring' },
+      { text: 'Screen maps', link: '/e2e/screen-maps' },
       { text: 'App state', link: '/e2e/app-state' },
       { text: 'Scaling & CI', link: '/e2e/scaling' },
     ],
@@ -219,6 +220,7 @@ const LITE_SIDEBAR = [
     { text: 'E2E overview', link: '/e2e/' },
     { text: 'Flow reference', link: '/e2e/flows' },
     { text: 'Authoring flows', link: '/e2e/authoring' },
+    { text: 'Screen maps', link: '/e2e/screen-maps' },
     { text: 'Scaling and CI', link: '/e2e/scaling' },
   ] },
   { text: 'Studio', collapsed: false, items: [

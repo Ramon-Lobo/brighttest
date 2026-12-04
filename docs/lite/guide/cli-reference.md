@@ -198,6 +198,8 @@ e2e screens learn [--name <n>] capture a draft screen map from the device with a
 
 ### `e2e screens check`
 
+For a walkthrough see the [screen maps guide](/e2e/screen-maps).
+
 `e2e screens check [<file|dir>…] [--json] [--host <ip>]`. Without `--host` it is offline (no device, no lease): it
 validates every map under the paths given, default `flows/screens/` (the `e2e.screens` setting is not read; a folder
 named `screens` must be given as `./screens`). Findings print as `<file>#<pointer>: <severity> <rule>: <message>`;

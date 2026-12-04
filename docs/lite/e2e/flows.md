@@ -356,7 +356,7 @@ screen use that to skip presses already seen to do nothing or to go the wrong wa
 
 A screen map (`*.screen.json`, schema `brighttest-screen/v1`) tells `focus:` which key moves focus where on one
 screen. Optional: a flow with none behaves as above. Draft one with `e2e screens learn`, check it offline with
-`e2e screens check`.
+`e2e screens check`. Walkthrough: [screen maps guide](/e2e/screen-maps).
 
 - Shape: `name` (slug equal to the file name without `.screen.json`), `match` (`present` refs that must be visible, at
   least one; optional `absent`; optional `focusWithin`), optional `nodes` (aliases for selectors), optional
