@@ -33,6 +33,7 @@ Seventeen skills ship; `adopting-brighttest` is the entry point.
 | `using-a-roku-device-safely` | Before touching a Roku: lease, exit codes 75, 77 and 78, doctor, ECP Permissive, ports, keepalive and the 10-minute stall, secrets, what an agent must never do. |
 | `using-brighttest-studio` | `brighttest studio` in the browser: live SceneGraph, remote, flow runs with step trace, Profile page. |
 | `writing-e2e-flows` | `*.e2e.yaml` flows: inspect → write → run, steps, selectors (`id` not `testId`), focus navigation, `record`/`stamp`, multi-device sharding, CI. |
+| `writing-focus-route-maps` | Writing and reviewing screen maps for `focus:` steps, from app source or an `e2e screens learn` draft. |
 | `wiring-brighttest-into-ci` | GitHub Actions: headless gate with JUnit and LCOV, `instrument verify` gate, strict debug build, opt-in self-hosted device job under the lease (exit 75), Windows status. |
 
 ::: tip "The ten tools" is out of date
@@ -80,7 +81,7 @@ For `claude`, `install` and `update` also write each shipped subagent to `.claud
 | `adoption-assessor` | Read-only assessment and feature map: fit, state, path, features to test first. Edits no app file (in the features folder only `graph.json`, `tree.json`, `report.html` and its `.gitignore`); never touches a device. | `assessing-a-roku-app`, `adopting-brighttest`, `mapping-a-roku-app` |
 | `ci-integrator` | Adds brighttest to CI, with the release-verify step. Edits CI files and package.json scripts only; never pushes. | `wiring-brighttest-into-ci`, `instrumenting-a-roku-app` |
 | `device-debugger` | Leased, bounded investigation on a real Roku. Needs a `BRIGHTTEST_AGENT` name; reports NOT VERIFIED with no device. | `using-a-roku-device-safely`, `using-brighttest-mcp`, `debugging-failing-tests` |
-| `test-author` | Rooibos specs, e2e flows, fixtures, csfake mocks; proves each new test can fail. Headless unless given a lease name and purpose. | `writing-rooibos-tests`, `writing-e2e-flows`, `mocking-network-and-store` |
+| `test-author` | Rooibos specs, e2e flows, fixtures, csfake mocks; proves each new test can fail. Headless unless given a lease name and purpose. | `writing-rooibos-tests`, `writing-e2e-flows`, `writing-focus-route-maps`, `mocking-network-and-store` |
 
 Ownership rules (each file has a marker line `<!-- brighttest agent:<name> v<version> ... -->` after its frontmatter):
 

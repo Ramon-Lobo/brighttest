@@ -247,6 +247,7 @@
     "using-brighttest-studio",
     "wiring-brighttest-into-ci",
     "writing-e2e-flows",
+    "writing-focus-route-maps",
     "writing-rooibos-tests"
   ],
   "subcommands": [

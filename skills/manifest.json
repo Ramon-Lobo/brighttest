@@ -139,6 +139,15 @@
       ]
     },
     {
+      "name": "writing-focus-route-maps",
+      "files": [
+        "SKILL.md",
+        "references/capturing-and-reviewing.md",
+        "references/reading-focus-code.md",
+        "references/screen-map-format.md"
+      ]
+    },
+    {
       "name": "writing-rooibos-tests",
       "files": [
         "SKILL.md",
@@ -195,6 +204,7 @@
       "skills": [
         "writing-rooibos-tests",
         "writing-e2e-flows",
+        "writing-focus-route-maps",
         "mocking-network-and-store",
         "testing-app-state"
       ]
