@@ -4,7 +4,7 @@
 **What it is for:** installing **skills** that teach your AI coding agent to use brighttest: correct Rooibos specs, project setup, debugging. Skills use the open [Agent Skills format](https://agentskills.io) (`SKILL.md` plus `references/`), written once and adapted to each agent.
 
 **You will:**
-- Pick from the 17 skills and 4 bundled subagents
+- Pick from the 18 skills and 4 bundled subagents
 - Install, update, list, export and uninstall them
 - Opt in to the guard hook and MCP server
 
@@ -13,7 +13,7 @@
 
 ## The skills
 
-Seventeen skills ship; `adopting-brighttest` is the entry point.
+Eighteen skills ship; `adopting-brighttest` is the entry point.
 
 | Skill | Teaches |
 |---|---|

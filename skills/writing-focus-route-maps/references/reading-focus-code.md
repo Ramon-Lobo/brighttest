@@ -33,10 +33,14 @@ Goal: for one screen, a list of `(from, key) -> to` facts each backed by a sourc
 
 ## Built-in components
 
-- **`ButtonGroup`, `LayoutGroup` of buttons:** focus moves between the children with the layout axis (`layoutDirection`:
-  vertical by default, `horiz` for horizontal). At the end, the key is not consumed and bubbles to your handler. Write one
-  edge per neighbour pair with `ref` at the XML line that lists the children, and an end edge only if a handler
-  routes it.
+- **`ButtonGroup`:** focus moves between the buttons with the layout axis (`layoutDirection`: vertical by default,
+  `horiz` for horizontal). At the end, the key is not consumed and bubbles to your handler. Write one edge per
+  neighbour pair with `ref` at the XML line that lists the children, and an end edge only if a handler routes it.
+  Confirm with a capture whether focus moves to the child `Button` or stays on the group (`buttonFocused` is the
+  cursor); if it stays on the group, the cursor is invisible in the tree, so write a `composites` entry for the group
+  instead of per-button edges. Never write an edge you could not confirm.
+- **`LayoutGroup`:** it only lays its children out and handles no keys. It routes nothing by itself: read the handler
+  of the component that owns it, and write only the edges that handler shows.
 - **Lists and grids** (`LabelList`, `MarkupList`, `CheckList`, `RadioButtonList`, `MarkupGrid`, `RowList`,
   `PosterGrid`, `ZoomRowList`): the list is one focused node while its item cursor moves. Do not write an edge per
   item. Write a `composites` entry for the list instead:

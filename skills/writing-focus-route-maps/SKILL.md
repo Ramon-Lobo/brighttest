@@ -34,7 +34,8 @@ device-verified by this skill. Examples use a made-up `demo-app`.
 1. **Decide whether a map is needed.** Run the flow; a `focus:` step that takes many presses, `no route to` or a
    wrong guess on a menu is the signal. Stop if geometry works.
 2. **Pick one screen or menu** and a name: lowercase letters, digits and dashes, at most 48 characters (`demo-menu`).
-   The file is `flows/screens/<name>.screen.json` and `name` inside equals the file name.
+   If `check --host` will be used, name it after the id of the screen's outermost visible node (it recognises a map
+   only by that name; with `learn`, omit `--name`). The file is `flows/screens/<name>.screen.json` and `name` inside equals the file name.
 3. **Get the facts**, either way:
    - From source: follow `references/reading-focus-code.md`.
    - From a device: follow `references/capturing-and-reviewing.md` (needs a lease name), then review the draft.

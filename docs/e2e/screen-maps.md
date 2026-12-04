@@ -69,7 +69,8 @@ and tried all four arrows. Otherwise it says `"complete": false`. Always review 
 ## Write a map by hand
 
 You can also write a map yourself. Save it as `flows/screens/demo-menu.screen.json` (the `name` must equal the file
-name without `.screen.json`):
+name without `.screen.json`). An agent can write one from your app source with the `writing-focus-route-maps`
+skill (see [agent skills](/guide/agent-skills)). Example file:
 
 ```json
 {

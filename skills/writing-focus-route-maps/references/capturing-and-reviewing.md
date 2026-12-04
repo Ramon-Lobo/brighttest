@@ -21,7 +21,7 @@ npx brighttest device with --as "$BRIGHTTEST_AGENT" --purpose "<why>" -- \
   npx brighttest e2e screens learn --name demo-menu --host <device-ip> --dry-run
 ```
 
-Run long commands in the background with a deadline (`timeout 600`). Read the plan from the dry run: screen label,
+Run long commands in the background with a deadline (`timeout` on Linux, `perl -e 'alarm 600; exec @ARGV'` on macOS). Read the plan from the dry run: screen label,
 focused node, candidates, the proposed match rule, keys and the press budget. Stop and ask when the focused node or the
 screen is not the one intended. Then, with the human's consent to arrow-key presses on that screen:
 
@@ -29,12 +29,16 @@ screen is not the one intended. Then, with the human's consent to arrow-key pres
 npx brighttest e2e screens learn --name demo-menu --host <device-ip> --yes
 ```
 
+Naming: `check --host` recognises a map only when its name equals the id of the screen's outermost visible node. If
+`check --host` will be used, omit `--name` (the default is that id) or pass that id as the name; a different name
+still works in flows but is not found by `check --host`.
+
 `learn` takes the device lease itself (`--as`, `--purpose`, `--wait`); exit 75 means busy: stop and report, never retry
-in a loop and never pass `--no-lease`. Other exits: `0` draft written, `1` abnormal stop (the partial draft is still
+in a loop and never pass `--no-lease`. Other exits: `0` draft written (also `--dry-run`, and `--update` without `--force`, which write nothing), `1` abnormal stop (the partial draft is still
 written; read the stop reason), `2` usage error or refusal (app not in front, dialog, nothing focused, no terminal
 without `--yes`, output exists without `--force`, not confirmed), `3` the draft failed validation, `130` Ctrl-C.
 
-The draft goes to `flows/screens/<name>.screen.json` (or the first `e2e.screens` folder) and is never overwritten
+The draft goes to `<first e2e.screens folder>/<name>.screen.json`, and `flows/screens/<name>.screen.json` is the fallback and is never overwritten
 without `--force`. Capture side effects are possible: arrow keys can trigger focus previews, a side menu or a tab
 switch. Say so in the hand-back.
 
@@ -64,8 +68,10 @@ that exhausted every key with no error and no unreached focusable node; still ve
 ## Keep it fresh
 
 - `npx brighttest e2e screens learn --update flows/screens/<name>.screen.json` explores again and prints a diff. It
-  writes only with `--force`; the merge keeps `complete`, `match`, `nodes`, provenance, and the `ref`/`note` of
-  unchanged edges. Review the diff the same way before `--force`.
+  writes only with `--force`; the merge keeps `complete`, `match`, `nodes` and provenance, and the `ref`/`note` of
+  unchanged edges. An edge whose target changed takes the new result and loses its `ref` and `note`; a composite seen
+  in this run replaces the file's entry. Review the diff the same way before `--force`, and after `--force` re-add
+  `ref` on every changed edge from source.
 - `npx brighttest e2e screens check --host <device-ip>` takes the lease for one read-only tree read (no presses) and
   reports which map recognises the screen and which refs do not resolve. Recognition there is by name only: a map is
   recognised when its name is the id of the outermost visible node above the focused one.

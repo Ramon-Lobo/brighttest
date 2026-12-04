@@ -20,11 +20,14 @@ express S8 to S15. Not device-verified.
     { "from": "homeTile", "key": "Down", "to": "settingsTile", "ref": "components/MenuScreen.brs:21" },
     { "from": "settingsTile", "key": "Down", "to": null, "ref": "components/MenuScreen.brs:24" },
     { "from": "settingsTile", "key": "Right", "to": { "screen": "demo-settings" }, "ref": "components/MenuScreen.brs:30" },
-    { "from": "tabs", "key": "Right", "to": ["tabHome", "tabSearch"], "note": "returns to the last tab" },
-    { "from": "banner", "key": "Down", "to": "rowA", "when": { "absent": ["promo"] } }
+    { "from": "tabs", "key": "Right", "to": ["tabHome", "tabSearch"], "note": "returns to the last tab", "ref": "components/MenuScreen.brs:38" },
+    { "from": "banner", "key": "Down", "to": "rowA", "when": { "absent": ["promo"] }, "ref": "components/MenuScreen.brs:44" }
   ]
 }
 ```
+
+The example is valid. `check` prints warning W1 (the exit screen `demo-settings` is not in the library) and still exits
+`0`; add a `demo-settings` map or ignore it.
 
 ## Top level (unknown keys are an error)
 
@@ -34,7 +37,7 @@ express S8 to S15. Not device-verified.
 | `schema` | `"brighttest-screen/v1"` | yes | |
 | `name` | slug `^[a-z0-9][a-z0-9-]{0,47}$` (48 characters at most) | yes | equals the file name without `.screen.json` |
 | `description` | string, at most 300 | no | |
-| `provenance` | `{ author, createdFrom?, date?, tool? }` | no | `author` is `app`, `agent` or `capture`; `createdFrom` at most 300; `date` is `YYYY-MM-DD`; `tool` at most 40. Hand-written from source: `agent` |
+| `provenance` | `{ author?, createdFrom?, date?, tool? }` | no | `author` (optional) is `app`, `agent` or `capture`; `createdFrom` at most 300; `date` is `YYYY-MM-DD`; `tool` at most 40. Hand-written from source: `agent` |
 | `match` | `{ present, absent?, focusWithin? }` | yes | `present` 1 to 50 refs; `absent` 0 to 50 refs; `focusWithin` one ref that holds focus or contains it |
 | `nodes` | alias to selector | no | selector keys: `id`, `subtype`, `text`, `textContains`, `uri`, `index`; at least one key |
 | `composites` | ref to `{ inner?, wrap? }` | no | `inner`: `{ Key: 1..200 }`; `wrap`: array of keys |
@@ -66,15 +69,15 @@ credentials or a token-like string (S12). Use project-relative `file:line`.
 | S1 | unreadable, not a regular file, over 1 MB, or not valid JSON |
 | S2 | `schema` missing or unknown |
 | S3 | unknown key |
-| S4 | wrong type, out of range or over a cap |
+| S4 | wrong type, out of range, over a cap, or a missing required key |
 | S5 | a non-arrow key in `key`, `inner` or `wrap` |
-| S6 | alias `__proto__`, `constructor` or `prototype`; an empty or unknown-key selector |
+| S6 | alias or composite ref named `__proto__`, `constructor` or `prototype`; an empty or unknown-key selector |
 | S7 | `name` not a slug, or not equal to the file name |
 | S8 | two edges with the same `from`, `key` and `when` but a different `to` |
 | S9 | an edge leaves a composite on a key in its `wrap` |
 | S10 | a `to` list with duplicates or fewer than 2 entries |
 | S11 | `match.present` empty |
-| S12 | unsafe text in a free-text field |
+| S12 | unsafe text in a free-text field (selector `id` and `subtype` values are not scanned) |
 | S13 | two library files with the same `name`; a flow names a map that is not in the library |
 | S14 | `e2e.screens` or `config.screens` path outside the project root, or through a symlink out of it |
 | S15 | `e2e.screens` or `config.screens` of the wrong type |
