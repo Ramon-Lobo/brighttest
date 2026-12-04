@@ -79,6 +79,9 @@ It is the command-line twin of the MCP `app_state_get` tool: same read, same mas
 `instrument.state.redact.paths` show as `<redacted:key>`), same 128 KB cap. Exit `3` means the state is not published
 (not an instrumented build, or the app is not running). See the [CLI reference](/guide/cli-reference#brighttest-state-get).
 
+When [Studio](/guide/studio#read-studio-s-state-and-traffic-from-the-cli) already holds the device, `npx brighttest state get --studio --host <ip>` reads the same view through it, with no lease of its own
+(exit `69` when no Studio holds the device, `75` when something else does). Studio reads the `__bt_agent` node only.
+
 **Studio** shows it two ways: a live **State** tab (the inspector, read only for this snapshot) next to Node/Tree/Selector, and — because every run
 frame captures the snapshot — an *App state at this step* panel in the run trace, so you can scrub the
 timeline and watch state change step by step.

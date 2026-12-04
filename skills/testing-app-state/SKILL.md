@@ -30,7 +30,7 @@ listed in `docs/e2e/app-state.md`). The reader accepts at most 256 KB and fails 
 ## Reading state from the command line
 
 `npx brighttest state get [--layer global|scene|focus] [--path a.b] [--json]` reads the published state and exits (short
-lease, busy is exit 75; exit 3 means not an instrumented build). Masked like MCP `app_state_get`; never work around a mask.
+lease, busy is exit 75; exit 3 means not an instrumented build). Masked like MCP `app_state_get`; never work around a mask. With a Studio holding the device, `state get --studio --host <ip>` reads through it, no lease (exit 69: no Studio holds it; exit 75: busy, a non-Studio holds it); no `--wait`/`--as`/`--purpose`.
 
 ## 2. Instrumented agent: layers, matchers, writes
 

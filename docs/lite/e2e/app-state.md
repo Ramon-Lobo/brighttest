@@ -75,6 +75,8 @@ Three places show the published state.
 - **`state get`**: `npx brighttest state get --layer scene --path current` reads the published state and exits (`--json` prints one line). It is the
   CLI twin of MCP `app_state_get`: same masks (`<redacted:key>`), same 128 KB cap, one short command lease (busy: exit `75`),
   exit `3` when nothing is published. [CLI reference](/guide/cli-reference#brighttest-state-get).
+  While [Studio](/guide/studio#read-studio-s-state-and-traffic-from-the-cli) holds the device, `npx brighttest state get --studio --host <ip>` reads through it with no lease
+  (exit `69` no Studio holds the device, `75` something else does); agent node only.
 
 - **Studio**: a live **State** tab (read-only for this snapshot) next to Node/Tree/Selector, and, since every run
   frame captures the snapshot, an *App state at this step* panel in the run trace to scrub step by step.

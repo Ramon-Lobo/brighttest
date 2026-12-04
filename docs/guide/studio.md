@@ -90,6 +90,20 @@ the last 24 hours in numbers. It is the same board as [`brighttest device watch`
 background, at most one small request per device every 30 seconds. The page refreshes every 3 seconds only while the Devices page
 is open. Studio's own hold shows like any other holder, with the purpose `studio :<port>` and the agent from `BRIGHTTEST_AGENT`, or `<user>@pid<N>` when that is not set.
 
+## Read Studio's state and traffic from the CLI
+
+While Studio holds the device, a plain `state get` or `net capture` exits `75`. Two read-only commands go through Studio instead:
+
+```bash
+npx brighttest state get --studio --host <ip> --layer scene
+npx brighttest net list --studio --host <ip> --status 500
+```
+
+The CLI takes no lease and starts nothing. It finds the Studio from the device's lease record (the holder purpose is `studio :<port>`), checks `GET /api/lease` shows that Studio holding the same device, then sends GET requests to
+`/api/state?fresh=1` or `/api/net/requests?lite=1` on `127.0.0.1`. It never sends `Origin`, `Sec-Fetch-Site`, a cookie or `raw=1`, so Studio treats it as a local client and
+masks values; the CLI masks them again with the project's own config. `--studio-url http://127.0.0.1:<port>` names the Studio directly. Exit `69` means no Studio holds the device (it is free, or Studio yielded it); exit `75` means something other than a
+Studio holds it. Reads do not keep an idle Studio awake. See the [CLI reference](/guide/cli-reference#brighttest-state-get).
+
 ## State inspector
 
 The **State** tile on the Inspect page reads the instrumented app's `__bt_agent` node over ECP (one small request, not a

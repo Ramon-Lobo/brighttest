@@ -343,6 +343,19 @@ net show <file> <row> [--json]
 
 Exit codes: `0` ok, `1` unreadable file, unknown shape, bodies, or no such row, `2` usage.
 
+### `net list --studio`
+
+```text
+net list --studio [--studio-url <url>] [--method <m>] [--url <glob>] [--status <code>] [--limit <n>] [--json]
+                  [--host <ip>] [--ecp-port <n>]
+```
+
+- Reads live rows from the [Studio](/guide/studio#read-studio-s-state-and-traffic-from-the-cli) on this machine that holds the device. No file, lease or token; GET requests only; nothing started.
+- No bodies. Masked by Studio and again here (project `instrument.net.redact`). Filters apply here; `--limit` is 1 to 500 (default 500). No raw mode.
+- Stderr header: `via Studio :8700, 37 of 412 requests, hellos agent 1 / net 3`; a hint when `netHellos` is `0`. Over 128 KB: `NET_OUTPUT_TOO_LARGE`, exit `1`.
+- `--studio-url` (`http://127.0.0.1:<port>`, `localhost` or `[::1]`) implies `--studio`. Not with a file, `--wait`, `--as` or `--purpose`, and only on `net list` (exit `2`).
+- Extra exit codes: `69` no Studio holds the device (free, simulator Studio, or yielded; run without `--studio`), `75` held by a non-Studio (holder named) or lost, `78` lease dir, `1` Studio unreachable or no hub.
+
 ## `brighttest assess`
 
 Read-only, offline project assessment ([Assess a project](/guide/assess)).
@@ -447,6 +460,19 @@ state get [--layer <global|scene|focus>] [--path <dotted.path>] [--json]
 - Needs an instrumented build. Masked like MCP `app_state_get` (sensitive keys and `instrument.state.redact.paths` show as `<redacted:key>`); capped at 128 KB.
 - Human: header on stderr, indented JSON on stdout. `--json`: one line; errors as `{"error":{"code","message","data"}}`.
 - **Exit:** `0` ok · `1` read failed · `2` usage · `3` state not published · `75` busy · `77` lease lost · `78` lease dir.
+
+### `state get --studio`
+
+```text
+state get --studio [--studio-url <url>] [--layer <name>] [--path <dotted.path>] [--json] [--host <ip>] [--ecp-port <n>]
+```
+
+- Reads through the [Studio](/guide/studio#read-studio-s-state-and-traffic-from-the-cli) on this machine that already holds the device (a plain `state get` would exit `75`). No lease, no device traffic of its own.
+- Finds Studio from the device's lease record (purpose `studio :<port>`; plain `studio` probes ports 8700 to 8709), confirms with `GET /api/lease`, reads `GET /api/state?fresh=1`.
+- `--studio-url` (`http://127.0.0.1:<port>`, `localhost` or `[::1]`) skips the lease record and implies `--studio`; `--host` is optional but must match when given.
+- Masked by Studio and again here (`instrument.state.redact.paths`), narrowed and capped at 128 KB. `--json` adds `via: "studio"`, `studio` and `treeAgeMs`; `seq` is `null`. Agent node only: a legacy `__bt_state` app gives exit `3`.
+- `--wait`, `--as` and `--purpose` are refused (exit `2`).
+- Extra exit codes: `69` no Studio holds the device (free, simulator Studio, or yielded), `75` held by a non-Studio or lost, `1` Studio unreachable, no hub (`STUDIO_NO_HUB`) or a failed agent read.
 
 ## `brighttest issue`
 

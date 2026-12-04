@@ -786,3 +786,142 @@ describe('helpers', () => {
     expect(line).toBe('03:04:05 200 GET https://a.test/x  passthrough 2.0 KB  12ms')
   })
 })
+
+describe('net list --studio (unit)', () => {
+  const { runListStudio } = require('../lib/net-capture.js')
+  const row = (i, over = {}) => ({
+    id: String(i),
+    method: 'GET',
+    url: `https://api.example.test/v1/item/${i}`,
+    status: 200,
+    ms: 12,
+    bytes: 100,
+    source: 'upstream',
+    mocked: false,
+    rule: null,
+    error: null,
+    headers: {},
+    ...over,
+  })
+  function setup({ body, getError, findError, opts = {}, redact } = {}) {
+    const out = []
+    const err = []
+    const calls = { find: [], get: [] }
+    const deps = {
+      stdout: (s) => out.push(s),
+      stderr: (s) => err.push(s),
+      redact,
+      deviceCommand: {
+        ambiguousHostMessage: () => null,
+        resolveTarget: () => ({ host: '192.0.2.10', ecpPort: 8060 }),
+        announceCachedHost: () => {},
+      },
+      studioClient: {
+        findStudio: async (a) => {
+          calls.find.push(a)
+          if (findError) throw findError
+          return { base: 'http://127.0.0.1:8702', port: 8702, via: 'lease' }
+        },
+        getJson: async (b, p) => {
+          calls.get.push(p)
+          if (getError) throw getError
+          return body
+        },
+      },
+    }
+    const go = (o = opts) => runListStudio(o, deps)
+    return { go, out, err, calls }
+  }
+  const wrap = (requests, over = {}) => ({ total: requests.length, agentHellos: 1, netHellos: 3, requests, ...over })
+  const coded = (code, message) => Object.assign(new Error(message), { code })
+
+  it('asks for lite rows (limit 500 by default), prints lines and the hello header', async () => {
+    const s = setup({ body: wrap([row(1), row(2)], { total: 412 }) })
+    expect(await s.go({})).toBe(0)
+    expect(s.calls.get).toEqual(['/api/net/requests?lite=1&limit=500'])
+    expect(s.out.join('')).toContain('1 200 GET https://api.example.test/v1/item/1')
+    expect(s.err.join('')).toBe('[brighttest net list] via Studio :8702, 2 of 412 requests, hellos agent 1 / net 3\n')
+  })
+  it('--limit is sent to Studio without filters; with filters the newest 500 are fetched and filtered here', async () => {
+    const a = setup({ body: wrap([row(1)]) })
+    await a.go({ limit: '20' })
+    expect(a.calls.get).toEqual(['/api/net/requests?lite=1&limit=20'])
+    const b = setup({ body: wrap([row(1), row(2, { status: 500 }), row(3, { status: 500 })]) })
+    expect(await b.go({ status: '500', limit: '1' })).toBe(0)
+    expect(b.calls.get).toEqual(['/api/net/requests?lite=1&limit=500'])
+    expect(b.out.join('')).toContain('3 500 GET')
+    expect(b.out.join('')).not.toContain('2 500 GET')
+  })
+  it('refuses a limit outside 1 to 500 before any request', async () => {
+    for (const limit of ['0', '501', 'x']) {
+      const s = setup({ body: wrap([]) })
+      expect(await s.go({ limit })).toBe(2)
+      expect(s.calls.find).toEqual([])
+    }
+  })
+  it('userinfo and a header masked only by the local config are hidden', async () => {
+    const s = setup({
+      redact: { headers: ['x-demo-key'] },
+      body: wrap([
+        row(1, {
+          url: 'https://user:hunter2@api.example.test/a?demo_q=zzz',
+          headers: { 'X-Demo-Key': 'abc123', 'X-Ok': 'fine' },
+        }),
+      ]),
+    })
+    expect(await s.go({ json: true, studio: true })).toBe(0)
+    const text = s.out.join('')
+    expect(text).not.toContain('hunter2')
+    expect(text).not.toContain('abc123')
+    const r = JSON.parse(text)
+    expect(r.headers['X-Ok']).toBe('fine')
+    expect(r.url).toBe('https://api.example.test/a?demo_q=zzz')
+  })
+  it('a query value masked only by the local config is hidden', async () => {
+    const s = setup({
+      redact: { query: ['demo_q'] },
+      body: wrap([row(1, { url: 'https://api.example.test/a?demo_q=zzz&k=1' })]),
+    })
+    expect(await s.go({})).toBe(0)
+    expect(s.out.join('')).not.toContain('zzz')
+    expect(s.out.join('')).toContain('k=1')
+  })
+  it('output over 128 KB is NET_OUTPUT_TOO_LARGE, exit 1, nothing printed', async () => {
+    const rows = Array.from({ length: 400 }, (_, i) =>
+      row(i + 1, { url: `https://api.example.test/${'p'.repeat(400)}/${i}` }),
+    )
+    const s = setup({ body: wrap(rows) })
+    expect(await s.go({})).toBe(1)
+    expect(s.out).toEqual([])
+    expect(s.err.join('')).toMatch(/NET_OUTPUT_TOO_LARGE.*Narrow with --limit or filters/)
+  })
+  it('netHellos 0 adds the hint, null hellos print a question mark', async () => {
+    const a = setup({ body: wrap([row(1)], { netHellos: 0 }) })
+    await a.go({})
+    expect(a.err.join('')).toContain("hellos agent 1 / net 0; the app has not dialed Studio's hub")
+    const b = setup({ body: wrap([], { agentHellos: null, netHellos: null }) })
+    await b.go({})
+    expect(b.err.join('')).toContain('hellos agent ? / net ?')
+    expect(b.err.join('')).not.toContain('dialed')
+  })
+  it.each([
+    ['find', 'STUDIO_NOT_FOUND', 69],
+    ['find', 'DEVICE_BUSY', 75],
+    ['find', 'LEASE_DIR', 78],
+    ['get', 'DEVICE_BUSY', 75],
+    ['get', 'STUDIO_NO_HUB', 1],
+    ['get', 'STUDIO_UNREACHABLE', 1],
+  ])('%s error %s is exit %i', async (where, code, exit) => {
+    const e = coded(code, 'said so')
+    const s = setup({ [where === 'find' ? 'findError' : 'getError']: e, body: wrap([]) })
+    expect(await s.go({})).toBe(exit)
+    expect(s.err.join('')).toContain(`${code}: said so`)
+    expect(s.out).toEqual([])
+  })
+  it('a malformed list is exit 1', async () => {
+    const s = setup({ body: { total: 1, requests: [{ nope: 1 }] } })
+    expect(await s.go({})).toBe(1)
+    const t = setup({ body: { total: 1 } })
+    expect(await t.go({})).toBe(1)
+  })
+})

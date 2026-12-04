@@ -58,7 +58,7 @@ writes a HAR of the requests that reached the real server. The NDJSON holds no b
 
 A request to a host that is not in `upstreamHosts` is refused with a 403 and shown as `refused`; add the host and capture
 again. To read a capture later without the device, run `npx brighttest net list capture.har` and `npx brighttest net show capture.har 3`
-(masked again, no bodies). To turn what you saw into mocks, run `npx brighttest net convert capture.har -o rules.json` and edit the rules.
+(masked again, no bodies). While Studio holds the device, `npx brighttest net list --studio --host <ip>` lists its live requests (masked, no bodies, no lease of its own; see [Studio](/guide/studio#read-studio-s-state-and-traffic-from-the-cli)). To turn what you saw into mocks, run `npx brighttest net convert capture.har -o rules.json` and edit the rules.
 When it stops, relaunch the app: it may keep its capture settings until it is relaunched, so do not rely on its normal network path before then. `--duration` needs a unit (`60s`, `2m`, `500ms`); a bare number such as `60` is refused with exit 2.
 
 The hub address is baked into the build, so a build made on one LAN cannot reach the hub from a device on another network: rebuild and install on the network the device is on.

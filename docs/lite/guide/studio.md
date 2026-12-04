@@ -115,6 +115,20 @@ The **Lease** section shows one card per device, the same board as [`brighttest 
 - Refreshes every 3 seconds, only while Devices is open.
 - Studio's hold shows with purpose `studio :<port>` and the agent from `BRIGHTTEST_AGENT`, else `<user>@pid<N>`.
 
+## Read Studio's state and traffic from the CLI
+
+While Studio holds the device a plain `state get` exits `75`. These read through Studio instead:
+
+```bash
+npx brighttest state get --studio --host <ip> --layer scene
+npx brighttest net list --studio --host <ip> --status 500
+```
+
+- No lease, nothing started. The CLI finds Studio from the device's lease record (purpose `studio :<port>`), confirms with `GET /api/lease`, then sends GET requests to `/api/state?fresh=1` or `/api/net/requests?lite=1` on `127.0.0.1`.
+- Never sends `Origin`, `Sec-Fetch-Site`, a cookie or `raw=1`, so values stay masked; the CLI masks them again with the project's config.
+- `--studio-url http://127.0.0.1:<port>` names the Studio. Exit `69`: no Studio holds the device (free, or yielded). Exit `75`: something other than a Studio holds it. Reads do not keep an idle Studio awake.
+- [CLI reference](/guide/cli-reference#brighttest-state-get).
+
 ## State inspector
 
 The **State** tile reads the instrumented app's `__bt_agent` node over ECP (one small request, not a tree walk).
