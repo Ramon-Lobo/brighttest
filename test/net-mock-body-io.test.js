@@ -54,26 +54,50 @@ describe('file mock on the request path', () => {
       const r = await request(`${h.base}https://h.test/n${i}`)
       expect(String(r.body)).toBe('{"a":1}')
     }
-    expect(spies.flatMap((s) => s.mock.calls.map((c) => String(c[0]))).filter((p) => p.startsWith(root))).toEqual([])
+    expect(
+      spies.flatMap((s) => s.mock.calls.map((c) => String(c[0]))).filter((p) => p.startsWith(root + path.sep)),
+    ).toEqual([])
   })
 })
 
 describe('spill and eviction I/O', () => {
   it('spills over-budget bodies without synchronous file calls on the request path and reads them back', async () => {
     const bodyDir = path.join(tmp(), 'bodies')
+    const inDir = (p) => typeof p === 'string' && p.startsWith(bodyDir + path.sep)
     const h = await startHarness({ bodyDir, spillBytes: 1024, ringBytes: 12 * 1024 })
     cleanups.push(() => h.stop())
     h.proxy.ruleSet.addConfig([{ url: 'https://h.test/**', status: 200, body: 'r'.repeat(5 * 1024) }])
     const names = ['writeFileSync', 'mkdirSync', 'unlinkSync', 'readFileSync', 'appendFileSync']
     const spies = names.map((n) => vi.spyOn(fs, n))
+    // The asynchronous writes and unlinks pass through; only calls on a path inside this test's own body dir count.
+    const writeSpy = vi.spyOn(fs.promises, 'writeFile')
+    const unlinkSpy = vi.spyOn(fs.promises, 'unlink')
     for (let i = 0; i < 4; i++)
       await request(`${h.base}https://h.test/n${i}`, { method: 'POST', body: 'q'.repeat(2048) })
     const sync = spies.flatMap((s) => s.mock.calls.map((c) => String(c[0]))).filter((p) => p.startsWith(bodyDir))
     expect(sync).toEqual([])
     await h.proxy.settled()
-    // eviction removed files of dropped entries; the survivors read back
-    expect(h.proxy.bodyFiles().length).toBeLessThan(8)
-    expect(fs.readdirSync(bodyDir).length).toBe(h.proxy.bodyFiles().length)
+    // an unlink for a body whose write landed after it was evicted is issued inside settled() but not awaited by it
+    const unlinks = () => unlinkSpy.mock.calls.filter((c) => inDir(String(c[0])))
+    await Promise.allSettled(unlinkSpy.mock.results.map((r) => r.value))
+    const written = new Set(writeSpy.mock.calls.map((c) => c[0]).filter(inDir))
+    const removed = new Set(unlinks().map((c) => c[0]))
+    // all 4 request bodies (2 KiB) and 4 responses (5 KiB) are over the spill threshold
+    expect(written.size).toBe(8)
+    // 28 KiB against a 12 KiB budget: the oldest were evicted and their files removed
+    expect(removed.size).toBeGreaterThan(0)
+    for (const f of removed) expect(written.has(f)).toBe(true)
+    const kept = [...written].filter((f) => !removed.has(f)).sort()
+    expect(kept.length).toBeGreaterThan(0)
+    expect(kept.length).toBeLessThan(8)
+    expect(
+      fs
+        .readdirSync(bodyDir)
+        .map((n) => path.join(bodyDir, n))
+        .sort(),
+    ).toEqual(kept)
+    expect([...h.proxy.bodyFiles()].sort()).toEqual(kept)
+    // the survivors read back
     const ev = h.events.filter((e) => e.kind === 'net.response').pop().data
     expect(h.proxy.getBody(ev.bodyRef).toString()).toBe('r'.repeat(5 * 1024))
   })
