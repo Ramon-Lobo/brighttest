@@ -82,8 +82,8 @@ credentials or a token-like string (S12). Use project-relative `file:line`.
 | S14 | `e2e.screens` or `config.screens` path outside the project root, or through a symlink out of it |
 | S15 | `e2e.screens` or `config.screens` of the wrong type |
 
-Warnings never fail the check: an exit names a screen not in the library; two maps whose `match.present` sets are
-subsets of each other (both could match); a capture-authored map in which no edge carries a `ref` ("captured, not
+Warnings never fail the check: W1 an exit names a screen not in the library; W2 two maps whose `match.present` sets are
+subsets of each other (both could match); W3 a capture-authored map in which no edge carries a `ref` ("captured, not
 reviewed").
 
 ## Commands and exit codes
