@@ -6,184 +6,46 @@ Versions follow semver; while on 0.x, a minor release may contain breaking chang
 ## Unreleased {#unreleased}
 
 ### Breaking changes
-- **Headless coverage:** a run whose tests all passed but whose coverage step failed and left no LCOV now exits **3** (was 1). Scripts that
-  treat any non-zero code the same are unaffected; scripts that test for exactly 1 should also accept 3. [Upgrade notes](#upgrade-unreleased)
+- **Headless coverage:** a run whose tests all passed but whose coverage step failed and left no LCOV now exits **3** (was 1). Scripts that treat any non-zero code the same are unaffected; scripts that test for exactly 1 should also accept 3. See [troubleshooting](/guide/troubleshooting#headless-coverage-says-coverage-step-failed). [Upgrade notes](#upgrade-unreleased)
+- **Net capture:** a bare number for `--duration` (such as `60`, which meant 60 ms) is now refused with exit 2 and asks for a unit (`60s`, `2m`, `500ms`). Its own exit 2 refusals (not argument-parser or lease errors) now start with a code (`USAGE`, `NO_HUB_TOKEN`, ...). `device with` and `device lock` now reject unknown options such as `--duration` with exit 2 (use `--max`); `device with --duration 2m` used to be ignored and run with the default 60 min hold. See [network recipe](/guide/network-recipe#watch-an-app-s-traffic-from-the-cli).
+- **E2E:** flow steps are checked when the flow is parsed. Unknown step keys fail instead of being ignored, counts (`count`, `max`, `maxPresses`) must be whole numbers from 1 to 1000, and timeouts whole seconds from 1 to 3600 (`1.5`, `0` and out-of-range values are rejected; `wait` takes 0 to 3600000 ms). Text fields stay strings, so `007` is no longer turned into 7. The parser also fails with a line number on a mis-indented step, a duplicate key in one block or leftover top-level content (it used to drop the rest of the flow silently). A folder named `screens` can no longer be run as `e2e screens`; use `e2e ./screens`. See [flow reference](/e2e/flows#steps).
+- **CLI:** the main command is strict: an unknown flag or subcommand (with a closest-match hint), a value flag with no value, a non-numeric `--timeout`, a missing `--config` file and invalid config JSON now exit 2 and name the problem. Before, they were ignored, fell back to defaults or printed a stack trace.
+- **Headless:** a pass now needs proof the run finished. The scene lane needs the summary, result or shutdown marker; the lane without SceneGraph fails on a non-zero engine exit and needs the result line of this run; and the driver honours suite and group level `@ignore` and `@only`, so test counts can change. A stale JUnit file is deleted before the run, and a timeout or abort writes a failing JUnit.
+- **Cross-check:** `--cross-check` now fails (exit 1) when either leg is incomplete: the headless leg was stopped, died on a signal or ran fewer tests than it declared; the device run printed no `[Rooibos Result]` line; a lane produced no results; or headless tests did not run on the device and are not an explained skip (`BTNet_` and `BTMedia_` suites). See [headless vs device](/writing-tests/headless-vs-device#verifying-fidelity-cross-check).
+- **CLI:** `net list --studio` lists the newest 100 rows by default (it listed up to 500); `--limit` still takes 1 to 500. See [CLI reference](/guide/cli-reference#net-list-studio).
+
+### Security
+- **Masking:** `net list`, `net show`, `net list --studio` and the lines `net capture` prints now mask URL fragment parameters (`#access_token=...`) and URLs inside error text, like query values; the `--out` NDJSON is unchanged. Studio's network list and every HAR file (Studio export, `--net-record`, `recordHttp`) strip `user:pass@` from request URLs. See [CLI reference](/guide/cli-reference#brighttest-net-list-and-brighttest-net-show).
+- **MCP:** `app_state`, `app_state_get` and `app_state_snapshot` now mask values under sensitive key names and under `instrument.state.redact.paths` (shown as `<redacted:key>`), as Studio does; before, MCP returned them in the clear. An unreadable agent node is `STATE_UNREADABLE` (was `STATE_NOT_PUBLISHED` in `app_state_get`). `net_requests` rows gain `bytes`. See [MCP](/guide/mcp).
+- **Net proxy:** credential headers are dropped when a redirect leaves the original origin.
+- **Dependencies:** `cross-spawn` and `decode-uri-component` are overridden past advisories that affected production installs. The skills installer deletes only inside its own root folder.
 
 ### Features
-- **CLI:** `net list`, `net show`, `net list --studio` and the lines `net capture` prints now mask URL fragment parameters (`#access_token=…`, `#/route?token=…`) and URLs inside error text, with the same names and marker as query values. The `--out` NDJSON file is unchanged.
-- **CLI:** `brighttest net list --studio` now lists the newest 100 rows by default (it listed up to 500). `--limit` still takes 1 to 500; with filters the default is the newest 100 matches.
-- **E2E:** `e2e screens learn --via <flow>` reaches the screen to learn with an authored flow, so screens behind Select can be learned and re-learned. It checks the flow offline first (it must load, have no net or state steps, and its screen maps must resolve), asks one question that names the flow, its step count and the press budget (`--yes` skips it and is required without a terminal), then takes the device lease once, with the Home press `e2e run` makes, and holds it from the flow through the end of the capture. The flow presses its own keys; the capture still presses arrow keys only. A failing flow step exits 1 with no draft, a `requires:` the device does not meet exits 2, and Ctrl-C during the flow exits 130 with no draft. `--dry-run --via` runs the flow, prints the plan and presses no exploration key. The draft records `provenance.createdFrom: "via <flow>"`. See [screen maps](/e2e/screen-maps#reach-the-screen-with-a-flow-via).
-- **E2E:** `e2e screens learn` takes the device lease with Home hygiene only when `--via` is given; plain `learn` still sends no Home press. See [device lease](/guide/device-lease#screen-maps-e2e-screens-learn-and-e2e-screens-check-host).
-- **CLI:** `brighttest state set` changes the running app's state and `brighttest state snapshot` copies it, from a shell: `state set --path <dotted.path> (--value <json> | --string <text> | --value-file <file|->)` or `--ops-file <file|->` (an atomic batch), `--layer global|scene|node|m|registry`, `--dry-run` (print the plan, no lease, nothing sent), `--yes`, `--connect-timeout`. Each takes a command lease, starts its own short-lived state-only hub (no network proxy) and runs one `set`, `registry.write` or `snapshot`. It needs `BRIGHTTEST_HUB_TOKEN` and a confirmation (a terminal prompt or `--yes`; without a terminal it exits 2), refuses `<redacted:...>` placeholder values, never goes through Studio, and never prints a value except in the plan for an inline `--value` or `--string` that no mask covers (use `--value-file` for secrets; the audit line and lease purpose hold the path only). `state snapshot --out <file>` writes the masked `{ v: 1, name, layers }` fixture that Studio loads, and refuses an existing file without `--force`. There is no restore. See [app state](/e2e/app-state#change-state-from-the-command-line).
-- **E2E:** `e2e run --save-learned` writes draft screen maps from the focus moves of the run, one `<name>.screen.json` per screen in the first `e2e.screens` folder. Drafts only (never marked complete); an existing map is never overwritten, and the summary lists what was written and what was refused. Off by default. See [screen maps](/e2e/screen-maps#drafts-from-a-run).
-- **E2E:** screen map edges may now use the key `Select`, but only on an exit to a named screen (`"to": { "screen": "<name>" }`). The format is still `brighttest-screen/v1`; a map that uses `Select` needs this version or later, and older versions reject it (`e2e screens check` exits 3). Maps without `Select` are unchanged, Back and Home are still never edge keys, and `e2e screens learn` stays arrow-only and never writes a `Select` edge. See [screen maps](/e2e/screen-maps#routes-across-screens).
-- **E2E:** `focus:` can now cross screens. When the target is not on the current screen, the step walks the named exits of the flow's screen maps (arrow keys, or `Select` on an exit) to the screen that has it, then walks to the target. Name the screen with the new `screen: <name>` key (`focus: { id: b4, screen: tabs-b }`); without it, an `{ id: X }` target is looked up in the maps and used when exactly one other map names it. Each exit is pressed once, after a check that focus is on its node, and checked on arrival: a screen that does not open, or opens something else, fails the step with `ROUTE_DRIFT` against the exit edge, with no retry and no undo press. A route with fewer `Select` exits is preferred. The step detail reads `6 presses across screens "tabs-a" -> "tabs-b": map 6`, and a `screen:` name that is not among the flow's maps fails before any device call. Never declare a `Select` exit on an item that toggles a setting, starts playback or confirms a dialog. See [routes across screens](/e2e/screen-maps#routes-across-screens).
-- **CLI:** `brighttest state get --studio` and `brighttest net list --studio` (`--studio-url http://127.0.0.1:<port>` names the Studio) read the app state and the live requests through the Studio on this machine that already holds the device. They take no lease and start nothing: the CLI finds the Studio from the device's lease record, confirms it holds that device, and sends GET requests only. Values stay masked by Studio and are masked again with the project's config; there is no raw mode. New exit code `69` means no Studio holds the device; `75` means a non-Studio holder has it.
-- **Net capture:** a bare number for `--duration` (such as `60`, which meant 60 ms) is now refused with exit 2 and asks for a unit (`60s`, `2m`, `500ms`). The capture's own exit 2 refusals now start with their code (`USAGE`, `NO_HUB_TOKEN`, ...); argument-parser and lease errors keep their existing form. The relaunch hint no longer says the app's network fails until relaunch: the app may keep its capture settings. The guides say a hub address baked into a build on one LAN is unreachable from another network.
-- **E2E:** an `e2e run` wrapped by `net capture -- <command>` no longer tries to start a second hub (no more "port is already in use"). Flows with net or state steps now fail up front, saying the capture owns the hub; other flows run normally.
-- **E2E:** `e2e screens learn` ends by walking focus back to the node it started on, over the edges it just learned and within
-  the same press budget, and the summary says `returned to start: yes|no|skipped`. A walk that fails is only reported (exit
-  code and `complete` do not change); it is skipped when the run stopped where pressing is unsafe (app left, dialog, crash,
-  Ctrl-C, lost focus or error). Without `--name` the map is now named after the screen's outer node id, so
-  `e2e screens check --host` recognises it with no renaming (an explicit `--name` is kept; an id that is not a valid name
-  asks for `--name`). `learn` refuses before pressing when a map with that name already exists in the target or another
-  `e2e.screens` folder (`--force` warns instead) and warns when the new map's match rule is identical to another map's.
-- **E2E:** flows in one `e2e run` now learn routes from each other. A press that `focus:` saw do nothing, or lead
-  somewhere unexpected, is remembered for later flows on the same screen, device and app, so they skip it (the step detail
-  shows `hint` for a fact seen once and `observed` for a confirmed one). Every press is still verified by a settled read.
-  Facts stay in memory for that run only and are never saved.
-- **CLI:** `brighttest net capture [--duration] [--out] [--har] [--method] [--url] [--status] [--json] [--quiet] [-- <command…>]`
-  watches an app's live traffic from a device. It takes the device lease, serves the instrument hub with a net proxy for up
-  to `--duration` (default 120 s, capped by the lease limits), prints one masked line per request and writes a redacted
-  NDJSON log as requests complete (no bodies; it keeps every request) and, with `--har`, a HAR of the passthrough requests. The HAR keeps bodies like the other HAR writers, with only `instrument.net.redact` `bodyKeys` and `jsonPaths` applied, and the command warns when none are set. Headers, query values and URL userinfo are masked in both files; there is no raw mode.
-  It refuses to start without `BRIGHTTEST_HUB_TOKEN` or with an empty `instrument.net.upstreamHosts`. With `-- <command…>`
-  the command runs under the same lease (in its own process group, ended with the capture) and its exit code is returned (on Windows, child cleanup is best effort through `taskkill`, and the exit code after Ctrl-C is not 143); when `--duration` ends first the command is stopped and the exit code is 1. Exit 0 ok, 1 hub or file failure, 2 usage or
-  config, 75 busy, 77 lease lost, 78 lease dir. Relaunch the app after it stops.
-- **CLI:** `brighttest net list <file> [--method] [--url] [--status] [--limit] [--json]` and `brighttest net show <file> <row>` read a
-  capture offline (no device, lease or token): the NDJSON from `net capture --out` or a HAR from `net capture --har`, `recordHttp` or
-  `--net-record`. Rows are masked again when read and bodies are never printed (an NDJSON row with a body is refused, a HAR's
-  bodies are ignored); there is no raw mode. Exit 0 ok, 1 unreadable file, unknown shape, bodies or no such row, 2 usage.
-- **CLI:** `brighttest state get [--layer] [--path] [--json]` reads the app's published state over ECP under a short command
-  lease and exits (no launch, no Home press, no hub, no token). Masked and capped like the MCP `app_state_get` tool.
-  `--wait` defaults to `0`. Exit 0 ok, 1 read failed, 2 usage, 3 state not published, 75 busy, 77 lease lost, 78 lease dir.
-- **E2E:** `focus:` plans its route. It predicts which node each arrow key reaches from the settled tree, picks the route
-  with the fewest long-shot guesses and then the fewest presses, and re-plans from the real position when focus lands
-  elsewhere (on the simulated test panel, not hardware, a target that took 20 presses now takes 10 in the flat layout and 13 in the nested one; on a device both layouts measured 13).
-  A tight budget ends with `gave up after <n> presses`; the up-front refusal (`needs <n> press(es) ... left`) exists only for routes made entirely of known moves and applies once screen descriptions are fed to the navigator. It undoes a press that left the screen with the opposite key (or fails with
-  `pressing <key> on #<id> left the screen and <opposite> did not bring it back`), and the step detail names the route
-  (`10 presses on screen "panel": geometry 10`). The `not converging` guard is gone: with
-  `maxPresses` up to 1000, a device that never settles on the target can use the whole budget.
-- **E2E:** screen maps now work in `e2e run`. List the maps in `e2e.screens` (a folder, a `.screen.json` file, or a list of
-  them) and narrow them per flow with `config.screens` (`[]` turns them off). The maps are resolved before any device call:
-  a flow with an unknown or invalid map fails without touching the device. While focusing, the navigator recognises the
-  screen from a map's `match` rule, plans with its edges (above geometry, below what the run has observed) and names the map in the step detail
-  (`map` moves). A press that contradicts the map fails the step with `ROUTE_DRIFT`, naming the file, the entry and
-  the press; re-learn with `e2e screens learn --update` or fix the entry.
-- **E2E:** `brighttest e2e screens check [<file|dir>…] [--json]` validates screen map files offline (no device, no
-  lease, no network); default `flows/screens/`. Exit 0 valid, 2 usage, 3 invalid, unreadable, or a directory with no
-  maps. A folder literally named `screens` can no longer be run as `e2e screens`; use `e2e ./screens`.
-- **E2E:** `brighttest e2e screens learn --name <name>` captures a draft screen map from the device with arrow keys only
-  (it takes the device lease, sends no Home presses, asks before pressing or needs `--yes`, and never overwrites without
-  `--force`; `--dry-run` presses nothing; Ctrl-C writes the partial draft; `--update <file>` prints a diff and writes only
-  with `--force`). `e2e screens check --host <ip>` reads the tree once under the lease and reports the map whose name
-  matches the screen and its unresolved refs. Exit 0 ok, 1 error or abnormal stop, 2 usage or refusal, 3 invalid, 75
-  device busy, 130 Ctrl-C. The draft says `complete: true` when the run exhausted without error, no focusable node was
-  left unreached and all four arrows were tried; a node that is not a focus widget
-  (Button, list, grid, keyboard) and has a focusable node inside it is treated as a container and not listed as
-  unreached, even when it is marked focusable.
-- **Studio:** server capture: one bounded ffmpeg process on the Studio machine serves a capture device as an MJPEG
-  stream (`/api/feed.mjpg`) and a latest-frame JPEG (`/api/feed/latest.jpg`), with `/api/feed/status`, `select` and
-  `restart`. No lease, no Roku call, stopped when the last viewer leaves or Studio exits.
-- **Studio:** `brighttest studio --feed-list` prints the capture devices Studio can see (names only, no `--host`, no
-  Roku call) and `--feed <device>` sets `studio.feed.device` for that run. A bad device value exits 2.
-- **Studio:** capture fixes: `--feed-list` names drop every trailing `[uid:...]` / `[serial:...]` tag and are accepted by
-  `--feed` and `POST /api/feed/select` (any letter case); the selected device is re-resolved by uid or exact name before
-  every start so a moved index never opens another camera; a new capture waits for the previous one to exit and settle,
-  and 3 generic failed opens within 60 s stop with a "replug the capture card" message (a busy or missing device keeps its own
-  code; no-signal is never counted and every request tries again; two devices with the same name are refused as
-  `FEED_DEVICE_AMBIGUOUS`; a vanished name is found again by its name when only one device has it, which also means an
-  identically named different card is opened). Frames that stop for 3 s show a `stalled` state, and status and logs never
-  carry a device uid or serial.
-- **Instrument:** with no hub session and no hub or `/input` activity for 60 s the app agent publishes every four times
-  `publish.intervalMs` (2 s at the default) instead of every interval, which cuts idle render-thread work.
-- **E2E:** `brighttest e2e record --no-enter-at-prompt`: Enter at the `t` text or `p` screenshot-name prompt only ends
-  the answer and sends no key to the device. Without the flag an empty answer's Enter is still also sent as Select.
-  The prompts now read from the recorder's own input stream.
-- **Studio:** `brighttest studio --host` with no value (or followed by another flag) lists the cached devices and the
-  Rokus found on the network, shows a numbered picker (name, model, IP, cached or found) and starts Studio on your
-  choice. The last entry starts without a device. Without a terminal it starts without a device and says so; Ctrl-C
-  exits 130. Not allowed with `--simulator`.
-
-### Improvements
-- **Device lease:** the foreground advisory now says the dev channel was already in front when the lease was taken and may be left over from an earlier run, and ends with `Last brighttest activity here: ...` (the newest earlier event on the device, with age and label). When the line prints is unchanged. See [device lease](/guide/device-lease#foreground-advisory).
-- **MCP:** `net_requests` rows gain `bytes` (the response size, `null` until the exchange completes).
-- **Network:** the Studio list and entry detail, and every HAR file (Studio export, `--net-record`, the e2e `recordHttp` step), strip `user:pass@` from request URLs; the Studio raw view is unchanged. List rows gain `mocked`, and a missing `status`, `ms`, `source`, `rule` or `error` is now `null` instead of absent.
-- **MCP:** `app_state`, `app_state_get` and `app_state_snapshot` now mask values under sensitive key names and under
-  `instrument.state.redact.paths` (shown as `<redacted:key>`), the same masks Studio uses; before, MCP returned them in
-  the clear. An unreadable agent node with no legacy node is `STATE_UNREADABLE` (was `STATE_NOT_PUBLISHED` in
-  `app_state_get`), a legacy `__bt_state` that is not an object shows as `<redacted:text>`, and `APP_STATE_TOO_LARGE`
-  always carries `bytes` and `cap`.
-- **Instrument:** the injected runtime is staged without leading indentation (the repo files keep it), which frees
-  about 9 KB of the package-size budget with no change in behavior. The agent's registry layer now reuses the parsed
-  JSON of a registry value while its stored text is unchanged, and redaction patterns are normalized once instead of on
-  every read, which cuts the work of each state read.
-- **Headless:** new `engineHeapMb` config key sets the heap of the headless engine. The scene, coverage and cross-check
-  lanes now default to the smaller of 8192 MB and three quarters of the machine's memory (the container limit when
-  one applies, never below 512) instead of a fixed 8192 MB; the fast lane keeps the engine default unless the key is
-  set. A bad value exits 2 on the headless lanes.
-- **Studio:** on a device, `GET /api/state` reuses a full tree read made up to 1 s earlier (by the Tree mirror or a
-  previous State poll) unless a Studio write, a hub event or a run happened since, which cuts the render-thread reads
-  while the State panel is open. The payload gains `treeAgeMs`; `?fresh=1` forces a new read. For 1.5 s after a Studio write
-  every call reads and none is stored, so a screen change is not hidden by a tree read before the redraw.
+- **Screen maps and focus routes:** `e2e screens check [<file|dir>...]` validates map files offline. `e2e screens learn --name <name>` captures a draft map with arrow keys (device lease, no Home press, asks first or needs `--yes`, `--dry-run` presses nothing); it walks focus back to the start, names the map after the screen's outer node when `--name` is omitted, and refuses a duplicate name. `learn --via <flow>` reaches the screen with an authored flow, so screens behind Select can be learned; it takes the lease once, with the Home press `e2e run` makes. `e2e run --save-learned` writes draft maps from the run's focus moves. Edges may now use the key `Select` on an exit to a named screen (format still `brighttest-screen/v1`, but older versions reject such a map and `e2e screens check` exits 3 there). Maps listed in `e2e.screens` now steer `focus:`, and a press that contradicts a map fails with `ROUTE_DRIFT` (the code now shows in the console line). See [screen maps](/e2e/screen-maps#learn-a-map-on-a-device) and [CLI reference](/guide/cli-reference#e2e-screens-learn-and-e2e-screens-check-host).
+- **E2E `focus:`:** plans its route from the settled tree (fewest guesses, then fewest presses), re-plans when focus lands elsewhere, backtracks when a node has no exit toward the target, steers by scene-space positions so nested layouts work, and can cross screens with the new `screen: <name>` key. Flows in one `e2e run` also learn failed presses from each other. A tight budget ends with `gave up after <n> presses`; the `not converging` guard is gone. See [flow reference](/e2e/flows#focus-navigation).
+- **Agent skills:** the new `writing-focus-route-maps` skill covers writing and reviewing screen maps. See [agent skills](/guide/agent-skills).
+- **App state from the shell:** `brighttest state get` reads the app's published state over ECP (masked, `--wait` defaults to 0). `state set` changes it (`--path` with `--value`, `--string` or `--value-file`, or an atomic `--ops-file`; `--layer`, `--dry-run`, `--yes`) and `state snapshot --out <file>` copies it to the masked fixture Studio loads. `state set` and `state snapshot` need `BRIGHTTEST_HUB_TOKEN` and a confirmation, and there is no restore. `state get --studio` and `net list --studio` read through the Studio that holds the device (no lease; exit `69` none, `75` non-Studio holder). See [app state](/e2e/app-state#change-state-from-the-command-line) and [CLI reference](/guide/cli-reference#brighttest-state-set).
+- **Net capture:** `brighttest net capture` watches an app's live traffic under the device lease: one masked line per request, an NDJSON log and optional `--har`, with `-- <command>` to run a command under the same lease (an `e2e run` inside it no longer starts a second hub). `net list` and `net show` read a capture offline, masked, with no bodies printed. See [network recipe](/guide/network-recipe#watch-an-app-s-traffic-from-the-cli) and [CLI reference](/guide/cli-reference#brighttest-net-capture).
+- **Device lease:** `device ask-release` asks the holder to let go (an idle Studio yields within about a second; nothing is forced). The foreground advisory now says the dev channel was already in front and ends with `Last brighttest activity here: ...`, and the wait line prints before a short wait can time out. See [device lease](/guide/device-lease#foreground-advisory).
+- **Studio:** `studio --host` with no value shows a device picker; several cached devices and no `--host` now starts with no device instead of exiting; connecting from the Devices page creates the instrument hub; and the screen monitor shows "No device connected" instead of a broken image. Server capture serves a capture card as MJPEG (`--feed-list`, `--feed <device>`, `studio.feed`) with fixes for device naming, stuck devices and stalled frames. `GET /api/state` reuses a recent tree read (`treeAgeMs`, `?fresh=1` forces a new one). See [Studio](/guide/studio).
+- **Config:** `brighttest.json` has a JSON schema (`schema/brighttest.schema.json`) for editor completion, and `engineHeapMb` sets the headless engine heap (scene, coverage and cross-check lanes default to the smaller of 8192 MB and three quarters of memory). See [quick start](/guide/getting-started#configure-optional) and [troubleshooting](/guide/troubleshooting#headless-engine-runs-out-of-memory).
+- **Engines:** `@ramonlobo/brs-node` 2.7.3-bt.1 (was 2.7.1-bt.1), `brs-node` ~2.7.3 (was ~2.7.1) and `@ramonlobo/rooibos-roku` 5.17.0-bt.2 (was 5.17.0-bt.1, which also writes the coverage hits to `tmp:/rooibos-coverage-hits.json`).
+- **Instrument:** with no hub session and no hub or `/input` activity for 60 s the app agent publishes every four times `publish.intervalMs`, which cuts idle render-thread work, and it retries a failed state ack batch once. See [instrument](/guide/instrument).
+- **E2E record:** `e2e record --no-enter-at-prompt` makes Enter at the `t` or `p` prompt only end the answer. See [authoring](/e2e/authoring#record-—-scaffold-a-flow-interactively).
 
 ### Fixes
-- **Reports:** a `--junit` or `--lcov` path that cannot be written (for example a path under a plain file) now prints one line, `[brighttest <lane>] could not write --junit <path>: <reason>`, on stderr and exits 1 on every lane (headless, device, `--coverage`, `e2e run`). Before, `e2e run` stayed green and the other lanes could throw out of the report step. A lease exit code (75, 77, 78) or an existing failure code is never replaced.
-- **Headless coverage:** the default engine heap of the `--coverage` lane is now a per-isolate budget (half of three
-  quarters of memory, at least 4096 MB, at most 8192 MB and three quarters of memory) instead of three quarters of memory
-  for each of the engine's worker isolates, which on a machine of 8 GB or more let the two isolates together ask for
-  more than the machine has. The scene lane without coverage keeps its previous default. An explicit `engineHeapMb`
-  still wins.
-- **Headless coverage:** a failed coverage step (all tests passed, then the engine crashed, ran out of heap or was
-  killed after the coverage results began to be saved, with no LCOV written) now exits **3** instead of 1, so CI can tell it from a test
-  failure; a heap overflow there names `engineHeapMb`. A SIGTERM, SIGINT or SIGHUP to brighttest during a `--coverage` run or a headless
-  SceneGraph scene run now prints the pass and fail tally so far before the process ends. The troubleshooting guide gains CI memory sizing for the coverage lane.
-- **Headless:** a passing test whose `@it` name is 59 characters or longer is no longer dropped from the terminal
-  list and the `--junit` file in a project with an `@SGNode` suite (the summary still counted it). A failing
-  long-named test keeps its full name, `classname` and `file` when its name can be read back from the spec, and two
-  long names that share a prefix stay apart. A failing `@params` row of such a test is placed by the source line of its
-  `@params(...)` annotation (a crashed row, which has none, by its printed params); multi-line annotations,
-  `@ignoreParams` and `@onlyParams` are understood. When a row cannot be placed (the spec file is unreadable, or the
-  printed params match no annotation or several) none of that test's status-less `@params` rows passes: they fail as
-  `result unknown`, so JUnit keeps Rooibos's test count but can list more failures than Rooibos counted. A failure in a
-  test that was never streamed stays one failure of its own, labelled with its suite and `@params` line, and the run
-  fails. When Rooibos's summary counts more tests than were named (for example a stream line lost on a flaky
-  connection), the JUnit file gets one failing `(unreported test N)` entry for each missing count and the run fails
-  instead of silently undercounting; the entry does not say which test is missing. A case whose status was cut off and
-  that has no report to read (the run ended early) is failed, not passed. Cases whose end marker lost its status are
-  listed after the stream, under their suite, once the report is read. The printed passed count never exceeds
-  Rooibos's own. Verified on the headless and `--coverage` lanes; the device lane runs the same code but has not yet
-  been run on hardware.
-- **E2E:** `focus:` steers by scene-space positions (a node's `bounds` plus its ancestors' `translation`) instead of
-  parent-relative bounds, so a target in another row of nested `LayoutGroup`s is reached instead of oscillating
-  Right/Left until `maxPresses`. Scale and rotation are not applied. Raw `bounds` in selectors are unchanged.
-- **E2E:** `focus:` backtracks. When a node has no exit toward the target it tries the other keys (the way it came
-  first), then retreats to an earlier node with an untried key, within `maxPresses`. `reached an edge` now appears
-  only when no untried key is left anywhere it can get back to, and lists the keys pressed; lists and grids get
-  the same repeated-press allowance keyboards had (single-column lists along Up/Down only; a list longer than 8 items still blocks). `gave up after N presses` lists the keys pressed.
-- **Studio:** connecting a device from the Devices page now creates the instrument hub for it (a Studio started with no
-  device had none) or replaces the one bound to the previous device, so the State and Network panels work after the
-  connect. A connect during a run or a build install is refused with 409 `RUN_IN_PROGRESS` or `INSTALL_IN_PROGRESS`
-  and leaves the run alone.
-- **Instrument:** the agent keeps a batch of state acks until the hub answers 200. After a failed POST (a transport
-  error or any status other than 200 and 409) the batch is put back once, ahead of newer acks, so one failed request no
-  longer loses an ack. The network rewrite's hello now backs off the same way as the agent's hello (2 s, 5 s, then 30 s)
-  instead of retrying every 3 s. The injected runtime's line limit is 1,512 for this change.
-- **Engines:** the patched Rooibos is now pinned to `@ramonlobo/rooibos-roku` 5.17.0-bt.2. It writes the coverage
-  hits to `tmp:/rooibos-coverage-hits.json` and fixes the stage workflow ordering.
-- **Headless coverage:** when every test passes and the engine then crashes while Rooibos hands over the coverage results
-  (for example `Rendezvous timeout ... set task.coverageresults` on a slow runner with a large project), the run now ends
-  with `COVERAGE STEP FAILED: all N test(s) passed`, the crash line and the engine log path, and keeps the passed-test
-  counts, instead of `RUN CRASHED: results are incomplete`. The exit code stays 1 because no LCOV was written. See
-  [troubleshooting](/guide/troubleshooting#headless-coverage-says-coverage-step-failed).
-- **E2E:** flow steps are now checked when the flow is parsed. Map keys must be listed in the step catalog (an unknown
-  key fails instead of being ignored). Counts (`press` `count`, `pressUntil` `max`, `focus` `maxPresses`) must be whole
-  numbers from 1 to 1000 and timeouts (`waitFor`, `assertPlaying`, `assertMedia`, `assertState`, `assertLog`,
-  `expectNoLog`) whole seconds from 1 to 3600; a fractional timeout such as `1.5`, a `0` and an out-of-range value are
-  rejected. `wait` accepts 0 to 3600000 ms. Text fields stay strings, so a value such as `007` is no longer turned
-  into the number 7.
-- **Cross-check:** `--cross-check` now fails (exit 1) when either leg is incomplete: the headless leg was stopped by a
-  kill reason (such as a timeout), died on a signal or exited non-zero before Rooibos shut down, or ran fewer tests than
-  it declared; the device run printed no `[Rooibos Result]` line; a lane produced no results; or headless tests did not
-  run on the device and are not an explained skip (`BTNet_` and `BTMedia_` suites).
-- **Studio:** `brighttest studio` with several cached devices and no `--host` now starts with no device and prints
-  `N cached devices; pick one in the Devices tab or pass --host <ip>`, instead of exiting. It never picks one for you.
-  The test lanes keep refusing in that case.
-- **Studio:** the screen monitor no longer shows a broken-image icon when there is no picture (no device, or a failed
-  screenshot). It shows "No device connected" or "No screen yet", and a failed screenshot no longer replaces the last good one.
+- **Reports:** a `--junit` or `--lcov` path that cannot be written prints `[brighttest <lane>] could not write --junit <path>: <reason>` and exits 1 on every lane (`e2e run` used to stay green). Lease exit codes (75, 77, 78) are never replaced. See [JUnit output](/e2e/scaling#junit-output).
+- **Headless:** a passing test with an `@it` name of 59 characters or longer is no longer dropped from the terminal list and `--junit` in a project with an `@SGNode` suite; failing long-named tests and `@params` rows keep their full names and are placed by source line, and a run that streamed fewer tests than Rooibos counted fails instead of undercounting. See [common mistakes](/writing-tests/mistakes#very-long-it-describe-names).
+- **Headless coverage:** the default `--coverage` heap is now a per-isolate budget, so two isolates no longer ask for more memory than the machine has (an explicit `engineHeapMb` still wins), and a crash while the coverage results are handed over ends with `COVERAGE STEP FAILED: all N test(s) passed` instead of `RUN CRASHED`. See [troubleshooting](/guide/troubleshooting#ci-memory-for-the-headless-coverage-lane).
+- **Coverage signals:** a SIGTERM, SIGINT or SIGHUP during a `--coverage` or headless scene run now prints the pass and fail tally so far, and a heap overflow while the coverage results are saved names `engineHeapMb`.
+- **E2E:** one failing host no longer drops the other hosts (summary, output and JUnit cover every host); log assertions fail with "capture lost" when the device console closes; probes are bounded by the step's timeout; and `--cross-check` runs its two legs at the same time.
+- **Memory and size limits:** the net proxy keeps at most 64 MB of bodies in memory and spills older ones to disk, and the Studio profile pull is capped at 64 MiB (HTTP 413 above). The MCP server stops a live tool call when the client sends `notifications/cancelled`.
 
 ### Upgrade notes {#upgrade-unreleased}
 - If a CI step tests for exit code 1 on a headless coverage run, also accept 3: it means every test passed but the
   coverage step failed and no LCOV was written. See [Troubleshooting](./guide/troubleshooting.md#headless-coverage-says-coverage-step-failed).
+- Pass a unit to `net capture --duration` (`60s`, not `60`), use `--max` instead of `--duration` on `device with` and `device lock`, and fix any flow the stricter parser now rejects.
+- Scripts that passed a misspelled flag, a bad `--timeout` or a missing `--config` file used to run on regardless; they now exit 2. Headless run counts can change because suite and group `@ignore` and `@only` are honoured.
 
 ## v0.8.0 - 2026-11-27 {#v0-8-0}
 
