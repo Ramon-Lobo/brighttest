@@ -243,7 +243,7 @@ exit `2`: `e2e.screens must be a path or a list of paths (got ...)` or `e2e.scre
 ```text
 e2e screens learn [--name <name>] [--host <ip>] [--app <id>] [--out <file>] [--dry-run] [--yes]
                   [--max-presses 150] [--keys Up,Down,Left,Right] [--inner-cap 12]
-                  [--update <file>] [--force] [--as <agent>] [--purpose <text>] [--wait <dur>]
+                  [--via <flow>] [--update <file>] [--force] [--as <agent>] [--purpose <text>] [--wait <dur>]
 ```
 
 `learn` captures a draft map of the screen the device is showing. Put the device on the screen first: it takes the
@@ -279,6 +279,14 @@ exit code and `complete` do not change; Ctrl-C during the walk stops pressing at
 Ctrl-C, as at any other time. The walk is skipped, with the reason, when the run stopped where pressing is
 unsafe (the app left, a dialog or crash appeared, Ctrl-C, focus or the screen was lost, or an error).
 
+`--via <flow>` runs that flow first, under the same lease, to reach the screen (Home first, as `e2e run`; plain `learn` sends none). One question
+(`Run <file> (<n> steps; it presses the keys it lists), then press arrow keys on the screen it reaches (up to <budget>)? [y/N]`) covers
+the flow and the arrow keys, and comes before the lease; `--yes` skips it and is required without a terminal. The flow's keys are its own;
+the capture still presses arrow keys only. Net, state and log steps (also in subflows) and a flow outside the project are refused up front, and the flow takes no screenshots, video, log
+capture or hub. A failing step exits 1 with no draft, a `requires:` the device does not meet exits 2, and Ctrl-C during the flow exits 130 with no draft.
+`--dry-run --via` runs the flow, prints the plan and presses no exploration key. The draft records `provenance.createdFrom: "via <flow>"`.
+See [Reach the screen with a flow](/e2e/screen-maps#reach-the-screen-with-a-flow-via).
+
 `check --host <ip>` reads the tree once under the lease (no presses, no Home presses) and reports the map whose name
 is the id of the outermost visible node above the focused one, and which of that map's refs do not resolve. Only that
 name match is used; the full match rules are not applied yet.
@@ -286,11 +294,11 @@ name match is used; the full match rules are not applied yet.
 | Exit | Meaning |
 |---|---|
 | 0 | Ok: a complete run, or one that ended on the press budget, the wall clock or unreachable nodes |
-| 1 | Unexpected error, or an abnormal stop (could not return to the screen, app left, dialog, crash, focus lost); the draft is still written |
-| 2 | Usage error or refusal (no terminal without `--yes`, output exists without `--force`, screen changed after the question) |
+| 1 | Unexpected error, or an abnormal stop (could not return to the screen, app left, dialog, crash, focus lost); the draft is still written. Also a `--via` step that failed (no draft) |
+| 2 | Usage error or refusal (no terminal without `--yes`, output exists without `--force`, screen changed after the question; with `--via`: a missing, invalid or outside-the-project flow, net, state or log steps, `requires:` not met) |
 | 3 | Invalid map, draft or merge |
 | 75 | Device busy |
-| 130 | Stopped with Ctrl-C |
+| 130 | Stopped with Ctrl-C (during a `--via` flow, no draft) |
 
 ## `brighttest studio`
 
