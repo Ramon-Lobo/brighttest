@@ -102,7 +102,7 @@ brighttest command started inside it re-uses the same lease instead of waiting f
 | `--host <ip[:pw]>` | Device (else `ROKU_HOST`, else the cached device) |
 | `--as <agent>` / `--purpose <text>` | Holder label and purpose (`BRIGHTTEST_AGENT`, `BRIGHTTEST_PURPOSE`) |
 | `--wait <dur>` | How long to queue (default 30m). `0` = fail at once if the device is busy or anyone is queued |
-| `--max <dur>` | Hard cap on the hold (default 60m). 5 s before it, the command is stopped (exit 77). At most about 24.8 days |
+| `--max <dur>` | Hard cap on the hold (default 60m; there is no `--duration`, unknown options exit 2). 5 s before it, the command is stopped (exit 77). At most about 24.8 days |
 | `--expect <dur>` | Expected hold time, shown to waiters as an estimate (see below) |
 | `--no-hygiene` | Skip the Home ×2 press after acquiring |
 | `--lease <token>` | Run under that session lease (see below) instead of queueing; same as `BRIGHTTEST_LEASE=<token>` |
