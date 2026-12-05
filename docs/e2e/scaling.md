@@ -101,7 +101,7 @@ devices when you pass multiple hosts.
 
 ## JUnit output
 
-`e2e run --junit <file>` writes a JUnit XML report next to the normal console output. Exit codes do not change.
+`e2e run --junit <file>` writes a JUnit XML report next to the normal console output. Exit codes do not change, except that a path that cannot be written prints `could not write --junit <file>: <reason>` on stderr and exits 1 (a lease code stays as it is).
 
 ```sh
 npx brighttest e2e run flows/ --host <ip> --junit e2e-artifacts/junit.xml

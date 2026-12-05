@@ -115,6 +115,7 @@ Versions follow semver; while on 0.x, a minor release may contain breaking chang
   every call reads and none is stored, so a screen change is not hidden by a tree read before the redraw.
 
 ### Fixes
+- **Reports:** a `--junit` or `--lcov` path that cannot be written (for example a path under a plain file) now prints one line, `[brighttest <lane>] could not write --junit <path>: <reason>`, on stderr and exits 1 on every lane (headless, device, `--coverage`, `e2e run`). Before, `e2e run` stayed green and the other lanes could throw out of the report step. A lease exit code (75, 77, 78) or an existing failure code is never replaced.
 - **Headless coverage:** the default engine heap of the `--coverage` lane is now a per-isolate budget (half of three
   quarters of memory, at least 4096 MB, at most 8192 MB and three quarters of memory) instead of three quarters of memory
   for each of the engine's worker isolates, which on a machine of 8 GB or more let the two isolates together ask for

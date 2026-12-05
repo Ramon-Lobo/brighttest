@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { createRequire } from 'node:module'
 import fs from 'node:fs'
 import os from 'node:os'
@@ -120,5 +120,55 @@ describe('crash and missing LCOV are loud', () => {
     const { code, err } = quiet(() => report({ out, cfg: {}, opts: {}, coverage: false, state: st, color: false }))
     expect(code).toBe(1)
     expect(err).toContain('RUN CRASHED')
+  })
+})
+
+describe('an unwritable report path on a passing coverage run', () => {
+  const OUT = '[Rooibos Result]: PASS\nRESULT: Success\nTN:\nSF:source/a.brs\nDA:1,1\nLF:1\nLH:1\nend_of_record\n'
+  const go = (opts) => {
+    const w = process.stdout.write.bind(process.stdout)
+    const we = process.stderr.write.bind(process.stderr)
+    let err = ''
+    process.stdout.write = () => true
+    process.stderr.write = (s) => ((err += s), true)
+    try {
+      const code = report({
+        out: OUT,
+        cfg: {},
+        opts,
+        coverage: true,
+        state: { cases: [], passed: 1, failed: 0 },
+        color: false,
+      })
+      return { code, err }
+    } finally {
+      process.stdout.write = w
+      process.stderr.write = we
+    }
+  }
+  let dir
+  beforeEach(() => {
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-lcov-'))
+    fs.writeFileSync(path.join(dir, 'plain-file'), 'not a folder')
+  })
+  afterEach(() => fs.rmSync(dir, { recursive: true, force: true }))
+
+  it('a writable lcov path exits 0 (control)', () => {
+    expect(go({ lcov: path.join(dir, 'out', 'lcov.info') }).code).toBe(0)
+  })
+  it('an unwritable --lcov prints a typed line and exits 1', () => {
+    const lcov = path.join(dir, 'plain-file', 'lcov.info')
+    const { code, err } = go({ lcov })
+    expect(code).toBe(1)
+    expect(err).toContain(`[brighttest headless coverage] could not write --lcov ${lcov}: `)
+  })
+  it('a writable junit path exits 0 (control)', () => {
+    expect(go({ lcov: path.join(dir, 'l.info'), junit: path.join(dir, 'j', 'r.xml') }).code).toBe(0)
+  })
+  it('an unwritable --junit prints a typed line with the coverage label and exits 1', () => {
+    const junit = path.join(dir, 'plain-file', 'r.xml')
+    const { code, err } = go({ lcov: path.join(dir, 'l.info'), junit })
+    expect(code).toBe(1)
+    expect(err).toContain(`[brighttest headless coverage] could not write --junit ${junit}: `)
   })
 })
