@@ -41,7 +41,7 @@ The example is valid. `check` prints warning W1 (the exit screen `demo-settings`
 | `match` | `{ present, absent?, focusWithin? }` | yes | `present` 1 to 50 refs; `absent` 0 to 50 refs; `focusWithin` one ref that holds focus or contains it |
 | `nodes` | alias to selector | no | selector keys: `id`, `subtype`, `text`, `textContains`, `uri`, `index`; at least one key |
 | `composites` | ref to `{ inner?, wrap? }` | no | `inner`: `{ Key: 1..200 }`; `wrap`: array of keys |
-| `complete` | boolean | no | `true`: keys not listed are never pressed on this screen |
+| `complete` | boolean | no | `true`: keys not listed are never pressed on this screen. Unset: geometry may still be used for unlisted keys, so routes can be longer |
 | `edges` | array, 0 to 2000 | yes | |
 
 A ref is a `nodes` alias if one exists, else a node `id`; 1 to 100 characters. An id that matches several visible nodes
