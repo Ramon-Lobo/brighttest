@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "brighttest-screen/v1",
   "title": "brighttest screen map",
-  "description": "One screen or menu: how focus moves between nodes. The brighttest validator is the authority; rules that JSON Schema cannot express (duplicate edges, wrap conflicts, name equals file name, library and path checks) are not in this file.",
+  "description": "One screen or menu: how focus moves between nodes. The brighttest validator is the authority; rules that JSON Schema cannot express (duplicate edges, wrap conflicts, Select only on a named exit, name equals file name, library and path checks) are not in this file.",
   "type": "object",
   "additionalProperties": false,
   "properties": {
@@ -187,7 +187,7 @@
             "maxLength": 100
           },
           "key": {
-            "enum": ["Up", "Down", "Left", "Right"]
+            "enum": ["Up", "Down", "Left", "Right", "Select"]
           },
           "to": {
             "oneOf": [

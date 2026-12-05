@@ -2,7 +2,7 @@
 
 Evidence: keys, caps, rules and exit codes are the ones in `lib/e2e/screen-maps.js` (its `facts()` and the committed
 `lib/e2e/screen-v1.schema.json`) and `e2e screens --help`. The validator is the authority: the JSON Schema cannot
-express S8 to S15. Not device-verified.
+express S8 to S16. Not device-verified.
 
 ## Shape
 
@@ -52,12 +52,16 @@ fails the step: give it an alias with `subtype`, `text` or `index`.
 | key | type | required | notes |
 | --- | --- | --- | --- |
 | `from` | ref | yes | |
-| `key` | `Up`, `Down`, `Left` or `Right` | yes | arrow keys only |
+| `key` | `Up`, `Down`, `Left`, `Right` or `Select` | yes | arrow keys; `Select` only on an exit to a named screen (`to: { "screen": name }`, S16) |
 | `to` | ref, list of 2 to 8 refs, `null`, or `{ "screen": name }` / `{ "screen": null }` | yes | list: any one of them (focus memory); `null`: the key moves nothing; `screen`: focus leaves for another map (`null`: an unknown screen) |
 | `when` | `{ present?, absent? }` | no | ref lists; the edge applies only then |
 | `ref` | string, at most 300 | no | source reference, `file:line`. Required by this skill on every edge from source |
 | `note` | string, at most 300 | no | |
 | `observed` | integer, at least 1 | no | written by capture: times seen |
+
+Capture (`e2e screens learn`) never writes a `Select` edge; write Select exits by hand. Do not declare a Select exit
+on an item that toggles a setting, starts playback or confirms a dialog, and give the exit's target screen a specific
+`match` rule.
 
 Free text (`description`, `createdFrom`, `note`, `ref`, selector values) must not hold an absolute path, a URL with
 credentials or a token-like string (S12). Use project-relative `file:line`.
@@ -70,7 +74,7 @@ credentials or a token-like string (S12). Use project-relative `file:line`.
 | S2 | `schema` missing or unknown |
 | S3 | unknown key |
 | S4 | wrong type, out of range, over a cap, or a missing required key |
-| S5 | a non-arrow key in `key`, `inner` or `wrap` |
+| S5 | a key other than an arrow or `Select` in an edge `key`; a non-arrow key in `inner` or `wrap` (`Select` included) |
 | S6 | alias or composite ref named `__proto__`, `constructor` or `prototype`; an empty or unknown-key selector |
 | S7 | `name` not a slug, or not equal to the file name |
 | S8 | two edges with the same `from`, `key` and `when` but a different `to` |
@@ -81,6 +85,7 @@ credentials or a token-like string (S12). Use project-relative `file:line`.
 | S13 | two library files with the same `name`; a flow names a map that is not in the library |
 | S14 | `e2e.screens` or `config.screens` path outside the project root, or through a symlink out of it |
 | S15 | `e2e.screens` or `config.screens` of the wrong type |
+| S16 | `Select` on an edge whose `to` is not an exit to a named screen |
 
 Warnings never fail the check: W1 an exit names a screen not in the library; W2 two maps whose `match.present` sets are
 subsets of each other (both could match); W3 a capture-authored map in which no edge carries a `ref` ("captured, not
