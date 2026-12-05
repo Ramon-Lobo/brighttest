@@ -668,6 +668,7 @@ const E2E_SPEC = {
   noLease: { flags: ['--no-lease'], type: 'boolean' },
   noHygiene: { flags: ['--no-hygiene'], type: 'boolean' },
   failOnSkip: { flags: ['--fail-on-skip'], type: 'boolean' },
+  saveLearned: { flags: ['--save-learned'], type: 'boolean' },
   junit: { flags: ['--junit'], type: 'string' },
   help: { flags: ['--help', '-h'], type: 'boolean' },
 }
@@ -935,6 +936,9 @@ Options:
   --purpose <text>       Device lease: what this run is for (shown in \`brighttest device status\`)
   --no-hygiene           (run) Skip the Home ×2 press after taking the lease
   --fail-on-skip         (run) Exit 1 if any flow or step was skipped by requires: (default: skips do not fail the run)
+  --save-learned         (run) Write draft screen maps from the focus moves of the run, one file per screen in the
+                         first e2e.screens folder. Drafts only (never marked complete, review before use); a map
+                         that already exists is never overwritten. Off by default
   --junit <file>         (run) Write JUnit XML: one testsuite per flow file, one testcase per run; failures carry the
                          step and typed error code, skips carry the reason. Exit codes are unchanged
   --no-lease             Run without the device lease (warns and is audited; not for agents)

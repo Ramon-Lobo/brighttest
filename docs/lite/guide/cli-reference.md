@@ -181,6 +181,7 @@ e2e screens learn [--name <n>] capture a draft screen map from the device with a
 | `--reset-device` | run | Per host: Delete, Home, check launch; drop a host failing twice |
 | `--no-hygiene` | run | Skip Home x2 after the lease |
 | `--fail-on-skip` | run | Exit 1 on a `requires:` skip |
+| `--save-learned` | run | Write draft screen maps from the run's focus moves (drafts only, never overwrites; default off) |
 | `--junit <file>` | run | One suite per flow file; exit codes unchanged |
 | `-o`, `--out <file>` | record, inspect, stamp | Scaffold, appended assertion or stamped copy |
 | `--no-enter-at-prompt` | record | Enter at the `t` or `p` prompt only ends the answer; no Select is sent to the device (default: an empty answer's Enter is also sent as Select) |

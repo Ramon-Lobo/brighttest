@@ -75,6 +75,19 @@ and tried all four arrows. Otherwise it says `"complete": false`. Always review 
 | 75 | The device is busy: see the [lease exit codes](/guide/device-lease#exit-codes) |
 | 130 | Stopped with Ctrl-C (the partial draft is written first) |
 
+## Drafts from a run
+
+`brighttest e2e run <flow…> --save-learned` turns the `focus:` moves of a run into draft maps, with no extra key
+presses. It is off by default. When the run ends, each screen the run walked that has nodes with ids gets one `<name>.screen.json` in the first
+`e2e.screens` folder (else `flows/screens`), the same place `screens learn` writes. A file that already exists is never
+overwritten, so a reviewed map is safe, and a draft whose name any map in your screen library already uses is refused too; the summary says how many drafts were written and which were refused, with
+paths relative to the project.
+
+Drafts land in the live library, so later runs load them. A failed or aborted run still writes drafts from the presses
+it verified. A draft records only the moves the run made, so it is never marked `"complete": true`. Review it, then add what the
+run did not reach (or run `screens learn --update`). The same run always gives the same file: sorted edges and names
+taken from the screen (a name Windows reserves, such as `con`, gets a `-screen` suffix).
+
 ## Write a map by hand
 
 You can also write a map yourself. Save it as `flows/screens/demo-menu.screen.json` (the `name` must equal the file

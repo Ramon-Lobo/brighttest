@@ -237,3 +237,36 @@ describe('writeDrafts', () => {
     expect(fs.readdirSync(dir)).toEqual([])
   })
 })
+
+describe('draft names', () => {
+  it('suffixes Windows reserved names', () => {
+    const t = trace(
+      [
+        ['S:aaaaaaaaaaaa', 'CON', ['x']],
+        ['S:bbbbbbbbbbbb', 'com1', ['y']],
+      ],
+      [],
+    )
+    expect(buildDraft(t).drafts.map((d) => d.file)).toEqual(['con-screen.screen.json', 'com1-screen.screen.json'])
+  })
+
+  it('names screens by screen key, not by the order they were read', () => {
+    const a = trace(
+      [
+        ['S:bbbbbbbbbbbb', 'Home', ['x']],
+        ['S:aaaaaaaaaaaa', 'Home', ['y']],
+      ],
+      [],
+    )
+    const b = trace(
+      [
+        ['S:aaaaaaaaaaaa', 'Home', ['y']],
+        ['S:bbbbbbbbbbbb', 'Home', ['x']],
+      ],
+      [],
+    )
+    const names = (t) => buildDraft(t).drafts.map((d) => `${d.name}:${d.map.match.present}`)
+    expect(names(a)).toEqual(names(b))
+    expect(names(a)).toEqual(['home:y', 'home-2:x'])
+  })
+})
