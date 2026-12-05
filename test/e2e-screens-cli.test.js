@@ -358,7 +358,7 @@ describe('e2e screens learn --via', () => {
     expect(doc.edges.some((e) => e.from === 'bx' && e.key === 'Down' && e.to === 'by')).toBe(true)
     const text = lines.join('\n')
     expect(text).toMatch(/reached via:\s+flows\/open-b\.e2e\.yaml \(1 step\)/)
-    expect(text).toMatch(/^open-b {2}flows\/open-b\.e2e\.yaml/m)
+    expect(text).toMatch(/^open-b {2}flows[\\/]open-b\.e2e\.yaml/m)
     expect(dev.shots).toBe(0) // the via flow takes no screenshots
   })
 
