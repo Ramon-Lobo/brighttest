@@ -142,9 +142,11 @@ function parseDoctorArgs(rest) {
   return doctorFlags(rest).o
 }
 
-// `brighttest state get`: one masked read of the app's published state over ECP, under a short command lease.
+// `brighttest state get|set|snapshot`: read, change or copy the app's published state, each under a command lease.
 const STATE_HELP = `
 brighttest state get — read the app's published state from a running Roku, masked and capped, then exit
+brighttest state set — change the running app's state through the instrumented agent (see below)
+brighttest state snapshot — copy the running app's state layers, masked (see below)
 
 Usage: brighttest state get [--layer <global|scene|focus>] [--path <dotted.path>] [--json]
                             [--host <ip>] [--ecp-port <n>] [--wait <dur>] [--as <agent>] [--purpose <text>]
@@ -170,6 +172,43 @@ Usage: brighttest state get [--layer <global|scene|focus>] [--path <dotted.path>
   is not running), 75 device busy, 77 lease lost, 78 lease directory unusable. With --studio also: 69 no Studio holds
   the device (it is free; run without --studio), 75 the device is held by something that is not a Studio, 1 for a
   Studio that is unreachable or has no instrument hub. Studio reads the agent node only (no legacy __bt_state).
+
+Usage: brighttest state set --path <dotted.path> (--value <json> | --string <text> | --value-file <file|->)
+                            [--layer <global|scene|node|m|registry>] [--node <id>] [--ack <applied|reflected>]
+                            [--dry-run] [--yes] [--json] [--connect-timeout <dur>]
+                            [--host <ip>] [--ecp-port <n>] [--wait <dur>] [--as <agent>] [--purpose <text>]
+       brighttest state set --ops-file <file|-> [--layer <name>] [--node <id>] [--ack <phase>] [same flags]
+
+  state set CHANGES THE RUNNING APP. It sends one command (set, or registry.write for --layer registry) through an
+  instrumented build. Nothing is sent until you confirm: run with --dry-run first to see the plan (no device, no lease),
+  then confirm at the prompt, or pass --yes (required when there is no terminal).
+  --value <json>       Strict JSON: '"premium"', 3, true, '{"a":1}'. Not JSON: use --string.
+  --string <text>      Send this text as a string.
+  --value-file <f|->   Read the JSON value from a file or stdin, so a secret never sits in argv or shell history.
+  --ops-file <f|->     A JSON list of { "path", "value" } applied as one atomic batch (not for --layer registry).
+  --layer <name>       global (default), scene, node, m or registry (path is <section>.<key>).
+  --node <id>          SceneGraph node id (for --layer node or m).
+  --dry-run            Print the plan (host, layer, paths, value types and sizes, the hub op) and exit 0.
+  --yes                Confirm without the prompt. Without --yes a terminal is required (otherwise exit 2).
+  --connect-timeout    How long to wait for the app agent to connect to this command's own hub (default 35s, max 2m);
+                       the app dials in every 0 to 31 s, so the first command can wait that long.
+  Needs BRIGHTTEST_HUB_TOKEN (the value the app was built with). The command starts its own hub for one command and stops
+  it; it never goes through Studio and never touches the app's network. A value is never printed, except in the plan for
+  an inline --value or --string that no mask covers (use --value-file for secrets); the audit line and lease purpose
+  hold the path only. Masked values (redact.paths, sensitive keys) and file values show as <hidden> in the plan.
+  There is no restore, merge or callFunc here.
+  Exit codes: 0 applied, 1 cancelled or failed (ack timeout, agent unreachable or gone, hub failure), 2 usage or
+  validation (placeholder value, missing token, no terminal without --yes), 3 app not instrumented, 75 device busy,
+  77 lease lost, 78 lease directory unusable, 130/143 interrupted.
+
+Usage: brighttest state snapshot [--name <name>] [--layer <name>] [--out <file.json>] [--force] [--json]
+                                 [--connect-timeout <dur>] [--host <ip>] [--ecp-port <n>] [--wait <dur>]
+                                 [--as <agent>] [--purpose <text>]
+
+  Takes a named snapshot through the agent and prints the layers, masked and capped at 128 KB (never truncated).
+  It does not change the app, so there is no confirmation. --out writes { "v": 1, "name", "layers" } (the masked copy,
+  so not a full backup; Studio's fixture loader reads it) and refuses an existing file unless --force.
+  --name defaults to cli-<yyyymmdd-hhmmss>. Same token, hub, connect wait and exit codes as state set.
 `
 const STATE_SPEC = {
   layer: { flags: ['--layer'], type: 'string' },
@@ -182,6 +221,18 @@ const STATE_SPEC = {
   purpose: { flags: ['--purpose'], type: 'string' },
   studio: { flags: ['--studio'], type: 'boolean' },
   studioUrl: { flags: ['--studio-url'], type: 'string' },
+  value: { flags: ['--value'], type: 'string' },
+  string: { flags: ['--string'], type: 'string' },
+  valueFile: { flags: ['--value-file'], type: 'string' },
+  opsFile: { flags: ['--ops-file'], type: 'string' },
+  node: { flags: ['--node'], type: 'string' },
+  ack: { flags: ['--ack'], type: 'string' },
+  dryRun: { flags: ['--dry-run'], type: 'boolean' },
+  yes: { flags: ['--yes'], type: 'boolean' },
+  connectTimeout: { flags: ['--connect-timeout'], type: 'string' },
+  name: { flags: ['--name'], type: 'string' },
+  out: { flags: ['--out'], type: 'string' },
+  force: { flags: ['--force'], type: 'boolean' },
   help: { flags: ['--help', '-h'], type: 'boolean' },
 }
 const STATE_DEFAULTS = {
@@ -195,7 +246,49 @@ const STATE_DEFAULTS = {
   purpose: null,
   studio: false,
   studioUrl: null,
+  value: null,
+  string: null,
+  valueFile: null,
+  opsFile: null,
+  node: null,
+  ack: null,
+  dryRun: false,
+  yes: false,
+  connectTimeout: null,
+  name: null,
+  out: null,
+  force: false,
   help: false,
+}
+
+const STATE_WRITE_FLAGS = [
+  'value',
+  'string',
+  'valueFile',
+  'opsFile',
+  'node',
+  'ack',
+  'dryRun',
+  'yes',
+  'connectTimeout',
+  'name',
+  'out',
+  'force',
+]
+const STATE_OWN_FLAGS = {
+  get: [],
+  set: ['value', 'string', 'valueFile', 'opsFile', 'node', 'ack', 'dryRun', 'yes', 'connectTimeout'],
+  snapshot: ['name', 'out', 'force', 'connectTimeout'],
+}
+// Flags that belong to another `state` action are a usage error; writes never go through Studio.
+function stateFlagErrors(sub, o) {
+  const errors = []
+  for (const k of STATE_WRITE_FLAGS)
+    if (o[k] !== null && o[k] !== false && !STATE_OWN_FLAGS[sub].includes(k))
+      errors.push(`--${k.replace(/[A-Z]/g, (c) => '-' + c.toLowerCase())} does not apply to state ${sub}`)
+  if (sub === 'snapshot' && o.path !== null) errors.push('--path does not apply to state snapshot')
+  if (sub !== 'get' && o.studio) errors.push(`state ${sub} never goes through Studio; use its State panel`)
+  return errors
 }
 
 const DEVICES_HELP = `
@@ -1274,6 +1367,8 @@ Usage:
   brighttest features render [<tree.json>] [--auto]  Write a self-contained HTML report of a feature tree (see: features --help)
   brighttest doctor --host <ip> [--json]             Check a device's capabilities and print exact fixes
   brighttest state get [--layer <l>] [--path <p>]    Read the app's published state from a device, masked; --studio reads via a running Studio (see: state --help)
+  brighttest state set --path <p> --value <json>     Change the running app's state (--dry-run to preview, --yes to confirm; see: state --help)
+  brighttest state snapshot [--out <file.json>]      Copy the app's state layers, masked (see: state --help)
   brighttest setup [--host <ip>] [--write]           Save a Roku as the project's default device (ROKU_HOST in .env)
   brighttest mcp                                     Serve e2e primitives to an AI agent over MCP stdio (see: mcp --help)
   brighttest devices                                 Discover Rokus on the network and cache one's credentials
@@ -1661,14 +1756,25 @@ async function runCommand(argv) {
           JSON.stringify({ error: { code: 'USAGE', message: messages.join('; '), data: null } }) + '\n',
         )
     }
-    if (sub !== 'get') {
-      const m = `unknown action "${sub}" (only "get" is available; see: brighttest state --help)`
+    if (sub !== 'get' && sub !== 'set' && sub !== 'snapshot') {
+      const m = `unknown action "${sub}" (use get, set or snapshot; see: brighttest state --help)`
       usageJson([m])
       console.error(`[brighttest state] ${m}`)
       return 2
     }
     for (const p of positionals) errors.push(`unexpected argument "${p}"`)
     o.studio = o.studio || o.studioUrl !== null
+    if (sub !== 'get') {
+      errors.push(...stateFlagErrors(sub, o))
+      if (errors.length) {
+        usageJson(errors)
+        return usageErrors('state', errors)
+      }
+      const wcfg = loadConfigOrExit(process.cwd(), null)
+      const w = require('../lib/state-write')
+      return await (sub === 'set' ? w.runSet(o, wcfg) : w.runSnapshot(o, wcfg))
+    }
+    errors.push(...stateFlagErrors('get', o))
     if (o.studio)
       for (const k of ['wait', 'as', 'purpose'])
         if (o[k] !== null) errors.push(`--${k} does not apply with --studio (no lease is taken)`)

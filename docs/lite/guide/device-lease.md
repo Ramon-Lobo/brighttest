@@ -27,6 +27,7 @@ their turn, across terminals, worktrees, agents and CI jobs on the **same machin
 | `brighttest e2e inspect` / `e2e record` | whole command |
 | `brighttest state get` | one ECP read of the app state (`--wait` defaults to `0`: busy exits `75`) |
 | `brighttest state get --studio`, `brighttest net list --studio` | nothing: they read the lease record and ask the Studio that holds the device (exit `69` when none does, `75` when a non-Studio holder does) |
+| `brighttest state set`, `brighttest state snapshot` | the one command: after the confirmation (or `--yes`), a lease around its own short-lived hub and the single command (`--wait` defaults to `0`); purpose is `state set <layer>:<path>` (path only) |
 | `brighttest net capture` | the whole capture (`--duration`, default `120s`, capped by `sessionMax`, or the wrapped command); `--wait` defaults to `0` |
 | `brighttest studio` | while you use it ([Studio](#studio)) |
 | `brighttest device with -- <cmd>` | any other command (`curl`, `npx rooibos`, a script) |

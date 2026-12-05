@@ -78,6 +78,20 @@ Three places show the published state.
   While [Studio](/guide/studio#read-studio-s-state-and-traffic-from-the-cli) holds the device, `npx brighttest state get --studio --host <ip>` reads through it with no lease
   (exit `69` no Studio holds the device, `75` something else does); agent node only.
 
+## Change state from the command line
+
+- **`state set` / `state snapshot`**: change or copy the running app's state from a shell. Needs an `instrument build --net` build and
+  `BRIGHTTEST_HUB_TOKEN`. Each takes a command lease, starts its own short-lived hub (no network proxy), waits up to `--connect-timeout`
+  (default `35s`; the app dials in every 0 to 31 s) for the app agent, runs one command, then stops and releases.
+  `state set --path user.tier --value '"premium"' --dry-run` shows the plan (no lease, nothing sent); then `--yes` (or answer `y` at the
+  prompt; without a terminal and without `--yes` it exits `2`). `--string`, `--value-file` (a secret never sits in argv), `--ops-file`
+  (atomic batch) and `--layer registry` (path `<section>.<key>`) are the other inputs. Gates: offline validation (a `<redacted:...>`
+  placeholder is refused), hub token, confirmation, lease, agent node (exit `3`). Never through Studio or another hub; only `set`,
+  `registry.write` and `snapshot`. `state snapshot` also takes `--name` (default `cli-<yyyymmdd-hhmmss>`), `--layer`, `--out` and `--force`. A value is never printed, except in the plan for an inline `--value` or `--string` no mask covers (use `--value-file` for secrets); agent error text is scrubbed of it, except strings under 4 characters (the plan otherwise shows `<type, N bytes>`; the audit line and lease purpose hold the
+  path only). No `restore`: `state snapshot --out <file>` writes a masked `{ "v": 1, "name", "layers" }` fixture that Studio loads, not a
+  full backup. Flow `setState` runs inside `e2e run`; MCP `app_state_set` relies on the client's permission prompt.
+  [CLI reference](/guide/cli-reference#brighttest-state-set).
+
 - **Studio**: a live **State** tab (read-only for this snapshot) next to Node/Tree/Selector, and, since every run
   frame captures the snapshot, an *App state at this step* panel in the run trace to scrub step by step.
 

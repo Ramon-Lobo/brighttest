@@ -94,7 +94,8 @@
     {
       "name": "testing-app-state",
       "files": [
-        "SKILL.md"
+        "SKILL.md",
+        "references/cli-state-writes.md"
       ]
     },
     {

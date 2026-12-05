@@ -85,6 +85,7 @@
     "schema": "brighttest-feature-tree/v1"
   },
   "flags": [
+    "--ack",
     "--agent",
     "--all",
     "--app",
@@ -93,6 +94,7 @@
     "--brownfield",
     "--check",
     "--config",
+    "--connect-timeout",
     "--content-id",
     "--coverage",
     "--cross-check",
@@ -150,8 +152,10 @@
     "--no-safety",
     "--no-sgnode",
     "--no-strict",
+    "--node",
     "--once",
     "--open",
+    "--ops-file",
     "--out",
     "--pass",
     "--password",
@@ -177,6 +181,7 @@
     "--skip-sgnode",
     "--status",
     "--strict",
+    "--string",
     "--studio",
     "--studio-url",
     "--subtype",
@@ -188,6 +193,8 @@
     "--update",
     "--uri",
     "--url",
+    "--value",
+    "--value-file",
     "--verbose",
     "--version",
     "--video",
@@ -399,6 +406,8 @@
     "skills uninstall",
     "skills update",
     "state get",
+    "state set",
+    "state snapshot",
     "studio"
   ]
 }
