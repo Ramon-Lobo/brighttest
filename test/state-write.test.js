@@ -246,6 +246,23 @@ describe('state set: --dry-run', () => {
 })
 
 describe('state set: the write path', () => {
+  it('a re-entrant lease with no --as or BRIGHTTEST_AGENT names the outer holder in the audit line', async () => {
+    const h = harness({ env: { BRIGHTTEST_HUB_TOKEN: TOKEN } })
+    const orig = h.deps.acquireForLane
+    h.deps.acquireForLane = async (a) => {
+      const got = await orig(a)
+      if (got.lease) got.lease.record = { holder: { agent: 'outer#7' } }
+      return got
+    }
+    const code = await runSet(
+      { layer: 'global', path: 'user.pin', value: '"x"', yes: true, json: true },
+      cfgMask,
+      h.deps,
+    )
+    expect(code).toBe(0)
+    expect(h.err.join('')).toMatch(/lease lease-12 as outer#7/)
+    expect(h.err.join('')).not.toContain('as unknown')
+  })
   it('--yes: command lease, state-only hub, one set command, audit line, nothing echoed', async () => {
     const h = harness()
     const code = await runSet(
