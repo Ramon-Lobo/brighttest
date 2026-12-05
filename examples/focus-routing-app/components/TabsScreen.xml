@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component name="TabsScreen" extends="Group">
+  <interface>
+    <field id="drift" type="boolean" value="false" />
+  </interface>
+  <script type="text/brightscript" uri="TabsScreen.brs" />
+  <script type="text/brightscript" uri="pkg:/components/Routing.brs" />
+  <children>
+    <Button id="tabA" text="Tab A" minWidth="200" translation="[0, 0]" />
+    <Button id="tabB" text="Tab B" minWidth="200" translation="[250, 0]" />
+    <!-- Only the active pane is parented here, so the other pane is not in the tree at all. -->
+    <Group id="paneHost" translation="[0, 120]" />
+  </children>
+</component>

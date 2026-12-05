@@ -1,5 +1,6 @@
 {
   "rootDir": ".",
   "sourceGlobs": ["manifest", "images/**/*", "source/**/*", "components/**/*"],
-  "stagingDir": ".brighttest"
+  "stagingDir": ".brighttest",
+  "e2e": { "screens": ["flows/screens"] }
 }

@@ -1,0 +1,131 @@
+{
+  "schema": "brighttest-screen/v1",
+  "name": "tabs-b",
+  "match": {
+    "present": ["paneB"]
+  },
+  "edges": [
+    {
+      "from": "tabB",
+      "key": "Up",
+      "to": null,
+      "ref": "components/TabsScreen.brs:56"
+    },
+    {
+      "from": "tabB",
+      "key": "Left",
+      "to": {
+        "screen": "tabs-a"
+      },
+      "ref": "components/TabsScreen.brs:50"
+    },
+    {
+      "from": "tabB",
+      "key": "Right",
+      "to": null,
+      "ref": "components/TabsScreen.brs:55"
+    },
+    {
+      "from": "tabB",
+      "key": "Down",
+      "to": "b1",
+      "ref": "components/TabsScreen.brs:10"
+    },
+    {
+      "from": "b1",
+      "key": "Up",
+      "to": "tabB",
+      "ref": "components/TabsScreen.brs:11"
+    },
+    {
+      "from": "b1",
+      "key": "Down",
+      "to": "b2",
+      "ref": "components/TabsScreen.brs:10"
+    },
+    {
+      "from": "b1",
+      "key": "Left",
+      "to": null,
+      "ref": "components/TabsScreen.brs:55"
+    },
+    {
+      "from": "b1",
+      "key": "Right",
+      "to": null,
+      "ref": "components/TabsScreen.brs:55"
+    },
+    {
+      "from": "b2",
+      "key": "Up",
+      "to": "b1",
+      "ref": "components/TabsScreen.brs:11"
+    },
+    {
+      "from": "b2",
+      "key": "Down",
+      "to": "b3",
+      "ref": "components/TabsScreen.brs:10"
+    },
+    {
+      "from": "b2",
+      "key": "Left",
+      "to": null,
+      "ref": "components/TabsScreen.brs:55"
+    },
+    {
+      "from": "b2",
+      "key": "Right",
+      "to": null,
+      "ref": "components/TabsScreen.brs:55"
+    },
+    {
+      "from": "b3",
+      "key": "Up",
+      "to": "b2",
+      "ref": "components/TabsScreen.brs:11"
+    },
+    {
+      "from": "b3",
+      "key": "Down",
+      "to": "b4",
+      "ref": "components/TabsScreen.brs:10"
+    },
+    {
+      "from": "b3",
+      "key": "Left",
+      "to": null,
+      "ref": "components/TabsScreen.brs:55"
+    },
+    {
+      "from": "b3",
+      "key": "Right",
+      "to": null,
+      "ref": "components/TabsScreen.brs:55"
+    },
+    {
+      "from": "b4",
+      "key": "Up",
+      "to": "b3",
+      "ref": "components/TabsScreen.brs:11"
+    },
+    {
+      "from": "b4",
+      "key": "Down",
+      "to": null,
+      "ref": "components/TabsScreen.brs:10"
+    },
+    {
+      "from": "b4",
+      "key": "Left",
+      "to": null,
+      "ref": "components/TabsScreen.brs:55"
+    },
+    {
+      "from": "b4",
+      "key": "Right",
+      "to": null,
+      "ref": "components/TabsScreen.brs:55"
+    }
+  ]
+}

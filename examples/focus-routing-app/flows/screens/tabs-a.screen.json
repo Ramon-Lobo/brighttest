@@ -1,0 +1,107 @@
+{
+  "schema": "brighttest-screen/v1",
+  "name": "tabs-a",
+  "match": {
+    "present": ["paneA"]
+  },
+  "edges": [
+    {
+      "from": "tabA",
+      "key": "Up",
+      "to": null,
+      "ref": "components/TabsScreen.brs:56"
+    },
+    {
+      "from": "tabA",
+      "key": "Right",
+      "to": {
+        "screen": "tabs-b"
+      },
+      "ref": "components/TabsScreen.brs:45"
+    },
+    {
+      "from": "tabA",
+      "key": "Left",
+      "to": null,
+      "ref": "components/TabsScreen.brs:55"
+    },
+    {
+      "from": "tabA",
+      "key": "Down",
+      "to": "a1",
+      "ref": "components/TabsScreen.brs:10"
+    },
+    {
+      "from": "a1",
+      "key": "Up",
+      "to": "tabA",
+      "ref": "components/TabsScreen.brs:11"
+    },
+    {
+      "from": "a1",
+      "key": "Down",
+      "to": "a2",
+      "ref": "components/TabsScreen.brs:10"
+    },
+    {
+      "from": "a1",
+      "key": "Left",
+      "to": null,
+      "ref": "components/TabsScreen.brs:55"
+    },
+    {
+      "from": "a1",
+      "key": "Right",
+      "to": null,
+      "ref": "components/TabsScreen.brs:55"
+    },
+    {
+      "from": "a2",
+      "key": "Up",
+      "to": "a1",
+      "ref": "components/TabsScreen.brs:11"
+    },
+    {
+      "from": "a2",
+      "key": "Down",
+      "to": "a3",
+      "ref": "components/TabsScreen.brs:10"
+    },
+    {
+      "from": "a2",
+      "key": "Left",
+      "to": null,
+      "ref": "components/TabsScreen.brs:55"
+    },
+    {
+      "from": "a2",
+      "key": "Right",
+      "to": null,
+      "ref": "components/TabsScreen.brs:55"
+    },
+    {
+      "from": "a3",
+      "key": "Up",
+      "to": "a2",
+      "ref": "components/TabsScreen.brs:11"
+    },
+    {
+      "from": "a3",
+      "key": "Down",
+      "to": null,
+      "ref": "components/TabsScreen.brs:10"
+    },
+    {
+      "from": "a3",
+      "key": "Left",
+      "to": null,
+      "ref": "components/TabsScreen.brs:55"
+    },
+    {
+      "from": "a3",
+      "key": "Right",
+      "to": null,
+      "ref": "components/TabsScreen.brs:55"
+    }
+  ]
+}
