@@ -19,6 +19,8 @@ brighttest features graph        dependency graph of an app's files and componen
 brighttest features check        validate a feature tree against its graph
 brighttest doctor                device capability check
 brighttest state get             read the app's published state from a device
+brighttest state set             change the running app's state (confirm, or --yes)
+brighttest state snapshot        copy the running app's state layers, masked
 brighttest setup                 save a Roku as the project default (ROKU_HOST in .env)
 brighttest mcp                   MCP stdio server for AI agents
 brighttest devices               discover Rokus, cache credentials
@@ -547,6 +549,62 @@ so an app that publishes only the legacy `__bt_state` node gives exit `3`. `--wa
 
 Extra exit codes with `--studio`: `69` no Studio holds the device (free, a simulator Studio, or Studio yielded it: run without `--studio`),
 `75` held by something that is not a Studio (or Studio lost it), `1` Studio unreachable, no instrument hub (`STUDIO_NO_HUB`) or an agent read that failed in Studio.
+
+## `brighttest state set`
+
+```text
+state set --path <dotted.path> (--value <json> | --string <text> | --value-file <file|->)
+          [--layer <global|scene|node|m|registry>] [--node <id>] [--ack <applied|reflected>]
+          [--dry-run] [--yes] [--json] [--connect-timeout <dur>]
+          [--host <ip>] [--ecp-port <n>] [--wait <dur>] [--as <agent>] [--purpose <text>]
+state set --ops-file <file|-> [--layer <name>] [--node <id>] [--ack <phase>] [same flags]
+```
+
+**This changes the running app.** It sends one command through an instrumented build: `set`, or `registry.write` for
+`--layer registry` (the path is `<section>.<key>`). `--ops-file` holds a JSON list of `{ "path", "value" }` applied as one
+atomic batch (not for the registry). The value is `--value` (strict JSON: `'"premium"'`, `3`, `true`, `'{"a":1}'`; text
+that is not JSON is exit `2` with a hint), `--string` (text) or `--value-file` (JSON from a file or stdin, so a secret
+never sits in argv, shell history or the lease record). A value that holds a `<redacted:...>` placeholder is refused
+(`REDACTED_VALUE`): it is a masked field, not a real value.
+
+Order of events: everything is validated offline first, then `--dry-run` prints the plan (host, layer, paths, each value
+as `<type, N bytes>`, the hub op, the equivalent `setState` flow step, whether `BRIGHTTEST_HUB_TOKEN` is set) and exits `0`
+with no lease, no device and no network. A value is shown in the plan only when no mask touches it and it did not come
+from `--value-file`. Without `--dry-run` the command needs `BRIGHTTEST_HUB_TOKEN` (the value the app was built with),
+then confirmation: pass `--yes`, or answer `y` at the prompt (stdin and stderr must be a terminal, otherwise exit `2`
+asking for `--yes`). It then takes a command lease (`--wait` defaults to `0`), checks that the app publishes the agent
+node (exit `3` if not), starts **its own** state-only hub (no net proxy: the app's network is not touched), waits up to
+`--connect-timeout` (default `35s`, at most `2m`) for the app agent to connect (the app dials in every 0 to 31 s),
+sends the one command (8 s ack limit), then stops the hub and releases the lease. Ctrl-C and SIGTERM end it the same way.
+It never goes through `--studio`, never attaches to another hub, and sends no op other than `set`, `registry.write` and
+`snapshot`; there is no restore, merge, callFunc or raw mode.
+
+A value is never printed, except in the plan (`--dry-run` and the prompt) for an inline `--value` or `--string` that no mask
+covers; use `--value-file` for secrets. Error text from the app is scrubbed of the value you wrote, but strings under 4
+characters are not scrubbed. One audit line goes to stderr (also with `--json`):
+`[brighttest] state set applied: host <ip>, layer global, path user.tier, value <string, 7 bytes>, ack applied, lease <id> as <agent>`. The lease purpose is
+`state set <layer>:<path>` (the path only), so `brighttest device log` keeps the trace. `--json` writes `{"ok":true,
+"op","layer","path"|"paths","ack","host"}`; an error is `{"error":{"code","message","data"}}`.
+Exit `0` applied, `1` cancelled at the prompt or failed (ack timeout, agent unreachable or gone, hub failure, the app
+refused the value), `2` usage or validation (placeholder, missing token, no terminal without `--yes`, `--studio`),
+`3` app not instrumented, `75` device busy, `77` lease lost, `78` lease directory unusable, `130`/`143` interrupted (the
+command may or may not have been applied).
+
+## `brighttest state snapshot`
+
+```text
+state snapshot [--name <name>] [--layer <name>] [--out <file.json>] [--force] [--json]
+               [--connect-timeout <dur>] [--host <ip>] [--ecp-port <n>] [--wait <dur>] [--as <agent>] [--purpose <text>]
+```
+
+Takes a named snapshot through the agent and prints the layers, masked like `state get` (sensitive keys and
+`instrument.state.redact.paths` show as `<redacted:key>`) and capped at 128 KB after masking (`APP_STATE_TOO_LARGE`,
+exit `1`, nothing truncated or written; narrow with `--layer`). It does not change the app, so there is no prompt. It
+needs the same token, command lease, own hub and connect wait as `state set`. `--out <file>` also writes
+`{ "v": 1, "name", "layers" }` (owner-only, masked, so not a full backup; Studio's fixture loader reads it, for example
+under `fixtures/state/`). An existing file is refused unless `--force`; a symlink or directory is always refused. `--name`
+defaults to `cli-<yyyymmdd-hhmmss>` (letters, digits, `_ - .`). The snapshot lives only for the command, so nothing can
+be restored from it. Exit codes as `state set`.
 
 ## `brighttest issue`
 

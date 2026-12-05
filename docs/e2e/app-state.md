@@ -82,6 +82,38 @@ It is the command-line twin of the MCP `app_state_get` tool: same read, same mas
 When [Studio](/guide/studio#read-studio-s-state-and-traffic-from-the-cli) already holds the device, `npx brighttest state get --studio --host <ip>` reads the same view through it, with no lease of its own
 (exit `69` when no Studio holds the device, `75` when something else does). Studio reads the `__bt_agent` node only.
 
+## Change state from the command line
+
+`state set` changes the running app's state and `state snapshot` copies it, from a shell, with no flow, Studio or MCP
+client. Both need an instrumented build made with `instrument build --net` and `BRIGHTTEST_HUB_TOKEN` set to the value the
+app was built with. Each takes a command lease, starts its own short-lived hub (no network proxy, so the app's traffic is
+untouched), waits for the app agent to connect (up to `--connect-timeout`, default `35s`; the app dials in every 0 to 31 s),
+runs one command, and stops the hub and releases the lease.
+
+```bash
+npx brighttest state set --path user.tier --value '"premium"' --dry-run     # the plan; nothing is sent
+npx brighttest state set --path user.tier --value '"premium"' --yes         # apply (or answer y at the prompt)
+npx brighttest state set --layer registry --path prefs.theme --string dark --yes
+npx brighttest state set --path auth.session --value-file secret.json --yes # the value never sits in argv
+npx brighttest state set --ops-file changes.json --yes                      # [{ "path", "value" }, ...] atomically
+npx brighttest state snapshot --name before --out fixtures/state/before.json
+```
+
+The gates: the value is validated offline (a `<redacted:...>` placeholder is refused), `--dry-run` stops before the lease,
+`BRIGHTTEST_HUB_TOKEN` must be set, a terminal prompt or `--yes` is required (without a terminal, exit `2`), the device
+lease is held for the command, and the app must publish the agent node (exit `3`). It never goes through Studio, never
+joins another hub, and can only send `set`, `registry.write` (for `--layer registry`) and `snapshot`. A value is never
+printed, except in the plan (`--dry-run` and the prompt) for an inline `--value` or `--string` that no mask covers; use
+`--value-file` for secrets, which is never shown. The audit line on stderr and the lease purpose hold the path only.
+Error text from the app is scrubbed of the value you wrote, but strings under 4 characters are not scrubbed. Use `--dry-run`
+first, then `--yes`.
+
+There is deliberately no `restore`: a snapshot lives only for its command, and `--out` writes a masked copy (the
+`{ "v": 1, "name", "layers" }` fixture shape that Studio loads), which is not a full backup, so it could not put secrets
+back. Differences from the other writers: the `setState` flow step runs inside `e2e run` on that run's hub; the MCP
+`app_state_set` tool runs on the session window and relies on the MCP client's permission prompt; the CLI asks for its own
+confirmation. See the [CLI reference](/guide/cli-reference#brighttest-state-set).
+
 **Studio** shows it two ways: a live **State** tab (the inspector, read only for this snapshot) next to Node/Tree/Selector, and — because every run
 frame captures the snapshot — an *App state at this step* panel in the run trace, so you can scrub the
 timeline and watch state change step by step.

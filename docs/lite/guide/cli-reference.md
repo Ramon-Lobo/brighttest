@@ -475,6 +475,36 @@ state get --studio [--studio-url <url>] [--layer <name>] [--path <dotted.path>] 
 - `--wait`, `--as` and `--purpose` are refused (exit `2`).
 - Extra exit codes: `69` no Studio holds the device (free, simulator Studio, or yielded), `75` held by a non-Studio or lost, `1` Studio unreachable, no hub (`STUDIO_NO_HUB`) or a failed agent read.
 
+## `brighttest state set`
+
+**Changes the running app** through an instrumented build: one `set` (or `registry.write` for `--layer registry`, path `<section>.<key>`), or an atomic `--ops-file` batch ([app state](/e2e/app-state#change-state-from-the-command-line)).
+
+```text
+state set --path <dotted.path> (--value <json> | --string <text> | --value-file <file|->)
+          [--layer <global|scene|node|m|registry>] [--node <id>] [--ack <applied|reflected>]
+          [--dry-run] [--yes] [--json] [--connect-timeout <dur>]
+          [--host <ip>] [--ecp-port <n>] [--wait <dur>] [--as <agent>] [--purpose <text>]
+state set --ops-file <file|-> [--layer <name>] [--node <id>] [--ack <phase>] [same flags]
+```
+
+- `--value` is strict JSON; text that is not JSON is exit `2` (use `--string`). `--value-file` reads JSON from a file or stdin so a secret never sits in argv. A `<redacted:...>` placeholder is refused (`REDACTED_VALUE`).
+- Validated offline first. `--dry-run` prints the plan (host, layer, paths, value types and sizes, hub op, the `setState` step) and exits `0`: no lease, no device, no network. A value is shown only when no mask touches it and it did not come from `--value-file`.
+- Needs `BRIGHTTEST_HUB_TOKEN`, then confirmation: `--yes` or `y` at the prompt (a terminal is required, else exit `2`). Then a command lease (`--wait` defaults to `0`), the agent-node check (exit `3`), its own state-only hub (no net proxy), a wait of up to `--connect-timeout` (default `35s`, at most `2m`; the app dials in every 0 to 31 s) for the app agent, one command (8 s ack limit), then hub stopped and lease released. Ctrl-C and SIGTERM end it the same way.
+- Never through `--studio`, never another hub, only `set`, `registry.write` and `snapshot`; no restore, merge, callFunc or raw mode.
+- A value is never printed, except in the plan for an inline `--value` or `--string` no mask covers; use `--value-file` for secrets. Agent error text is scrubbed of it, except strings under 4 characters. One audit line on stderr: `state set applied: host, layer, path, value <type, N bytes>, ack, lease, agent`. Lease purpose: `state set <layer>:<path>` (path only; see `device log`). `--json`: `{"ok":true,"op","layer","path"|"paths","ack","host"}`.
+- Exit `0` applied, `1` cancelled or failed, `2` usage or validation, `3` not instrumented, `75` busy, `77` lease lost, `78` lease directory, `130`/`143` interrupted (may or may not have applied).
+
+## `brighttest state snapshot`
+
+```text
+state snapshot [--name <name>] [--layer <name>] [--out <file.json>] [--force] [--json]
+               [--connect-timeout <dur>] [--host <ip>] [--ecp-port <n>] [--wait <dur>] [--as <agent>] [--purpose <text>]
+```
+
+- Takes a named snapshot and prints the layers masked like `state get`, capped at 128 KB after masking (`APP_STATE_TOO_LARGE`, exit `1`, nothing written; narrow with `--layer`). No prompt: the app is not changed. Same token, lease, own hub and connect wait as `state set`.
+- `--out <file>` writes `{ "v": 1, "name", "layers" }` (owner-only, masked, not a full backup; Studio's fixture loader reads it, for example under `fixtures/state/`). An existing file is refused unless `--force`; a symlink or directory is always refused. `--name` defaults to `cli-<yyyymmdd-hhmmss>`.
+- The snapshot lives only for the command: there is nothing to restore. Exit codes as `state set`.
+
 ## `brighttest issue`
 
 Prepare text for a public issue. Local only: files or stdin (`-`, default) in, files or stdout out; no network, device or lease.
