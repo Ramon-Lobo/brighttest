@@ -36,9 +36,10 @@ Things to know:
   before the first press, reading the screen again then. If the screen changed, it stops with exit `2`.
 - **Refusals.** It refuses (exit `2`) when the app is not in front (`--app`, default `dev`), a system dialog is in
   front, or nothing is focused.
-- **Name.** Without `--name`, the map is named after the id of the screen's outermost visible node, which is the name
-  `e2e screens check --host` matches. With `--name <name>` your name is kept as given. A name is lowercase letters,
-  digits and dashes; if the outer node id is not a valid name, `learn` refuses before pressing and asks for `--name`.
+- **Name.** Without `--name`, the map is named after the id of the outermost visible node with an id, below the Scene
+  (the focused node itself when it has no such ancestor). That is also the name `e2e screens check --host` matches, and
+  it is the same with or without `--via`. With `--name <name>` your name is kept as given. A name is lowercase letters,
+  digits and dashes; if that id is not a valid name, `learn` refuses before pressing and asks for `--name`.
 - **Where it goes.** `<first e2e.screens folder>/<name>.screen.json`, else `flows/screens/<name>.screen.json`. `--out <file>`
   picks another path.
 - **Overwrite and clashes.** It never replaces a file without `--force`. It also refuses (exit `2`) when another map in
@@ -283,8 +284,9 @@ brighttest e2e screens learn --host 192.168.0.50 --update flows/screens/demo-men
 
 - **`check --host`** reads the tree once under the lease (no key presses, no Home presses). It reports which map
   recognises the screen now and which of its refs do not resolve. Recognition there is by name only: a map is
-  recognised when its name is the id of the outermost visible node above the focused one. The full match rules are not
-  applied yet. Put the device on the screen first. Maps are the ones named, else the `e2e.screens` setting, else
+  recognised when its name is the id of the outermost visible node with an id, below the Scene. The full match rules are
+  not applied yet. Because only the name is compared, a pane-level id can match broadly: a pane that stays in the tree
+  keeps its id there after focus moves, so a map named after that id can match more than one screen. Put the device on the screen first. Maps are the ones named, else the `e2e.screens` setting, else
   `flows/screens/`.
 - **`learn --update <file>`** explores the screen again and prints the diff against that map. It writes only with
   `--force`. Without `--name` the name in the file is used, and that file never counts as a name clash. Edges the file
