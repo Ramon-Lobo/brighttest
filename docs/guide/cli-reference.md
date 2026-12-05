@@ -54,7 +54,7 @@ feature; nothing on this page is a claim of device verification.
 | `--host <ip>` (also `ip:pw`) | Device IP. Else `ROKU_HOST`, a project `.env`, then the device cache. Device commands take the cached device only when exactly one is cached; with several, pass `--host` or run `brighttest setup`. `doctor` is the exception: it warns and uses the last one |
 | `--password <pw>` (`--pass`) | Dev password. Else `ROKU_PASSWORD`, the device cache |
 | `--lcov [path]` | Write LCOV (default `coverage/lcov.info`); headless `--coverage` and device lanes |
-| `--junit <path>` | Write JUnit XML (headless lanes) |
+| `--junit <path>` | Write JUnit XML (headless lanes). An unwritable path exits 1 with a typed line |
 | `--timeout <sec>` | Overall watchdog (headless 300 s, device 900 s by default) |
 | `--idle-timeout <sec>` | Device idle watchdog: abort after this many seconds with no device output (default 120, `0` disables; config `deviceIdleTimeout`; the flag wins). See [troubleshooting](/guide/troubleshooting#device-run-aborted-no-device-output-for-ns-idle-watchdog) |
 | `--net-record [file]` | Headless only: pass requests through to `instrument.net.upstreamHosts` and record a HAR (default `.brighttest/net/<run>.har`) |
@@ -69,7 +69,7 @@ feature; nothing on this page is a claim of device verification.
 Exit codes: `0` all tests passed, `1` a failure (including a crashed test, a device run with no result line, a
 timeout or idle abort), `2` usage or engine-resolution error (an unreadable `brighttest.json` currently exits 1; a `--config` path that does not exist is ignored and the defaults are used), `3` a headless coverage run whose tests all passed but whose coverage step failed (no LCOV; see
 [the troubleshooting entry](/guide/troubleshooting#headless-coverage-says-coverage-step-failed)), and the lease codes `75`, `77`, `78`
-([device lease](/guide/device-lease#exit-codes)). The engine build is chosen by `BRIGHTTEST_ENGINES`
+([device lease](/guide/device-lease#exit-codes)). A report file that cannot be written (for example a path under a plain file) prints `[brighttest <lane>] could not write --junit <path>: <reason>` (or `--lcov`) on stderr and makes a passing run exit `1`; it never changes a lease exit code (`75`, `77`, `78`) or an existing failure code. The engine build is chosen by `BRIGHTTEST_ENGINES`
 (`auto|patched|stock|<package>`) or `engines` in `brighttest.json`; the environment wins. A package name of the other engine kind picks the same flavor of this kind.
 
 Engine heap: the headless scene, coverage and cross-check lanes start the engine with `--max-old-space-size` set to
@@ -204,7 +204,7 @@ e2e screens learn --name <n> capture a draft screen map from the device with arr
 | `--no-hygiene` | run | Skip the Home x2 press after taking the lease |
 | `--fail-on-skip` | run | Exit 1 if a flow or step was skipped by `requires:` |
 | `--save-learned` | run | Write draft screen maps from the focus moves of the run (drafts only, never overwrites a map; default off) |
-| `--junit <file>` | run | JUnit XML, one suite per flow file; exit codes unchanged |
+| `--junit <file>` | run | JUnit XML, one suite per flow file; exit codes unchanged, except an unwritable path exits 1 with a typed line |
 | `-o`, `--out <file>` | record, inspect, stamp | Where the scaffold, appended assertion, or stamped copy goes |
 | `--no-enter-at-prompt` | record | Enter at the `t` text or `p` screenshot-name prompt only ends the answer; no Select press is sent to the device (default: an empty answer's Enter is also sent as Select) |
 | `--id`, `--subtype`, `--text`, `--text-contains` (`--textContains`), `--uri`, `--index <n>`, `--focused` | inspect | Narrow to one node (AND); prints every field and suggested assertions |
@@ -214,7 +214,7 @@ e2e screens learn --name <n> capture a draft screen map from the device with arr
 | `--no-lease` | device actions | Skip the lease (warns, audited; not for agents) |
 
 Unknown flags to `e2e` are ignored without a message, so check spelling. Exit codes for `run`: `0` all passed, `1` a flow
-failed (also `--fail-on-skip` with a skip, or no flow ran), `2` usage or device-setup error, `75`, `77`, `78` the [device lease exit codes](/guide/device-lease#exit-codes).
+failed (also `--fail-on-skip` with a skip, or no flow ran, or `--junit` pointing at a path that cannot be written), `2` usage or device-setup error, `75`, `77`, `78` the [device lease exit codes](/guide/device-lease#exit-codes), which an unwritable `--junit` never replaces.
 `lint` exits 0 with warnings. See the [flow reference](/e2e/flows), [authoring](/e2e/authoring) and
 [scaling and CI](/e2e/scaling).
 

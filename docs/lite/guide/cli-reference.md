@@ -41,7 +41,7 @@ brighttest --cross-check --host <ip> --password <pw>   headless plus device, dif
 | `--host <ip>` (or `ip:pw`) | Else `ROKU_HOST`, project `.env`, device cache. Several cached and none chosen is an error, not a guess |
 | `--password <pw>` (`--pass`) | Else `ROKU_PASSWORD`, the cache |
 | `--lcov [path]` | LCOV (default `coverage/lcov.info`); `--coverage` and device lanes |
-| `--junit <path>` | JUnit XML (headless lanes) |
+| `--junit <path>` | JUnit XML (headless lanes). An unwritable path exits 1 with a typed line |
 | `--timeout <sec>` | Overall watchdog (headless 300 s, device 900 s) |
 | `--idle-timeout <sec>` | Abort after this long with no device output (default 120, `0` off; config `deviceIdleTimeout`, flag wins). See [troubleshooting](/guide/troubleshooting#device-run-aborted-no-device-output-for-ns-idle-watchdog) |
 | `--net-record [file]` | Headless: pass requests to `instrument.net.upstreamHosts`, record a HAR (default `.brighttest/net/<run>.har`) |
@@ -57,7 +57,7 @@ brighttest --cross-check --host <ip> --password <pw>   headless plus device, dif
 The two net flags or `--instrument` with `--device` or `--cross-check` exit 2. `--instrument` with `--no-sgnode` on the default lane also exits 2.
 :::
 
-**Exit codes:** `0` all passed · `1` a failure (crashed test, device run with no result line, timeout, idle abort; also an unreadable `brighttest.json`) · `2` usage or engine-resolution error (a `--config` path that does not exist is ignored, defaults used) · `3` headless coverage: all tests passed but the coverage step failed, no LCOV ([details](/guide/troubleshooting#headless-coverage-says-coverage-step-failed)) · `75`, `77`, `78` [lease codes](/guide/device-lease#exit-codes).
+**Exit codes:** `0` all passed · `1` a failure (crashed test, device run with no result line, timeout, idle abort; also an unreadable `brighttest.json`) · `2` usage or engine-resolution error (a `--config` path that does not exist is ignored, defaults used) · `3` headless coverage: all tests passed but the coverage step failed, no LCOV ([details](/guide/troubleshooting#headless-coverage-says-coverage-step-failed)) · `75`, `77`, `78` [lease codes](/guide/device-lease#exit-codes). An unwritable `--junit` or `--lcov` path prints a typed line and makes a passing run exit 1; it never replaces a lease code.
 
 - **Engines:** `BRIGHTTEST_ENGINES` (`auto|patched|stock|<package>`) or `engines` in `brighttest.json`; the environment wins. A package of the other engine kind picks the same flavor of this kind.
 - **Engine heap:** `engineHeapMb` (integer MB, at least 256) sets `--max-old-space-size` for headless scene, coverage and cross-check. Default: min(8192, 3/4 of memory), floor 512; with `--coverage`, per worker isolate: half of 3/4 of memory, at least 4096, at most 8192 and 3/4 of memory (7.9 GB machine: 4096; 16 GB: 6144; 24 GB or more: 8192). The fast headless lane keeps the engine default unless set. Bad value: exit 2 (headless only).
@@ -182,7 +182,7 @@ e2e screens learn [--name <n>] capture a draft screen map from the device with a
 | `--no-hygiene` | run | Skip Home x2 after the lease |
 | `--fail-on-skip` | run | Exit 1 on a `requires:` skip |
 | `--save-learned` | run | Write draft screen maps from the run's focus moves (drafts only, never overwrites; default off) |
-| `--junit <file>` | run | One suite per flow file; exit codes unchanged |
+| `--junit <file>` | run | One suite per flow file; exit codes unchanged, except an unwritable path exits 1 with a typed line |
 | `-o`, `--out <file>` | record, inspect, stamp | Scaffold, appended assertion or stamped copy |
 | `--no-enter-at-prompt` | record | Enter at the `t` or `p` prompt only ends the answer; no Select is sent to the device (default: an empty answer's Enter is also sent as Select) |
 | `--id`, `--subtype`, `--text`, `--text-contains` (`--textContains`), `--uri`, `--index <n>`, `--focused` | inspect | Narrow to one node (AND); prints fields and suggested assertions |
@@ -195,7 +195,7 @@ e2e screens learn [--name <n>] capture a draft screen map from the device with a
 `e2e` ignores unknown flags without a message. Check spelling.
 :::
 
-**Exit codes (`run`):** `0` passed · `1` a flow failed (also `--fail-on-skip` with a skip, or no flow ran) · `2` usage or device setup · `75`, `77`, `78` [lease](/guide/device-lease#exit-codes). `lint` exits 0 with warnings.
+**Exit codes (`run`):** `0` passed · `1` a flow failed (also `--fail-on-skip` with a skip, no flow ran, or an unwritable `--junit` path) · `2` usage or device setup · `75`, `77`, `78` [lease](/guide/device-lease#exit-codes). `lint` exits 0 with warnings.
 
 ### `e2e screens check`
 

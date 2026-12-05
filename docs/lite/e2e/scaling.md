@@ -82,7 +82,7 @@ Each entry launches with `{ contentId, mediaType }` (overriding the flow's launc
 
 ## JUnit output
 
-`e2e run --junit <file>` writes JUnit XML beside the console output. Exit codes do not change.
+`e2e run --junit <file>` writes JUnit XML beside the console output. Exit codes do not change, except that a path that cannot be written prints `could not write --junit <file>: <reason>` on stderr and exits 1 (a lease code stays as it is).
 
 | Result | XML |
 |---|---|
