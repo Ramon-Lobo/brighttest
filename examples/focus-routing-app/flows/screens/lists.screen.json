@@ -1,0 +1,99 @@
+{
+  "schema": "brighttest-screen/v1",
+  "name": "lists",
+  "match": {
+    "present": ["plainList", "wrapList"]
+  },
+  "edges": [
+    {
+      "from": "navA",
+      "key": "Up",
+      "to": null,
+      "ref": "components/ListsScreen.brs:30"
+    },
+    {
+      "from": "navA",
+      "key": "Down",
+      "to": "navB",
+      "ref": "components/ListsScreen.brs:8"
+    },
+    {
+      "from": "navA",
+      "key": "Left",
+      "to": null,
+      "ref": "components/ListsScreen.brs:30"
+    },
+    {
+      "from": "navA",
+      "key": "Right",
+      "to": "plainList",
+      "ref": "components/ListsScreen.brs:10"
+    },
+    {
+      "from": "navB",
+      "key": "Up",
+      "to": "navA",
+      "ref": "components/ListsScreen.brs:9"
+    },
+    {
+      "from": "navB",
+      "key": "Down",
+      "to": "navC",
+      "ref": "components/ListsScreen.brs:8"
+    },
+    {
+      "from": "navB",
+      "key": "Left",
+      "to": null,
+      "ref": "components/ListsScreen.brs:30"
+    },
+    {
+      "from": "navB",
+      "key": "Right",
+      "to": "plainList",
+      "ref": "components/ListsScreen.brs:10"
+    },
+    {
+      "from": "navC",
+      "key": "Up",
+      "to": "navB",
+      "ref": "components/ListsScreen.brs:9"
+    },
+    {
+      "from": "navC",
+      "key": "Down",
+      "to": null,
+      "ref": "components/ListsScreen.brs:30"
+    },
+    {
+      "from": "navC",
+      "key": "Left",
+      "to": null,
+      "ref": "components/ListsScreen.brs:30"
+    },
+    {
+      "from": "navC",
+      "key": "Right",
+      "to": "plainList",
+      "ref": "components/ListsScreen.brs:10"
+    },
+    {
+      "from": "plainList",
+      "key": "Left",
+      "to": "navA",
+      "ref": "components/ListsScreen.brs:11"
+    },
+    {
+      "from": "plainList",
+      "key": "Right",
+      "to": "wrapList",
+      "ref": "components/ListsScreen.brs:10"
+    },
+    {
+      "from": "wrapList",
+      "key": "Left",
+      "to": "plainList",
+      "ref": "components/ListsScreen.brs:11"
+    }
+  ]
+}

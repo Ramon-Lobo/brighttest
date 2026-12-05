@@ -1,0 +1,202 @@
+{
+  "schema": "brighttest-screen/v1",
+  "name": "memory",
+  "match": {
+    "present": ["memTop", "memBottom"]
+  },
+  "complete": true,
+  "edges": [
+    {
+      "from": "navA",
+      "key": "Up",
+      "to": null,
+      "ref": "components/MemoryScreen.brs:32"
+    },
+    {
+      "from": "navA",
+      "key": "Down",
+      "to": "navB",
+      "ref": "components/MemoryScreen.brs:11"
+    },
+    {
+      "from": "navA",
+      "key": "Left",
+      "to": null,
+      "ref": "components/MemoryScreen.brs:32"
+    },
+    {
+      "from": "navA",
+      "key": "Right",
+      "to": ["memA", "memB", "memC"],
+      "ref": "components/MemoryScreen.brs:13"
+    },
+    {
+      "from": "navB",
+      "key": "Up",
+      "to": "navA",
+      "ref": "components/MemoryScreen.brs:12"
+    },
+    {
+      "from": "navB",
+      "key": "Down",
+      "to": "navC",
+      "ref": "components/MemoryScreen.brs:11"
+    },
+    {
+      "from": "navB",
+      "key": "Left",
+      "to": null,
+      "ref": "components/MemoryScreen.brs:32"
+    },
+    {
+      "from": "navB",
+      "key": "Right",
+      "to": ["memA", "memB", "memC"],
+      "ref": "components/MemoryScreen.brs:13"
+    },
+    {
+      "from": "navC",
+      "key": "Up",
+      "to": "navB",
+      "ref": "components/MemoryScreen.brs:12"
+    },
+    {
+      "from": "navC",
+      "key": "Down",
+      "to": null,
+      "ref": "components/MemoryScreen.brs:32"
+    },
+    {
+      "from": "navC",
+      "key": "Left",
+      "to": null,
+      "ref": "components/MemoryScreen.brs:32"
+    },
+    {
+      "from": "navC",
+      "key": "Right",
+      "to": ["memA", "memB", "memC"],
+      "ref": "components/MemoryScreen.brs:13"
+    },
+    {
+      "from": "memTop",
+      "key": "Up",
+      "to": null,
+      "ref": "components/MemoryScreen.brs:32"
+    },
+    {
+      "from": "memTop",
+      "key": "Down",
+      "to": ["memA", "memB", "memC"],
+      "ref": "components/MemoryScreen.brs:11"
+    },
+    {
+      "from": "memTop",
+      "key": "Left",
+      "to": null,
+      "ref": "components/MemoryScreen.brs:32"
+    },
+    {
+      "from": "memTop",
+      "key": "Right",
+      "to": null,
+      "ref": "components/MemoryScreen.brs:13"
+    },
+    {
+      "from": "memA",
+      "key": "Up",
+      "to": "memTop",
+      "ref": "components/MemoryScreen.brs:12"
+    },
+    {
+      "from": "memA",
+      "key": "Down",
+      "to": "memBottom",
+      "ref": "components/MemoryScreen.brs:11"
+    },
+    {
+      "from": "memA",
+      "key": "Left",
+      "to": "navA",
+      "ref": "components/MemoryScreen.brs:14"
+    },
+    {
+      "from": "memA",
+      "key": "Right",
+      "to": "memB",
+      "ref": "components/MemoryScreen.brs:13"
+    },
+    {
+      "from": "memB",
+      "key": "Up",
+      "to": "memTop",
+      "ref": "components/MemoryScreen.brs:12"
+    },
+    {
+      "from": "memB",
+      "key": "Down",
+      "to": "memBottom",
+      "ref": "components/MemoryScreen.brs:11"
+    },
+    {
+      "from": "memB",
+      "key": "Left",
+      "to": "memA",
+      "ref": "components/MemoryScreen.brs:14"
+    },
+    {
+      "from": "memB",
+      "key": "Right",
+      "to": "memC",
+      "ref": "components/MemoryScreen.brs:13"
+    },
+    {
+      "from": "memC",
+      "key": "Up",
+      "to": "memTop",
+      "ref": "components/MemoryScreen.brs:12"
+    },
+    {
+      "from": "memC",
+      "key": "Down",
+      "to": "memBottom",
+      "ref": "components/MemoryScreen.brs:11"
+    },
+    {
+      "from": "memC",
+      "key": "Left",
+      "to": "memB",
+      "ref": "components/MemoryScreen.brs:14"
+    },
+    {
+      "from": "memC",
+      "key": "Right",
+      "to": null,
+      "ref": "components/MemoryScreen.brs:32"
+    },
+    {
+      "from": "memBottom",
+      "key": "Up",
+      "to": ["memA", "memB", "memC"],
+      "ref": "components/MemoryScreen.brs:12"
+    },
+    {
+      "from": "memBottom",
+      "key": "Down",
+      "to": null,
+      "ref": "components/MemoryScreen.brs:32"
+    },
+    {
+      "from": "memBottom",
+      "key": "Left",
+      "to": null,
+      "ref": "components/MemoryScreen.brs:32"
+    },
+    {
+      "from": "memBottom",
+      "key": "Right",
+      "to": null,
+      "ref": "components/MemoryScreen.brs:13"
+    }
+  ]
+}

@@ -1,0 +1,33 @@
+{
+  "schema": "brighttest-screen/v1",
+  "name": "keyboard",
+  "match": {
+    "present": ["kb", "kbDone"]
+  },
+  "edges": [
+    {
+      "from": "kbDone",
+      "key": "Up",
+      "to": "kb",
+      "ref": "components/KeyboardScreen.brs:10"
+    },
+    {
+      "from": "kbDone",
+      "key": "Down",
+      "to": null,
+      "ref": "components/KeyboardScreen.brs:29"
+    },
+    {
+      "from": "kbDone",
+      "key": "Left",
+      "to": null,
+      "ref": "components/KeyboardScreen.brs:29"
+    },
+    {
+      "from": "kbDone",
+      "key": "Right",
+      "to": null,
+      "ref": "components/KeyboardScreen.brs:29"
+    }
+  ]
+}
