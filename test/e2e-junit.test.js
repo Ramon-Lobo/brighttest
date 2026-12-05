@@ -120,6 +120,15 @@ describe('e2e run --junit', () => {
 })
 
 describe('junit builder', () => {
+  it('does not repeat a code the message already leads with', () => {
+    const rec = (code, message) => ({ suite: 's', name: 'n', status: 'failed', code, message })
+    const drift = buildJunit([rec('ROUTE_DRIFT', 'ROUTE_DRIFT: focus: moved')])
+    expect(drift).toContain('message="ROUTE_DRIFT: focus: moved"')
+    expect(drift).not.toContain('ROUTE_DRIFT: ROUTE_DRIFT')
+    expect(drift).toContain('type="ROUTE_DRIFT"')
+    expect(buildJunit([rec('KEY_NOT_ALLOWED', 'bad key')])).toContain('message="KEY_NOT_ALLOWED: bad key"')
+  })
+
   it('escapes special characters in names and messages', () => {
     expect(esc('a<b>&"c\'')).toBe('a&lt;b&gt;&amp;&quot;c&apos;')
     const xml = buildJunit([

@@ -396,7 +396,7 @@ A (node, key) pair the map does not list gets a geometry edge. Routes are compar
 A press that contradicts the recognised map fails the step at once (no retry):
 
 ```text
-focus: screen map drift in flows/screens/demo-menu.screen.json /edges/1 (screen "demo-menu"):
+ROUTE_DRIFT: focus: screen map drift in flows/screens/demo-menu.screen.json /edges/1 (screen "demo-menu"):
 settingsTile + Down should not move focus, but focus moved to #aboutTile (press 3 of the route to #aboutTile).
 Update the entry, re-learn the screen (e2e screens learn --update), or remove it.
 ```
