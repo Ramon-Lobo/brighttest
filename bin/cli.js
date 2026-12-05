@@ -409,7 +409,7 @@ brighttest net list --studio [--studio-url <url>] [--method <m>] [--url <glob>] 
   printed: an NDJSON row that carries a body is refused, a HAR's bodies are ignored. There is no raw mode.
   list --studio reads the live rows from the Studio on this machine that already holds the device (no file, no
   lease, nothing started): the newest rows without bodies, masked by Studio and again here, filtered here; --limit is 1
-  to 500 (default 500) and output over 128 KB is refused (narrow with --limit or filters). --studio-url
+  to 500 (default 100, the newest rows) and output over 128 KB is refused (narrow with --limit or filters). --studio-url
   (http://127.0.0.1:<port>, localhost or [::1] only) implies --studio. Not with a file, --wait, --as or --purpose,
   and only on net list.
   Exit codes: 0 ok, 1 file unreadable, of unknown shape or with bodies, or no such row (with --studio: Studio

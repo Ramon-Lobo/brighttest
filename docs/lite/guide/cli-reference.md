@@ -355,7 +355,7 @@ net list --studio [--studio-url <url>] [--method <m>] [--url <glob>] [--status <
 ```
 
 - Reads live rows from the [Studio](/guide/studio#read-studio-s-state-and-traffic-from-the-cli) on this machine that holds the device. No file, lease or token; GET requests only; nothing started.
-- No bodies. Masked by Studio and again here (project `instrument.net.redact`). Filters apply here; `--limit` is 1 to 500 (default 500). No raw mode.
+- No bodies. Masked by Studio and again here (project `instrument.net.redact`). Filters apply here; `--limit` is 1 to 500; the default is the newest 100 rows (with filters, the newest 100 matches). No raw mode.
 - Stderr header: `via Studio :8700, 37 of 412 requests, hellos agent 1 / net 3`; a hint when `netHellos` is `0`. Over 128 KB: `NET_OUTPUT_TOO_LARGE`, exit `1`.
 - `--studio-url` (`http://127.0.0.1:<port>`, `localhost` or `[::1]`) implies `--studio`. Not with a file, `--wait`, `--as` or `--purpose`, and only on `net list` (exit `2`).
 - Extra exit codes: `69` no Studio holds the device (free, simulator Studio, or yielded; run without `--studio`), `75` held by a non-Studio (holder named) or lost, `78` lease dir, `1` Studio unreachable or no hub.
