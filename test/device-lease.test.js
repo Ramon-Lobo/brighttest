@@ -436,6 +436,24 @@ describe('acquire / release', () => {
     expect(line).not.toContain('S3CRET')
     a.release()
   })
+
+  it('prints a wait line even when a short wait is used up by a slow first round', async () => {
+    const a = await acquire(opts({ agent: 'device-qa#1', purpose: 'e2e run' }))
+    const snaps = []
+    const slow = opts({ pid: 1002, waitMs: 100, onWait: (s) => snaps.push(s) })
+    const baseSleep = slow.sleep
+    slow.sleep = async (ms) => {
+      await baseSleep(ms)
+      clock.t += 5000 // the first round alone outlasts the whole wait
+    }
+    await expect(acquire(slow)).rejects.toMatchObject({
+      code: 'TIMEOUT',
+      message: expect.stringMatching(/gave up waiting for .* after \d/),
+    })
+    expect(snaps).toHaveLength(1)
+    expect(formatWaitLine(snaps[0], { waitUntil: snaps[0].waitUntil })).toContain('held by device-qa#1')
+    a.release()
+  })
 })
 
 describe('interactive holder marker (D5)', () => {
