@@ -843,6 +843,7 @@ const SCREENS_SPEC = {
   out: { flags: ['--out'], type: 'string' },
   update: { flags: ['--update'], type: 'string' },
   keys: { flags: ['--keys'], type: 'string' },
+  via: { flags: ['--via'], type: 'string' },
   maxPresses: { flags: ['--max-presses'], type: 'int' },
   innerCap: { flags: ['--inner-cap'], type: 'int' },
   dryRun: { flags: ['--dry-run'], type: 'boolean' },
@@ -860,7 +861,7 @@ Usage:
   brighttest e2e screens check [<file|dir>…] [--json] [--host <ip>]
   brighttest e2e screens learn [--name <name>] [--host <ip>] [--app <id>] [--out <file>] [--dry-run] [--yes]
                                [--max-presses 150] [--keys Up,Down,Left,Right] [--inner-cap 12]
-                               [--update <file>] [--force] [--as <agent>] [--purpose <text>] [--wait <dur>]
+                               [--via <flow>] [--update <file>] [--force] [--as <agent>] [--purpose <text>] [--wait <dur>]
 
   check   Load and validate every screen map offline (no device, no lease, no network). Default path:
           flows/screens/ in the current directory (the e2e.screens setting is not read by the offline check).
@@ -872,7 +873,8 @@ Usage:
   learn   Capture a draft map of the screen the device is showing, using arrow keys only (never Select, Back or
           Home). Takes the device lease and sends no Home presses, so put the device on the screen first. The lease
           is released while the question waits and taken again before the first press (the app, dialog and focus
-          are checked again then).
+          are checked again then). With --via the question comes first, and the lease is taken once, with Home
+          hygiene, and held from the flow to the draft.
           It refuses (exit 2) when the app (or --app) is not in front, a system dialog is in front, or nothing is
           focused. It prints the plan (screen label, focused node, candidates, match rule, keys, budget), then
           asks "Press arrow keys on this screen (up to <budget>)? [y/N]" on a terminal. Without a terminal it
@@ -895,6 +897,10 @@ Options:
   --yes              (learn) Do not ask for confirmation (required without a terminal)
   --max-presses <n>  (learn) Press budget, 1 to 1000 (default 150)
   --keys <list>      (learn) Arrow keys to try, comma separated (default Up,Down,Left,Right); other keys are a usage error
+  --via <flow>       (learn) Run this flow first, under the same lease, to reach the screen (Home first, as e2e run).
+                     One question covers the flow and the arrow keys. The flow's keys are its own; the capture
+                     still presses arrow keys only. Net and state steps are refused; with --dry-run the flow runs
+                     and the plan is printed, no exploration key is pressed
   --inner-cap <n>    (learn) Most presses to spend draining one inner list axis (default 12)
   --update <file>    (learn) Explore again and print the diff against that map. Writes only with --force.
                      Without --name, the name in the file is used.
@@ -911,13 +917,14 @@ A folder literally named screens must be given as ./screens (a bare "e2e screens
 Exit codes: 0 ok (a draft written after a complete run, or one that ended on the press budget, the wall clock or
               unreachable nodes, also exits 0)
             2 usage error, a path that does not exist, or a refusal (app not in front, dialog, nothing focused,
-              no terminal and no --yes, output exists without --force, not confirmed)
+              no terminal and no --yes, output exists without --force, not confirmed; with --via also a flow that
+              is missing, invalid or uses net or state steps, and a requires: the device does not meet)
             3 a map is invalid, unreadable, or a directory holds no maps; or the draft/merge failed validation
             75 the device is busy (lease wait ended)
-            130 stopped with Ctrl-C (the partial draft is written first)
+            130 stopped with Ctrl-C (the partial draft is written first; during a --via flow nothing is written)
             1 unexpected error, or a run that stopped abnormally (it left the screen and could not return, the app
               left, a dialog or a crash appeared, focus was lost, or a device error); the draft is still written
-              and the stop reason printed
+              and the stop reason printed; a --via flow step that failed (no draft)
 `
 const SCREENS_ACTIONS = {
   check(args, o) {
@@ -955,6 +962,7 @@ const SCREENS_ACTION_FLAGS = {
     'out',
     'update',
     'keys',
+    'via',
     'maxPresses',
     'innerCap',
     'dryRun',

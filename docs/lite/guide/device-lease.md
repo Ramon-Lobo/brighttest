@@ -328,6 +328,9 @@ with the usual `[brighttest lease] … is held by …` lines; exit `75` when the
 the screen again then, and exits 2 if it changed). After its last key it walks focus back to the node it started on,
 still under the lease.
 
+`learn --via <flow>` takes the lease once, with Home hygiene (as `e2e run`), and holds it from the flow through the end of the
+capture; the one question comes before the lease. Plain `learn` keeps no hygiene.
+
 Ctrl-C while pressing: no more keys are sent, the device is put back, the partial draft is written, the lease is
 released, exit `130`. A second Ctrl-C gives up at once (lease released, exit `130`). In the queue it just leaves.
 

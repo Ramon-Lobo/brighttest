@@ -18,7 +18,7 @@ a node, nothing, or another screen). `Select` is allowed only on an edge that ex
 ## Learn a map on a device
 
 `e2e screens learn` captures a draft map of the screen the device is showing, using arrow keys only. It never presses
-Select, Back or Home, so put the device on the screen first. It never writes a `Select` exit either: write those by
+Select, Back or Home, so put the device on the screen first (or reach it with a flow, see [`--via`](#reach-the-screen-with-a-flow-via)). It never writes a `Select` exit either: write those by
 hand (see [Routes across screens](#routes-across-screens)). `--update` keeps the exits you wrote that it cannot observe.
 
 ```sh
@@ -53,6 +53,41 @@ Things to know:
 - **Ctrl-C.** Pressed during the run, it stops, puts the device back and writes the partial draft, then exits `130`. A second Ctrl-C gives up at
   once.
 
+### Reach the screen with a flow: `--via`
+
+A screen behind Select (a settings page, a details page) cannot be reached with arrow keys. `--via <flow>` runs an
+authored flow first, under the same lease, then captures the screen it left:
+
+```sh
+brighttest e2e screens learn --via flows/open-settings.e2e.yaml --dry-run
+brighttest e2e screens learn --via flows/open-settings.e2e.yaml --name settings-menu
+brighttest e2e screens learn --via flows/open-settings.e2e.yaml --update flows/screens/settings-menu.screen.json --yes
+```
+
+- **Offline checks first (exit `2`, no device call).** The flow file must exist and load as a flow, be inside the project, have no net,
+  state or log steps (`assertLog`, `expectNoLog`: log capture is off), also in subflows it names with `runFlow`, and its
+  screen maps must resolve, with the same messages as `e2e run`.
+- **One question, before the lease.** On a terminal it asks `Run <file> (<n> steps; it presses the keys it lists), then press arrow keys on the screen it reaches (up to <budget>)? [y/N]`.
+  `N` or Ctrl-C exits `2` with `not confirmed; no keys pressed`. Without a terminal it needs `--yes` (exit `2` and no
+  device call otherwise). `--dry-run` and `--yes` skip the question.
+- **One lease window, with Home hygiene.** The lease is taken once, with the Home press `e2e run` makes (per the
+  `deviceLease.hygiene` setting), and held from the flow through the end of the capture. It is not released for the
+  question and taken again. The default `--purpose` is `e2e screens learn --via <file>`. Plain `learn` has no hygiene.
+- **The flow's keys are its own.** It may press any key it lists, as in `e2e run`, including `focus:` steps that cross
+  screens. The capture after it still presses arrow keys only, and never a `Select` exit. It returns to the start
+  node of the screen it learned, not to the screen before the flow.
+- **Nothing else is written or started.** The flow takes no screenshots, no video, no log capture, no hub and no
+  route facts, and it writes no draft trace.
+- **Failures.** A failing step exits `1` with `the --via flow failed at step <n> (<kind>): <message>; nothing learned`
+  and no draft. A `requires:` the device does not meet exits `2`. Ctrl-C during the flow stops before the next device
+  call and exits `130` with no draft; Ctrl-C during the capture writes the partial draft first, as without `--via`.
+- **After the flow.** The plan is read on the screen the flow left, with the same refusals as plain `learn` (app not in
+  front, dialog, nothing focused). The app is `--app`, else the flow's `appId`, else `dev`. The plan gains a
+  `reached via: <file> (<n> steps)` line. `--dry-run --via` runs the flow (its keys are pressed), prints the plan and
+  presses no exploration key.
+- **Draft.** As without `--via`, with `provenance.createdFrom` set to `via <flow path>`. `--update` keeps the file's
+  provenance.
+
 The draft says `"complete": true` only when the run exhausted every key, hit no error, left no focusable node unreached
 and tried all four arrows. Otherwise it says `"complete": false`. Always review a draft before you rely on it.
 
@@ -61,11 +96,11 @@ and tried all four arrows. Otherwise it says `"complete": false`. Always review 
 | Exit | Meaning |
 |---|---|
 | 0 | Ok: a draft written after a complete run, or one that ended on the press budget, the wall clock or unreachable nodes. Also `--dry-run`, and `--update` without `--force` (nothing is written) |
-| 1 | Unexpected error, or an abnormal stop (left the screen and could not return, app left, dialog, crash, focus lost); the draft is still written. Also a failed write: the draft goes to a temp file, or to stdout |
-| 2 | Usage error or refusal (app not in front, dialog, nothing focused, no terminal without `--yes`, output exists without `--force`, screen changed after the question, not confirmed (`N`, or Ctrl-C, at the prompt), `--update` with `--dry-run` or `--out`, the file appeared meanwhile when writing) |
+| 1 | Unexpected error, or an abnormal stop (left the screen and could not return, app left, dialog, crash, focus lost); the draft is still written. Also a `--via` flow step that failed (no draft), and a failed write: the draft goes to a temp file, or to stdout |
+| 2 | Usage error or refusal (app not in front, dialog, nothing focused, no terminal without `--yes`, output exists without `--force`, screen changed after the question, not confirmed (`N`, or Ctrl-C, at the prompt), `--update` with `--dry-run` or `--out`, the file appeared meanwhile when writing). With `--via`: the flow is missing, is outside the project, is not a flow, has net, state or log steps, or its maps are invalid; its `requires:` is not met |
 | 3 | The draft or merge failed validation, or the `--update` file fails validation |
 | 75 | The device is busy: see the [lease exit codes](/guide/device-lease#exit-codes) |
-| 130 | Stopped with Ctrl-C (the partial draft is written first) |
+| 130 | Stopped with Ctrl-C (the partial draft is written first; during a `--via` flow, no draft) |
 
 ## Drafts from a run
 

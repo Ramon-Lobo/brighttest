@@ -24,7 +24,8 @@ device-verified by this skill. Examples use a made-up `demo-app`.
   the navigator never tries.
 - Edges are arrow keys (`Up`, `Down`, `Left`, `Right`), plus `Select` only as an exit to a named screen
   (`"to": { "screen": "<name>" }`). Back and Home are never edges.
-- `e2e screens learn` stays arrow-only and never writes a Select edge, so write Select exits by hand, from source.
+- `e2e screens learn` stays arrow-only and never writes a Select edge, so write Select exits by hand, from source. To
+  capture or re-learn a screen behind Select, use `--via <flow>` (a flow that reaches it), then re-learn with `--via`.
 - Never declare a Select exit on an item that toggles a setting, starts playback or confirms a dialog: the router
   presses it to get somewhere.
 - Give a Select exit's target screen a specific match rule (a `present` node that only that screen has).
@@ -61,4 +62,4 @@ device-verified by this skill. Examples use a made-up `demo-app`.
 
 - **[references/screen-map-format.md](references/screen-map-format.md)** — every key, cap, edge form, validation rule, warning and exit code.
 - **[references/reading-focus-code.md](references/reading-focus-code.md)** — turning `onKeyEvent`, `setFocus`, lists and groups into edges and `composites`.
-- **[references/capturing-and-reviewing.md](references/capturing-and-reviewing.md)** — `e2e screens learn`, and the review checklist for a draft.
+- **[references/capturing-and-reviewing.md](references/capturing-and-reviewing.md)** — `e2e screens learn` (including `--via` for screens behind Select), and the review checklist for a draft.

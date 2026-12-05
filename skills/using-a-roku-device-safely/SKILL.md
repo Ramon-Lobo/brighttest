@@ -39,6 +39,7 @@ Run anything that can take minutes in the background with a deadline, and poll w
 ## Which tool takes the lease
 
 - Lanes (`--device`, `--cross-check`, `e2e run`, `e2e inspect`, `e2e record`), `studio`, `instrument build --sideload` and the MCP device tools take it themselves. Do not wrap `studio` in `device with`.
+- `e2e screens learn` and `e2e screens check --host` take the lease themselves; do not wrap either in `device with`. `learn --via <flow>` presses Home first (per `deviceLease.hygiene`) and holds one lease through the capture; plain `learn` presses no Home.
 - `net capture` takes the lease itself and holds it for the whole capture. It is bounded by `--duration` (default 120 s, capped by the lease limits), so always give it one, never background it without one, and do not wrap it in `device with`. After it stops, relaunch the app.
 - `state get --studio` and `net list --studio` take no lease: they read through the Studio that already holds the device (exit 69 when none does, 75 when a non-Studio holds it). Use them to look at a device Studio holds; do not wrap them in `device with`.
 - `state set` and `state snapshot` take the lease themselves, around their own short-lived hub and one command; do not wrap them in `device with`. `state set` changes the running app: run it with `--dry-run` first and pass `--yes` only after you have read the plan (it never prints a value except in the plan for an inline value no mask covers; use `--value-file` for secrets).

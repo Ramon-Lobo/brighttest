@@ -212,7 +212,7 @@ A flow narrows the library with `config.screens` (`[]` turns maps off). How runs
 
 ### `e2e screens learn` and `e2e screens check --host`
 
-`e2e screens learn [--name <n>]` captures a draft map from the device with **arrow keys only** (lease taken, no Home
+`e2e screens learn [--name <n>] [--via <flow>]` captures a draft map from the device with **arrow keys only** (lease taken, no Home
 presses; refuses when the app is not in front, a dialog is up or nothing is focused; asks `[y/N]` or needs `--yes`;
 `--dry-run` presses nothing; `--max-presses` (default 150), `--keys` (arrows only) and `--inner-cap` tune the run; never overwrites without `--force`; Ctrl-C writes the partial draft; the draft says `complete: true` only when the run exhausted with no focusable node unreached and all four arrows tried; `--update <file>`
 prints a diff and writes only with `--force`). Without `--name` the map is named after the screen's outer node id (a name
@@ -221,7 +221,10 @@ the second case only warns, as does `--dry-run`; `--update` without `--name` use
 rule (present, absent, focus-within) in another map warns after the run). The run ends by walking focus back to
 where it started within the same press budget and prints `returned to start: yes|no|skipped` (a failed or skipped return changes
 neither the exit code nor `complete`; Ctrl-C during the walk still exits 130; a press that leaves the screen is undone once). `e2e screens check --host <ip>` reads the tree once and reports the
-map whose name matches the screen and its unresolved refs. Exit: 0 ok, 1 error or abnormal stop, 2 usage or refusal,
+map whose name matches the screen and its unresolved refs. `--via <flow>` runs that flow first, under the same lease (Home first, as `e2e run`), to reach
+the screen: one question covers the flow and the arrow keys (`--yes` skips it, and is needed without a terminal), the flow's keys are its own, the capture
+still presses arrows only, net, state and log steps are refused, a failing step exits 1 with no draft, an unmet `requires:` exits 2, and `--dry-run --via` runs the flow and
+presses no exploration key (see [screen maps](/e2e/screen-maps#reach-the-screen-with-a-flow-via)). Exit: 0 ok, 1 error or abnormal stop, 2 usage or refusal,
 3 invalid, 75 busy, 130 Ctrl-C.
 
 ## `brighttest studio`

@@ -357,6 +357,10 @@ queues again. Once it has the lease back it reads the screen a second time and s
 After its last key it spends a few more presses, still under the lease, walking focus back to the node it started on
 (`returned to start` in the summary).
 
+`learn --via <flow>` takes the lease once, with Home hygiene (as `e2e run`, per the `deviceLease.hygiene` setting), and holds it from the
+flow through the end of the capture: the one question comes before the lease, and the lease is not released and taken again. Plain `learn` keeps
+no hygiene.
+
 Ctrl-C during the key presses stops the run: no further key is sent after the interrupt, the device is put back where it
 was, the partial draft is written, and then the lease is released and the command exits `130`. A second Ctrl-C gives up
 at once: the lease is released and the command exits `130` without waiting. Ctrl-C while waiting in the queue leaves the

@@ -197,6 +197,7 @@
     "--value-file",
     "--verbose",
     "--version",
+    "--via",
     "--video",
     "--wait",
     "--with-hook",

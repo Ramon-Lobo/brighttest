@@ -9,16 +9,17 @@ Capture when the source is not readable (generated or minified UI, a library), o
 A capture needs a device. Without a `BRIGHTTEST_AGENT` name and a purpose, hand the commands below to the human and
 write only the review steps you can do from the draft they send back.
 
-Another way to a draft, turning the focus walks of an `e2e run` into maps, is not available from the command line yet.
-Do not suggest a flag for it.
+Another way to a draft is `npx brighttest e2e run <flow…> --save-learned`: it turns the `focus:` moves of a run into
+draft maps with no extra presses (drafts only, never overwritten). `learn` below captures one screen with arrow keys.
 
 ## Capture (needs a lease name)
 
 The human puts the device on the screen first: `learn` never presses Select, Back or Home, and sends no Home presses.
+`learn` takes the lease itself, so run it directly with the lease name (`BRIGHTTEST_AGENT`, `--as`, `--purpose`) and do not
+wrap it in `device with` (with `--via` the wrapper would add Home presses on top of the lane's own hygiene).
 
 ```sh
-npx brighttest device with --as "$BRIGHTTEST_AGENT" --purpose "<why>" -- \
-  npx brighttest e2e screens learn --name demo-menu --host <device-ip> --dry-run
+npx brighttest e2e screens learn --as "$BRIGHTTEST_AGENT" --purpose "<why>" --name demo-menu --host <device-ip> --dry-run
 ```
 
 Run long commands in the background with a deadline (`timeout` on Linux, `perl -e 'alarm 600; exec @ARGV'` on macOS). Read the plan from the dry run: screen label,
@@ -26,8 +27,21 @@ focused node, candidates, the proposed match rule, keys and the press budget. St
 screen is not the one intended. Then, with the human's consent to arrow-key presses on that screen:
 
 ```sh
-npx brighttest e2e screens learn --name demo-menu --host <device-ip> --yes
+npx brighttest e2e screens learn --as "$BRIGHTTEST_AGENT" --purpose "<why>" --name demo-menu --host <device-ip> --yes
 ```
+
+A screen behind Select cannot be reached by arrow keys. Reach it with a flow: `--via <flow>` runs that flow first
+(any keys it lists, no net, state or log steps, the flow must be inside the project), under one lease taken with Home
+hygiene and held through the capture. It asks one question before the lease (`--yes` is required without a terminal),
+and the capture after it still presses arrow keys only. `--dry-run --via` runs the flow, prints the plan and presses no
+exploration key; look at it first:
+
+```sh
+npx brighttest e2e screens learn --as "$BRIGHTTEST_AGENT" --purpose "<why>" --via flows/open-settings.e2e.yaml --dry-run
+npx brighttest e2e screens learn --as "$BRIGHTTEST_AGENT" --purpose "<why>" --via flows/open-settings.e2e.yaml --yes
+```
+
+The draft records `provenance.createdFrom: "via <flow>"`.
 
 Naming: `check --host` recognises a map only when its name equals the id of the screen's outermost visible node. If
 `check --host` will be used, omit `--name` (the default is that id) or pass that id as the name; a different name
@@ -35,8 +49,10 @@ still works in flows but is not found by `check --host`.
 
 `learn` takes the device lease itself (`--as`, `--purpose`, `--wait`); exit 75 means busy: stop and report, never retry
 in a loop and never pass `--no-lease`. Other exits: `0` draft written (also `--dry-run`, and `--update` without `--force`, which write nothing), `1` abnormal stop (the partial draft is still
-written; read the stop reason), `2` usage error or refusal (app not in front, dialog, nothing focused, no terminal
-without `--yes`, output exists without `--force`, not confirmed), `3` the draft failed validation, `130` Ctrl-C.
+written; read the stop reason; with `--via`, also a flow step that failed: no draft), `2` usage error or refusal (app not
+in front, dialog, nothing focused, no terminal without `--yes`, output exists without `--force`, not confirmed; with
+`--via`: the flow is missing, invalid or outside the project, has net, state or log steps, or its `requires:` is not
+met), `3` the draft failed validation, `130` Ctrl-C (during a `--via` flow: no draft).
 
 The draft goes to `<first e2e.screens folder>/<name>.screen.json`, and `flows/screens/<name>.screen.json` is the fallback and is never overwritten
 without `--force`. Capture side effects are possible: arrow keys can trigger focus previews, a side menu or a tab
@@ -67,7 +83,7 @@ that exhausted every key with no error and no unreached focusable node; still ve
 
 ## Keep it fresh
 
-- `npx brighttest e2e screens learn --update flows/screens/<name>.screen.json` explores again and prints a diff. It
+- `npx brighttest e2e screens learn --update flows/screens/<name>.screen.json` (add `--via <flow>` for a screen behind Select) explores again and prints a diff. It
   writes only with `--force`; the merge keeps `complete`, `match`, `nodes` and provenance, and the `ref`/`note` of
   unchanged edges. An edge whose target changed takes the new result and loses its `ref` and `note`; a composite seen
   in this run replaces the file's entry. Review the diff the same way before `--force`, and after `--force` re-add
