@@ -63,6 +63,15 @@ const answered = async (n = 1) => {
   await wait(() => closes.length >= n, 3000)
   expect(closes.length, 'the probe request never finished').toBeGreaterThanOrEqual(n)
 }
+const DAY = 86400000
+const ago = (ms) => new Date(Date.now() - ms).toISOString()
+// Replace the key's events log with the given events (old to new).
+const seed = (events) => {
+  fs.rmSync(dir, { recursive: true, force: true })
+  const kd = path.join(dir, '127.0.0.1_p' + port)
+  fs.mkdirSync(kd, { recursive: true })
+  fs.writeFileSync(path.join(kd, 'events.log'), events.map((e) => JSON.stringify({ key: 'k', ...e })).join('\n') + '\n')
+}
 let alive = true
 const seam = { isAlive: () => alive, pidStart: () => null }
 
@@ -96,8 +105,9 @@ describe('foreground advisory (LSE-T15)', () => {
     await wait(() => warns.length > 0)
     await answered()
     expect(warns).toHaveLength(1)
-    expect(warns[0]).toMatch(/dev channel in the foreground but no brighttest lease holder/)
+    expect(warns[0]).toMatch(/dev channel was already in the foreground when this lease was taken/)
     expect(warns[0]).not.toMatch(/SERIAL123/)
+    expect(warns[0]).toMatch(/No earlier brighttest activity is recorded for this device\./)
     expect(reqs).toEqual(['/query/active-app'])
     for (const f of fs.readdirSync(dir, { recursive: true })) {
       const p = path.join(dir, f)
@@ -405,14 +415,7 @@ describe('foreground advisory (LSE-T15)', () => {
 
   it('suppresses for reclaimed, forced and lost events, and ignores a literal null line', async () => {
     for (const ev of ['reclaimed', 'forced', 'lost']) {
-      fs.rmSync(dir, { recursive: true, force: true })
-      fs.mkdirSync(dir)
-      const kd = path.join(dir, '127.0.0.1_p' + port)
-      fs.mkdirSync(kd, { recursive: true })
-      fs.writeFileSync(
-        path.join(kd, 'events.log'),
-        JSON.stringify({ t: new Date().toISOString(), key: 'k', ev }) + '\n',
-      )
+      seed([{ t: ago(9 * 60000), ev }])
       const { warns } = await go()
       await settle()
       expect(warns).toEqual([])
@@ -426,5 +429,160 @@ describe('foreground advisory (LSE-T15)', () => {
     const { warns } = await go()
     await wait(() => warns.length > 0)
     expect(warns).toHaveLength(1)
+  })
+
+  describe('reworded line and last-activity hint', () => {
+    const WHAT = { released: 'released', reclaimed: 'reclaimed', forced: 'force-unlocked', lost: 'lost' }
+    const warnOnce = async (extra) => {
+      const { l, warns } = await go(extra)
+      await wait(() => warns.length > 0)
+      await answered()
+      return { l, warns }
+    }
+
+    it('field case: an old install and release warn, with the old-run hint and label', async () => {
+      seed([
+        { t: ago(DAY + 5000), ev: 'installed', by: { agent: 'tests#e2e' } },
+        { t: ago(DAY), ev: 'released', agent: 'tests#e2e' },
+      ])
+      const { warns } = await warnOnce()
+      expect(warns).toHaveLength(1)
+      expect(warns[0]).toMatch(/already in the foreground when this lease was taken/)
+      expect(warns[0]).toMatch(/may be left over from an earlier run/)
+      expect(warns[0]).toContain('Last brighttest activity here: released 1d ago (tests#e2e).')
+      expect(reqs).toEqual(['/query/active-app'])
+    })
+
+    for (const [name, offset] of [
+      ['1 day old', -DAY],
+      ['11 minutes old', -11 * 60000],
+      ['5 minutes old', -5 * 60000],
+      ['after the acquire (lands inside the probe window)', 60000],
+    ]) {
+      it(`an installed event never suppresses: ${name}`, async () => {
+        seed([{ t: ago(-offset), ev: 'installed', by: { agent: 'someone' } }])
+        const { warns } = await warnOnce()
+        expect(warns).toHaveLength(1)
+        expect(warns[0]).toMatch(/Last brighttest activity here: install \d+[smhd] ago \(someone\)\./)
+      })
+    }
+
+    it('a registered child never suppresses', async () => {
+      delayMs = 300 // the child registers before the fake answers
+      const { l, warns } = await go()
+      const cp = spawn(process.execPath, ['-e', 'setTimeout(()=>{},5000)'], { stdio: 'ignore' })
+      try {
+        l.addChild(cp.pid)
+        const holder = JSON.parse(fs.readFileSync(path.join(dir, '127.0.0.1_p' + port, 'holder.json'), 'utf8'))
+        expect(JSON.stringify(holder)).toContain(String(cp.pid))
+        await wait(() => warns.length > 0)
+        await answered()
+        expect(warns).toHaveLength(1)
+      } finally {
+        cp.kill()
+        l.release()
+      }
+    })
+
+    for (const ev of ['released', 'reclaimed', 'forced', 'lost']) {
+      it(`${ev}: 9 minutes ago is silent, 11 minutes ago warns with the age`, async () => {
+        seed([{ t: ago(9 * 60000), ev }])
+        const a = await go()
+        await settle()
+        expect(a.warns).toEqual([])
+        expect(reqs).toEqual([])
+        seed([{ t: ago(11 * 60000), ev, agent: 'ag' }])
+        const { warns } = await warnOnce({ pid: 3005 })
+        expect(warns).toHaveLength(1)
+        expect(warns[0]).toContain(`Last brighttest activity here: ${WHAT[ev]} 11m ago (ag).`)
+      })
+    }
+
+    it('the newest event wins across kinds; a bypass newer than a release is named', async () => {
+      seed([
+        { t: ago(DAY), ev: 'released', agent: 'old' },
+        { t: ago(2 * 3600000), ev: 'bypass', agent: 'skipper' },
+      ])
+      const { warns } = await warnOnce()
+      expect(warns[0]).toContain('Last brighttest activity here: run without the lease 2h ago (skipper).')
+    })
+
+    it('omits the label when there is none', async () => {
+      seed([{ t: ago(DAY), ev: 'released' }])
+      const { warns } = await warnOnce()
+      expect(warns[0]).toMatch(/released 1d ago\.$/)
+    })
+
+    it('an own-leaseId event is never the hint', async () => {
+      // models any event of this lease that is newer than the old release (for example an installed record)
+      const store = lease.createStore({ dir, env: {}, ...seam, hostname: 'h' })
+      const real = store.readEvents
+      store.readEvents = (o) => {
+        const evs = real(o)
+        const mine = evs.find((e) => e.leaseId)
+        return [
+          { t: ago(DAY), ev: 'released', agent: 'old' },
+          ...evs,
+          ...(mine ? [{ t: ago(0), ev: 'installed', leaseId: mine.leaseId, by: { agent: 'mine' } }] : []),
+        ]
+      }
+      const { warns } = await warnOnce({ store })
+      expect(warns[0]).toContain('released 1d ago (old).')
+      expect(warns[0]).not.toMatch(/mine/)
+    })
+
+    it('cleans control characters and ANSI escapes, cuts the label, and redacts secrets', async () => {
+      seed([{ t: ago(DAY), ev: 'released', agent: '\u001b[31mred\u0007\nbell' + 'x'.repeat(100) }])
+      const a = await warnOnce()
+      // eslint-disable-next-line no-control-regex
+      expect(a.warns[0]).not.toMatch(/[\u0000-\u001f\u007f-\u009f]/)
+      expect(a.warns[0]).toContain('[31mredbellxxx')
+      const label = /\((.*)\)\.$/.exec(a.warns[0])[1]
+      expect(label.length).toBeLessThanOrEqual(60)
+      a.l.release()
+      seed([{ t: ago(DAY), ev: 'released', agent: 'user-s3cr3t-tok' }])
+      const b = await warnOnce({ pid: 3006, secrets: ['s3cr3t'] })
+      expect(b.warns[0]).not.toMatch(/s3cr3t/)
+      expect(b.warns[0]).toMatch(/released 1d ago/)
+      expect(b.warns[0]).not.toMatch(/SERIAL123/)
+    })
+
+    it('a secret that straddles the 60-character cut never prints, in whole or in part', async () => {
+      const secret = 'S3CRETVALUE-abcdefghij'
+      seed([{ t: ago(DAY), ev: 'released', agent: 'x'.repeat(50) + secret + 'tail' }])
+      const { warns } = await warnOnce({ secrets: [secret] })
+      expect(warns[0]).toMatch(/released 1d ago/)
+      expect(warns[0]).not.toMatch(/S3CRET|abcdefghij|VALUE/)
+    })
+
+    it('a recent hygiene-failed event neither suppresses nor becomes the hint', async () => {
+      seed([{ t: ago(60000), ev: 'hygiene-failed', leaseId: 'other', reason: 'x' }])
+      const { warns } = await warnOnce()
+      expect(warns).toHaveLength(1)
+      expect(warns[0]).toMatch(/No earlier brighttest activity is recorded for this device\./)
+    })
+
+    it('ignores a malformed or null events line and still warns', async () => {
+      const kd = path.join(dir, '127.0.0.1_p' + port)
+      fs.mkdirSync(kd, { recursive: true })
+      fs.writeFileSync(
+        path.join(kd, 'events.log'),
+        ['null', '{not json', '42', JSON.stringify({ t: 'garbage', ev: 'released' })].join('\n') + '\n',
+      )
+      const { warns } = await warnOnce()
+      expect(warns).toHaveLength(1)
+      expect(warns[0]).toMatch(/No earlier brighttest activity/)
+    })
+
+    it('makes exactly one request and writes no foreground text to holder or record files', async () => {
+      seed([{ t: ago(DAY), ev: 'released', agent: 'a' }])
+      await warnOnce()
+      expect(reqs).toEqual(['/query/active-app'])
+      for (const f of fs.readdirSync(dir, { recursive: true })) {
+        const p = path.join(dir, f)
+        if (fs.statSync(p).isFile() && !f.endsWith('events.log'))
+          expect(fs.readFileSync(p, 'utf8')).not.toMatch(/foreground/)
+      }
+    })
   })
 })

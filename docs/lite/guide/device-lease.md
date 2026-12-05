@@ -234,10 +234,16 @@ it and its children (otherwise stop it yourself). Audited. **Never force-unlock 
 ## Foreground advisory
 
 After an acquire that did not queue, a background `GET /query/active-app` (1 s timeout, 64 KB cap) warns once on
-stderr if the dev channel is in front (a manual run or another tool may be using it).
+stderr if the dev channel was already in front when the lease was taken. The channel may be left over from an earlier
+run, or another tool may be using the device.
 
 It warns only when nothing on the device was released, reclaimed, force-unlocked or lost in the last 10 minutes (a
-sideload leaves the channel running on purpose) and the foreground id or ui-location is `dev`.
+sideload leaves the channel running on purpose) and the foreground id or ui-location is `dev`. A running child, an install or hygiene do not change that.
+
+The line ends with `Last brighttest activity here: <what> <age> (<label>).` from the local lease log, for example
+`released 1d ago (tests#e2e)`. If it names your own run and the age fits, the channel is probably your leftover. If it
+is old or names a run without the lease, check who else uses the device. A stranger within 10 minutes of a leased end
+is not reported.
 
 ::: details Limits
 Never delays or fails the acquire; writes nothing. Unreachable device, HTTP error or other app: silent. The pool gate

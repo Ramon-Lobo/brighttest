@@ -247,13 +247,29 @@ uses the device; agents must never use it.
 
 Right after a lease is acquired with no wait in the queue, brighttest asks the device in the background
 (`GET /query/active-app`, 1 s timeout, response capped at 64 KB) what is in front. If the dev channel is up,
-one warning line goes to stderr: a manual run or another tool may be using the device. It warns only when all of
-these hold:
+one warning line goes to stderr. It warns only when all of these hold:
 
 - the acquire did not queue behind another holder;
 - nothing on that device was released, reclaimed, force-unlocked or lost in the last 10 minutes (normal leased use, such as a sideload, leaves the
   dev channel running on purpose);
 - the foreground app has the id `dev` or the ui-location `dev`.
+
+A registered child process, a recent install, the Home hygiene setting and how fast the device answers do not change
+these conditions. The line reads:
+
+```text
+[brighttest lease] device 192.168.0.50: the dev channel was already in the foreground when this lease was taken. It may be left over from an earlier run, or another tool may be using the device. Last brighttest activity here: released 1d ago (tests#e2e).
+```
+
+The hint is the newest earlier brighttest event on that device (released, reclaimed, force-unlocked, lost, install, or
+a run without the lease), with its age and agent label, read from the local lease log. A device with no such event
+says `No earlier brighttest activity is recorded for this device.` instead.
+
+**Reading it.** The line does not mean you lack the lease: it says the dev channel was already up when the lease was
+taken. If the hint names your own run and the age fits, the channel is probably your leftover and you can ignore the
+line. If the hint is old, or names a run without the lease, check who else uses the device. The lease log is local, so
+another computer, the web installer or an IDE deploy leaves no trace in it. Best effort: a stranger who starts the
+channel within 10 minutes of a leased end is not reported.
 
 The check never delays or fails the acquire, and nothing is written to the lease record. An unreachable
 device, an HTTP error or any other foreground app prints nothing. The pool gate does not run it; the chosen member does (one request and one warning per member pick). MCP tool
