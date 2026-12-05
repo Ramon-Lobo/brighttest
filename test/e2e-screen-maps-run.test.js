@@ -4,6 +4,7 @@ import { parseTree } from '../lib/e2e/sgnodes.js'
 import { indexTree } from '../lib/e2e/focus-graph.js'
 import { recognize, validateMap, labelPath } from '../lib/e2e/screen-maps.js'
 import { RouteFacts } from '../lib/e2e/route-facts.js'
+import { buildJunit } from '../lib/e2e/junit.js'
 
 // A fake device driven by a table of screens. Each screen lists its nodes (id, x, y, subtype, size) and what a key
 // does from a node: a node id, null (no move) or { screen, focus }. Unlisted Down/Up keys step through the nodes in
@@ -271,10 +272,13 @@ describe('drift', () => {
     expect(err.code).toBe('ROUTE_DRIFT')
     expect(err.retryable).toBe(false)
     expect(lines(err)).toEqual([
-      'focus: screen map drift in flows/screens/settings-menu.screen.json /edges/1 (screen "settings-menu"):',
+      'ROUTE_DRIFT: focus: screen map drift in flows/screens/settings-menu.screen.json /edges/1 (screen "settings-menu"):',
       '#a + Down should focus #b, but focus moved to #c (press 1 of the route to {id: "d"}).',
       'Update the entry, re-learn the screen (e2e screens learn --update), or remove it.',
     ])
+    expect(err.message.startsWith('ROUTE_DRIFT: focus: screen map drift in ')).toBe(true)
+    const xml = buildJunit([{ suite: 's', name: 'n', status: 'failed', code: err.code, message: err.message }])
+    expect(xml).toContain('type="ROUTE_DRIFT"')
   })
 
   it('no move where the map has a node', async () => {

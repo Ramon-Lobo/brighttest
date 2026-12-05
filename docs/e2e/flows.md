@@ -333,7 +333,7 @@ map edge).
 If a press contradicts the recognised map, the step fails at once with code `ROUTE_DRIFT` and no retry:
 
 ```text
-focus: screen map drift in flows/screens/demo-menu.screen.json /edges/1 (screen "demo-menu"):
+ROUTE_DRIFT: focus: screen map drift in flows/screens/demo-menu.screen.json /edges/1 (screen "demo-menu"):
 settingsTile + Down should not move focus, but focus moved to #aboutTile (press 3 of the route to #aboutTile).
 Update the entry, re-learn the screen (e2e screens learn --update), or remove it.
 ```
