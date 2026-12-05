@@ -381,7 +381,10 @@ line per request, and on stop writes a redacted log. Nothing runs in the backgro
 - `--method`, `--url` (a glob) and `--status` only filter what is printed; the files keep every request.
   `--json` prints one row per line instead of the text line; `--quiet` prints no rows.
 - The NDJSON and the printed lines are always masked: sensitive headers, query values and `instrument.net.redact` rules,
-  URL userinfo, and no bodies. There is no raw mode.
+  URL userinfo, and no bodies. There is no raw mode. The printed lines (text and `--json`) also mask URL fragment
+  parameters, such as `#access_token=…` or `#/route?token=…`, and URLs inside error text, with the same names and marker as
+  query values. The NDJSON file keeps the fragment and the error text as the capture saw them (a sensitive query value is
+  masked there as before), and `net list` and `net show` mask both again when they read the file.
 - `-- <command…>` runs the command under the same lease (`BRIGHTTEST_LEASE` is set, so brighttest commands inside re-use it),
   ends the capture when the command exits and returns the command's exit code (`ROKU_HOST` and, with `--ecp-port`,
   `ROKU_ECP_PORT` are set for it). The command runs in its own process group and the whole group is ended whenever
@@ -420,7 +423,7 @@ Read a capture offline: no device, no lease, no token. `<file>` is the NDJSON th
 - `net show` prints one row and its request headers. The `<row>` is the id `net list` shows: the capture's own request id
   for an NDJSON, and 1, 2, 3 in file order for a HAR.
 - Rows are masked again when read: URL userinfo, sensitive headers and query values stay hidden, and a value already
-  masked stays masked. The `instrument.net.redact` `headers` and `query` names of the project config (when one is found) apply too. There is no raw mode.
+  masked stays masked. URL fragment parameters (`#access_token=…`, `#/route?token=…`) and URLs inside error text are masked the same way as query values. The `instrument.net.redact` `headers` and `query` names of the project config (when one is found) apply too. There is no raw mode.
 - Bodies are never printed. An NDJSON row that carries a body is refused, and a HAR's bodies are ignored.
 - Exit codes: `0` ok, `1` the file cannot be read, has an unknown shape or holds bodies, or has no such row, `2` usage
   (no file, no row for `show`, a bad `--status` or `--limit`).
@@ -435,7 +438,7 @@ net list --studio [--studio-url <url>] [--method <m>] [--url <glob>] [--status <
 Reads the live requests from the [Studio](/guide/studio#read-studio-s-state-and-traffic-from-the-cli) on this machine that already holds the device. No file, no lease, no token: the CLI
 asks Studio's loopback API with GET requests only and starts nothing. Rows come without bodies, masked by Studio and masked
 again here with the project's `instrument.net.redact` names (so a Studio started with an older config still hides what
-this project hides). The filters apply here; `--limit` is 1 to 500 and takes the newest rows. The default is the newest 100 rows; with filters it is the newest 100 matches (of the Studio's newest 500). A header on stderr says
+this project hides), and URL fragment parameters and URLs inside error text are masked here too. The filters apply here; `--limit` is 1 to 500 and takes the newest rows. The default is the newest 100 rows; with filters it is the newest 100 matches (of the Studio's newest 500). A header on stderr says
 `via Studio :8700, 37 of 412 requests, hellos agent 1 / net 3`, and adds a hint when `netHellos` is `0` (the app has not
 dialed Studio's hub). Output over 128 KB is refused (`NET_OUTPUT_TOO_LARGE`, exit `1`): narrow with `--limit` or filters. There is
 no raw mode. `--studio-url` (`http://127.0.0.1:<port>`, `localhost` or `[::1]`) implies `--studio`. `--studio` does not combine with a

@@ -318,7 +318,7 @@ A bounded, foreground owner of the instrument hub: takes the [device lease](/gui
 2. `--out` is NDJSON (default `<stagingDir>/net/capture-<yyyymmdd-hhmmss>.ndjson`): `id`, `method`, `url`, `host`, `path`, `status`, `ms`, `bytes`, `source`, `mocked`, `rule`, `error`, `headers`. Never bodies; written as each request completes, so it keeps every request.
 3. `--har` also writes a HAR of passthrough requests (for [`net convert`](#brighttest-net-convert)). The HAR keeps bodies as the other HAR writers do, with only `instrument.net.redact` `bodyKeys` and `jsonPaths` applied (`password=hunter2` stays unless a rule covers it); a warning prints when `--har` runs with none set. Over the recording cap: no HAR, exit 1.
 4. `--method`, `--url` (glob) and `--status` filter only what is printed; the files keep everything. `--json` prints one row per line; `--quiet` prints none.
-5. The NDJSON and printed lines are always masked (sensitive headers, query values, `instrument.net.redact`, URL userinfo); no raw mode.
+5. The NDJSON and printed lines are always masked (sensitive headers, query values, `instrument.net.redact`, URL userinfo); no raw mode. Printed lines also mask URL fragment parameters (`#access_token=…`, `#/route?token=…`) and URLs in error text; the NDJSON file keeps the fragment.
 6. `-- <command…>` runs the command under the same lease (`BRIGHTTEST_LEASE`), ends the capture when it exits and returns its exit code (`ROKU_HOST`, and `ROKU_ECP_PORT` with `--ecp-port`, are set for it). The command's whole process group is ended whenever the capture stops; when `--duration` ends first the exit code is `1`. An `e2e run` wrapped this way starts no hub of its own (the child sees an environment variable marking the capture); flows with net or state steps fail up front. Other commands that start a hub (Studio, an MCP session's net window) still conflict with a capture on the same port. On Windows the command and its children are ended with `taskkill`, best effort, and the exit code after Ctrl-C is not 143.
 7. Rows go to stdout; hints and the summary go to stderr. After 35 seconds with no app contact it says so.
 
@@ -342,7 +342,7 @@ net show <file> <row> [--json]
 1. `<file>` is the NDJSON from [`net capture --out`](#brighttest-net-capture), or a HAR (`net capture --har`, `recordHttp`, `--net-record`).
 2. `net list` prints the last `--limit` rows (default 100) matching `--method`, `--url` (glob over `scheme://host/path`; use a host glob such as `**api.example.test**` to filter by host) and `--status`, one line each starting with the row id; `--json` prints one row per line.
 3. `net show` prints one row and its request headers by the id `net list` shows (the capture's request id for NDJSON; 1, 2, 3 in file order for a HAR).
-4. Rows are masked again when read (URL userinfo, sensitive headers and query values); a masked value stays masked. No raw mode.
+4. Rows are masked again when read (URL userinfo, sensitive headers, query values, URL fragment parameters and URLs in error text); a masked value stays masked. No raw mode.
 5. Bodies are never printed: an NDJSON row with a body is refused, a HAR's bodies are ignored.
 
 Exit codes: `0` ok, `1` unreadable file, unknown shape, bodies, or no such row, `2` usage.
@@ -355,7 +355,7 @@ net list --studio [--studio-url <url>] [--method <m>] [--url <glob>] [--status <
 ```
 
 - Reads live rows from the [Studio](/guide/studio#read-studio-s-state-and-traffic-from-the-cli) on this machine that holds the device. No file, lease or token; GET requests only; nothing started.
-- No bodies. Masked by Studio and again here (project `instrument.net.redact`). Filters apply here; `--limit` is 1 to 500; the default is the newest 100 rows (with filters, the newest 100 matches). No raw mode.
+- No bodies. Masked by Studio and again here (project `instrument.net.redact`), including URL fragment parameters and URLs in error text. Filters apply here; `--limit` is 1 to 500; the default is the newest 100 rows (with filters, the newest 100 matches). No raw mode.
 - Stderr header: `via Studio :8700, 37 of 412 requests, hellos agent 1 / net 3`; a hint when `netHellos` is `0`. Over 128 KB: `NET_OUTPUT_TOO_LARGE`, exit `1`.
 - `--studio-url` (`http://127.0.0.1:<port>`, `localhost` or `[::1]`) implies `--studio`. Not with a file, `--wait`, `--as` or `--purpose`, and only on `net list` (exit `2`).
 - Extra exit codes: `69` no Studio holds the device (free, simulator Studio, or yielded; run without `--studio`), `75` held by a non-Studio (holder named) or lost, `78` lease dir, `1` Studio unreachable or no hub.
