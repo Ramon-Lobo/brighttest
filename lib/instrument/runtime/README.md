@@ -9,7 +9,7 @@ copies named runtime files only.
     Two halves share this file. The apply half (BT_wApply, BT_wHandle) runs on the render thread; the transport half
     (BT_wHelloInfo, BT_wPollStart, BT_wPostEvents, BT_wParsePoll) runs in BT_AgentTask. Neither half touches `m`: callers pass
     a context { global, scene, cfg, state } so the same code runs headless (brs-cli) and on a device.
-    
+
     Allow-list (design D8): ping, get, set, merge, snapshot, restore, registry.read, registry.write, callFunc, subscribe.
     focus focuses the node `args.node.id` (NODE_NOT_FOUND otherwise). dispatch is allowed hub-side; its BTStore op is not built yet (the app-side route is the dispatch wrap below). Anything else answers
     "op not allowed". Writes are type-checked (a string into an integer field is refused, the app keeps running), never go
@@ -58,7 +58,7 @@ copies named runtime files only.
     every other case (non-string, pkg:/ tmp:/ file:/ and other schemes, no hub, URL already on the hub).
     BT_unurl(u) strips the hub prefix again so app code that compares getUrl() keeps working.
     This file lives under source/bt/ (never rewritten), so the SetUrl calls below talk to the real roUrlTransfer.
-    
+
     The first call per thread does one bounded hello (at most 1.5 s). The hello carries ?role=net, so the hub counts it as a net hello and does not resync the agent session. roUrlTransfer has no total timeout on a device
     [DV], so the hello is asynchronous, sets SetMinimumTransferRate and runs its own timer that calls AsyncCancel.
     A failed hello is cached as "no hub" for 3 s, then retried; a successful one is cached for the thread's lifetime.

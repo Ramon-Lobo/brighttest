@@ -26,11 +26,7 @@
       "additionalProperties": false,
       "properties": {
         "author": {
-          "enum": [
-            "app",
-            "agent",
-            "capture"
-          ]
+          "enum": ["app", "agent", "capture"]
         },
         "createdFrom": {
           "type": "string",
@@ -78,9 +74,7 @@
           "maxLength": 100
         }
       },
-      "required": [
-        "present"
-      ]
+      "required": ["present"]
     },
     "nodes": {
       "type": "object",
@@ -88,11 +82,7 @@
         "minLength": 1,
         "maxLength": 100,
         "not": {
-          "enum": [
-            "__proto__",
-            "constructor",
-            "prototype"
-          ]
+          "enum": ["__proto__", "constructor", "prototype"]
         }
       },
       "additionalProperties": {
@@ -138,11 +128,7 @@
         "minLength": 1,
         "maxLength": 100,
         "not": {
-          "enum": [
-            "__proto__",
-            "constructor",
-            "prototype"
-          ]
+          "enum": ["__proto__", "constructor", "prototype"]
         }
       },
       "additionalProperties": {
@@ -178,12 +164,7 @@
           "wrap": {
             "type": "array",
             "items": {
-              "enum": [
-                "Up",
-                "Down",
-                "Left",
-                "Right"
-              ]
+              "enum": ["Up", "Down", "Left", "Right"]
             },
             "maxItems": 4
           }
@@ -206,12 +187,7 @@
             "maxLength": 100
           },
           "key": {
-            "enum": [
-              "Up",
-              "Down",
-              "Left",
-              "Right"
-            ]
+            "enum": ["Up", "Down", "Left", "Right"]
           },
           "to": {
             "oneOf": [
@@ -250,9 +226,7 @@
                     ]
                   }
                 },
-                "required": [
-                  "screen"
-                ]
+                "required": ["screen"]
               }
             ]
           },
@@ -297,18 +271,9 @@
             "minimum": 1
           }
         },
-        "required": [
-          "from",
-          "key",
-          "to"
-        ]
+        "required": ["from", "key", "to"]
       }
     }
   },
-  "required": [
-    "schema",
-    "name",
-    "match",
-    "edges"
-  ]
+  "required": ["schema", "name", "match", "edges"]
 }

@@ -165,6 +165,7 @@
     "--ref",
     "--reset-device",
     "--reuse",
+    "--save-learned",
     "--screenshots",
     "--screenshots-mode",
     "--shell",
