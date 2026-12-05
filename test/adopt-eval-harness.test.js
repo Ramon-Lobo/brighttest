@@ -50,7 +50,8 @@ describe('prompt build', () => {
   const skills = common.buildPrompt({ arm: 'with-skills', appDir: '/x/app', reportPath: '/x/report.md' })
   test('baseline has only the task prompt and paths', () => {
     expect(base).toContain(common.TASK_PROMPT)
-    expect(base.replace(common.TASK_PROMPT, '')).not.toMatch(
+    // the checkout path may itself contain a matching word; match only the prompt text
+    expect(base.replace(common.TASK_PROMPT, '').split(common.REPO_ROOT).join('<repo>')).not.toMatch(
       /cli\.js|SKILL|skill|assessing-a-roku-app|safety|assess\b/i,
     )
     expect(base.match(/brighttest/gi)).toHaveLength(1) // only the task prompt
@@ -489,7 +490,7 @@ describe('tree: prepare', () => {
         expect(p).toContain(`BRIGHTTEST_LEASE_DIR=${path.join(dir, 'leases')}`)
         if (arm === 'with-skills')
           for (const f of common.treeSkillFiles()) expect(p).toContain(fs.readFileSync(f, 'utf8').trim())
-        else expect(p).not.toMatch(/Guidance|SKILL|mapping-a-roku-app/)
+        else expect(p.split(common.REPO_ROOT).join('<repo>')).not.toMatch(/Guidance|SKILL|mapping-a-roku-app/)
         expect(spawnSync('git', ['status', '--porcelain', '--ignored'], { cwd: app, encoding: 'utf8' }).stdout).toBe('')
       }
     expect(
