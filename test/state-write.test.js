@@ -477,7 +477,7 @@ describe('state snapshot', () => {
     expect(doc.v).toBe(1)
     expect(doc.name).toBe('n1')
     expect(fs.readFileSync(out, 'utf8')).not.toContain(SECRET)
-    expect(fs.statSync(out).mode & 0o777).toBe(0o600)
+    if (process.platform !== 'win32') expect(fs.statSync(out).mode & 0o777).toBe(0o600)
     const again = harness(snapRun)
     expect(await run({ out }, null, again)).toBe(2)
     zero(again)
