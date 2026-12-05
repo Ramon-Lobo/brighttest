@@ -264,6 +264,13 @@
       "whenRefs": 50
     },
     "driftCode": "ROUTE_DRIFT",
+    "exitKeys": [
+      "Up",
+      "Down",
+      "Left",
+      "Right",
+      "Select"
+    ],
     "fileSuffix": ".screen.json",
     "keys": {
       "composite": [
@@ -331,7 +338,8 @@
       "S12",
       "S13",
       "S14",
-      "S15"
+      "S15",
+      "S16"
     ],
     "schema": "brighttest-screen/v1",
     "warnings": [

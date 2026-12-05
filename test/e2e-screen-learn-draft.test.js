@@ -325,6 +325,23 @@ describe('mergeUpdate', () => {
     expect(map.composites.b).toBeUndefined()
   })
 
+  it('keeps a hand-written Select exit the draft did not observe, and lists it as removed', () => {
+    const existing = base()
+    existing.edges.push({ from: 'a', key: 'Select', to: { screen: 'about-screen' }, note: 'by hand' })
+    const draft = draftOf()
+    const { map, diff, validation } = mergeUpdate(existing, draft, { removeMissing: false })
+    expect(validation.ok).toBe(true)
+    expect(map.edges.find((e) => e.key === 'Select')).toEqual({
+      from: 'a',
+      key: 'Select',
+      to: { screen: 'about-screen' },
+      note: 'by hand',
+    })
+    expect(validateMap(map).ok).toBe(true)
+    expect(diff.edges.removed).toContainEqual({ from: 'a', key: 'Select', to: { screen: 'about-screen' } })
+    expect(diffMaps(existing, draft).edges.removed.map((e) => e.key)).toContain('Select')
+  })
+
   it('serializes to the same text twice', () => {
     const a = serialize(mergeUpdate(base(), draftOf()).map)
     expect(serialize(mergeUpdate(base(), draftOf()).map)).toBe(a)

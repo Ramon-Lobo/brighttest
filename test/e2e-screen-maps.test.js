@@ -115,7 +115,7 @@ describe('screen maps: validation rules', () => {
 
   it('S5 non-arrow key in key, inner and wrap', () => {
     const d = good()
-    d.edges[0].key = 'Select'
+    d.edges[0].key = 'Back'
     d.composites.toggle.inner.Select = 1
     d.composites.toggle.wrap = ['Home']
     expect(
@@ -123,6 +123,55 @@ describe('screen maps: validation rules', () => {
         .map((f) => f.pointer)
         .sort(),
     ).toEqual(['/composites/toggle/inner/Select', '/composites/toggle/wrap/0', '/edges/0/key'])
+  })
+
+  it('S5 Select in wrap, and Back, Home and Lit keys on an edge, list the allowed keys', () => {
+    const w = good()
+    w.composites.toggle.wrap = ['Select']
+    expect(only(w, 'S5').map((f) => f.pointer)).toEqual(['/composites/toggle/wrap/0'])
+    for (const key of ['Back', 'Home', 'Lit_a', 'Play', 'select']) {
+      const d = good()
+      d.edges[0].key = key
+      const f = only(d, 'S5')
+      expect(f.map((x) => x.pointer)).toEqual(['/edges/0/key'])
+      expect(f[0].message).toContain('Up, Down, Left, Right, Select')
+      expect(only(d, 'S16')).toHaveLength(0)
+    }
+  })
+
+  it('Select is valid on an exit to a named screen', () => {
+    const d = good()
+    d.edges.push({ from: 'saveA', key: 'Select', to: { screen: 'about-screen' } })
+    expect(sm.validateMap(d, { fileBase: 'settings-menu' })).toEqual({ ok: true, findings: [] })
+  })
+
+  it('S16 Select on a node ref, a node list, null and an unnamed exit', () => {
+    const bad = ['saveB', ['saveB', 'saveC'], null, { screen: null }]
+    for (const to of bad) {
+      const d = good()
+      d.edges.push({ from: 'saveA', key: 'Select', to })
+      const f = rules(d)
+      expect(f.map((x) => [x.rule, x.pointer])).toEqual([['S16', '/edges/5']])
+      expect(f[0].message).toBe('"Select" is only allowed on an exit to a named screen (to: { "screen": "<name>" })')
+    }
+  })
+
+  it('S16 is not added on top of a malformed "to"', () => {
+    const d = good()
+    d.edges.push({ from: 'saveA', key: 'Select', to: ['only'] }, { from: 'saveA', key: 'Select', to: 7 })
+    expect(only(d, 'S16')).toHaveLength(0)
+    expect(only(d, 'S10').map((f) => f.pointer)).toEqual(['/edges/5/to'])
+    expect(only(d, 'S4').map((f) => f.pointer)).toEqual(['/edges/6/to'])
+  })
+
+  it('S8 applies to Select edges', () => {
+    const d = good()
+    d.edges.push(
+      { from: 'saveA', key: 'Select', to: { screen: 'one' } },
+      { from: 'saveA', key: 'Select', to: { screen: 'one' } },
+      { from: 'saveA', key: 'Select', to: { screen: 'two' } },
+    )
+    expect(only(d, 'S8').map((f) => f.pointer)).toEqual(['/edges/7'])
   })
 
   it('S6 dangerous alias, empty and unknown-key selectors', () => {
@@ -389,10 +438,25 @@ describe('screen maps: strict keys, writer, schema', () => {
     expect(sm.jsonSchema().additionalProperties).toBe(false)
   })
 
-  it('facts() lists the schema id, keys, caps and rules S1-S15', () => {
+  it('committed JSON Schema allows Select on an edge key only, not on wrap', () => {
+    const file = path.join(__dirname, '..', 'lib', 'e2e', 'screen-v1.schema.json')
+    const schema = JSON.parse(fs.readFileSync(file, 'utf8'))
+    expect(schema.properties.edges.items.properties.key.enum).toEqual(['Up', 'Down', 'Left', 'Right', 'Select'])
+    expect(schema.properties.composites.additionalProperties.properties.wrap.items.enum).toEqual([
+      'Up',
+      'Down',
+      'Left',
+      'Right',
+    ])
+    expect(schema.description).toContain('Select only on a named exit')
+  })
+
+  it('facts() lists the schema id, keys, caps and rules S1-S16', () => {
     const f = sm.facts()
     expect(f.schema).toBe('brighttest-screen/v1')
-    expect(f.rules).toHaveLength(15)
+    expect(f.rules).toHaveLength(16)
+    expect(f.rules).toContain('S16')
+    expect(f.exitKeys).toEqual(['Up', 'Down', 'Left', 'Right', 'Select'])
     expect(f.keys.edge).toContain('from')
     expect(f.arrowKeys).toEqual(['Up', 'Down', 'Left', 'Right'])
   })
