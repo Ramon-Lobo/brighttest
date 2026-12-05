@@ -433,3 +433,108 @@ describe('reader edge cases', () => {
     expect(list({ file: g }).out).toMatch(/^l2 /)
   })
 })
+
+describe('read-time masking of url fragments and urls in error text', () => {
+  const row = (extra) => ({ id: 'f1', method: 'GET', status: 200, headers: {}, ...extra })
+  const ndjsonFile = (rows) => {
+    const f = path.join(tmp, 'frag.ndjson')
+    fs.writeFileSync(f, rows.map((r) => JSON.stringify(r)).join('\n') + '\n')
+    return f
+  }
+  const readNdjson = (rows) => nc.readCaptureFile(ndjsonFile(rows), rules, {}).rows
+  const readHar = (url) => {
+    const f = path.join(tmp, 'frag.har')
+    const entry = { request: { method: 'GET', url, headers: [] }, response: { status: 200, content: { size: 1 } } }
+    fs.writeFileSync(f, JSON.stringify({ log: { entries: [entry] } }))
+    return nc.readCaptureFile(f, rules, {}).rows
+  }
+  const base = 'https://demo-app.example.test/cb'
+
+  it('masks a sensitive fragment parameter with the query marker (ndjson)', () => {
+    const [r] = readNdjson([row({ url: `${base}?page=1#access_token=abc&state=xyz` })])
+    expect(r.url).toContain('#access_token=%3Credacted%3Aaccess_token%3E&state=xyz')
+    expect(r.url).not.toContain('abc')
+  })
+
+  it('masks a sensitive fragment parameter (har)', () => {
+    const [r] = readHar(`${base}#sig=zzz`)
+    expect(r.url).not.toContain('zzz')
+    expect(r.url).toContain('redacted')
+  })
+
+  it.each([
+    ['#/route?token=SECRET', '#/route?token='],
+    ['#!token=SECRET', '#!token='],
+    ['#;token=SECRET', '#;token='],
+    ['#a#token=SECRET', '#a#token='],
+    ['#/route?x=1;token=SECRET', '#/route?x=1;token='],
+    ['#token=SECRET?x=1', '#token='],
+    ['#access_token=SECRET/route?x=1', '#access_token='],
+    ['#/r?x=1?token=SECRET', '#/r?x=1?token='],
+    ['#/a/b?c=d;e=f#g?token=SECRET', '#/a/b?c=d;e=f#g?token='],
+    ['#/r%3Ftoken=SECRET', '#/r%3Ftoken='],
+    ['#x=1%26token=SECRET', '#x=1%26token='],
+    ['#x%23token=SECRET', '#x%23token='],
+  ])('masks a secret in the hash form %s', (frag, keep) => {
+    const [r] = readNdjson([row({ url: base + frag, error: `bad ${base}${frag}` })])
+    expect(r.url).toContain(keep)
+    expect(r.url).not.toContain('SECRET')
+    expect(r.url).toContain('redacted')
+    expect(r.error).not.toContain('SECRET')
+  })
+
+  it('leaves a fragment with no sensitive key unchanged', () => {
+    for (const frag of [
+      '#section=2&x=y',
+      '#top',
+      '#/route?page=2',
+      '#!page=2',
+      '#a#b=c',
+      '#',
+      '#a==b',
+      '#?',
+      '#/r%3Fpage=1',
+    ]) {
+      const [a] = readNdjson([row({ url: base + frag })])
+      expect(a.url).toBe(base + frag)
+    }
+  })
+
+  it('masks a url inside error text and leaves other error text alone', () => {
+    const [a] = readNdjson([row({ url: base, error: `failed GET ${base}/x?token=abc#sig=q.` })])
+    expect(a.error).not.toMatch(/abc|=q/)
+    expect(a.error).toMatch(
+      /^failed GET https:\/\/demo-app\.example\.test\/cb\/x\?token=.*redacted.*#sig=.*redacted.*\.$/,
+    )
+    const [b] = readNdjson([row({ url: base, error: 'connection reset' })])
+    expect(b.error).toBe('connection reset')
+  })
+
+  it('keeps a sentence-ending question mark out of the masked url', () => {
+    const [a] = readNdjson([row({ url: base, error: `failed for ${base}#access_token=SECRET?` })])
+    expect(a.error).not.toContain('SECRET')
+    expect(a.error).toMatch(/redacted[^?]*\?$/)
+  })
+
+  it('keeps a closing backtick out of the masked url', () => {
+    const [a] = readNdjson([row({ url: base, error: `see \`${base}#token=abc\`` })])
+    expect(a.error).toMatch(/redacted[^`]*`$/)
+    expect(a.error).not.toContain('abc')
+  })
+
+  it('stays fast on long error text', () => {
+    const t0 = Date.now()
+    const [a] = readNdjson([row({ url: base, error: 'a.'.repeat(100000) })])
+    expect(Date.now() - t0).toBeLessThan(500)
+    expect(a.error.length).toBe(200000)
+  })
+
+  it('prints the masked fragment and error url in list and show output', () => {
+    const f = ndjsonFile([row({ url: `${base}#token=SECRET`, error: `x ${base}?sig=SECRET#token=SECRET` })])
+    for (const r of [list({ file: f }), show({ file: f, row: 'f1' })]) {
+      expect(r.code).toBe(0)
+      expect(r.out).toContain('redacted')
+      expect(r.out).not.toContain('SECRET')
+    }
+  })
+})

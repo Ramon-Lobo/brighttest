@@ -142,6 +142,36 @@ function exchange(
   })
 }
 
+describe('net capture printer masks fragments and error urls', () => {
+  const rawUrl = 'https://api.demo-app.test/cb?page=1#access_token=SECRETFRAG'
+  const errUrl = 'https://api.demo-app.test/e?token=SECRETQ#sig=SECRETERR'
+  const go = async (json) => {
+    const h = harness()
+    const file = path.join(h.dir, 'frag.ndjson')
+    await finishWith(h, { json, out: file }, () => {
+      h.state.emit('net.request', { id: 'f-1', method: 'GET', url: rawUrl, headers: {}, rule: null })
+      h.state.emit('net.error', { id, detail: `upstream failed for ${errUrl}`, kind: 'x' })
+    })
+    return { h, file }
+  }
+  const id = 'f-1'
+  const finishWith = async (h, opts, fn) => {
+    const p = run(opts, h.cfg, h.deps)
+    await new Promise((r) => setTimeout(r, 20))
+    fn()
+    h.proc.emit('SIGINT')
+    return await p
+  }
+  it.each([false, true])('masks the printed line (json %s) and keeps the raw fragment in the file', async (json) => {
+    const { h, file } = await go(json)
+    const printed = h.out.join('')
+    expect(printed).toContain('redacted')
+    expect(printed).not.toMatch(/SECRET/)
+    const disk = fs.readFileSync(file, 'utf8')
+    expect(disk).toContain('SECRETFRAG')
+  })
+})
+
 describe('net capture preflight (no lease, no hub)', () => {
   const refused = async (over, opts = {}, wantText) => {
     const h = harness(over)
