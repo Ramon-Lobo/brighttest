@@ -94,6 +94,7 @@ Versions follow semver; while on 0.x, a minor release may contain breaking chang
   exits 130. Not allowed with `--simulator`.
 
 ### Improvements
+- **Device lease:** the foreground advisory now says the dev channel was already in front when the lease was taken and may be left over from an earlier run, and ends with `Last brighttest activity here: ...` (the newest earlier event on the device, with age and label). When the line prints is unchanged. See [device lease](/guide/device-lease#foreground-advisory).
 - **MCP:** `net_requests` rows gain `bytes` (the response size, `null` until the exchange completes).
 - **Network:** the Studio list and entry detail, and every HAR file (Studio export, `--net-record`, the e2e `recordHttp` step), strip `user:pass@` from request URLs; the Studio raw view is unchanged. List rows gain `mocked`, and a missing `status`, `ms`, `source`, `rule` or `error` is now `null` instead of absent.
 - **MCP:** `app_state`, `app_state_get` and `app_state_snapshot` now mask values under sensitive key names and under
