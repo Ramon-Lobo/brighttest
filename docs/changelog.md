@@ -5,6 +5,8 @@ Versions follow semver; while on 0.x, a minor release may contain breaking chang
 
 ## Unreleased {#unreleased}
 
+## v0.9.0 - 2026-12-05 {#v0-9-0}
+
 ### Breaking changes
 - **Headless coverage:** a run whose tests all passed but whose coverage step failed and left no LCOV now exits **3** (was 1). Scripts that treat any non-zero code the same are unaffected; scripts that test for exactly 1 should also accept 3. See [troubleshooting](/guide/troubleshooting#headless-coverage-says-coverage-step-failed). [Upgrade notes](#upgrade-unreleased)
 - **Net capture:** a bare number for `--duration` (such as `60`, which meant 60 ms) is now refused with exit 2 and asks for a unit (`60s`, `2m`, `500ms`). Its own exit 2 refusals (not argument-parser or lease errors) now start with a code (`USAGE`, `NO_HUB_TOKEN`, ...). `device with` and `device lock` now reject unknown options such as `--duration` with exit 2 (use `--max`); `device with --duration 2m` used to be ignored and run with the default 60 min hold. See [network recipe](/guide/network-recipe#watch-an-app-s-traffic-from-the-cli).
@@ -46,6 +48,8 @@ Versions follow semver; while on 0.x, a minor release may contain breaking chang
   coverage step failed and no LCOV was written. See [Troubleshooting](./guide/troubleshooting.md#headless-coverage-says-coverage-step-failed).
 - Pass a unit to `net capture --duration` (`60s`, not `60`), use `--max` instead of `--duration` on `device with` and `device lock`, and fix any flow the stricter parser now rejects.
 - Scripts that passed a misspelled flag, a bad `--timeout` or a missing `--config` file used to run on regardless; they now exit 2. Headless run counts can change because suite and group `@ignore` and `@only` are honoured.
+
+[Full diff](https://github.com/Ramon-Lobo/brighttest/compare/v0.8.0...v0.9.0)
 
 ## v0.8.0 - 2026-11-27 {#v0-8-0}
 
