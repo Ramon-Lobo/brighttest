@@ -39,7 +39,8 @@ device-verified by this skill. Examples use a made-up `demo-app`.
 3. **Get the facts**, either way:
    - From source: follow `references/reading-focus-code.md`.
    - From a device: follow `references/capturing-and-reviewing.md` (needs a lease name), then review the draft.
-4. **Write the file** in the shape of `references/screen-map-format.md`. Start partial (`complete` unset).
+4. **Write the file** in the shape of `references/screen-map-format.md`. Start partial (`complete` unset). A partial map can route in
+   more presses than the source needs (geometry fills unlisted keys); set `complete: true` once "Before you finish" holds.
 5. **Validate offline:** `npx brighttest e2e screens check flows/screens` (no device, no lease). Result `0` valid (warnings
    allowed), `2` usage error or a missing path, `3` a map is invalid or none was found. Fix each finding at its JSON pointer and re-run.
    Stop and report if it still reports an invalid map after two fixes you cannot explain.

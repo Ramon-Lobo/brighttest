@@ -51,6 +51,8 @@ Goal: for one screen, a list of `(from, key) -> to` facts each backed by a sourc
   - `wrap` lists the keys on which the cursor wraps and never leaves (a focus style such as `fixedFocusWrap` or a
     handler that sets the index modulo the count). An edge that leaves the list on a `wrap` key is rule S9.
   - Edges to and from the list use its id as `from`/`to`.
+    Example: the list's Up/Down hand-off to a panel is an ordinary edge from the list id, e.g.
+    `{ "from": "toggle", "key": "Down", "to": "saveC", "ref": "SettingsMenu.brs:42" }`.
 - **Keyboards** (`Keyboard`, `MiniKeyboard`, `DynamicKeyboard`): same treatment as lists; the inner count depends on
   the key layout, so take it from the component's documented layout or a capture, not from memory.
 - **`focusedChild` observers:** an observer that calls `setFocus` on another node is an edge from whichever child
@@ -70,5 +72,7 @@ visibility, leave the pair out or write one edge and say so in `note`; never mer
 - No `(from, key)` appears twice with the same `when` and a different `to` (S8).
 - `complete: true` only if you read every key handler on the screen, its parent handlers and every built-in node, and
   listed every exit, including the ones you marked `null`. Otherwise leave it unset and say which keys are unlisted.
+  If the parent is out of reach, say so in the hand-back, and set `complete: true` only when the screen's own handler
+  returns `false` for the unlisted keys; state that in the hand-back.
 - Set `provenance`: `{ "author": "agent", "createdFrom": "<main source file>", "date": "<today>" }`.
 - Run `npx brighttest e2e screens check flows/screens`.
