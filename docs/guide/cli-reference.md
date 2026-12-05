@@ -262,8 +262,8 @@ Ctrl-C gives up at once. `--update <file>` explores again and prints the diff ag
 this run did not see are listed as not observed and kept); it writes only with `--force`. `complete`, provenance, `match` and `nodes` stay as they are. An unchanged edge keeps its `ref` and
 `note`; a changed edge and a composite this run saw replace the file's entry (a changed edge loses its `ref` and `note`).
 
-Without `--name`, the map is named after the screen's outer node id (the id of the outermost visible node above the
-focused one), so `check --host` recognises it with no renaming; an explicit `--name` is kept as given. When that id is
+Without `--name`, the map is named after the id of the outermost visible node with an id, below the Scene (the focused node
+itself when it has no such ancestor), with or without `--via`, so `check --host` recognises it with no renaming; an explicit `--name` is kept as given. When that id is
 not a valid name (lowercase letters, digits and dashes), `learn` refuses before pressing and asks for `--name`. Before
 pressing, `learn` also refuses (exit 2, without `--force`) when a map with that name already exists in the target folder
 or in another e2e.screens folder; with `--force` it warns and writes, and `--dry-run` shows the same clash as a warning in
@@ -288,8 +288,9 @@ capture or hub. A failing step exits 1 with no draft, a `requires:` the device d
 See [Reach the screen with a flow](/e2e/screen-maps#reach-the-screen-with-a-flow-via).
 
 `check --host <ip>` reads the tree once under the lease (no presses, no Home presses) and reports the map whose name
-is the id of the outermost visible node above the focused one, and which of that map's refs do not resolve. Only that
-name match is used; the full match rules are not applied yet.
+is the id of the outermost visible node with an id, below the Scene, and which of that map's refs do not resolve. Only
+that name match is used; the full match rules are not applied yet, so a pane-level id can match broadly (a pane that
+stays in the tree keeps its id there after focus moves).
 
 | Exit | Meaning |
 |---|---|

@@ -158,6 +158,7 @@ Params are the flat keys of the `launch` map and apply on a **fresh launch only*
 
 - Never nest under `params:` (sent as `params=[object Object]`).
 - Values must be string, number or boolean; others are rejected before any device call.
+- Write values as they are, URLs with `://` included: brighttest percent-encodes keys and values when it launches, so never encode by hand (it would be encoded twice).
 - Roku ignores params for a running channel, so the runner presses Home and waits 800 ms first.
 - The legacy example reads `scene=`, `netdiag=`, `noinput=`, `stress=`, `stresskb=`, `stressfields=`, `stresstree=`
   (`examples/legacy-app/source/main.brs`).
