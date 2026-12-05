@@ -96,16 +96,26 @@ Run one flow with `e2e run examples/focus-routing-app/flows/flat-clear4.e2e.yaml
 to keep the results. The press count of each `focus:` step is in the step detail as `{id: "clear4"} (N presses)`;
 note it next to the shortest routes above.
 
-Pass criterion: the step reaches the target within `maxPresses` (30). Reference values from the current navigator
-(simulated, not device runs): `flat-clear4` 20 presses, `nested-clear4` 24. A better planner should approach the
-shortest route (10).
+Pass criterion: the step reaches the target within `maxPresses` (30). Measured on a Roku Ultra, three runs each,
+identical every time: with the maps `flat-clear4` and `nested-clear4` take 10 presses (the shortest route); without
+the maps (geometry planner only) both take 13.
 
 What to expect: the `flat-manual-route` and `*-toggle` controls pass; the others pass
 when `focus:` handles parent-relative bounds and dead ends, and fail with `focus:` errors (`gave up after 30
 presses`, `reached an edge`) when it does not. Keyboard drain counts, list wrap behaviour and focus memory are
 device facts: record what you see.
 
-Screen maps: `brighttest.json` points `e2e.screens` at `flows/screens`, which holds the three `tabs` maps; check them
+Screen maps: `brighttest.json` points `e2e.screens` at `flows/screens`. Every edge has a `ref` to the source line that defines it.
+
+| Map                                | Screen           | Kind     | Notes                                                                                                                         |
+| ---------------------------------- | ---------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `flat-panel`, `nested-panel`       | `flat`, `nested` | complete | the panel routes above; `toggle` has `composites` (2 inner presses per Up and Down); the nested map matches on its row groups |
+| `memory`                           | `memory`         | complete | the row entry is a list (`memA`, `memB` or `memC`): which one depends on the remembered item                                  |
+| `lists`                            | `lists`          | partial  | only the side-nav and list Left/Right routes; list Up/Down and wrap are device facts, so they are left to the navigator       |
+| `keyboard`                         | `keyboard`       | partial  | only the `kbDone` edges; how many presses the keyboard drains before `kb` hands off Down is a device fact                     |
+| `tabs-a`, `tabs-b`, `tabs-details` | `tabs`           | partial  | see the tabs section above                                                                                                    |
+
+Check them
 offline with `node bin/cli.js e2e screens check examples/focus-routing-app/flows/screens`. The `tabs` flows route across
 those maps: the `focus:` step walks to the exit, presses it once, checks that the named screen opened, and goes on.
 

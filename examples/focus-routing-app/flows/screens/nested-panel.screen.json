@@ -1,0 +1,306 @@
+{
+  "schema": "brighttest-screen/v1",
+  "name": "nested-panel",
+  "match": {
+    "present": ["rowA", "rowB", "rowC", "clearRow"]
+  },
+  "composites": {
+    "toggle": {
+      "inner": {
+        "Down": 2,
+        "Up": 2
+      }
+    }
+  },
+  "complete": true,
+  "edges": [
+    {
+      "from": "saveA",
+      "key": "Up",
+      "to": null,
+      "ref": "components/PanelKeys.brs:33"
+    },
+    {
+      "from": "saveA",
+      "key": "Down",
+      "to": "saveB",
+      "ref": "components/PanelKeys.brs:9"
+    },
+    {
+      "from": "saveA",
+      "key": "Left",
+      "to": null,
+      "ref": "components/PanelKeys.brs:33"
+    },
+    {
+      "from": "saveA",
+      "key": "Right",
+      "to": "fieldA",
+      "ref": "components/PanelKeys.brs:11"
+    },
+    {
+      "from": "fieldA",
+      "key": "Up",
+      "to": null,
+      "ref": "components/PanelKeys.brs:33"
+    },
+    {
+      "from": "fieldA",
+      "key": "Down",
+      "to": null,
+      "ref": "components/PanelKeys.brs:33"
+    },
+    {
+      "from": "fieldA",
+      "key": "Left",
+      "to": "saveA",
+      "ref": "components/PanelKeys.brs:12"
+    },
+    {
+      "from": "fieldA",
+      "key": "Right",
+      "to": null,
+      "ref": "components/PanelKeys.brs:33"
+    },
+    {
+      "from": "saveB",
+      "key": "Up",
+      "to": "saveA",
+      "ref": "components/PanelKeys.brs:10"
+    },
+    {
+      "from": "saveB",
+      "key": "Down",
+      "to": "toggle",
+      "ref": "components/PanelKeys.brs:9"
+    },
+    {
+      "from": "saveB",
+      "key": "Left",
+      "to": null,
+      "ref": "components/PanelKeys.brs:33"
+    },
+    {
+      "from": "saveB",
+      "key": "Right",
+      "to": "fieldB",
+      "ref": "components/PanelKeys.brs:11"
+    },
+    {
+      "from": "fieldB",
+      "key": "Up",
+      "to": null,
+      "ref": "components/PanelKeys.brs:33"
+    },
+    {
+      "from": "fieldB",
+      "key": "Down",
+      "to": null,
+      "ref": "components/PanelKeys.brs:33"
+    },
+    {
+      "from": "fieldB",
+      "key": "Left",
+      "to": "saveB",
+      "ref": "components/PanelKeys.brs:12"
+    },
+    {
+      "from": "fieldB",
+      "key": "Right",
+      "to": null,
+      "ref": "components/PanelKeys.brs:33"
+    },
+    {
+      "from": "toggle",
+      "key": "Up",
+      "to": "saveB",
+      "ref": "components/PanelKeys.brs:10"
+    },
+    {
+      "from": "toggle",
+      "key": "Down",
+      "to": "saveC",
+      "ref": "components/PanelKeys.brs:9"
+    },
+    {
+      "from": "toggle",
+      "key": "Left",
+      "to": null,
+      "ref": "components/PanelKeys.brs:33"
+    },
+    {
+      "from": "toggle",
+      "key": "Right",
+      "to": null,
+      "ref": "components/PanelKeys.brs:33"
+    },
+    {
+      "from": "saveC",
+      "key": "Up",
+      "to": "toggle",
+      "ref": "components/PanelKeys.brs:10"
+    },
+    {
+      "from": "saveC",
+      "key": "Down",
+      "to": "apply",
+      "ref": "components/PanelKeys.brs:9"
+    },
+    {
+      "from": "saveC",
+      "key": "Left",
+      "to": null,
+      "ref": "components/PanelKeys.brs:33"
+    },
+    {
+      "from": "saveC",
+      "key": "Right",
+      "to": "fieldC",
+      "ref": "components/PanelKeys.brs:11"
+    },
+    {
+      "from": "fieldC",
+      "key": "Up",
+      "to": null,
+      "ref": "components/PanelKeys.brs:33"
+    },
+    {
+      "from": "fieldC",
+      "key": "Down",
+      "to": null,
+      "ref": "components/PanelKeys.brs:33"
+    },
+    {
+      "from": "fieldC",
+      "key": "Left",
+      "to": "saveC",
+      "ref": "components/PanelKeys.brs:12"
+    },
+    {
+      "from": "fieldC",
+      "key": "Right",
+      "to": null,
+      "ref": "components/PanelKeys.brs:33"
+    },
+    {
+      "from": "apply",
+      "key": "Up",
+      "to": "saveC",
+      "ref": "components/PanelKeys.brs:10"
+    },
+    {
+      "from": "apply",
+      "key": "Down",
+      "to": "clear1",
+      "ref": "components/PanelKeys.brs:9"
+    },
+    {
+      "from": "apply",
+      "key": "Left",
+      "to": null,
+      "ref": "components/PanelKeys.brs:33"
+    },
+    {
+      "from": "apply",
+      "key": "Right",
+      "to": null,
+      "ref": "components/PanelKeys.brs:33"
+    },
+    {
+      "from": "clear1",
+      "key": "Up",
+      "to": "apply",
+      "ref": "components/PanelKeys.brs:10"
+    },
+    {
+      "from": "clear1",
+      "key": "Down",
+      "to": null,
+      "ref": "components/PanelKeys.brs:33"
+    },
+    {
+      "from": "clear1",
+      "key": "Left",
+      "to": null,
+      "ref": "components/PanelKeys.brs:33"
+    },
+    {
+      "from": "clear1",
+      "key": "Right",
+      "to": "clear2",
+      "ref": "components/PanelKeys.brs:11"
+    },
+    {
+      "from": "clear2",
+      "key": "Up",
+      "to": "apply",
+      "ref": "components/PanelKeys.brs:10"
+    },
+    {
+      "from": "clear2",
+      "key": "Down",
+      "to": null,
+      "ref": "components/PanelKeys.brs:33"
+    },
+    {
+      "from": "clear2",
+      "key": "Left",
+      "to": "clear1",
+      "ref": "components/PanelKeys.brs:12"
+    },
+    {
+      "from": "clear2",
+      "key": "Right",
+      "to": "clear3",
+      "ref": "components/PanelKeys.brs:11"
+    },
+    {
+      "from": "clear3",
+      "key": "Up",
+      "to": "apply",
+      "ref": "components/PanelKeys.brs:10"
+    },
+    {
+      "from": "clear3",
+      "key": "Down",
+      "to": null,
+      "ref": "components/PanelKeys.brs:33"
+    },
+    {
+      "from": "clear3",
+      "key": "Left",
+      "to": "clear2",
+      "ref": "components/PanelKeys.brs:12"
+    },
+    {
+      "from": "clear3",
+      "key": "Right",
+      "to": "clear4",
+      "ref": "components/PanelKeys.brs:11"
+    },
+    {
+      "from": "clear4",
+      "key": "Up",
+      "to": "apply",
+      "ref": "components/PanelKeys.brs:10"
+    },
+    {
+      "from": "clear4",
+      "key": "Down",
+      "to": null,
+      "ref": "components/PanelKeys.brs:33"
+    },
+    {
+      "from": "clear4",
+      "key": "Left",
+      "to": "clear3",
+      "ref": "components/PanelKeys.brs:12"
+    },
+    {
+      "from": "clear4",
+      "key": "Right",
+      "to": null,
+      "ref": "components/PanelKeys.brs:33"
+    }
+  ]
+}
