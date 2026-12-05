@@ -107,6 +107,21 @@ describe('device status/log/watch strict arguments (LMON-CLI-STRICT)', () => {
     expect(run(['watch', '--once', '--no-probe'], path.join(root, 'does-not-exist')).status).toBe(0)
   })
 
+  describe.each([['with'], ['lock']])('%s rejects unknown options', (action) => {
+    it('--duration exits 2 and points to --max instead of being ignored', () => {
+      const r = run([action, '--host', '192.0.2.1', '--duration', '2m', '--', 'true'])
+      expect(r.status).toBe(2)
+      expect(r.stderr).toContain('unknown option(s)')
+      expect(r.stderr).toContain('--duration')
+      expect(r.stderr).toContain('--max <dur>')
+    })
+    it('a plain unknown flag exits 2', () => {
+      const r = run([action, '--host', '192.0.2.1', '--bogus', '--', 'true'])
+      expect(r.status).toBe(2)
+      expect(r.stderr).toContain('--bogus')
+    })
+  })
+
   it('a lease dir that is a file exits 78 for watch, status and log', () => {
     const f = path.join(root, 'a-file')
     fs.writeFileSync(f, 'x')

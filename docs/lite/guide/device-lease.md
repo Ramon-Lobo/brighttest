@@ -113,7 +113,7 @@ It takes the lease, presses Home twice (`--no-hygiene` skips), runs the command 
 | `--host <ip[:pw]>` | device (else `ROKU_HOST`, else cached device) |
 | `--as` / `--purpose` | label and purpose (`BRIGHTTEST_AGENT`, `BRIGHTTEST_PURPOSE`) |
 | `--wait <dur>` | queue time (default 30m); `0` = fail if busy or anyone queued |
-| `--max <dur>` | hold cap (default 60m, at most about 24.8 days); stopped 5 s before (exit 77) |
+| `--max <dur>` | hold cap (default 60m; no `--duration`, unknown options exit 2; at most about 24.8 days); stopped 5 s before (exit 77) |
 | `--expect <dur>` | expected hold, shown to waiters |
 | `--no-hygiene` | no Home ×2 |
 | `--lease <token>` | run under a session, no queueing (= `BRIGHTTEST_LEASE=<token>`) |
