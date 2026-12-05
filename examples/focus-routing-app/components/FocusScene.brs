@@ -1,5 +1,5 @@
 sub onScreenName()
-    kinds = { nested: "NestedPanel", flat: "FlatPanel", lists: "ListsScreen", keyboard: "KeyboardScreen", memory: "MemoryScreen" }
+    kinds = { nested: "NestedPanel", flat: "FlatPanel", lists: "ListsScreen", keyboard: "KeyboardScreen", memory: "MemoryScreen", tabs: "TabsScreen" }
     kind = kinds[m.top.screenName]
     if kind = invalid then kind = "NestedPanel"
     stage = m.top.findNode("stage")

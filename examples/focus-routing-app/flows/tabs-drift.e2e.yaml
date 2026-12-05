@@ -1,0 +1,9 @@
+# Drift: with drift=1 Right on tabA does nothing, so the tabs-a exit to tabs-b does
+# not happen and a route that crosses to b4 has to report the stale exit edge.
+appId: dev
+config: { timeout: 20 }
+steps:
+  - launch: { contentId: tabs, mediaType: screen, drift: 1 }
+  - assertFocused: { id: a1 }
+  - focus: { id: b4 }
+  - assertFocused: { id: b4 }

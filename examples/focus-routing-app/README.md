@@ -16,6 +16,7 @@ Launch `contentId` picks the screen (default `nested`). `drift=1` swaps one rout
 | `lists`     | side nav (`navA..navC`) left, `plainList` (no wrap) and `wrapList` (wraps), 4 items each | an exit by Left, list end behaviour                                                      |
 | `keyboard`  | `MiniKeyboard` (`kb`) above a `Done` button (`kbDone`)                                   | how many presses the keyboard drains before handing focus on                             |
 | `memory`    | `memTop`, a row `memA..memC` that remembers its last item, `memBottom`, side nav         | focus memory                                                                             |
+| `tabs`      | tab row `tabA`/`tabB` above pane A (`a1..a3`) or pane B (`b1..b4`)                       | two screen maps joined by exits; the hidden pane is not in the tree                      |
 
 Panel routes (nested and flat share them; the panel routes, the nodes do not). The toggle (`toggle`, 3 items)
 moves between its items itself and hands Up from the first and Down from the last to the panel (no wrapping).
@@ -38,6 +39,12 @@ Shortest routes from the start (`saveA`). These are the minimum, not the expecte
 - `clear4`: Down x7 (`saveB`, three toggle items, `saveC`, `apply`, `clear1`) then Right x3 = 10 presses (shortest).
 - Drift (`drift=1`): Down from `saveB` goes to `saveC`, skipping the toggle. `clear4` is then Down x4, Right x3 = 7 (shortest).
 
+Tabs screen: focus starts on `a1` (pane A). Up from `a1` goes to `tabA`; Right on `tabA` shows pane B and focuses
+`tabB`; Down from `tabB` goes to `b1`. Left on `tabB` shows pane A and focuses `tabA`. Panes keep no focus memory.
+With `drift=1`, Right on `tabA` does nothing. Shortest routes: `a1` to `b4` is 6 presses (Up, Right, Down x4);
+`b4` to `a2` is 7 (Up x4, Left, Down x2). Its two maps are in `flows/screens/` (`tabs-a`, `tabs-b`); each names the
+other as a screen exit.
+
 Memory screen: from `memTop`, Down enters the row at `memA` the first time and at the last focused item after that;
 Left from `memA` exits to `navA`, Right from the nav returns to the remembered item.
 
@@ -54,6 +61,8 @@ Left from `memA` exits to `navA`, Right from the nav returns to the remembered i
 | `lists-exit`        | Left to the nav, Right back, `focus:` to `navB`                                                                                            |
 | `keyboard-drain`    | exploratory, the Down count is whatever the keyboard needs; record it                                                                      |
 | `memory-row`        | row remembers `memC` across Up and Down                                                                                                    |
+| `tabs-cross`        | `focus:` to `b4` (pane B); needs routing across screen maps, which `focus:` does not do yet, so it is expected to fail                     |
+| `tabs-drift`        | `drift=1`: Right on `tabA` does nothing, so the exit to `tabs-b` is stale; expected to fail once routing across screen maps exists         |
 
 The `focus:` flows are the ones a navigation change should be judged on; the manual-route flow is the baseline that
 tells a fixture or device problem apart from a `focus:` problem.
@@ -83,5 +92,10 @@ What to expect: the `flat-manual-route` and `*-toggle` controls pass; the others
 when `focus:` handles parent-relative bounds and dead ends, and fail with `focus:` errors (`gave up after 30
 presses`, `reached an edge`) when it does not. Keyboard drain counts, list wrap behaviour and focus memory are
 device facts: record what you see.
+
+Screen maps: `brighttest.json` points `e2e.screens` at `flows/screens`, which holds the two `tabs` maps; check them
+offline with `node bin/cli.js e2e screens check examples/focus-routing-app/flows/screens`. The `focus:` step that names
+`screen: tabs-a` is commented out in `tabs-cross` because the `screen:` key is not implemented yet; both flows need
+routing across screen maps and cannot pass until it exists.
 
 The channel reads only `contentId` and `drift` from the launch parameters.

@@ -1,6 +1,6 @@
 ' Launch parameters:
-'   contentId  screen to show: nested (default), flat, lists, keyboard, memory
-'   drift      "1" swaps one route on the panel screens (see README)
+'   contentId  screen to show: nested (default), flat, lists, keyboard, memory, tabs
+'   drift      "1" swaps one route on the panel screens and stops Right on tabA (see README)
 sub Main(args as dynamic)
     screen = CreateObject("roSGScreen")
     port = CreateObject("roMessagePort")
