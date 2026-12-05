@@ -835,10 +835,10 @@ describe('net list --studio (unit)', () => {
   const wrap = (requests, over = {}) => ({ total: requests.length, agentHellos: 1, netHellos: 3, requests, ...over })
   const coded = (code, message) => Object.assign(new Error(message), { code })
 
-  it('asks for lite rows (limit 500 by default), prints lines and the hello header', async () => {
+  it('asks for lite rows (limit 100 by default), prints lines and the hello header', async () => {
     const s = setup({ body: wrap([row(1), row(2)], { total: 412 }) })
     expect(await s.go({})).toBe(0)
-    expect(s.calls.get).toEqual(['/api/net/requests?lite=1&limit=500'])
+    expect(s.calls.get).toEqual(['/api/net/requests?lite=1&limit=100'])
     expect(s.out.join('')).toContain('1 200 GET https://api.example.test/v1/item/1')
     expect(s.err.join('')).toBe('[brighttest net list] via Studio :8702, 2 of 412 requests, hellos agent 1 / net 3\n')
   })
@@ -852,10 +852,36 @@ describe('net list --studio (unit)', () => {
     expect(b.out.join('')).toContain('3 500 GET')
     expect(b.out.join('')).not.toContain('2 500 GET')
   })
+  it('keeps only the newest 100 rows by default, in text and in --json, and --limit goes up to 500', async () => {
+    const many = Array.from({ length: 150 }, (_, i) => row(i + 1))
+    const a = setup({ body: wrap(many) })
+    expect(await a.go({})).toBe(0)
+    const lines = a.out.join('').trim().split('\n')
+    expect(lines).toHaveLength(100)
+    expect(lines[0]).toContain(' GET https://api.example.test/v1/item/51')
+    expect(lines[99]).toContain('/item/150')
+    const j = setup({ body: wrap(many) })
+    expect(await j.go({ json: true })).toBe(0)
+    const rows = j.out
+      .join('')
+      .trim()
+      .split('\n')
+      .map((l) => JSON.parse(l))
+    expect(rows.map((r) => r.id)).toEqual(many.slice(50).map((r) => r.id))
+    const big = Array.from({ length: 500 }, (_, i) => row(i + 1))
+    const m = setup({ body: wrap(big) })
+    expect(await m.go({ limit: '500' })).toBe(0)
+    expect(m.calls.get).toEqual(['/api/net/requests?lite=1&limit=500'])
+    expect(m.out.join('').trim().split('\n')).toHaveLength(500)
+    const f = setup({ body: wrap(many) })
+    expect(await f.go({ method: 'GET' })).toBe(0)
+    expect(f.out.join('').trim().split('\n')).toHaveLength(100)
+  })
   it('refuses a limit outside 1 to 500 before any request', async () => {
     for (const limit of ['0', '501', 'x']) {
       const s = setup({ body: wrap([]) })
       expect(await s.go({ limit })).toBe(2)
+      expect(s.err.join('')).toContain('--limit needs a whole number from 1 to 500 with --studio')
       expect(s.calls.find).toEqual([])
     }
   })
@@ -891,7 +917,7 @@ describe('net list --studio (unit)', () => {
       row(i + 1, { url: `https://api.example.test/${'p'.repeat(400)}/${i}` }),
     )
     const s = setup({ body: wrap(rows) })
-    expect(await s.go({})).toBe(1)
+    expect(await s.go({ limit: '400' })).toBe(1)
     expect(s.out).toEqual([])
     expect(s.err.join('')).toMatch(/NET_OUTPUT_TOO_LARGE.*Narrow with --limit or filters/)
   })
