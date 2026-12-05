@@ -198,6 +198,8 @@ The step detail names the route: `{id: clear4} (10 presses on screen "panel": ge
 - press: Select
 # tune the guard when a grid is large:
 - focus: { id: farTile, maxPresses: 40 }
+# the target is on another screen map (see Screen maps):
+- focus: { id: b4, screen: tabs-b }
 ```
 
 Because it drives from wherever focus currently is, lead your flow with a `focus:` to a known anchor
@@ -246,7 +248,7 @@ A map has a `name` (a lowercase slug that must equal the file name without `.scr
 when the map applies (`present`: refs that must be visible, at least one; optional `absent`: refs that must not be;
 optional `focusWithin`: a ref that must hold focus or contain it), optional `nodes` (aliases for selectors, used when an id is
 not unique), optional `composites` (a list or keyboard: `inner` presses per key before focus leaves it, `wrap` keys that
-never leave it) and `edges`. An edge is `{ from, key, to }` for an arrow key, where `to` is a node ref, a list of refs
+never leave it) and `edges`. An edge is `{ from, key, to }`, where `key` is an arrow key (or `Select`, only on an exit to a named screen) and `to` is a node ref, a list of refs
 (any one of them), `null` (the key moves nothing) or `{ "screen": "<name>" }` / `{ "screen": null }` (focus leaves for
 another screen). An edge may carry a `when` condition (`present` / `absent` refs), a `note`, a `ref` and an `observed`
 count. The file is validated before any device call.
@@ -304,7 +306,7 @@ moves as `map`: `{id: clear4} (7 presses on screen "demo-menu": map 7)`.
 A recognised map's edges rank above geometry and below what this run has already observed (including learned routes
 across flows). An edge whose `when` holds beats an unconditional one for the same node and key. A `to` list accepts
 any of its nodes, and landing on another than the planned one re-plans from there. A `null` edge records a key known to
-do nothing, so the planner will not try it. An edge to `{ screen }` is a way out of the screen. `composites` tell the planner how many
+do nothing, so the planner will not try it. An edge to `{ screen }` is a way out of the screen, and a route: `focus:` can walk it to reach a target on another screen (see below). `composites` tell the planner how many
 presses a list or keyboard takes before focus leaves it. Every press is still followed by a settled read; the map predicts, it
 never replaces the read.
 
@@ -345,6 +347,26 @@ What to do: the message gives the file, the JSON pointer of the entry and the pr
 changed or the map was wrong. Fix the entry by hand, re-learn with `e2e screens learn --name <name> --update <file>`
 (it prints a diff and writes only with `--force`), or delete the entry; delete the map, or set `config.screens: []`,
 to run without it. Maps never change by themselves during a run.
+
+### Routes across screens
+
+With screen maps, a `focus:` step whose target is not on the current screen can walk the named exits of the maps to
+reach it. The full walkthrough, with the safety rules for `Select`, is in
+[Routes across screens](/e2e/screen-maps#routes-across-screens). In short:
+
+- **`screen:` key.** `focus: { id: b4, screen: tabs-b }` names the map the target is on. It must be one of the flow's
+  maps, or the flow fails before any device call: `focus step at line N names screen "x", which is not among this
+  flow's screen maps`. The name is a lowercase slug.
+- **Inference.** Without `screen:`, an `{ id: X }` target is looked up in the flow's maps: exactly one other map that
+  names it is the target screen; several fail with `screen maps "p" and "q" both name it: add screen: <name> to the
+  step` and 0 presses; none (or any other selector) does not cross, and the "not found on screen" error adds
+  `add screen: <name> to reach it through the screen maps`.
+- **Crossing.** Only when the target is not on the current tree, the current screen is recognised, and a route of exits
+  leads to the target screen. An exit is an edge to `{ "screen": "<name>" }`; its key is an arrow key, or `Select`.
+  Each exit is pressed once after a check that focus is on its `from` node; the next screen must match the named map
+  or the step fails with `ROUTE_DRIFT` (never retried, no undo press).
+- **Step detail.** `{id: "b4"} (6 presses across screens "tabs-a" -> "tabs-b": map 6)`. A step that stayed on one
+  screen prints as before.
 
 ## Text entry
 

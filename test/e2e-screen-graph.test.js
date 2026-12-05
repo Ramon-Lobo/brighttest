@@ -144,6 +144,43 @@ describe('planScreens', () => {
     expect(names(planScreens(twice, 'a', 'c'))).toEqual(['a>b#/edges/0', 'b>c#/edges/0'])
   })
 
+  it('at equal exit counts prefers the route with fewer Select exits, even when the Select edge comes first', () => {
+    const graph = graphOf(
+      entry('a', { edges: [exit('x', 'Select', 'b'), exit('y', 'Right', 'c')] }),
+      entry('b', { edges: [exit('x', 'Right', 'd')] }),
+      entry('c', { edges: [exit('x', 'Right', 'd')] }),
+      entry('d'),
+    )
+    expect(names(planScreens(graph, 'a', 'd'))).toEqual(['a>c#/edges/1', 'c>d#/edges/0'])
+    // the Select count is for the whole route: a Select on a later hop counts as well
+    const later = graphOf(
+      entry('a', { edges: [exit('x', 'Right', 'b'), exit('y', 'Right', 'c')] }),
+      entry('b', { edges: [exit('x', 'Select', 'd')] }),
+      entry('c', { edges: [exit('x', 'Down', 'd')] }),
+      entry('d'),
+    )
+    expect(names(planScreens(later, 'a', 'd'))).toEqual(['a>c#/edges/1', 'c>d#/edges/0'])
+  })
+
+  it('still takes fewer exits over fewer Select exits', () => {
+    const graph = graphOf(
+      entry('a', { edges: [exit('x', 'Right', 'b'), exit('y', 'Select', 'd')] }),
+      entry('b', { edges: [exit('x', 'Right', 'd')] }),
+      entry('d'),
+    )
+    expect(names(planScreens(graph, 'a', 'd'))).toEqual(['a>d#/edges/1'])
+  })
+
+  it('takes a Select route when it is the only one, and the first of equal Select routes by edge order', () => {
+    const graph = graphOf(
+      entry('a', { edges: [exit('x', 'Select', 'c'), exit('y', 'Select', 'b')] }),
+      entry('b', { edges: [exit('x', 'Right', 'd')] }),
+      entry('c', { edges: [exit('x', 'Right', 'd')] }),
+      entry('d'),
+    )
+    expect(names(planScreens(graph, 'a', 'd'))).toEqual(['a>c#/edges/0', 'c>d#/edges/0'])
+  })
+
   it('does not search beyond maxHops', () => {
     const chain = (n) =>
       graphOf(
@@ -207,7 +244,10 @@ describe('planScreens', () => {
       }
       const walk = (at, path) => {
         if (at === to) {
-          if (!best || path.length < best.length || (path.length === best.length && cmp(path, best) < 0)) best = path
+          const sel = (p) => p.filter((x) => x.exit.key === 'Select').length
+          const better = (p, q) =>
+            p.length < q.length || (p.length === q.length && (sel(p) < sel(q) || (sel(p) === sel(q) && cmp(p, q) < 0)))
+          if (!best || better(path, best)) best = path
           return
         }
         if (path.length === maxHops) return
@@ -225,7 +265,9 @@ describe('planScreens', () => {
       const entries = Array.from({ length: count }, (_, i) =>
         entry(`m${i}`, {
           edges: Array.from({ length: rand(5) }, () =>
-            rand(5) === 0 ? { from: 'x', key: 'Down', to: 'n' } : exit(`n${rand(3)}`, 'Right', `m${rand(count)}`),
+            rand(5) === 0
+              ? { from: 'x', key: 'Down', to: 'n' }
+              : exit(`n${rand(3)}`, rand(3) === 0 ? 'Select' : 'Right', `m${rand(count)}`),
           ),
         }),
       )

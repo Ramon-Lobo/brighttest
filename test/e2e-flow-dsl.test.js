@@ -107,6 +107,25 @@ describe('flow DSL parsing (ROB-09)', () => {
   })
 })
 
+describe('focus screen key', () => {
+  it('accepts a screen map name next to the selector', () => {
+    expect(flow('', ['focus: { id: b4, screen: tabs-b, maxPresses: 9 }']).steps[0]).toMatchObject({
+      op: 'focus',
+      selector: { id: 'b4' },
+      screen: 'tabs-b',
+      maxPresses: 9,
+    })
+    expect(flow('', ['focus: { id: b4 }']).steps[0]).not.toHaveProperty('screen')
+  })
+  it('rejects anything that is not a slug', () => {
+    for (const bad of ['Tabs-B', '"tabs b"', '../x', '"-x"', '""', '5', '[a]']) {
+      expect(() => flow('', [`focus: { id: b4, screen: ${bad} }`]), bad).toThrow(
+        /focus screen must be a screen map name/,
+      )
+    }
+  })
+})
+
 describe('checkRequires', () => {
   const info = { firmware: '16.0.4', videoMode: '1080p', isTv: false, isStick: false }
   const req = (head) => flow(`requires: ${head}\n`, ['launch']).requires

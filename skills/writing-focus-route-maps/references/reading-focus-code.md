@@ -26,7 +26,9 @@ Goal: for one screen, a list of `(from, key) -> to` facts each backed by a sourc
    bubbles to the parent or the built-in node. Read the parent before writing `null`; otherwise leave it out.
 7. **Find exits.** A branch that opens another screen, a side panel or a dialog (`m.top.getScene().callFunc`, a
    field write the parent observes, or `m.top.appendChild`) is an exit: `"to": { "screen": "<other-map-name>" }`, or
-   `{ "screen": null }` when no map for it exists yet. Never exit on Select or Back; only arrow keys are edges.
+   `{ "screen": null }` when no map for it exists yet. A Select that opens another screen may be recorded as a named
+   exit (to that screen's map); Back never; every other edge is an arrow key. Do not record a Select on an item that
+   toggles a setting or starts playback.
 8. **Write `match`.** Choose 2 to 5 ids that are present only on this screen (from the XML, not data-driven). Add
    `absent` for an overlay that changes the routing, and `focusWithin` for the outer container that holds focus.
    Check the other maps in `flows/screens/` for the same ids (a subset overlap is a `check` warning).

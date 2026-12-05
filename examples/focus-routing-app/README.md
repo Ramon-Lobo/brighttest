@@ -7,7 +7,7 @@ e2e focus-navigation device checks; it has no unit specs, its acceptance is a de
 
 ## Screens
 
-Launch `contentId` picks the screen (default `nested`). `drift=1` swaps one route on the two panel screens. The nested and flat screens are different screens: they have the same buttons inside different containers, so a run never reuses what it learned on one for the other.
+Launch `contentId` picks the screen (default `nested`). `drift=1` swaps one route on the two panel screens (and stops Right on `tabA`); `drift=2` makes Select on `b1` of the `tabs` screen do nothing. The nested and flat screens are different screens: they have the same buttons inside different containers, so a run never reuses what it learned on one for the other.
 
 | `contentId` | Screen                                                                                   | What it exercises                                                                        |
 | ----------- | ---------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
@@ -16,7 +16,7 @@ Launch `contentId` picks the screen (default `nested`). `drift=1` swaps one rout
 | `lists`     | side nav (`navA..navC`) left, `plainList` (no wrap) and `wrapList` (wraps), 4 items each | an exit by Left, list end behaviour                                                      |
 | `keyboard`  | `MiniKeyboard` (`kb`) above a `Done` button (`kbDone`)                                   | how many presses the keyboard drains before handing focus on                             |
 | `memory`    | `memTop`, a row `memA..memC` that remembers its last item, `memBottom`, side nav         | focus memory                                                                             |
-| `tabs`      | tab row `tabA`/`tabB` above pane A (`a1..a3`) or pane B (`b1..b4`)                       | two screen maps joined by exits; the hidden pane is not in the tree                      |
+| `tabs`      | tab row `tabA`/`tabB` above pane A (`a1..a3`) or pane B (`b1..b4`)                       | three screen maps joined by exits (arrow and Select); the hidden pane is not in the tree |
 
 Panel routes (nested and flat share them; the panel routes, the nodes do not). The toggle (`toggle`, 3 items)
 moves between its items itself and hands Up from the first and Down from the last to the panel (no wrapping).
@@ -41,9 +41,19 @@ Shortest routes from the start (`saveA`). These are the minimum, not the expecte
 
 Tabs screen: focus starts on `a1` (pane A). Up from `a1` goes to `tabA`; Right on `tabA` shows pane B and focuses
 `tabB`; Down from `tabB` goes to `b1`. Left on `tabB` shows pane A and focuses `tabA`. Panes keep no focus memory.
-With `drift=1`, Right on `tabA` does nothing. Shortest routes: `a1` to `b4` is 6 presses (Up, Right, Down x4);
-`b4` to `a2` is 7 (Up x4, Left, Down x2). Its two maps are in `flows/screens/` (`tabs-a`, `tabs-b`); each names the
-other as a screen exit.
+Select on `b1` opens a details panel (`details`, buttons `d1` and `d2`, focus starts on `d1`); Down and Up move between
+them, and Back closes the panel in the app's own `onKeyEvent` (no map declares that). With `drift=1`, Right on `tabA`
+does nothing; with `drift=2`, Select on `b1` does nothing. Shortest routes: `a1` to `b4` is 6 presses (Up, Right,
+Down x4); `b4` to `a2` is 7 (Up x4, Left, Down x2); `a1` to `d2` is 5 (Up, Right, Down, Select, Down: two exits, one
+of them Select). The maps are in `flows/screens/` (`tabs-a`, `tabs-b`, `tabs-details`); the first two name each other
+as arrow exits and `tabs-b` names `tabs-details` as a Select exit. `tabs-b` has `absent: [details]`, because the panel
+overlays pane B and the pane's buttons stay in the tree.
+
+A target that is visible on the current screen is reached on that screen only. `tabB` stays in the tree on `tabs-a`
+and `tabA` stays in the tree on `tabs-b`, but neither map names the other tab, so `focus: { id: tabB }` from pane A
+never crosses screens (with the committed maps, which are not `complete`, the walk explores on screen; with a
+`complete` copy it fails with `no route`). Move to the other tab with a plain press, or target a node inside the other
+pane (`b4`, `a2`), which does cross.
 
 Memory screen: from `memTop`, Down enters the row at `memA` the first time and at the last focused item after that;
 Left from `memA` exits to `navA`, Right from the nav returns to the remembered item.
@@ -61,8 +71,10 @@ Left from `memA` exits to `navA`, Right from the nav returns to the remembered i
 | `lists-exit`        | Left to the nav, Right back, `focus:` to `navB`                                                                                            |
 | `keyboard-drain`    | exploratory, the Down count is whatever the keyboard needs; record it                                                                      |
 | `memory-row`        | row remembers `memC` across Up and Down                                                                                                    |
-| `tabs-cross`        | `focus:` to `b4` (pane B); needs routing across screen maps, which `focus:` does not do yet, so it is expected to fail                     |
-| `tabs-drift`        | `drift=1`: Right on `tabA` does nothing, so the exit to `tabs-b` is stale; expected to fail once routing across screen maps exists         |
+| `tabs-cross`        | `focus:` to `b4` (6 presses across screens), then to `a2` with `screen: tabs-a` (7 presses)                                                |
+| `tabs-drift`        | `drift=1`: Right on `tabA` does nothing, so the exit to `tabs-b` is stale; expected to fail with `ROUTE_DRIFT` naming the exit edge        |
+| `tabs-select`       | `focus:` to `d2` through the Select exit on `b1` (5 presses, exactly one Select)                                                           |
+| `tabs-select-drift` | `drift=2`: Select on `b1` does nothing; expected to fail with `ROUTE_DRIFT` right after the one Select press (nothing pressed after it)    |
 
 The `focus:` flows are the ones a navigation change should be judged on; the manual-route flow is the baseline that
 tells a fixture or device problem apart from a `focus:` problem.
@@ -93,9 +105,8 @@ when `focus:` handles parent-relative bounds and dead ends, and fail with `focus
 presses`, `reached an edge`) when it does not. Keyboard drain counts, list wrap behaviour and focus memory are
 device facts: record what you see.
 
-Screen maps: `brighttest.json` points `e2e.screens` at `flows/screens`, which holds the two `tabs` maps; check them
-offline with `node bin/cli.js e2e screens check examples/focus-routing-app/flows/screens`. The `focus:` step that names
-`screen: tabs-a` is commented out in `tabs-cross` because the `screen:` key is not implemented yet; both flows need
-routing across screen maps and cannot pass until it exists.
+Screen maps: `brighttest.json` points `e2e.screens` at `flows/screens`, which holds the three `tabs` maps; check them
+offline with `node bin/cli.js e2e screens check examples/focus-routing-app/flows/screens`. The `tabs` flows route across
+those maps: the `focus:` step walks to the exit, presses it once, checks that the named screen opened, and goes on.
 
 The channel reads only `contentId` and `drift` from the launch parameters.

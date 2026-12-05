@@ -166,6 +166,11 @@ If `focus:` wastes presses, fails with `no route to` or `ROUTE_DRIFT`, or crosse
 in `onKeyEvent`, load `writing-focus-route-maps`: it writes and reviews screen maps (`flows/screens/`) that the
 navigator uses before it falls back to geometry.
 
+When the target is on another screen, name it: `focus: { id: b4, screen: tabs-b }`. The step walks the exits the maps
+declare (arrow keys, or `Select` on a named exit), one press each, and checks that the named screen opened. Without
+`screen:`, an `{ id: X }` target is looked up in the flow's maps and used if exactly one other map names it. A target
+that is visible on the current screen is reached on that screen only.
+
 ## Reference files — read the one you need
 
 - **[references/flow-reference.md](references/flow-reference.md)** — every step (incl. `holdKey`, `requires`, state, net, log and media steps), all selector keys/filters,

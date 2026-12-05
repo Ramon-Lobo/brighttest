@@ -9,7 +9,7 @@
       "from": "tabA",
       "key": "Up",
       "to": null,
-      "ref": "components/TabsScreen.brs:56"
+      "ref": "components/TabsScreen.brs:88"
     },
     {
       "from": "tabA",
@@ -17,91 +17,91 @@
       "to": {
         "screen": "tabs-b"
       },
-      "ref": "components/TabsScreen.brs:45"
+      "ref": "components/TabsScreen.brs:77"
     },
     {
       "from": "tabA",
       "key": "Left",
       "to": null,
-      "ref": "components/TabsScreen.brs:55"
+      "ref": "components/TabsScreen.brs:87"
     },
     {
       "from": "tabA",
       "key": "Down",
       "to": "a1",
-      "ref": "components/TabsScreen.brs:10"
+      "ref": "components/TabsScreen.brs:12"
     },
     {
       "from": "a1",
       "key": "Up",
       "to": "tabA",
-      "ref": "components/TabsScreen.brs:11"
+      "ref": "components/TabsScreen.brs:13"
     },
     {
       "from": "a1",
       "key": "Down",
       "to": "a2",
-      "ref": "components/TabsScreen.brs:10"
+      "ref": "components/TabsScreen.brs:12"
     },
     {
       "from": "a1",
       "key": "Left",
       "to": null,
-      "ref": "components/TabsScreen.brs:55"
+      "ref": "components/TabsScreen.brs:87"
     },
     {
       "from": "a1",
       "key": "Right",
       "to": null,
-      "ref": "components/TabsScreen.brs:55"
+      "ref": "components/TabsScreen.brs:87"
     },
     {
       "from": "a2",
       "key": "Up",
       "to": "a1",
-      "ref": "components/TabsScreen.brs:11"
+      "ref": "components/TabsScreen.brs:13"
     },
     {
       "from": "a2",
       "key": "Down",
       "to": "a3",
-      "ref": "components/TabsScreen.brs:10"
+      "ref": "components/TabsScreen.brs:12"
     },
     {
       "from": "a2",
       "key": "Left",
       "to": null,
-      "ref": "components/TabsScreen.brs:55"
+      "ref": "components/TabsScreen.brs:87"
     },
     {
       "from": "a2",
       "key": "Right",
       "to": null,
-      "ref": "components/TabsScreen.brs:55"
+      "ref": "components/TabsScreen.brs:87"
     },
     {
       "from": "a3",
       "key": "Up",
       "to": "a2",
-      "ref": "components/TabsScreen.brs:11"
+      "ref": "components/TabsScreen.brs:13"
     },
     {
       "from": "a3",
       "key": "Down",
       "to": null,
-      "ref": "components/TabsScreen.brs:10"
+      "ref": "components/TabsScreen.brs:12"
     },
     {
       "from": "a3",
       "key": "Left",
       "to": null,
-      "ref": "components/TabsScreen.brs:55"
+      "ref": "components/TabsScreen.brs:87"
     },
     {
       "from": "a3",
       "key": "Right",
       "to": null,
-      "ref": "components/TabsScreen.brs:55"
+      "ref": "components/TabsScreen.brs:87"
     }
   ]
 }

@@ -1,0 +1,9 @@
+# Drift on a Select exit: with drift=2 Select on b1 does nothing, so the exit to tabs-details is stale. The step is
+# expected to fail with ROUTE_DRIFT right after the one Select press; nothing is pressed after it.
+appId: dev
+config: { timeout: 20 }
+steps:
+  - launch: { contentId: tabs, mediaType: screen, drift: 2 }
+  - assertFocused: { id: a1 }
+  - focus: { id: d2 }
+  - assertFocused: { id: d2 }

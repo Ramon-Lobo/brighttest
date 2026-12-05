@@ -1,7 +1,7 @@
 # Screen maps
 
 ::: info At a glance
-**What it is for:** telling `focus:` which arrow key moves focus where on one screen, instead of guessing from geometry.
+**What it is for:** telling `focus:` which arrow key moves focus where on one screen, and which exits lead to other screens, instead of guessing from geometry.
 
 **You will:**
 - Learn a map on a device with `e2e screens learn`
@@ -17,8 +17,8 @@ The examples use a made-up `demo-app`.
 ## What a screen map is
 
 A map is one JSON file, `<name>.screen.json`, in the schema `brighttest-screen/v1`. It describes one screen or menu:
-how to recognise it (`match`), the nodes on it, and an edge for each arrow key that matters (`from` a node, `key`, `to`
-a node, nothing, or another screen).
+how to recognise it (`match`), the nodes on it, and an edge for each key that matters (`from` a node, `key` an arrow key, `to`
+a node, nothing, or another screen). `Select` is allowed only on an edge that exits to a named screen.
 
 - Maps are optional. A flow with no maps behaves exactly as described in [Focus navigation](/e2e/flows#focus-navigation).
 - A map predicts; it never replaces the read. Every press is still followed by a settled tree read.
@@ -27,7 +27,8 @@ a node, nothing, or another screen).
 ## Learn a map on a device
 
 `e2e screens learn` captures a draft map of the screen the device is showing, using arrow keys only. It never presses
-Select, Back or Home, so put the device on the screen first.
+Select, Back or Home, so put the device on the screen first. It never writes a `Select` exit either: write those by
+hand (see [Routes across screens](#routes-across-screens)). `--update` keeps the exits you wrote that it cannot observe.
 
 ```sh
 brighttest e2e screens learn --host 192.168.0.50 --dry-run
@@ -84,7 +85,7 @@ overwritten, so a reviewed map is safe, and a draft whose name any map in your s
 paths relative to the project.
 
 Drafts land in the live library, so later runs load them. A failed or aborted run still writes drafts from the presses
-it verified. A draft records only the moves the run made, so it is never marked `"complete": true`. Review it, then add what the
+it verified. Select exits are never recorded in drafts (drafts are arrow-only); write them by hand. A draft records only the moves the run made, so it is never marked `"complete": true`. Review it, then add what the
 run did not reach (or run `screens learn --update`). The same run always gives the same file: sorted edges and names
 taken from the screen (a name Windows reserves, such as `con`, gets a `-screen` suffix).
 
@@ -115,9 +116,11 @@ The parts:
   `index`), for when an id is not unique. A ref without an alias is a node id.
 - **`composites`**: optional, for a list or keyboard whose inner cursor is invisible: `inner` presses per key before
   focus leaves it, and `wrap` keys that never leave it.
-- **`edges`**: `{ from, key, to }`. `to` is a node ref, a list of refs (any one of them), `null` (the key moves
-  nothing) or `{ "screen": "<name>" }` / `{ "screen": null }` (focus leaves for another screen). An edge can add
-  `when` (`present` and `absent` refs), `note`, `ref` and `observed`.
+- **`edges`**: `{ from, key, to }`. `key` is an arrow key, or `Select` on an exit to a named screen only (rule S16).
+  `to` is a node ref, a list of refs (any one of them), `null` (the key moves nothing) or `{ "screen": "<name>" }` /
+  `{ "screen": null }` (focus leaves for another screen). An edge to a named screen is an exit, and exits are used for
+  routing: `focus:` can walk them (see [Routes across screens](#routes-across-screens)). An edge can add `when`
+  (`present` and `absent` refs), `note`, `ref` and `observed`.
 
 Check the file offline, with no device and no lease. This example prints a warning that its exit screen `demo-settings` is
 not in the library, and still exits `0`; add a `demo-settings` map or ignore it:
@@ -183,6 +186,66 @@ If a press contradicts the recognised map, the step fails at once with `ROUTE_DR
 JSON pointer of the entry and the press that disagreed. Either the app changed or the map was wrong. Maps never change by
 themselves during a run.
 
+## Routes across screens
+
+When the target of a `focus:` step is not on the current screen, the step can walk the exits of your maps to reach it.
+A step crosses screens only when all of these hold: the flow has maps, the target is not on the current tree, the
+current screen is recognised by a map, the target's screen is known and is another one, and a route of named exits
+leads there. Otherwise the step behaves as before, with the same messages and press counts. A target that is visible
+on the current screen is reached on that screen only, even with `screen:` set.
+
+```yaml
+appId: dev
+steps:
+  - launch
+  - focus: { id: infoButton }                       # on another screen: one map names it, so that is the target screen
+  - focus: { id: backTile, screen: demo-menu }      # name the target screen yourself
+```
+
+- **The `screen:` key.** `screen: <name>` on a `focus` step names the screen map the target is on. The name must be one
+  of the flow's maps; otherwise the flow fails before any device call with `focus step at line N names screen "x",
+  which is not among this flow's screen maps`.
+- **Inference.** Without `screen:`, and only for a selector that is exactly `{ id: X }`, the navigator looks for the
+  maps that name `X` (as a `match` ref, an edge node, a composite or a `nodes` alias), other than the current screen's.
+  Exactly one: that is the target screen. Several: the step fails with 0 presses and says `screen maps "p" and "q" both
+  name it: add screen: <name> to the step`. None, or any other selector: no crossing; the usual "not found on screen"
+  error gets the hint `add screen: <name> to reach it through the screen maps`.
+- **Exit keys.** An exit is an edge whose `to` is `{ "screen": "<name>" }`. Its key is an arrow key, or `Select`.
+  `Select` is accepted only on an exit to a named screen (rule S16 of the schema); it is rejected on any other edge,
+  and Back and Home are never edge keys. The format is still `brighttest-screen/v1`, so a brighttest version older
+  than this feature rejects a map that uses `Select`. Maps without it are unchanged.
+- **The walk.** Breadth first over the exits: fewest exits first, then fewer `Select` exits, then edge order. For
+  each exit the navigator walks on the current screen to the exit's `from` node (arrow keys only), presses the exit key
+  once, checks that the named screen opened, and plans again from the new screen. An arrow exit on a list or
+  keyboard keeps pressing until focus leaves it; `Select` is never repeated.
+- **Select safety.** `Select` can open a screen, toggle a setting or start playback, so it is pressed only as an exit
+  press, under these rules:
+  - **Check before.** The press happens only if a settled read shows the exit's screen, focus on the exit's `from`
+    node and the exit's `when` holding. Otherwise the step fails with `focus is not on the exit "b1" of screen
+    "tabs-b" (on "b2"); exit not pressed`, and nothing is pressed. This applies to arrow exits too.
+  - **One press.** `Select` is pressed once per exit, never inside an on-screen walk, a drain or the capture.
+  - **Arrival check.** After the press the navigator reads the tree (and once more if needed). If the named screen's
+    map matches, it has arrived. Otherwise the step fails with `ROUTE_DRIFT` against the exit edge: the screen did
+    not change, another mapped screen opened (`should open screen "b", but opened screen "c"`), or no map matches the
+    new screen. After a `Select` the last message adds that `Select` may have started playback or opened a screen the
+    maps do not describe.
+  - **No retry, no undo.** A drift after an exit press is never retried and never answered with a key press: there is
+    no safe opposite of `Select`. The step fails where the device is.
+  - **Order.** At equal exit counts, a route of arrow exits is preferred to one with a `Select` exit.
+- **Do not put `Select` exits on toggles.** Never declare a `Select` exit on an item that toggles a setting, starts
+  playback or confirms a dialog: the router will press it to get somewhere. There is no technical guard; this is for
+  the person writing the map. Give the exit's target screen a specific match rule (a `present` node that only that
+  screen has), because arrival is judged by it.
+- **Drift on arrival, budget and hop cap.** A stale exit or match rule fails the step with `ROUTE_DRIFT` naming the file
+  and the exit edge. One `maxPresses` covers the whole step, every press (arrow or `Select`) counts, and a step that
+  runs out mid-route says `; crossing screens "a" -> "b" (reached "a")`. At most 8 exits per step, and a step never
+  returns to a screen it left (`screen route loops back to "a"`).
+- **The step detail** says so: `{id: "b4"} (6 presses across screens "tabs-a" -> "tabs-b": map 6)`.
+
+A visible tab is a case to know. When the other tab stays in the tree on both screens, `focus:` to it takes the
+on-screen walk, because a visible target never crosses. Write the move to the other tab as a plain `press`, or target a
+node inside the other pane, which does cross.
+
 ## Keep maps fresh
 
 Two commands help.
@@ -209,8 +272,9 @@ that no longer validates.
 
 ## What is not available yet
 
-A draft builder that turns the focus walks of a run into draft maps exists in the library only. No command or flag
-exposes it yet, so the way to get a draft today is `e2e screens learn`.
+- `e2e screens learn` captures one screen with arrow keys only. It does not follow exits and it never writes a `Select`
+  exit, so those are written by hand.
+- Back and Home cannot be exits: where Back goes depends on the app's history, and Home leaves the app.
 
 ## Related
 

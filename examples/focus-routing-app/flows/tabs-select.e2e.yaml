@@ -1,0 +1,9 @@
+# Select exit: d2 is in the details panel that Select on b1 opens. From a1 the route is Up, Right, Down, Select, Down
+# (5 presses, one of them Select).
+appId: dev
+config: { timeout: 20 }
+steps:
+  - launch: { contentId: tabs, mediaType: screen }
+  - assertFocused: { id: a1 }
+  - focus: { id: d2 }
+  - assertFocused: { id: d2 }

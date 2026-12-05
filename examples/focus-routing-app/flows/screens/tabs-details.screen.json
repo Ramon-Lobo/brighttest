@@ -1,0 +1,58 @@
+{
+  "schema": "brighttest-screen/v1",
+  "name": "tabs-details",
+  "match": {
+    "present": ["details"]
+  },
+  "complete": true,
+  "edges": [
+    {
+      "from": "d1",
+      "key": "Up",
+      "to": null,
+      "ref": "components/TabsScreen.brs:88"
+    },
+    {
+      "from": "d1",
+      "key": "Down",
+      "to": "d2",
+      "ref": "components/TabsScreen.brs:12"
+    },
+    {
+      "from": "d1",
+      "key": "Left",
+      "to": null,
+      "ref": "components/TabsScreen.brs:87"
+    },
+    {
+      "from": "d1",
+      "key": "Right",
+      "to": null,
+      "ref": "components/TabsScreen.brs:87"
+    },
+    {
+      "from": "d2",
+      "key": "Up",
+      "to": "d1",
+      "ref": "components/TabsScreen.brs:13"
+    },
+    {
+      "from": "d2",
+      "key": "Down",
+      "to": null,
+      "ref": "components/TabsScreen.brs:12"
+    },
+    {
+      "from": "d2",
+      "key": "Left",
+      "to": null,
+      "ref": "components/TabsScreen.brs:87"
+    },
+    {
+      "from": "d2",
+      "key": "Right",
+      "to": null,
+      "ref": "components/TabsScreen.brs:87"
+    }
+  ]
+}

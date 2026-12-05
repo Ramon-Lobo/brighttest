@@ -22,7 +22,13 @@ device-verified by this skill. Examples use a made-up `demo-app`.
   pair out (a partial map falls back to geometry for it).
 - Set `"complete": true` only when every exit of the screen is listed. A missing edge in a complete map is a route
   the navigator never tries.
-- Arrow keys only (`Up`, `Down`, `Left`, `Right`). Never describe Select, Back or Home as edges.
+- Edges are arrow keys (`Up`, `Down`, `Left`, `Right`), plus `Select` only as an exit to a named screen
+  (`"to": { "screen": "<name>" }`). Back and Home are never edges.
+- `e2e screens learn` stays arrow-only and never writes a Select edge, so write Select exits by hand, from source.
+- Never declare a Select exit on an item that toggles a setting, starts playback or confirms a dialog: the router
+  presses it to get somewhere.
+- Give a Select exit's target screen a specific match rule (a `present` node that only that screen has).
+- Exits are routes: `focus:` walks them. Name the target screen, and prefer complete maps on both sides.
 - No device unless the user gave you a `BRIGHTTEST_AGENT` name and a purpose. Then go through a lane or
   `npx brighttest device with --as "$BRIGHTTEST_AGENT" --purpose "<why>" -- <cmd>`. Never `--no-lease`.
   Load `using-a-roku-device-safely` before the first device command. Exit 75 means busy: stop and report.
