@@ -86,35 +86,37 @@ describe('runStateOnce', () => {
     expect(gone.released).toBe(gone.holds)
     expect(slow.released).toBe(slow.holds)
   })
-  it('ends the flow on every path: a snapshot taken for the call is dropped', async () => {
-    const hub = fakeHub()
-    const snap = { op: 'snapshot', line: 0, name: 'n1' }
+  // The agent's reply to a snapshot: acked inside push (before the runner waits) or on a microtask (after it starts).
+  // No timers, so the ordering cannot depend on the platform's timer resolution.
+  const replyWith = (hub, layers, when) => {
     const sp = hub.push.bind(hub)
     hub.push = (cmd, o) => {
       const f = sp(cmd, o)
-      setTimeout(
-        () =>
-          hub.stateOps.onAck({
-            id: f.id,
-            seq: f.seq,
-            phase: 'applied',
-            session: 's1',
-            result: { layers: { global: { a: 1 } } },
-          }),
-        1,
-      )
+      const ack = () =>
+        hub.stateOps.onAck({ id: f.id, seq: f.seq, phase: 'applied', session: 's1', result: { layers } })
+      if (when === 'sync') ack()
+      else queueMicrotask(ack)
       return f
     }
-    let seen
-    const r = await runStateOnce(
-      base(hub, { step: snap, after: (st) => (seen = hub.stateOps.getSnapshot(`${st.scope}:n1`)) }),
-    )
-    expect(seen).toEqual({ global: { a: 1 } })
-    expect(r.extra).toEqual({ global: { a: 1 } })
-    // endFlow ran in finally: the snapshot is gone
-    const keys = [...(hub.stateOps.listSnapshots ? hub.stateOps.listSnapshots() : [])]
-    expect(JSON.stringify(keys)).not.toContain('n1')
-  })
+  }
+  for (const when of ['sync', 'microtask']) {
+    it(`ends the flow on every path: a snapshot taken for the call is dropped (ack ${when})`, async () => {
+      const hub = fakeHub({ ack: false })
+      replyWith(hub, { global: { a: 1 } }, when)
+      let seen
+      const r = await runStateOnce(
+        base(hub, {
+          step: { op: 'snapshot', line: 0, name: 'n1' },
+          after: (st) => (seen = hub.stateOps.getSnapshot(`${st.scope}:n1`)),
+        }),
+      )
+      expect(seen).toEqual({ global: { a: 1 } })
+      expect(r.extra).toEqual({ global: { a: 1 } })
+      // endFlow ran in finally: the snapshot is gone
+      const keys = [...(hub.stateOps.listSnapshots ? hub.stateOps.listSnapshots() : [])]
+      expect(JSON.stringify(keys)).not.toContain('n1')
+    })
+  }
   it('ends the flow on an error path too: a snapshot taken before a failed step is dropped', async () => {
     const hub = fakeHub({ ack: false })
     const dropped = []
@@ -124,22 +126,7 @@ describe('runStateOnce', () => {
       return orig.call(hub.stateOps, k)
     }
     const snap = { op: 'snapshot', line: 0, name: 'n2' }
-    const sp = hub.push.bind(hub)
-    hub.push = (cmd, o) => {
-      const f = sp(cmd, o)
-      setTimeout(
-        () =>
-          hub.stateOps.onAck({
-            id: f.id,
-            seq: f.seq,
-            phase: 'applied',
-            session: 's1',
-            result: { layers: { global: {} } },
-          }),
-        1,
-      )
-      return f
-    }
+    replyWith(hub, { global: {} }, 'microtask')
     const ok = await runStateOnce(base(hub, { step: snap }))
     expect(ok.detail).toContain('n2')
     expect(dropped.some((k) => k.endsWith(':n2'))).toBe(true)
