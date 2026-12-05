@@ -6,5 +6,6 @@ sub onScreenName()
     panel = stage.createChild(kind)
     panel.translation = [100, 0]
     panel.drift = m.top.drift
+    if kind = "TabsScreen" then panel.selectDrift = m.top.selectDrift
     panel.setFocus(true)
 end sub

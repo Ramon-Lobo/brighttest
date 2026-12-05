@@ -2,6 +2,7 @@
 <component name="FocusScene" extends="Scene">
   <interface>
     <field id="drift" type="boolean" value="false" />
+    <field id="selectDrift" type="boolean" value="false" />
     <field id="screenName" type="string" value="" onChange="onScreenName" />
   </interface>
   <script type="text/brightscript" uri="FocusScene.brs" />

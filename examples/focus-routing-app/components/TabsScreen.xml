@@ -2,6 +2,7 @@
 <component name="TabsScreen" extends="Group">
   <interface>
     <field id="drift" type="boolean" value="false" />
+    <field id="selectDrift" type="boolean" value="false" />
   </interface>
   <script type="text/brightscript" uri="TabsScreen.brs" />
   <script type="text/brightscript" uri="pkg:/components/Routing.brs" />

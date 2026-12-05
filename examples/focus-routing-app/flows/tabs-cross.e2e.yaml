@@ -1,7 +1,5 @@
-# Focus starts on a1 (pane A). b4 is on pane B, reached through the tabA Right exit.
-# The last two steps go back to a2 on pane A through the tabB Left exit, naming its screen.
-# They stay commented out until the flow parser accepts a screen key on focus steps;
-# until then the parser rejects the file when they are enabled.
+# Focus starts on a1 (pane A). b4 is on pane B, reached through the tabA Right exit (6 presses).
+# The last two steps go back to a2 on pane A through the tabB Left exit; screen: names where a2 is (7 presses).
 appId: dev
 config: { timeout: 20 }
 steps:
@@ -9,5 +7,5 @@ steps:
   - assertFocused: { id: a1 }
   - focus: { id: b4 }
   - assertFocused: { id: b4 }
-  # - focus: { id: a2, screen: tabs-a }
-  # - assertFocused: { id: a2 }
+  - focus: { id: a2, screen: tabs-a }
+  - assertFocused: { id: a2 }
