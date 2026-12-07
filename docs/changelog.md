@@ -5,6 +5,9 @@ Versions follow semver; while on 0.x, a minor release may contain breaking chang
 
 ## Unreleased {#unreleased}
 
+### Fixes
+- **Headless coverage:** an engine worker that runs out of heap in the middle of a run is now reported as `ENGINE OUT OF MEMORY after N test(s) (engineHeapMb M per isolate)` with the engine's own error line and a hint (raise `engineHeapMb`, use a bigger runner, or run the default lane), instead of only `RUN CRASHED (process exited with code 1)`. The test that was running is shown as interrupted and no longer counted as failed, and a `Network failures` entry that was its in-flight request is listed apart, not as a failure. Exit **3** when every completed test passed, else **1**. See [troubleshooting](/guide/troubleshooting#a-worker-runs-out-of-heap-in-the-middle-of-the-run).
+
 ## v0.9.0 - 2026-12-05 {#v0-9-0}
 
 ### Breaking changes

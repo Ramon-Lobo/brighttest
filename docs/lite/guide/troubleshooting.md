@@ -97,6 +97,11 @@ Four distinct causes, all handled by the tool now.
 - **What you see:** on a 2 vCPU / about 8 GB runner, a run stopped by the runner (exit 143, no brighttest message) or a coverage step failure (exit 3).
 - **Fix:** use a 4 vCPU / 16 GB runner; or run the default lane for pass/fail and coverage as a separate best-effort step; set `"engineHeapMb": 4096` (4096 MB completed where 3072 MB ran out of heap in a worker; it lowers the peak but does not remove the need for memory); exclude vendored code with `instrument.exclude`.
 
+### A worker runs out of heap in the middle of the run
+
+- **What you see:** the console shows `ENGINE OUT OF MEMORY after N test(s) (engineHeapMb M per isolate)` and the engine's `ERR_WORKER_OUT_OF_MEMORY` line. The running test is reported as interrupted, not failed; a `Network failures` entry that was its in-flight request is not listed as a failure (it is marked `interrupted` in `.brighttest/net/last-run.ndjson`). Exit **3** when every completed test passed, **1** when one failed or without coverage.
+- **Fix:** raise `engineHeapMb` (4096 or more), use a bigger runner, or run the default lane for pass/fail. See [CI memory](#ci-memory-for-the-headless-coverage-lane).
+
 ### `assertEqual` fails on equal-looking numbers
 
 - **Symptom:** `expected "2147483647 (Float)" to equal "2147483647 (Double)"`.

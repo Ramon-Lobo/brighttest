@@ -96,6 +96,21 @@ needs far more memory than the default lane. These are rules of thumb measured o
   costs nothing). The default lane pays about a sixth of that.
 - The peak comes in the saving phase, after the last test, so a run can pass its tests and then be stopped.
 
+### A worker runs out of heap in the middle of the run
+
+When an engine worker runs out of heap while tests are still running, the console shows
+`ENGINE OUT OF MEMORY after N test(s) (engineHeapMb M per isolate)`, the engine's own line
+(`Error [ERR_WORKER_OUT_OF_MEMORY]: Worker terminated due to reaching memory limit: JS heap out of memory`) and the
+engine log path. Read it like this:
+
+- The test that was running is listed as `interrupted (not counted as failed)`. It is not in the failed count; the
+  tests that finished before it keep their own result.
+- A `Network failures` entry (for example `fault:reset`) that was that test's in-flight request is not listed as a
+  failure; a line names the interrupted test and the request is marked `interrupted` in `.brighttest/net/last-run.ndjson`.
+- Exit code **3** when every completed test passed (the coverage you asked for is missing, and the results are
+  incomplete), **1** when a completed test failed or on the lane without coverage.
+- Raise `engineHeapMb` (4096 or more), use a bigger runner, or run the default lane for pass/fail.
+
 A runner with 2 vCPU and about 8 GB is at the limit for an app of a few hundred files, and a run there can be stopped by
 the runner (exit 143, no brighttest message) or end in a coverage step failure (exit 3). What helps, in order:
 

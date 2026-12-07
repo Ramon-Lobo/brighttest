@@ -67,7 +67,7 @@ feature; nothing on this page is a claim of device verification.
 | `-v`, `--version` / `-h`, `--help` | Print the version / help and exit 0 |
 
 Exit codes: `0` all tests passed, `1` a failure (including a crashed test, a device run with no result line, a
-timeout or idle abort), `2` usage or engine-resolution error (an unreadable `brighttest.json` currently exits 1; a `--config` path that does not exist is ignored and the defaults are used), `3` a headless coverage run whose tests all passed but whose coverage step failed (no LCOV; see
+timeout or idle abort), `2` usage or engine-resolution error (an unreadable `brighttest.json` currently exits 1; a `--config` path that does not exist is ignored and the defaults are used), `3` a headless coverage run whose tests all passed but whose coverage step failed (no LCOV, or an engine out of memory in the middle of a run after which every completed test had passed; see
 [the troubleshooting entry](/guide/troubleshooting#headless-coverage-says-coverage-step-failed)), and the lease codes `75`, `77`, `78`
 ([device lease](/guide/device-lease#exit-codes)). A report file that cannot be written (for example a path under a plain file) prints `[brighttest <lane>] could not write --junit <path>: <reason>` (or `--lcov`) on stderr and makes a passing run exit `1`; it never changes a lease exit code (`75`, `77`, `78`) or an existing failure code. The engine build is chosen by `BRIGHTTEST_ENGINES`
 (`auto|patched|stock|<package>`) or `engines` in `brighttest.json`; the environment wins. A package name of the other engine kind picks the same flavor of this kind.
