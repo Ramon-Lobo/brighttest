@@ -74,7 +74,7 @@ export interface BrighttestConfig {
   deviceIdleTimeout?: number;
   /** Heap (MB) of the headless engine child; integer, at least 256. Default: min(8192, 3/4 of memory), floor 512. */
   engineHeapMb?: number;
-  /** Coverage hit counts: "first" (engine default, once per component instance) or "exact" (per execution; costs memory and time). Needs rooibos-roku 5.17.0-bt.3+. */
+  /** Coverage hit counts: "first" (engine default, once per component instance) or "exact" (per execution; costs memory and time). Needs rooibos-roku 5.17.0-bt.4+. */
   coverageHitCounts?: 'first' | 'exact';
   deviceInfo?: DeviceInfoConfig;
   /** End-to-end settings. `screens`: the screen map library, a directory or `.screen.json` file or a list of them, relative to the project root. No default. */

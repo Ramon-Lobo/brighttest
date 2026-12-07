@@ -77,7 +77,7 @@ component instance by default, so the `DA:`, `FNDA:` and `BRDA:` counts in the L
 the number of executions. Coverage percentages and the covered sets are the same. Set `"coverageHitCounts": "exact"` in
 `brighttest.json` (`"first"` is the default) for per-execution counts; that costs far more memory and time on hot code
 (a 256k-iteration loop took 304 s and 4.3 GB exact against 9 s and 0.4 GB deduped). It needs
-`@ramonlobo/rooibos-roku` 5.17.0-bt.3 or later; an older or stock engine prints a warning, ignores the key and keeps
+`@ramonlobo/rooibos-roku` 5.17.0-bt.4 or later; an older or stock engine prints a warning, ignores the key and keeps
 exact counts. Any other value is ignored with a warning.
 
 Engine heap: the headless scene, coverage and cross-check lanes start the engine with `--max-old-space-size` set to
