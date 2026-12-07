@@ -111,6 +111,63 @@ describe('writeBsConfig coverage key by rooibos version', () => {
   })
 })
 
+describe('coverageHitCounts passthrough and engine gating', () => {
+  const engines = createRequire(import.meta.url)('../lib/engines.js')
+  let warn
+  beforeEach(() => {
+    warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+  })
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+  const at = (version) => vi.spyOn(engines, 'engineFor').mockReturnValue({ kind: 'rooibos', version, stamp: null })
+  const build = (lane, value) =>
+    readBsConfig(writeBsConfig(cfgAt(tmp, value === undefined ? {} : { coverageHitCounts: value }), lane).bsconfigPath)
+
+  it('supportsOption: only -bt.3 or later builds read it', () => {
+    const sup = (version) => engines.supportsOption({ kind: 'rooibos', version }, 'coverageHitCounts')
+    expect(sup('5.17.0-bt.2')).toBe(false)
+    expect(sup('5.17.0-bt.1')).toBe(false)
+    expect(sup('5.17.0')).toBe(false)
+    expect(sup('5.17.1')).toBe(false)
+    expect(sup('5.17.0-bt.3')).toBe(true)
+    expect(sup('5.17.0-bt.10')).toBe(true)
+    expect(sup('5.18.0-bt.1')).toBe(true)
+  })
+  for (const mode of ['first', 'exact']) {
+    it(`writes "${mode}" on the coverage lane for a supporting engine`, () => {
+      at('5.17.0-bt.3')
+      expect(build('headless-coverage', mode).rooibos.coverageHitCounts).toBe(mode)
+      expect(build('device', mode).rooibos.coverageHitCounts).toBe(mode)
+      expect(warn).not.toHaveBeenCalled()
+    })
+  }
+  it('writes nothing when unset or on a lane without coverage', () => {
+    at('5.17.0-bt.3')
+    expect('coverageHitCounts' in build('headless-coverage').rooibos).toBe(false)
+    expect('coverageHitCounts' in build('headless-scene', 'exact').rooibos).toBe(false)
+  })
+  it('warns and omits it for an older or stock engine', () => {
+    for (const v of ['5.17.0-bt.2', '5.17.0']) {
+      at(v)
+      expect('coverageHitCounts' in build('headless-coverage', 'exact').rooibos).toBe(false)
+    }
+    expect(warn.mock.calls.filter((c) => /5\.17\.0-bt\.3 or later/.test(c[0]))).toHaveLength(2)
+  })
+  it('warns and omits it for an invalid value', () => {
+    at('5.17.0-bt.3')
+    for (const bad of ['all', true, 1])
+      expect('coverageHitCounts' in build('headless-coverage', bad).rooibos).toBe(false)
+    expect(warn.mock.calls.filter((c) => /must be "first" or "exact"/.test(c[0]))).toHaveLength(3)
+  })
+  it('omits it quietly-with-warning when no engine resolves', () => {
+    vi.spyOn(engines, 'engineFor').mockImplementation(() => {
+      throw new Error('missing')
+    })
+    expect('coverageHitCounts' in build('headless-coverage', 'exact').rooibos).toBe(false)
+  })
+})
+
 describe('writeBsConfig', () => {
   // the coverage key follows the resolved rooibos version (5.16.x: isRecordingCodeCoverage, 5.17.0 and later: codeCoverage)
   const enginesMod = createRequire(import.meta.url)('../lib/engines.js')

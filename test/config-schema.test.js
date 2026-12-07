@@ -97,6 +97,10 @@ function compareType(ifaces, node, ts, at) {
     return resolved.type === ts ? [] : [`${at}: schema type ${resolved.type}, .d.ts ${ts}`]
   if (ts === 'number')
     return ['number', 'integer'].includes(resolved.type) ? [] : [`${at}: schema type ${resolved.type}, .d.ts number`]
+  if (/^'[^']+'( \| '[^']+')+$/.test(ts)) {
+    const lits = ts.split(' | ').map((x) => x.slice(1, -1))
+    return JSON.stringify(resolved.enum) === JSON.stringify(lits) ? [] : [`${at}: schema enum differs from ${ts}`]
+  }
   if (ts === 'string[]') {
     return resolved.type === 'array' && resolved.items && resolved.items.type === 'string'
       ? []
@@ -249,6 +253,7 @@ describe('brighttest.schema.json', () => {
     // Keys that lib/config.js reads as integers (it rejects fractions) must be typed integer.
     expect(schema.properties.deviceIdleTimeout.type).toBe('integer')
     expect(schema.properties.engineHeapMb.type).toBe('integer')
+    expect(schema.properties.coverageHitCounts.enum).toEqual(['first', 'exact'])
     for (const k of ['fps', 'width', 'quality'])
       expect(schema.$defs.StudioConfig.properties.feed.properties[k].type).toBe('integer')
     const { loadConfig } = require('../lib/config')

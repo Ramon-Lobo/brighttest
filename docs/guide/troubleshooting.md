@@ -111,6 +111,14 @@ engine log path. Read it like this:
   incomplete), **1** when a completed test failed or on the lane without coverage.
 - Raise `engineHeapMb` (4096 or more), use a bigger runner, or run the default lane for pass/fail.
 
+Hot code is the usual cause of a runaway peak. By default the engine reports each line, function and branch once per
+component instance (`@ramonlobo/rooibos-roku` 5.17.0-bt.3 and later), so a tight loop no longer floods the engine's
+message queue: a 256k-iteration loop took 304 s and 4.3 GB when every execution was counted and 9 s and 0.4 GB
+deduplicated, with the same covered lines. Percentages do not change; the `DA:`, `FNDA:` and `BRDA:` counts in the LCOV
+are per component instance (1 each), not per execution. If you need exact counts, set `"coverageHitCounts": "exact"` in
+`brighttest.json`, and expect the memory and time of the old behaviour on hot code. This is the main fix for a 2 vCPU
+runner that is stopped (exit 143) or runs out of memory; `engineHeapMb` below is a mitigation.
+
 A runner with 2 vCPU and about 8 GB is at the limit for an app of a few hundred files, and a run there can be stopped by
 the runner (exit 143, no brighttest message) or end in a coverage step failure (exit 3). What helps, in order:
 
