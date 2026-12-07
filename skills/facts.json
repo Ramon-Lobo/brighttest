@@ -9,7 +9,7 @@
   "deviceIdleTimeoutDefault": 120,
   "engines": {
     "brsNode": "2.7.3-bt.1",
-    "rooibos": "5.17.0-bt.2"
+    "rooibos": "5.17.0-bt.3"
   },
   "exitCodes": {
     "buildStrict": 4,

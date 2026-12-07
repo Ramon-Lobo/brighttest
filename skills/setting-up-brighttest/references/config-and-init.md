@@ -14,6 +14,7 @@ All optional. Full reference: `docs/guide/cli-reference.md`, `docs/guide/engines
 | `deviceLease` | Device lease settings: `enabled`, `pool` (hosts for `--device any`), `maxHold`, `wait`, `sessionIdle`, `sessionMax`, `studioIdle`, `studioYield`, `hygiene` | lease on, `wait` 30m, `maxHold` 60m |
 | `deviceIdleTimeout` | Seconds without device output before the idle watchdog aborts (`0` disables); `--idle-timeout` wins | 120 |
 | `engineHeapMb` | Heap in MB (integer, at least 256) of the headless engine child; the fast headless lane keeps the engine default unless set | min(8192, 3/4 of memory), floor 512; with `--coverage` per isolate: half of 3/4 of memory, at least 4096, at most 8192 and 3/4 of memory |
+| `coverageHitCounts` | `"first"` or `"exact"`: coverage hit counts per component instance (small, fast, percentages unchanged) or per execution (costly on hot code); needs rooibos-roku 5.17.0-bt.3+ | `first` |
 | `instrument` | Instrumented-build block: `enabled`, `strict`, `exclude`, `state`, `net` (written by `init --brownfield`; see `instrumenting-a-roku-app`) | off |
 | `diagnosticFilters` | Extra BrighterScript diagnostic codes to silence in the test, headless and instrument builds (1107 is always filtered); `instrument build` prints a ready-to-paste line | `[1107]` |
 

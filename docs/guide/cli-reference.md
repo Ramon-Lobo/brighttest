@@ -72,6 +72,14 @@ timeout or idle abort), `2` usage or engine-resolution error (an unreadable `bri
 ([device lease](/guide/device-lease#exit-codes)). A report file that cannot be written (for example a path under a plain file) prints `[brighttest <lane>] could not write --junit <path>: <reason>` (or `--lcov`) on stderr and makes a passing run exit `1`; it never changes a lease exit code (`75`, `77`, `78`) or an existing failure code. The engine build is chosen by `BRIGHTTEST_ENGINES`
 (`auto|patched|stock|<package>`) or `engines` in `brighttest.json`; the environment wins. A package name of the other engine kind picks the same flavor of this kind.
 
+Coverage hit counts: with `--coverage` (and the device lane) the engine reports each line, function and branch once per
+component instance by default, so the `DA:`, `FNDA:` and `BRDA:` counts in the LCOV are small (1 per instance) and not
+the number of executions. Coverage percentages and the covered sets are the same. Set `"coverageHitCounts": "exact"` in
+`brighttest.json` (`"first"` is the default) for per-execution counts; that costs far more memory and time on hot code
+(a 256k-iteration loop took 304 s and 4.3 GB exact against 9 s and 0.4 GB deduped). It needs
+`@ramonlobo/rooibos-roku` 5.17.0-bt.3 or later; an older or stock engine prints a warning, ignores the key and keeps
+exact counts. Any other value is ignored with a warning.
+
 Engine heap: the headless scene, coverage and cross-check lanes start the engine with `--max-old-space-size` set to
 `engineHeapMb` (integer MB, at least 256) from `brighttest.json`. Unset, the default is the smaller of 8192 and
 three quarters of the machine's memory (the container limit when one applies), never below 512. With `--coverage` the

@@ -95,6 +95,7 @@ Four distinct causes, all handled by the tool now.
 - **Cause:** the coverage lane runs the instrumented app in one engine process with several worker isolates.
 - **Rules of thumb (measured on synthetic apps):** about 1.7 GB base, about 35 KB per instrumented line, about 1.6 GB for each Task node that actually runs in a suite (the default lane pays about a sixth). The peak comes in the saving phase after the last test.
 - **What you see:** on a 2 vCPU / about 8 GB runner, a run stopped by the runner (exit 143, no brighttest message) or a coverage step failure (exit 3).
+- **Main fix:** on `@ramonlobo/rooibos-roku` 5.17.0-bt.3 or later the engine reports each line, function and branch once per component instance by default, so hot loops no longer flood it (256k-iteration loop: 304 s / 4.3 GB exact, 9 s / 0.4 GB default, same covered lines). Percentages are unchanged; `DA:`, `FNDA:` and `BRDA:` counts are per component instance, not per execution. `"coverageHitCounts": "exact"` in `brighttest.json` restores per-execution counts and the old cost. `engineHeapMb` below is a mitigation.
 - **Fix:** use a 4 vCPU / 16 GB runner; or run the default lane for pass/fail and coverage as a separate best-effort step; set `"engineHeapMb": 4096` (4096 MB completed where 3072 MB ran out of heap in a worker; it lowers the peak but does not remove the need for memory); exclude vendored code with `instrument.exclude`.
 
 ### A worker runs out of heap in the middle of the run
