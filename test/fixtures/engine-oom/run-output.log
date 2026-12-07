@@ -1,0 +1,15 @@
+------ Running dev 'pkg.zip' ------
+> SUITE: Catalog suite >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+  Location: file://pkg:/source/tests/catalog.spec.brs:3
+>>>>>> It: loads the first page >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+<<<<<<<<<<<<<<<<< END It: loads the first page (PASS) <<<<<<<<<<<<<<<<<<
+>>>>>> It: loads the second page >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+<<<<<<<<<<<<<<<<< END It: loads the second page (PASS) <<<<<<<<<<<<<<<<<
+>>>>>> It: loads the third page >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+node:internal/worker:208
+Error [ERR_WORKER_OUT_OF_MEMORY]: Worker terminated due to reaching memory limit: JS heap out of memory
+    at [kOnExit] (node:internal/worker:317:26)
+    at Worker.<computed> (node:internal/worker:216:5) {
+  code: 'ERR_WORKER_OUT_OF_MEMORY'
+}
+Node.js v20.11.0
