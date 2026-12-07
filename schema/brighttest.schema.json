@@ -32,7 +32,7 @@
     },
     "coverageHitCounts": {
       "enum": ["first", "exact"],
-      "description": "Coverage hit counts. \"first\" (engine default): each line, function and branch is reported once per component instance (small and fast; percentages unchanged). \"exact\": per-execution counts (needs far more memory and time on hot code). Needs @ramonlobo/rooibos-roku 5.17.0-bt.3 or later."
+      "description": "Coverage hit counts. \"first\" (engine default): each line, function and branch is reported once per component instance (small and fast; percentages unchanged). \"exact\": per-execution counts (needs far more memory and time on hot code). Needs @ramonlobo/rooibos-roku 5.17.0-bt.4 or later."
     },
     "deviceInfo": { "$ref": "#/$defs/DeviceInfoConfig" },
     "e2e": {

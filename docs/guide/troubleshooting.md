@@ -112,7 +112,7 @@ engine log path. Read it like this:
 - Raise `engineHeapMb` (4096 or more), use a bigger runner, or run the default lane for pass/fail.
 
 Hot code is the usual cause of a runaway peak. By default the engine reports each line, function and branch once per
-component instance (`@ramonlobo/rooibos-roku` 5.17.0-bt.3 and later), so a tight loop no longer floods the engine's
+component instance (`@ramonlobo/rooibos-roku` 5.17.0-bt.4 and later), so a tight loop no longer floods the engine's
 message queue: a 256k-iteration loop took 304 s and 4.3 GB when every execution was counted and 9 s and 0.4 GB
 deduplicated, with the same covered lines. Percentages do not change; the `DA:`, `FNDA:` and `BRDA:` counts in the LCOV
 are per component instance (1 each), not per execution. If you need exact counts, set `"coverageHitCounts": "exact"` in
