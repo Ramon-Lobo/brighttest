@@ -13,6 +13,7 @@ npm package), so run them from a clone with `node ../../bin/cli.js` from the app
 | `greenfield-skeleton/` | The smallest valid app (a manifest, `main.brs` and one Scene) with no brighttest files. | Trying `brighttest init --greenfield` from nothing. |
 | `legacy-app/` | A conventional plain-BrightScript channel with no brighttest conventions: per-request and port-loop Tasks, `roUrlTransfer` in several shapes, `m.global` as a bag, registry sections, deep trees, an inline-CDATA Scene, a vendored folder listed in `instrument.exclude`. `EXPECTED-CENSUS.json` holds the census counts. | The brownfield path: `instrument census`, `instrument build`, `init --brownfield`, scaling the census. |
 | `bsconfig-plugin-app/` | A brownfield trap: `bsconfig.json` with `rootDir: "src"`, a custom `files` list, a local bsc plugin and a manifest `bs_const`. | What `assess` reports as blockers (see below). |
+| `timer-leftovers/` | Eight `@SGNode` suites whose specs leave Timers, Animations and Tasks running on purpose. | The [leftover report](/writing-tests/timers-and-leftovers); measuring what leftovers cost a run. Headless only; needs the patched engines. |
 | `store-fixtures-app/` | An `roChannelStore` purchase flow tested against the engine's `csfake/*.xml` fixtures. | The [roChannelStore fixtures](./store-fixtures) guide. Headless only. |
 
 ## Try the read-only commands on them

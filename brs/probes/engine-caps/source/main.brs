@@ -36,6 +36,10 @@ sub Main()
     c.id = "b"
     d.appendChild(c)
     CAP_Print("BRS-06", d.findNode("b") <> invalid)
+
+    ' BRS-13: the BrsLeftovers node exists (NON-DEVICE: a real Roku has no such node type, CreateObject returns invalid)
+    leftoversType = "BrsLeftovers"
+    CAP_Print("BRS-13", CreateObject("roSGNode", leftoversType) <> invalid)
 end sub
 
 sub CAP_Print(id as string, ok as dynamic)

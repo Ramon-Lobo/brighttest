@@ -60,6 +60,7 @@ feature; nothing on this page is a claim of device verification.
 | `--net-record [file]` | Headless only: pass requests through to `instrument.net.upstreamHosts` and record a HAR (default `.brighttest/net/<run>.har`) |
 | `--net-unmatched <fail\|passthrough>` | Headless only: what to do with a request no rule matches (`fail` is the default when fixtures exist). The two net flags with `--device` or `--cross-check` exit 2 |
 | `--instrument` | Headless only: same as `instrument.enabled: true` for one run (state agent; net only when configured). Takes no value. With `--device` or `--cross-check` it exits 2; with `--no-sgnode` on the default lane it exits 2 |
+| `--leftovers <off\|warn\|stop>` | Headless scene lanes: what to do about Timers, Animations and Tasks a suite leaves running. `warn` (default) prints a Leftovers report, `stop` also stops them when the suite ends, `off` does nothing. Config `leftovers`; the flag wins; needs the patched engines. See [Timers and leftovers](/writing-tests/timers-and-leftovers) |
 | `--wait <dur>` | Device lease: queue time (default 30m, `0` = fail if busy, exit 75) |
 | `--as <agent>`, `--purpose <text>` | Device lease: holder label and purpose (`BRIGHTTEST_AGENT`, `BRIGHTTEST_PURPOSE`) |
 | `--no-lease` | Skip the lease (warns, audited; not for agents) |

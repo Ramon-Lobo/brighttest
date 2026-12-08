@@ -43,6 +43,7 @@ brighttest --cross-check --host <ip> --password <pw>   headless plus device, dif
 | `--lcov [path]` | LCOV (default `coverage/lcov.info`); `--coverage` and device lanes |
 | `--junit <path>` | JUnit XML (headless lanes). An unwritable path exits 1 with a typed line |
 | `--timeout <sec>` | Overall watchdog (headless 300 s, device 900 s) |
+| `--leftovers <off\|warn\|stop>` | Report (default `warn`), stop or ignore Timers, Animations and Tasks a suite leaves running; config `leftovers`, flag wins; patched engines only. See [Timers and leftovers](/writing-tests/timers-and-leftovers) |
 | `--idle-timeout <sec>` | Abort after this long with no device output (default 120, `0` off; config `deviceIdleTimeout`, flag wins). See [troubleshooting](/guide/troubleshooting#device-run-aborted-no-device-output-for-ns-idle-watchdog) |
 | `--net-record [file]` | Headless: pass requests to `instrument.net.upstreamHosts`, record a HAR (default `.brighttest/net/<run>.har`) |
 | `--net-unmatched <fail\|passthrough>` | Headless: unmatched requests (`fail` is default when fixtures exist) |

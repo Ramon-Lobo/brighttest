@@ -81,6 +81,8 @@ function parseArgs(argv) {
       opts.lcov = n && !n.startsWith('-') ? argv[++i] : DEFAULT_LCOV
     } else if (a === '--coverage') opts.coverage = true
     else if (a === '--no-sgnode' || a === '--skip-sgnode') opts.noSgnode = true
+    else if (a === '--leftovers') opts.leftovers = argv[++i]
+    else if (a.startsWith('--leftovers=')) opts.leftovers = a.slice(12)
     else if (a === '--cross-check') opts.crossCheck = true
     else if (a === '--timeout') opts.timeout = parseInt(argv[++i], 10) || undefined
     else if (a.startsWith('--timeout=')) opts.timeout = parseInt(a.slice(10), 10) || undefined
@@ -1389,6 +1391,9 @@ Options:
                         (no device) and writes LCOV. Runs @SGNode node suites too.
       --no-sgnode       Skip @SGNode node suites and use the faster SceneGraph-off driver.
                         (Node suites otherwise run headless by default.)
+      --leftovers <m>   Timers, Animations and Tasks a suite leaves running: warn (default; print a Leftovers report),
+                        stop (also stop them after the suite) or off. Needs the patched engines
+                        (config: leftovers; see docs/writing-tests/timers-and-leftovers.md)
       --timeout <sec>   Watchdog timeout (headless 300s, device 900s by default)
       --idle-timeout <sec>  Device idle watchdog: abort after this many seconds without device output
                         (default 120; 0 disables; config: deviceIdleTimeout; also passed to the Rooibos CLI)
@@ -1968,6 +1973,10 @@ async function runCommand(argv) {
       return 2
     }
   }
+  if (opts.leftovers !== undefined && !['off', 'warn', 'stop'].includes(opts.leftovers)) {
+    console.error('[brighttest] --leftovers must be "off", "warn" or "stop".')
+    return 2
+  }
   let cfg
   try {
     cfg = loadConfig(process.cwd(), opts.config)
@@ -1978,6 +1987,7 @@ async function runCommand(argv) {
     }
     throw e
   }
+  if (opts.leftovers !== undefined) cfg.leftovers = opts.leftovers // the flag wins over brighttest.json
   if ((opts.netRecord || opts.netUnmatched !== undefined) && (opts.device || opts.crossCheck)) {
     console.error(
       '[brighttest] --net-record / --net-unmatched apply to the headless lanes only (not --device or --cross-check).',

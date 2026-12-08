@@ -161,6 +161,7 @@ const FULL_SIDEBAR_UNPREFIXED = [
       { text: '11. Cookbook', link: '/writing-tests/cookbook' },
       { text: '12. Common mistakes', link: '/writing-tests/mistakes' },
       { text: 'Media state (headless)', link: '/writing-tests/media-state' },
+      { text: 'Timers and leftovers (headless)', link: '/writing-tests/timers-and-leftovers' },
       { text: 'State fixtures (headless)', link: '/writing-tests/state-fixtures' },
     ],
   },
@@ -214,6 +215,7 @@ const LITE_SIDEBAR = [
     { text: '11. Cookbook', link: '/writing-tests/cookbook' },
     { text: '12. Common mistakes', link: '/writing-tests/mistakes' },
     { text: 'Media state (headless)', link: '/writing-tests/media-state' },
+    { text: 'Timers and leftovers (headless)', link: '/writing-tests/timers-and-leftovers' },
     { text: 'State fixtures (headless)', link: '/writing-tests/state-fixtures' },
   ] },
   { text: 'Run on a device', collapsed: false, items: [

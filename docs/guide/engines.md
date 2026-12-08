@@ -19,12 +19,13 @@ the [CLI reference](/guide/cli-reference) and [Troubleshooting](/guide/troublesh
 
 ## Patches stock rooibos lacks
 
-Two features of the patched `rooibos-roku` have no stock equivalent. On a stock `rooibos-roku` brighttest does not
+Three features of the patched `rooibos-roku` have no stock equivalent. On a stock `rooibos-roku` brighttest does not
 block the run; it warns once on stderr and carries on.
 
 | Patch | Feature | On stock rooibos |
 |---|---|---|
 | `ROO-04` | `globalFields` seeding of the test scene before each `@SGNode` suite | Ignored. brighttest prints one `lacks ROO-04 globalFields seeding` line per run (all lanes, device included). A seeded widget reads `invalid`. |
+| `ROO-LEFTOVERS` | The Leftovers report and the `leftovers` option (`--leftovers`), with the engine's `BRS-13` node | Ignored with one warning when you set `leftovers`; with no setting nothing is reported. See [Timers and leftovers](/writing-tests/timers-and-leftovers). |
 | `ROO-05` | Bare `@deviceOnly` as sugar for `@tags("deviceOnly")` | Not an annotation, so the suite runs headless. On headless lanes brighttest prints one warning per `file:line`. Use `@tags("deviceOnly")` instead. |
 
 The default install and `auto` mode resolve the patched build, so neither warning appears unless you pin stock with
@@ -45,6 +46,14 @@ A spec that relies on it passes headless and does not match the device.
   for upstream.
 - Do not use the field in code that also ships to a device. Use uppercase strings, or an uppercase conversion in your
   own code, so the headless and device lanes agree. `--cross-check` and the device lane are the way to confirm.
+
+::: warning The `BrsLeftovers` node (patch `BRS-13`) is non-device too
+The patched engine has a node type, `BrsLeftovers`, that a real Roku does not: `CreateObject("roSGNode", "BrsLeftovers")`
+returns `invalid` there (checked on a Roku Ultra, firmware 16.0.4). The patched Rooibos uses it to report what a suite
+left running, and does nothing when it gets `invalid`. Do not use the node in code that ships to a device. Patch `BRS-12`
+(Timer and Animation registries as Sets) is an internal change with no visible behavior. See
+[Timers and leftovers](/writing-tests/timers-and-leftovers).
+:::
 
 ## Engine flags (`device-data`)
 

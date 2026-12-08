@@ -1,0 +1,121 @@
+' Specs that leave things running on purpose; see README.md. Suite 8 of 8.
+namespace leaky
+  @suite("Leaky 8")
+  @SGNode("LeakyWidget")
+  class Leaky8 extends rooibos.BaseTestSuite
+
+    @describe("leftovers")
+
+    @it("starts a repeating Timer and never stops it")
+    function _()
+      t = CreateObject("roSGNode", "Timer")
+      t.duration = 0.2
+      t.repeat = true
+      t.observeField("fire", "onLeakFire")
+      t.control = "start"
+      m.keepTimer = t
+      m.assertTrue(true)
+    end function
+
+    @it("starts a repeating Timer held only by a local variable")
+    function _()
+      t = CreateObject("roSGNode", "Timer")
+      t.duration = 0.2
+      t.repeat = true
+      t.observeField("fire", "onLeakFire")
+      t.control = "start"
+      m.assertTrue(true)
+    end function
+
+    @it("starts a long one-shot Timer and ends before it fires")
+    function _()
+      t = CreateObject("roSGNode", "Timer")
+      t.duration = 60
+      t.observeField("fire", "onLeakFire")
+      t.control = "start"
+      m.assertTrue(true)
+    end function
+
+    @it("starts a short one-shot Timer that fires after the test ended")
+    function _()
+      t = CreateObject("roSGNode", "Timer")
+      t.duration = 0.05
+      t.observeField("fire", "onLeakFire")
+      t.control = "start"
+      m.assertTrue(true)
+    end function
+
+    @it("starts a repeating Animation and never stops it")
+    function _()
+      a = CreateObject("roSGNode", "Animation")
+      a.duration = 1
+      a.repeat = true
+      i = CreateObject("roSGNode", "FloatFieldInterpolator")
+      i.fieldToInterp = "box.opacity"
+      i.key = [0.0, 1.0]
+      i.keyValue = [0.0, 1.0]
+      a.appendChild(i)
+      m.top.appendChild(a)
+      a.control = "start"
+      m.assertTrue(true)
+    end function
+
+    @it("starts a Task that never ends")
+    function _()
+      task = CreateObject("roSGNode", "LoopTask")
+      task.functionName = "loopForever"
+      task.control = "RUN"
+      m.assertTrue(true)
+    end function
+
+    @it("starts and stops a Timer (the well-behaved case)")
+    function _()
+      t = CreateObject("roSGNode", "Timer")
+      t.duration = 0.2
+      t.repeat = true
+      t.control = "start"
+      t.control = "stop"
+      m.assertEqual(t.control, "stop")
+    end function
+
+    @it("starts more repeating Timers")
+    @params(1)
+    @params(2)
+    @params(3)
+    @params(4)
+    @params(5)
+    @params(6)
+    function _(n)
+      t = CreateObject("roSGNode", "Timer")
+      t.duration = 0.2
+      t.repeat = true
+      t.observeField("fire", "onLeakFire")
+      t.control = "start"
+      m.assertTrue(n > 0)
+    end function
+
+    @it("starts Tasks that finish by themselves")
+    function _()
+      for i = 1 to 5
+        task = CreateObject("roSGNode", "ShortTask")
+        task.functionName = "work"
+        task.control = "RUN"
+      end for
+      m.assertTrue(true)
+    end function
+
+    @it("reports what is running now")
+    function _()
+      nodeType = "BrsLeftovers" ' a variable: the compiler rejects an unknown literal type
+      harness = CreateObject("roSGNode", nodeType)
+      if harness <> invalid
+        harness.mark = 0
+        harness.action = "report"
+        r = harness.result
+        print "LEAKY_REGISTRY suite=8 timers=" + r.timers.toStr() + " animations=" + r.animations.toStr() + " tasks=" + r.tasks.toStr()
+      end if
+      m.assertTrue(true)
+    end function
+
+  end class
+end namespace

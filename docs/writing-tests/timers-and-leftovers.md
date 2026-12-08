@@ -1,0 +1,99 @@
+# Timers and leftovers (headless)
+
+A test that starts a `Timer`, an `Animation` or a `Task` and never stops it leaves it running. On a Roku the thing usually
+dies with its last reference; in the simulator that runs your headless suites it does not, so it keeps ticking, its
+observers keep firing into later tests, and everything it can reach stays in memory for the rest of the run. This page
+says what a device does, what the headless engine does instead, how brighttest reports the difference, and how to write
+tests that leave nothing behind.
+
+## What a device does
+
+Measured on a Roku Ultra (firmware 16.0.4) with a probe channel, one case at a time:
+
+| What the channel did | On the device |
+|---|---|
+| Started a repeating `Timer`, then dropped its only reference | It never fired: the node is freed with its last reference |
+| Started a one-shot `Timer` of a few seconds, then dropped its only reference | It never fired |
+| Appended a `Timer` to a `Group`, started it, then removed the `Group` from the tree and dropped it | It stopped when the `Group` went away |
+| The same, with a custom component that declares the `Timer` in its XML `<children>` | It stopped when the component went away |
+| The same, but the removed `Group` is still referenced from a variable | It **kept firing**: a node that is alive keeps its running `Timer`, in the tree or not |
+| Started an `Animation` under a parent, then removed the parent and dropped it | It stopped |
+| Started a `Task` that loops forever, then dropped the `Task` node | The **thread kept running**: a running `Task` does not die with its node |
+
+So a running `Timer` lives exactly as long as something holds the node, and a running `Task` lives until it ends or you
+stop it.
+
+## What the headless engine does
+
+The engine keeps every started `Timer` and `Animation` in a list that its render loop walks on every pass, and every
+`Task` in a thread table, until it is stopped (or, for a one-shot `Timer`, until it fires). The list holds the node
+strongly, so nothing a started `Timer` can reach is ever freed. Nothing in a JavaScript engine can say "nobody else
+holds this node", and weak references do not help here: the interpreter runs the whole suite in one uninterrupted
+turn of the event loop, and V8 keeps a weakly referenced object alive until the turn ends. So the engine cannot copy the
+device's "dropped reference" rule, and a test that forgets a `Timer` has these effects in a long run:
+
+- **It fires into later tests.** A repeating `Timer`'s observer keeps running while other suites are under test.
+- **It costs time on every frame.** The render loop checks each running `Timer` and runs the observers that fire.
+- **It holds memory.** The observer's component, and its whole node tree, stay reachable. Measured on the `examples/timer-leftovers` app (8 suites of 14 tests): stopping the leftovers did not lower the app's live heap, which reached about 900 MB with the report off, on and with `--leftovers stop` alike. Leftover Timers are not the main driver of heap growth in a run, so use `--leftovers stop` to keep suites isolated, not as a memory fix.
+
+## The leftover report
+
+With the patched engines (the default), each suite that starts something and leaves it running is reported after the
+run:
+
+```text
+  Leftovers (2 suites)
+
+  ! 4 Timers, 1 Animation, 1 Task still running after Leaky 1
+    started in leftovers > starts a repeating Timer and never stops it: Timer
+    started in leftovers > starts a repeating Timer held only by a local variable: Timer
+    started in (setup, beforeEach or outside a test): Timer
+    ...
+
+  Stop them in tearDown/afterEach, or run with --leftovers stop. See docs/writing-tests/timers-and-leftovers.md
+```
+
+Each line names the test that started the item (the suite's own setup, `@beforeEach` and the code under test count as
+"outside a test" when nothing else was running). The report never changes the verdict or the exit code. The same lines
+go into the JUnit file (`brighttest.leftovers` property and a `<system-out>` block) and into the raw engine output
+(`LEFTOVERS` and `LEFTOVER` lines, see the log under `.brighttest/`).
+
+Only what the **render thread** started is reported. A `Timer` created inside a `Task`'s own thread is not seen.
+The device lane and a stock engine print nothing: they cannot say what is running.
+
+## Clean up automatically: `--leftovers stop`
+
+| Mode | Set with | What happens at the end of each suite |
+|---|---|---|
+| `warn` (default) | nothing | Report what is still running; leave it running |
+| `stop` | `--leftovers stop` or `"leftovers": "stop"` in `brighttest.json` | Report it, then stop it: `Timer`s and `Task`s get `control = "stop"`, `Animation`s are stopped without touching their fields |
+| `off` | `--leftovers off` or `"leftovers": "off"` | Do nothing, not even the check |
+
+The flag wins over `brighttest.json`. `stop` only touches what the suite itself started (everything that was running
+before the suite began is left alone). It is not the default because it is stricter than a device: a `Timer` held by
+something that outlives the suite (a service node, a global field) keeps firing on a device, and `stop` stops it. If your
+suites need such a `Timer` to run on, keep `warn` and stop the others in `tearDown`.
+
+## Writing tests that leave nothing behind
+
+- Stop what you start. Keep the `Timer` in `m` and stop it in `@afterEach`, or in `tearDown` for the suite:
+
+  ```brightscript
+  @afterEach
+  function _()
+    if m.timer <> invalid then m.timer.control = "stop"
+  end function
+  ```
+
+- Do not rely on dropping the last reference. It works on a device and not in the simulator.
+- A component that starts a `Timer` in `init()` needs a way to stop it (a field or a method its owner calls before it
+  removes the component). Call that from the test.
+- Prefer `fire` observers on a short one-shot over a repeating `Timer` when a test only needs one callback.
+- Use the fixtures to see it: `examples/timer-leftovers` leaves things running on purpose.
+
+## What this does not cover
+
+- `Timer`s and `Animation`s the render thread did not start (those inside `Task` threads).
+- A `Task` that ends by itself is not a leftover. `stop` ends a `Task` that is still running.
+- `roUrlTransfer`, `roMessagePort` timeouts and `Video` or `Audio` playback are not tracked.
+- It reports; it does not prove the device agrees. Check on the device lane when a `Timer` matters.

@@ -34,6 +34,10 @@
       "enum": ["first", "exact"],
       "description": "Coverage hit counts. \"first\" (engine default): each line, function and branch is reported once per component instance (small and fast; percentages unchanged). \"exact\": per-execution counts (needs far more memory and time on hot code). Needs @ramonlobo/rooibos-roku 5.17.0-bt.4 or later."
     },
+    "leftovers": {
+      "enum": ["off", "warn", "stop"],
+      "description": "What to do about Timers, Animations and Tasks a suite leaves running (headless scene lanes, patched engines only). \"warn\" (default) prints a Leftovers report after the run; \"stop\" also stops them when the suite ends; \"off\" does nothing. The --leftovers flag wins."
+    },
     "deviceInfo": { "$ref": "#/$defs/DeviceInfoConfig" },
     "e2e": {
       "type": "object",
