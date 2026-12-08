@@ -33,7 +33,9 @@ function run(out, { coverage = true, exit = { code: 1, signal: null }, cfg = { r
 describe('engine out of memory in the middle of a run', () => {
   it('names the memory failure, the tests done and the heap, and does not call it a crash', () => {
     const r = run(LOG)
-    expect(r.err).toMatch(/ENGINE OUT OF MEMORY after 2 test\(s\) \(engineHeapMb \d+ per isolate\)/)
+    expect(r.err).toMatch(
+      /ENGINE OUT OF MEMORY after 2 test\(s\) \((engineHeapMb \d+ per isolate|heap budget: app \d+ MB, coverage task \d+ MB, Task hosts \d+ MB each)\)/,
+    )
     expect(r.err).toMatch(/ERR_WORKER_OUT_OF_MEMORY/)
     expect(r.err).toMatch(/engineHeapMb/)
     expect(r.err).toMatch(/default lane/)
