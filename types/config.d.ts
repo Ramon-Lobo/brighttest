@@ -76,6 +76,8 @@ export interface BrighttestConfig {
   engineHeapMb?: number;
   /** Coverage hit counts: "first" (engine default, once per component instance) or "exact" (per execution; costs memory and time). Needs rooibos-roku 5.17.0-bt.4+. */
   coverageHitCounts?: 'first' | 'exact';
+  /** Timers, Animations and Tasks a suite leaves running: "warn" (default) reports them, "stop" also stops them after the suite, "off" does nothing. Headless scene lanes with the patched engines only. */
+  leftovers?: 'off' | 'warn' | 'stop';
   deviceInfo?: DeviceInfoConfig;
   /** End-to-end settings. `screens`: the screen map library, a directory or `.screen.json` file or a list of them, relative to the project root. No default. */
   e2e?: { screens?: string | string[]; [key: string]: unknown };

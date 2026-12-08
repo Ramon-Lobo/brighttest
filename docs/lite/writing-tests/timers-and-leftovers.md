@@ -1,0 +1,62 @@
+# Timers and leftovers (headless)
+
+::: info At a glance
+**What it is for:** finding and cleaning up Timers, Animations and Tasks a test starts and never stops.
+
+**You will:**
+- read the Leftovers report after a run
+- stop what a test starts
+- choose `warn`, `stop` or `off`
+
+**First command:** `npx brighttest --leftovers warn`
+:::
+
+## What a device does
+
+Measured on a Roku Ultra (firmware 16.0.4):
+
+| What the channel did | On the device |
+|---|---|
+| Started a `Timer`, dropped its only reference | Never fired: freed with the reference |
+| Started a `Timer` under a `Group`, removed and dropped the `Group` | Stopped |
+| The same, but the removed `Group` is still referenced | Kept firing |
+| Started an `Animation` under a parent, removed and dropped the parent | Stopped |
+| Started a looping `Task`, dropped the node | The thread kept running |
+
+## What the headless engine does
+
+It keeps every started `Timer` and `Animation` in a list its render loop walks, and every `Task` in a thread table, until stopped. It cannot free one when the last reference goes: weak references do not work in the interpreter's single event-loop turn. So a forgotten `Timer` fires into later tests, costs time every frame and keeps its component's node tree in memory. Measured on the `examples/timer-leftovers` app (8 suites of 14 tests): stopping the leftovers did not lower the app's live heap, which reached about 900 MB with the report off, on and with `--leftovers stop` alike. Leftover Timers are not the main driver of heap growth in a run, so use `--leftovers stop` to keep suites isolated, not as a memory fix.
+
+## The leftover report
+
+The patched engines print, after the failures, each suite that left something running, with the test that started it. The verdict and the exit code do not change. The JUnit file gets a `brighttest.leftovers` property and a `<system-out>` block. A device run or a stock engine prints nothing. Only what the render thread started is seen, not a `Timer` inside a `Task`.
+
+## Clean up automatically: `--leftovers stop`
+
+| Mode | Set with | At the end of each suite |
+|---|---|---|
+| `warn` (default) | nothing | report, leave running |
+| `stop` | `--leftovers stop` or `"leftovers": "stop"` | report, then stop (`Timer`s and `Task`s get `control = "stop"`; `Animation`s stop without touching fields) |
+| `off` | `--leftovers off` or `"leftovers": "off"` | nothing |
+
+The flag wins over `brighttest.json`. `stop` only touches what the suite started. It is stricter than a device (a `Timer` held by a service node keeps firing there), so it is not the default.
+
+## Writing tests that leave nothing behind
+
+- Keep the `Timer` in `m` and set `control = "stop"` in `@afterEach` or `tearDown`.
+- Do not rely on dropping the last reference: that works on a device, not in the simulator.
+- Give a component that starts a `Timer` in `init()` a way to stop it, and call it from the test.
+
+## What this does not cover
+
+- `Timer`s and `Animation`s the render thread did not start (those inside `Task` threads).
+- A `Task` that ends by itself is not a leftover.
+- `roUrlTransfer`, `roMessagePort` timeouts and `Video` or `Audio` playback are not tracked.
+
+## Related
+
+- [Setup & teardown](/writing-tests/setup-teardown): where to stop things
+- [Headless vs device](/writing-tests/headless-vs-device): lanes and cross-check
+- [CLI reference](/guide/cli-reference): the `--leftovers` flag
+
+**Full guide:** [Timers and leftovers](full:/writing-tests/timers-and-leftovers) — the original wording.

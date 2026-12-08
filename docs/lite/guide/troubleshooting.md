@@ -133,6 +133,12 @@ Not a bug. Coverage reflects only the lines your tests exercised: a big utility 
 - **Symptom:** the original `brs` (sjbarag) `0.45.x` throws `Cannot read properties of undefined (reading 'toLowerCase')`, even on hello-world under Node 22.
 - **Fix:** it is unmaintained. Use `brs-node` (what brighttest depends on).
 
+### A headless run slows down or its memory keeps growing (leftover Timers)
+
+- **Symptom:** a long headless run slows down or its memory climbs suite after suite; a `Leftovers` section may follow the failures.
+- **Cause:** the simulator keeps a started `Timer` or `Animation` (and a running `Task`) until it is stopped; a device frees an unreferenced one.
+- **Fix:** stop what a test starts in `@afterEach` or `tearDown`, or run with `--leftovers stop`. See [Timers and leftovers](/writing-tests/timers-and-leftovers).
+
 ## Interpreter notes
 
 Which BrightScript interpreter does what.

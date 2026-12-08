@@ -136,6 +136,18 @@ the runner (exit 143, no brighttest message) or end in a coverage step failure (
   need for memory.
 - Exclude vendored or generated code from instrumentation (`instrument.exclude`) to shrink the model.
 
+## A headless run slows down or its memory keeps growing (leftover Timers)
+
+**Symptom:** a long headless run gets slower, or the engine's memory climbs suite after suite, though each suite
+passes. After the failures a `Leftovers` section may list suites that left Timers, Animations or Tasks running.
+
+**Cause:** the simulator keeps a started `Timer` or `Animation` (and a running `Task`) until it is stopped; a device
+frees an unreferenced one. A `Timer` a test starts and forgets fires into every later suite and keeps its component's
+node tree reachable for the rest of the run.
+
+**Fix:** stop what a test starts in `@afterEach` or `tearDown`, or run with `--leftovers stop` to stop whatever a suite
+left when it ends. See [Timers and leftovers](/writing-tests/timers-and-leftovers).
+
 ## `assertEqual` fails on equal-looking numbers
 
 `expected "2147483647 (Float)" to equal "2147483647 (Double)"` — Rooibos's `assertEqual` is

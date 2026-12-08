@@ -23,6 +23,7 @@ Generic, self-contained apps with invented content. Repo-only (not in npm): from
 | `greenfield-skeleton/` | Manifest, `main.brs`, one Scene; no brighttest files | `brighttest init --greenfield` from nothing |
 | `legacy-app/` | Plain BrightScript: per-request and port-loop Tasks, varied `roUrlTransfer`, `m.global` bag, registry, deep trees, inline-CDATA Scene, vendored folder in `instrument.exclude`; `EXPECTED-CENSUS.json` | Brownfield: `instrument census`, `instrument build`, `init --brownfield`, census scaling |
 | `bsconfig-plugin-app/` | `bsconfig.json` with `rootDir: "src"`, custom `files`, local bsc plugin, manifest `bs_const` | What `assess` reports as blockers |
+| `timer-leftovers/` | Eight `@SGNode` suites that leave Timers, Animations and Tasks running on purpose; headless, patched engines | The [leftover report](/writing-tests/timers-and-leftovers) |
 | `store-fixtures-app/` | `roChannelStore` purchase flow on `csfake/*.xml` fixtures | [roChannelStore fixtures](/guide/store-fixtures); headless only |
 
 ## Try the read-only commands on them

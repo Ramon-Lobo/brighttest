@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component name="LeakyWidget" extends="Group">
+  <interface>
+    <field id="beats" type="integer" value="0" />
+  </interface>
+  <script type="text/brightscript" uri="LeakyWidget.brs" />
+  <children>
+    <Rectangle id="box" width="10" height="10" />
+    <Timer id="heartbeat" repeat="true" duration="0.25" />
+  </children>
+</component>
