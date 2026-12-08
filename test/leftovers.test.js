@@ -67,6 +67,36 @@ describe('parseEngineOutput: leftovers', () => {
     ])
   })
 
+  it('reads the optional ` at <file>:<line>` suffix, with or without it, and keeps it out of the label', () => {
+    const { leftovers } = parseEngineOutput(
+      [
+        'LEFTOVERS timers=3 animations=0 tasks=0 stopped=false suite=S',
+        'LEFTOVER timer Timer#hb started in: group > a test at pkg:/source/tests/S.spec.brs:12',
+        'LEFTOVER timer Timer started in: (setup, beforeEach or outside a test) at pkg:/components/W.brs:7',
+        'LEFTOVER timer Timer started in: group > no location',
+      ].join('\n'),
+    )
+    expect(leftovers[0].items).toEqual([
+      {
+        kind: 'timer',
+        type: 'Timer',
+        id: 'hb',
+        label: 'group > a test',
+        file: 'pkg:/source/tests/S.spec.brs',
+        line: 12,
+      },
+      {
+        kind: 'timer',
+        type: 'Timer',
+        id: '',
+        label: '(setup, beforeEach or outside a test)',
+        file: 'pkg:/components/W.brs',
+        line: 7,
+      },
+      { kind: 'timer', type: 'Timer', id: '', label: 'group > no location' },
+    ])
+  })
+
   it('is empty on output from an engine that does not report leftovers', () => {
     expect(parseEngineOutput('Total: 1\n Passed: 1\n[Rooibos Result]: PASS').leftovers).toEqual([])
   })
@@ -98,6 +128,37 @@ describe('printLeftovers', () => {
     expect(text).toContain('started in group > first test: Timer#heartbeat, Timer')
     expect(text).toContain('1 Task left running and stopped after Beta')
     expect(text).toContain('--leftovers stop')
+  })
+
+  describe('with locations', () => {
+    const LOC = [
+      'LEFTOVERS timers=3 animations=1 tasks=0 stopped=false suite=Alpha',
+      'LEFTOVER timer Timer#hb started in: group > first test at pkg:/source/tests/A.spec.brs:30',
+      'LEFTOVER timer Timer started in: group > second test at pkg:/source/tests/A.spec.brs:41',
+      'LEFTOVER timer Timer started in: group > second test at pkg:/source/tests/A.spec.brs:41',
+      'LEFTOVER animation Animation started in: group > second test at pkg:/source/tests/A.spec.brs:50',
+    ].join('\n')
+
+    it('shows the staged location as printed when nothing maps it', () => {
+      printLeftovers(LOC, false)
+      const text = written.join('')
+      expect(text).toContain('started in group > first test: Timer#hb at pkg:/source/tests/A.spec.brs:30')
+    })
+
+    it('shows the mapped .bs location and collapses identical entries of one test', () => {
+      const locate = (file, line) => ({ file: file.replace('pkg:/', '').replace(/\.brs$/, '.bs'), line: line - 10 })
+      printLeftovers(LOC, false, locate)
+      const text = written.join('')
+      expect(text).toContain('started in group > first test: Timer#hb at source/tests/A.spec.bs:20')
+      expect(text).toContain(
+        'started in group > second test: Timer at source/tests/A.spec.bs:31 x2, Animation at source/tests/A.spec.bs:40',
+      )
+    })
+
+    it('prints the old shape for items without a location', () => {
+      printLeftovers(OUT, false, () => ({ file: 'never', line: 1 }))
+      expect(written.join('')).toContain('started in group > first test: Timer#heartbeat, Timer\n')
+    })
   })
 
   it('prints nothing when there are no leftovers', () => {
@@ -147,6 +208,26 @@ describe('JUnit carries the leftovers', () => {
     expect(xml).toContain('<system-out>')
     expect(xml).toContain('timer Timer started in: group &gt; first test')
     expect(xml).toContain('failures="0"')
+  })
+
+  it('adds the mapped location of each item to the system-out block, when there is one', () => {
+    const file = path.join(dir, 'loc.xml')
+    buildRooibosJunit({
+      junit: file,
+      cases: [{ suite: 'S', name: 't', ok: true }],
+      out:
+        'LEFTOVERS timers=1 animations=0 tasks=1 stopped=false suite=S\n' +
+        'LEFTOVER timer Timer started in: g > t at pkg:/source/tests/S.spec.brs:12\n' +
+        'LEFTOVER task LoopTask started in: g > u\nTotal: 1\n Passed: 1\n',
+      failed: 0,
+      crash: null,
+      sawResult: true,
+      lane: 'headless',
+      locate: (f, l) => ({ file: 'source/tests/S.spec.bs', line: l + 3 }),
+    })
+    const xml = fs.readFileSync(file, 'utf8')
+    expect(xml).toContain('timer Timer started in: g &gt; t at source/tests/S.spec.bs:15')
+    expect(xml).toContain('task LoopTask started in: g &gt; u</system-out>')
   })
 
   it('is unchanged without leftovers', () => {
@@ -208,6 +289,67 @@ describe('leftovers in the generated rooibos config', () => {
   it('is not sent to the device lane', () => {
     withCaps(['ROO-LEFTOVERS'])
     expect('leftovers' in build('stop', 'device')).toBe(false)
+  })
+})
+
+describe('source maps for leftover locations', () => {
+  const engines = require('../lib/engines.js')
+  const { writeBsConfig } = require('../lib/config.js')
+  let tmp
+  beforeEach(() => {
+    tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-leftovers-map-'))
+    fs.writeFileSync(path.join(tmp, 'manifest'), 'title=x\n')
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+  })
+  afterEach(() => {
+    vi.restoreAllMocks()
+    fs.rmSync(tmp, { recursive: true, force: true })
+  })
+  const caps = (brs, roo) =>
+    vi.spyOn(engines, 'engineFor').mockImplementation((kind) => ({
+      kind,
+      version: '1.0.0-bt.9',
+      caps: kind === 'brsNode' ? brs : roo,
+      stamp: null,
+    }))
+  const bsconfig = (leftovers, lane = 'headless-scene') =>
+    JSON.parse(
+      fs.readFileSync(
+        writeBsConfig(
+          {
+            rootDir: tmp,
+            sourceGlobs: ['manifest'],
+            testsFilePattern: '**/*.spec.bs',
+            stagingDir: path.join(tmp, '.brighttest'),
+            ...(leftovers === undefined ? {} : { leftovers }),
+          },
+          lane,
+        ).bsconfigPath,
+        'utf8',
+      ),
+    )
+
+  it('are written when both engines can say where a leftover started', () => {
+    caps(['BRS-13', 'BRS-31'], ['ROO-LEFTOVERS', 'ROO-LEFTOVERS-LOC'])
+    expect(bsconfig().sourceMap).toBe(true)
+    expect(bsconfig('stop').sourceMap).toBe(true)
+  })
+
+  it('are not written for an engine pair without the location patches, with the check off, or on the device lane', () => {
+    caps(['BRS-13'], ['ROO-LEFTOVERS', 'ROO-LEFTOVERS-LOC'])
+    expect('sourceMap' in bsconfig()).toBe(false)
+    caps(['BRS-13', 'BRS-31'], ['ROO-LEFTOVERS'])
+    expect('sourceMap' in bsconfig()).toBe(false)
+    caps(['BRS-13', 'BRS-31'], ['ROO-LEFTOVERS', 'ROO-LEFTOVERS-LOC'])
+    expect('sourceMap' in bsconfig('off')).toBe(false)
+    expect('sourceMap' in bsconfig(undefined, 'device')).toBe(false)
+  })
+
+  it('are not written, and nothing throws, when no engine resolves', () => {
+    vi.spyOn(engines, 'engineFor').mockImplementation(() => {
+      throw new Error('no engine')
+    })
+    expect('sourceMap' in bsconfig()).toBe(false)
   })
 })
 

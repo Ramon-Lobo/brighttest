@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- Never created. Its presence makes the engine load SceneGraph components, which registers the interpreter that
+     patch BRS-31 reads a start location from (a run with no components has none). -->
+<component name="CapProbe" extends="Node">
+</component>

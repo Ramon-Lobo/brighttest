@@ -270,7 +270,16 @@ describe('plain and net-only generated output matches the pre-instrument-wire ou
   )
     ? 'codeCoverage'
     : 'isRecordingCodeCoverage'
-  const goldenBs = (name) => golden[name].bsconfig.replace('"isRecordingCodeCoverage"', `"${covKey}"`)
+  // The scene lanes also ask the compiler for source maps when both engines can say where a leftover started (brs-node
+  // BRS-31 with rooibos ROO-LEFTOVERS-LOC); the golden predates that, so add the key for such an engine pair.
+  const stamp = (pkg) => Object.keys(require(`@ramonlobo/${pkg}/package.json`).brighttest?.patches || {})
+  const maps = stamp('brs-node').includes('BRS-31') && stamp('rooibos-roku').includes('ROO-LEFTOVERS-LOC')
+  const goldenBs = (name) => {
+    const text = golden[name].bsconfig.replace('"isRecordingCodeCoverage"', `"${covKey}"`)
+    return maps && /^(plain-scene|net-cov)$/.test(name)
+      ? text.replace('"createPackage": true,', '"createPackage": true,\n  "sourceMap": true,')
+      : text
+  }
   // Parse the JSON (so Windows backslash escaping is irrelevant), flip separators to '/', then swap the
   // temp root and repo root (as given, realpath'd, and 8.3-short variants) for placeholders.
   const slash = (p) => p.replace(/\\/g, '/').replace(/\/+$/, '')

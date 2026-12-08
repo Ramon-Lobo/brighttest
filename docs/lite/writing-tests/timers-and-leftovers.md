@@ -29,7 +29,11 @@ It keeps every started `Timer` and `Animation` in a list its render loop walks, 
 
 ## The leftover report
 
-The patched engines print, after the failures, each suite that left something running, with the test that started it. The verdict and the exit code do not change. The JUnit file gets a `brighttest.leftovers` property and a `<system-out>` block. A device run or a stock engine prints nothing. Only what the render thread started is seen, not a `Timer` inside a `Task`.
+The patched engines print, after the failures, each suite that left something running, with the test that started it and the file and line of the statement that started it (for example `Timer at source/tests/Leaky1.spec.bs:15`; identical entries of one test collapse to `x5`). The verdict and the exit code do not change. The JUnit file gets a `brighttest.leftovers` property and a `<system-out>` block with the location of each item. A device run or a stock engine prints nothing. Only what the render thread started is seen, not a `Timer` inside a `Task`.
+
+### Where it started
+
+The location is the statement that set `control = "start"` (or `"run"` for a `Task`), mapped back to your `.bs` file and line with the compiler's source maps; a line it cannot map prints as the engine's staged `pkg:/` location. It needs patch `BRS-31` in the engine and `ROO-LEFTOVERS-LOC` in rooibos-roku; with older patched or stock engines the report is the same without it and nothing warns.
 
 ## Clean up automatically: `--leftovers stop`
 

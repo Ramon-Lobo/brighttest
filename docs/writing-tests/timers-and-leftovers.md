@@ -45,18 +45,33 @@ run:
   Leftovers (2 suites)
 
   ! 4 Timers, 1 Animation, 1 Task still running after Leaky 1
-    started in leftovers > starts a repeating Timer and never stops it: Timer
-    started in leftovers > starts a repeating Timer held only by a local variable: Timer
-    started in (setup, beforeEach or outside a test): Timer
+    started in leftovers > starts a repeating Timer and never stops it: Timer at source/tests/Leaky1.spec.bs:15
+    started in leftovers > starts a repeating Timer held only by a local variable: Timer at source/tests/Leaky1.spec.bs:26
+    started in (setup, beforeEach or outside a test): Timer#heartbeat at components/LeakyWidget.brs:17
     ...
 
   Stop them in tearDown/afterEach, or run with --leftovers stop. See docs/writing-tests/timers-and-leftovers.md
 ```
 
 Each line names the test that started the item (the suite's own setup, `@beforeEach` and the code under test count as
-"outside a test" when nothing else was running). The report never changes the verdict or the exit code. The same lines
-go into the JUnit file (`brighttest.leftovers` property and a `<system-out>` block) and into the raw engine output
-(`LEFTOVERS` and `LEFTOVER` lines, see the log under `.brighttest/`).
+"outside a test" when nothing else was running) and the file and line of the statement that started it. Items started by
+the same test are listed together, and identical entries collapse (`ShortTask at source/tests/Leaky7.spec.bs:121 x5`).
+The report never changes the verdict or the exit code. The same lines go into the JUnit file (`brighttest.leftovers`
+property and a `<system-out>` block, with the location on each item) and into the raw engine output (`LEFTOVERS` and
+`LEFTOVER` lines, see the log under `.brighttest/`).
+
+### Where it started
+
+The location is the statement that set `control = "start"` (or `"run"` for a `Task`), in whatever function holds it: a
+helper that your test calls is named, not the test that called the helper. brighttest maps the engine's position in the
+generated `.brs` back to your `.bs` file with the source maps the compiler writes next to the staged files, so the path is
+relative to your project root and the line is the one you see in your editor. When it cannot map a line (framework glue,
+a file outside the project, a missing map) it prints the staged `pkg:/` location as the engine reported it.
+
+The location needs the patched engine with `BRS-31` and the patched Rooibos with `ROO-LEFTOVERS-LOC` (see
+[Engines](/guide/engines)). With an older patched engine, or a stock one, the report is the same without the
+` at <file>:<line>` part and nothing warns. The location is simulator-only information, like the whole report: a device
+reports nothing.
 
 Only what the **render thread** started is reported. A `Timer` created inside a `Task`'s own thread is not seen.
 The device lane and a stock engine print nothing: they cannot say what is running.

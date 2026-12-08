@@ -40,6 +40,21 @@ sub Main()
     ' BRS-13: the BrsLeftovers node exists (NON-DEVICE: a real Roku has no such node type, CreateObject returns invalid)
     leftoversType = "BrsLeftovers"
     CAP_Print("BRS-13", CreateObject("roSGNode", leftoversType) <> invalid)
+
+    ' BRS-31: a leftover item names the file and line of the statement that started it (NON-DEVICE, like BRS-13)
+    harness = CreateObject("roSGNode", leftoversType)
+    located = false
+    if harness <> invalid then
+        harness.action = "mark"
+        probeTimer = CreateObject("roSGNode", "Timer")
+        probeTimer.duration = 60
+        probeTimer.control = "start"
+        harness.action = "report"
+        items = harness.result.items
+        if items.count() = 1 and items[0].file <> invalid and items[0].line > 0 then located = true
+        probeTimer.control = "stop"
+    end if
+    CAP_Print("BRS-31", located)
 end sub
 
 sub CAP_Print(id as string, ok as dynamic)

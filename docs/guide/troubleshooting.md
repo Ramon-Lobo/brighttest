@@ -155,7 +155,8 @@ the runner (exit 143, no brighttest message) or end in a coverage step failure (
 ## A headless run slows down or its memory keeps growing (leftover Timers)
 
 **Symptom:** a long headless run gets slower, or the engine's memory climbs suite after suite, though each suite
-passes. After the failures a `Leftovers` section may list suites that left Timers, Animations or Tasks running.
+passes. After the failures a `Leftovers` section may list suites that left Timers, Animations or Tasks running, each
+with the test and the file and line (`file:line` in your `.bs` source) that started it.
 
 **Cause:** the simulator keeps a started `Timer` or `Animation` (and a running `Task`) until it is stopped; a device
 frees an unreferenced one. A `Timer` a test starts and forgets fires into every later suite and keeps its component's
