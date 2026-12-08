@@ -52,6 +52,11 @@ describe('timer-leftovers', () => {
     const res = runCli(copyApp('timer-leftovers'))
     expect(res.status).toBe(0)
     expect(res.output).toContain('120 passed, 0 failed')
+    // A stock engine pair cannot say what is running: no report at all, and nothing to check.
+    if (!(has('brsNode', 'BRS-13') && has('rooibos', 'ROO-LEFTOVERS'))) {
+      expect(res.output).not.toContain('Leftovers (')
+      return
+    }
     expect(res.output).toContain('Leftovers (8 suites)')
     const items = res.output.split('\n').filter((l) => /^\s+started in /.test(l))
     expect(items.length).toBeGreaterThan(0)
