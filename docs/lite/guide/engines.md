@@ -31,6 +31,7 @@ On stock rooibos the run goes on with one stderr warning.
 |---|---|---|
 | `ROO-04` | `globalFields` seeding before each `@SGNode` suite | Ignored; one `lacks ROO-04 globalFields seeding` line per run (all lanes, device too). Seeded widgets read `invalid`. |
 | `ROO-LEFTOVERS` | The Leftovers report and the `leftovers` option (`--leftovers`), with engine patch `BRS-13` | Ignored with one warning when you set `leftovers`; otherwise nothing is reported. See [Timers and leftovers](/writing-tests/timers-and-leftovers). |
+| `ROO-LEFTOVERS-LOC` | ` at <file>:<line>` on each Leftovers item, with engine patch `BRS-31` | Same report without the location; no warning. See [Timers and leftovers](/writing-tests/timers-and-leftovers). |
 | `ROO-05` | Bare `@deviceOnly` = `@tags("deviceOnly")` | Suite runs headless; one warning per `file:line`. Use `@tags("deviceOnly")`. |
 
 You only see these after pinning stock; `auto` resolves the patched build. See [Global context](/writing-tests/global-context), [Headless vs device](/writing-tests/headless-vs-device#device-only-tests-deviceonly).
@@ -46,7 +47,7 @@ A spec relying on it passes headless and does not match the device. Use uppercas
 - Package metadata lists it under `nonDevice`; fork-local, not for upstream.
 
 ::: warning The `BrsLeftovers` node (patch `BRS-13`) is non-device too
-A real Roku has no `BrsLeftovers` node: `CreateObject("roSGNode", "BrsLeftovers")` returns `invalid`. The patched Rooibos uses it for the Leftovers report and does nothing on `invalid`. Do not use it in code that ships to a device. Patch `BRS-12` (Timer and Animation registries as Sets) has no visible behavior. See [Timers and leftovers](/writing-tests/timers-and-leftovers).
+A real Roku has no `BrsLeftovers` node: `CreateObject("roSGNode", "BrsLeftovers")` returns `invalid`. The patched Rooibos uses it for the Leftovers report and does nothing on `invalid`. Patch `BRS-31` adds the file and line that started each item. Do not use it in code that ships to a device. Patch `BRS-12` (Timer and Animation registries as Sets) has no visible behavior. See [Timers and leftovers](/writing-tests/timers-and-leftovers).
 :::
 
 ## Engine flags (`device-data`)

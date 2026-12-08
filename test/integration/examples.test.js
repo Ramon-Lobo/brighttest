@@ -43,6 +43,34 @@ describe('greenfield-app', () => {
   })
 })
 
+describe('timer-leftovers', () => {
+  // The location of what started each leftover needs both patches (engine BRS-31, rooibos ROO-LEFTOVERS-LOC); with an
+  // older pair the report is the same without it and nothing warns.
+  const engines = require(path.join(EXAMPLES, '..', 'lib', 'engines.js'))
+  const has = (kind, id) => engines.engineFor(kind, {}).caps.includes(id)
+  it('reports the .bs file and line that started each leftover (when the engines can say)', () => {
+    const res = runCli(copyApp('timer-leftovers'))
+    expect(res.status).toBe(0)
+    expect(res.output).toContain('120 passed, 0 failed')
+    expect(res.output).toContain('Leftovers (8 suites)')
+    const items = res.output.split('\n').filter((l) => /^\s+started in /.test(l))
+    expect(items.length).toBeGreaterThan(0)
+    if (has('brsNode', 'BRS-31') && has('rooibos', 'ROO-LEFTOVERS-LOC')) {
+      expect(res.output).toMatch(
+        /starts a repeating Timer and never stops it: Timer at source\/tests\/Leaky1\.spec\.bs:15\n/,
+      )
+      expect(res.output).toMatch(/starts a Task that never ends: LoopTask at source\/tests\/Leaky1\.spec\.bs:67\n/)
+      expect(res.output).toMatch(
+        /\(setup, beforeEach or outside a test\): Timer#heartbeat at components\/LeakyWidget\.brs:17\n/,
+      )
+      expect(res.output).not.toContain('pkg:/')
+    } else {
+      expect(items.some((l) => / at \S+:\d+/.test(l))).toBe(false)
+      expect(res.stderr).not.toMatch(/BRS-31|ROO-LEFTOVERS-LOC/)
+    }
+  }, 180000)
+})
+
 describe('legacy-app', () => {
   it('passes headless', () => {
     const res = runCli(copyApp('legacy-app'))
