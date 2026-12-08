@@ -80,13 +80,16 @@ describe('parallel builds of one project', () => {
       const { runBsc } = require(${JSON.stringify(path.resolve(here, '../lib/bsc-build.js'))});
       const { resolveBin } = require(${JSON.stringify(path.resolve(here, '../lib/tools.js'))});
       const cfg = loadConfig(${JSON.stringify(proj)}, null);
-      const at = Number(process.env.GO_AT);
-      while (Date.now() < at) {}
+      // Barrier: say we are ready, then wait for the go file (no clock to miss when the machine is loaded).
+      require('fs').writeFileSync(process.env.READY + '.' + process.pid, '');
+      while (!require('fs').existsSync(process.env.GO)) {}
       const { bsconfigPath, pkgPath } = writeBsConfig(cfg, 'headless-scene', {});
       const r = runBsc(resolveBin('brighterscript', 'bsc'), bsconfigPath);
       console.log(JSON.stringify({ ok: r.ok && require('fs').existsSync(pkgPath), pkgPath, err: (r.stdout + r.stderr).slice(-600) }));
     `
-    const go = String(Date.now() + 2500)
+    const barrier = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-barrier-'))
+    const go = path.join(barrier, 'go')
+    const ready = path.join(barrier, 'ready')
     const runs = [1, 2, 3, 4].map(
       () =>
         new Promise((resolve) => {
@@ -94,13 +97,17 @@ describe('parallel builds of one project', () => {
           const p = spawn(process.execPath, ['-e', child], {
             cwd: proj,
             stdio: ['ignore', 'pipe', 'inherit'],
-            env: { ...process.env, GO_AT: go },
+            env: { ...process.env, GO: go, READY: ready },
           })
           p.stdout.on('data', (d) => (s += d))
           p.on('exit', () => resolve(JSON.parse(s.trim().split('\n').pop() || '{}')))
         }),
     )
+    const deadline = Date.now() + 60000
+    while (fs.readdirSync(barrier).length < 4 && Date.now() < deadline) await new Promise((r) => setTimeout(r, 50))
+    fs.writeFileSync(go, '')
     const results = await Promise.all(runs)
+    fs.rmSync(barrier, { recursive: true, force: true })
     for (const r of results) expect(r.ok, r.err).toBe(true)
     expect(new Set(results.map((r) => r.pkgPath)).size).toBeGreaterThanOrEqual(3)
   }, 120000)

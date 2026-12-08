@@ -2,7 +2,15 @@ import { describe, it, expect } from 'vitest'
 import { createRequire } from 'node:module'
 
 const require = createRequire(import.meta.url)
-const { resolveHeapPlan, heapArgs, heapEnv, describePlan, defaultBudget } = require('../lib/engine-heap.js')
+const {
+  resolveHeapPlan,
+  heapArgs,
+  heapEnv,
+  childEnv,
+  resetNodeOptionsWarning,
+  describePlan,
+  defaultBudget,
+} = require('../lib/engine-heap.js')
 const { EngineHeapConfigError } = require('../lib/config.js')
 
 const MB = 1048576
@@ -127,5 +135,66 @@ describe('defaultBudget (MB per isolate role)', () => {
   it('usable memory is the container limit when lower than total memory', () => {
     const plan = resolveHeapPlan({}, { ...mem(65536, 8090), isolateCaps: true, coverage: true })
     expect(plan).toEqual({ mode: 'isolates', appMb: 2048, coverageMb: 1536, taskMb: 1536 })
+  })
+})
+
+describe('engineHeapBudgetMb validation and warnings', () => {
+  it('is not validated when engineHeapMb is set (it is ignored, with one warning)', () => {
+    const warns = []
+    const plan = resolveHeapPlan(
+      { engineHeapMb: 4096, engineHeapBudgetMb: { app: 100 } },
+      { ...mem(16384), isolateCaps: true, warn: (m) => warns.push(m) },
+    )
+    expect(plan).toEqual({ mode: 'process', heapMb: 4096 })
+    expect(warns).toHaveLength(1)
+  })
+  it('a bad budget still exits 2 when it will be used', () => {
+    expect(() => resolveHeapPlan({ engineHeapBudgetMb: { app: 100 } }, { ...mem(16384), isolateCaps: true })).toThrow(
+      EngineHeapConfigError,
+    )
+  })
+  it('warns when a budget value is above the machine memory', () => {
+    const warns = []
+    const plan = resolveHeapPlan(
+      { engineHeapBudgetMb: { app: 9000 } },
+      { ...mem(8192), isolateCaps: true, warn: (m) => warns.push(m) },
+    )
+    expect(plan.appMb).toBe(9000)
+    expect(warns).toEqual([expect.stringContaining('engineHeapBudgetMb.app 9000 MB is above')])
+  })
+})
+
+describe('childEnv (NODE_OPTIONS must not override the per-isolate caps)', () => {
+  const plan = { mode: 'isolates', appMb: 2048, coverageMb: 1536, taskMb: 1536 }
+  it('strips --max-old-space-size and keeps other options, warning once', () => {
+    resetNodeOptionsWarning()
+    const warns = []
+    const w = (m) => warns.push(m)
+    const base = { NODE_OPTIONS: '--max-old-space-size=6000 --enable-source-maps', KEEP: '1' }
+    const env = childEnv(plan, base, w)
+    expect(env.NODE_OPTIONS).toBe('--enable-source-maps')
+    expect(env.KEEP).toBe('1')
+    expect(env.BRS_APP_HEAP_MB).toBe('2048')
+    childEnv(plan, base, w)
+    expect(warns).toHaveLength(1)
+    expect(warns[0]).toContain('6000')
+    expect(base.NODE_OPTIONS).toContain('6000') // the caller's object is not touched
+  })
+  it('strips the underscore and space variants, and removes an emptied NODE_OPTIONS', () => {
+    resetNodeOptionsWarning()
+    expect('NODE_OPTIONS' in childEnv(plan, { NODE_OPTIONS: '--max_old_space_size=6000' }, () => {})).toBe(false)
+    expect(childEnv(plan, { NODE_OPTIONS: '--a --max-old-space-size 6000 --b' }, () => {}).NODE_OPTIONS).toBe('--a --b')
+  })
+  it('does not warn when the value equals the app cap or nothing was present', () => {
+    resetNodeOptionsWarning()
+    const warns = []
+    childEnv(plan, { NODE_OPTIONS: '--max-old-space-size=2048' }, (m) => warns.push(m))
+    childEnv(plan, { NODE_OPTIONS: '--enable-source-maps' }, (m) => warns.push(m))
+    childEnv(plan, {}, (m) => warns.push(m))
+    expect(warns).toEqual([])
+  })
+  it('leaves NODE_OPTIONS alone in process mode (the argv flag wins there)', () => {
+    const env = childEnv({ mode: 'process', heapMb: 4096 }, { NODE_OPTIONS: '--max-old-space-size=6000' }, () => {})
+    expect(env.NODE_OPTIONS).toBe('--max-old-space-size=6000')
   })
 })

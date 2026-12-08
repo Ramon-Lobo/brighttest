@@ -95,7 +95,7 @@ less memory; they are limits, not reservations. Set `engineHeapBudgetMb` in `bri
 quarters of the machine's memory, never below 512; with `--coverage`, half of three quarters of the memory, raised to 4096
 when that is less, and never above 8192, three quarters of the memory, or below 512). The fast headless lane (no
 `@SGNode` specs) keeps the engine's own default heap unless `engineHeapMb` is set. A bad value exits 2 on the headless
-lanes only; an `engineHeapMb` above the machine's memory is used with one warning line.
+lanes only; an `engineHeapMb` above the machine's memory is used with one warning line. A `--max-old-space-size` in `NODE_OPTIONS` would override the per-isolate caps, so with a per-isolate plan it is removed from the engine's environment (other options stay) with one warning when it differs from the app cap; use `engineHeapMb` or `engineHeapBudgetMb` instead. `engineHeapBudgetMb` is validated only when it is used (it is ignored when `engineHeapMb` is set) and a value above the machine's memory is used with one warning line.
 
 Device-lane header: the device lane prints `building, deploying to <host>, and running…` and never prints the serial number.
 
