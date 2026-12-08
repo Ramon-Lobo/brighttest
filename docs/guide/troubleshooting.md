@@ -41,6 +41,20 @@ the run is incomplete and fails. The case that was running is listed as failed (
 not started are not listed, because nothing names them. Find the error line just above the crash in the output, fix it,
 and re-run.
 
+## "Cannot zip package: missing manifest file" when runs overlap
+
+**Symptom:** a headless build fails with `Cannot zip package: missing manifest file`, or a run uses another run's files,
+when two brighttest runs of the same project are active at once (parallel CI jobs on one checkout, two terminals, a load
+test). Running again alone succeeds.
+
+**Cause:** each headless lane stages its build in `.brighttest/<lane>/` (`headless-scene`, `headless-coverage`) and the
+compiler empties that folder at the start of every build, so a second run wiped the first run's staged files.
+
+**Fix:** none needed. The first run keeps `.brighttest/<lane>/` (the path named in these docs); a run that finds it in use
+by a live process stages in `.brighttest/<lane>.<pid>/` instead and removes that folder when it exits. A claim left by a
+process that was killed is taken over by the next run. Runs that overlap still compete for CPU and memory, and both
+write `coverage/lcov.info` and `--junit` files to the same paths unless you give them different ones.
+
 ## Headless engine runs out of memory
 
 **Symptom:** a headless run ends with a V8 `JavaScript heap out of memory` error, or the machine starts swapping.

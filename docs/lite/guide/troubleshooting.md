@@ -77,6 +77,11 @@ Four distinct causes, all handled by the tool now.
 - **What you see:** the running case is listed as failed (also in the JUnit file). Cases not yet started are not listed, because nothing names them.
 - **Fix:** find the error line just above the crash in the output, fix it, re-run.
 
+### "Cannot zip package: missing manifest file" when runs overlap
+
+- **Cause:** two runs of one project at the same time staged in the same `.brighttest/<lane>/` folder, and the compiler empties it at the start of a build.
+- **Fix:** none needed. The first run keeps `.brighttest/<lane>/`; a run that finds it in use by a live process stages in `.brighttest/<lane>.<pid>/` and removes it on exit. A claim left by a killed process is taken over. Overlapping runs still share CPU, memory and the `coverage/lcov.info` and `--junit` paths unless you set different ones.
+
 ### Headless engine runs out of memory
 
 - **Cause:** a large SceneGraph suite holds a lot of data in the engine process. The engine gets the smaller of 8192 MB and 3/4 of machine memory (floor 512). With `--coverage`, each engine worker isolate gets half of 3/4 of memory, at least 4096 MB, at most 8192 MB and 3/4 of memory (a machine under about 5.5 GB gets 3/4 of its memory). A heap overflow while the coverage results are saved is a coverage step failure (exit 3) with a hint to raise `engineHeapMb`.
