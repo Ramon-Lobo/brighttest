@@ -22,6 +22,25 @@ const OUT = [
 ].join('\n')
 
 describe('parseEngineOutput: leftovers', () => {
+  it('keeps items when Task-thread lines land between the summary and its LEFTOVER lines', () => {
+    const { leftovers } = parseEngineOutput(
+      [
+        'LEFTOVERS timers=2 animations=0 tasks=0 stopped=false suite=Alpha',
+        'LEFTOVER timer Timer#a started in: g > one',
+        '[task] unrelated output',
+        'LEFTOVER timer Timer#b started in: g > two',
+        'x1',
+        'x2',
+        'x3',
+        'x4',
+        'x5',
+        'x6',
+        'LEFTOVER timer Timer#c started in: g > three',
+      ].join('\n'),
+    )
+    expect(leftovers[0].items.map((i) => i.id)).toEqual(['a', 'b']) // a long gap still ends the report
+  })
+
   it('reads one entry per suite, with its items and a suite name that holds spaces and =', () => {
     const { leftovers } = parseEngineOutput(OUT)
     expect(leftovers).toEqual([
@@ -52,9 +71,9 @@ describe('parseEngineOutput: leftovers', () => {
     expect(parseEngineOutput('Total: 1\n Passed: 1\n[Rooibos Result]: PASS').leftovers).toEqual([])
   })
 
-  it('does not attach a stray LEFTOVER line to an earlier suite', () => {
+  it('does not attach a LEFTOVER line far after the summary to an earlier suite', () => {
     const { leftovers } = parseEngineOutput(
-      'LEFTOVERS timers=1 animations=0 tasks=0 stopped=false suite=A\nother\nLEFTOVER timer Timer started in: x',
+      'LEFTOVERS timers=1 animations=0 tasks=0 stopped=false suite=A\n1\n2\n3\n4\n5\n6\nLEFTOVER timer Timer started in: x',
     )
     expect(leftovers[0].items).toEqual([])
   })
