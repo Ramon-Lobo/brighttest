@@ -89,6 +89,7 @@ Four distinct causes, all handled by the tool now.
 - **What you see:** `COVERAGE STEP FAILED: all N test(s) passed`, the crash line and the engine log path (`.brighttest/headless-coverage/run-output.log`). Exit code **3** (not 1; a test failure is 1), passed counts kept. If brighttest itself is stopped by SIGTERM, SIGINT or SIGHUP during a `--coverage` run or a headless scene run it first prints `INTERRUPTED by <signal>: N passed, M failed so far; the run did not finish and no LCOV was written`, then ends with the signal's status (143 for SIGTERM). A SIGTERM with no brighttest message comes from outside, often a runner short of memory.
 - **Why:** the simulator gives the render thread a fixed 10 s to take a field set, and Rooibos sets the whole coverage model in one field. A project with hundreds of instrumented files on a slow or busy machine can run past it. The engine CLI has no option for it.
 - **Fix:** run the default lane for pass/fail and the coverage lane as a separate step you can retry or use a faster runner. When memory is the cause, see the next entry.
+- **Killed run:** if brighttest is killed without cleanup (SIGKILL, hard timeout, OOM kill), the engine ends itself and its helper processes within about a second (macOS, Linux; Windows uses `taskkill /T`).
 
 ### CI memory for the headless coverage lane
 

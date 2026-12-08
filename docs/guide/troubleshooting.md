@@ -77,6 +77,12 @@ prints `INTERRUPTED by <signal>: N passed, M failed so far; the run did not fini
 stderr, stops the engine and then ends with the signal's own status (143 for SIGTERM). A SIGTERM that ends a job
 with no brighttest message of its own comes from outside brighttest, often a runner that is short of memory.
 
+If brighttest is killed in a way that cannot be caught (SIGKILL, a timeout wrapper's hard kill, an out-of-memory kill),
+the engine it started notices within about a second that its parent is gone and ends itself together with its helper
+processes, so no engine keeps burning CPU and memory after a killed run. This applies to both headless lanes on macOS
+and Linux; on Windows the engine ends itself and its child processes with `taskkill /T`. An engine started by hand,
+outside brighttest, is not affected.
+
 The simulator gives the render thread a fixed 10 s to take a field set. Rooibos sets the whole coverage model (every
 instrumented file, line, function and branch) in one field, so a project with hundreds of instrumented files on a slow
 or busy machine can run past it. It is not configurable through the engine CLI. What helps today:
