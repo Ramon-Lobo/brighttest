@@ -59,16 +59,18 @@ write `coverage/lcov.info` and `--junit` files to the same paths unless you give
 
 **Symptom:** a headless run ends with a V8 `JavaScript heap out of memory` error, or the machine starts swapping.
 
-**Cause:** a large SceneGraph suite holds a lot of live data in the single engine process. The scene and coverage lanes
-give the engine the smaller of 8192 MB and three quarters of the machine's memory (never below 512). With `--coverage`
-the cap is per isolate, because the engine runs the app and the coverage task on separate isolates and each may use up
-to the cap: each gets half of three quarters of the memory, raised to 4096 MB when that is less, and never more than
-8192 MB or three quarters of the memory. A machine with under about 5.5 GB cannot be given the 4096 MB floor and gets
-three quarters of its memory instead.
+**Cause:** a large SceneGraph suite holds a lot of live data in the engine process. The scene and coverage lanes cap the
+engine's worker isolates (the app thread, the coverage task and each Task host). With a patched engine that supports
+per-isolate caps each role has its own cap (the app thread 2048 to 4096 MB depending on the machine's memory, the coverage
+task and each Task host 1536 MB), and the run stops with `ENGINE OUT OF MEMORY ... (heap budget: ...)` when one role
+needs more. Other engines get one cap for every isolate: the smaller of 8192 MB and three quarters of the machine's
+memory (never below 512); with `--coverage` half of three quarters of the memory, raised to 4096 MB when that is less,
+and never more than 8192 MB or three quarters of the memory.
 
-**Fix:** set `engineHeapMb` (integer MB, at least 256) in `brighttest.json`, for example `"engineHeapMb": 4096`. The key
-also applies to the fast headless lane, which otherwise keeps the engine's default heap. A value above the machine's
-memory is accepted with a warning.
+**Fix:** raise the role that ran out in `engineHeapBudgetMb` (`{ "app": 6144 }`, integer MB, at least 256, each key
+optional), or set `engineHeapMb` (integer MB, at least 256) in `brighttest.json`, for example `"engineHeapMb": 8192`, to
+give every isolate one cap (it wins over `engineHeapBudgetMb`). `engineHeapMb` also applies to the fast headless lane,
+which otherwise keeps the engine's default heap. A value above the machine's memory is accepted with a warning.
 
 A heap overflow after the tests finished, while the coverage results are saved, is reported as a coverage step failure
 (next section) with a hint to raise `engineHeapMb`. See also [CI memory for the coverage lane](#ci-memory-for-the-headless-coverage-lane).
@@ -119,7 +121,7 @@ needs far more memory than the default lane. These are rules of thumb measured o
 ### A worker runs out of heap in the middle of the run
 
 When an engine worker runs out of heap while tests are still running, the console shows
-`ENGINE OUT OF MEMORY after N test(s) (engineHeapMb M per isolate)`, the engine's own line
+`ENGINE OUT OF MEMORY after N test(s) (engineHeapMb M per isolate)` (or `(heap budget: app A MB, coverage task C MB, Task hosts T MB each)` with per-isolate caps), the engine's own line
 (`Error [ERR_WORKER_OUT_OF_MEMORY]: Worker terminated due to reaching memory limit: JS heap out of memory`) and the
 engine log path. Read it like this:
 
@@ -129,7 +131,7 @@ engine log path. Read it like this:
   failure; a line names the interrupted test and the request is marked `interrupted` in `.brighttest/net/last-run.ndjson`.
 - Exit code **3** when every completed test passed (the coverage you asked for is missing, and the results are
   incomplete), **1** when a completed test failed or on the lane without coverage.
-- Raise `engineHeapMb` (4096 or more), use a bigger runner, or run the default lane for pass/fail.
+- Raise `engineHeapMb` (4096 or more) or the matching `engineHeapBudgetMb` key, use a bigger runner, or run the default lane for pass/fail.
 
 Hot code is the usual cause of a runaway peak. By default the engine reports each line, function and branch once per
 component instance (`@ramonlobo/rooibos-roku` 5.17.0-bt.4 and later), so a tight loop no longer floods the engine's

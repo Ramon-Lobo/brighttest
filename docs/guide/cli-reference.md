@@ -81,14 +81,21 @@ the number of executions. Coverage percentages and the covered sets are the same
 `@ramonlobo/rooibos-roku` 5.17.0-bt.4 or later; an older or stock engine prints a warning, ignores the key and keeps
 exact counts. Any other value is ignored with a warning.
 
-Engine heap: the headless scene, coverage and cross-check lanes start the engine with `--max-old-space-size` set to
-`engineHeapMb` (integer MB, at least 256) from `brighttest.json`. Unset, the default is the smaller of 8192 and
-three quarters of the machine's memory (the container limit when one applies), never below 512. With `--coverage` the
-cap applies to each of the engine's worker isolates, so the default there is half of three quarters of the memory,
-raised to 4096 when that is less, and never above 8192, three quarters of the memory, or below 512. With `--coverage`,
-a 7.9 GB machine gets 4096, a 16 GB machine 6144, a 24 GB or larger machine 8192. The fast headless
-lane (no `@SGNode` specs) keeps the engine's own default heap unless the key is set. A bad value exits 2 on the
-headless lanes only; a value above the machine's memory is used with one warning line.
+Engine heap: the headless scene, coverage and cross-check lanes cap the memory of the engine's worker isolates (the app
+thread, the coverage task and each SceneGraph Task host). With a patched engine that supports per-isolate caps
+(patch BRS-28 in `@ramonlobo/brs-node`) each role gets its own cap, derived from the memory the machine has (the
+container limit when one applies): 3/4 of the memory, minus a reserve for the parent process, the coverage task (1536 MB when
+`--coverage` is on) and two Task hosts (1536 MB each) leave the app thread's cap, kept between 2048 and 4096 MB (and
+never above 3/4 of the memory). A 7.9 GB runner gets 2048 MB for the app thread with `--coverage` (2483 MB without), a
+12 GB or larger machine 4096 MB. Caps keep V8 from holding on to garbage up to a very high limit, so the process uses
+less memory; they are limits, not reservations. Set `engineHeapBudgetMb` in `brighttest.json` (`{ "app": 3072,
+"coverage": 1536, "task": 1536 }`, each key optional, integer MB, at least 256) to change a role. Set `engineHeapMb`
+(integer MB, at least 256) to use one cap for every isolate through `--max-old-space-size` instead: it wins over
+`engineHeapBudgetMb`, and it is what an engine without per-isolate caps always gets (the smaller of 8192 and three
+quarters of the machine's memory, never below 512; with `--coverage`, half of three quarters of the memory, raised to 4096
+when that is less, and never above 8192, three quarters of the memory, or below 512). The fast headless lane (no
+`@SGNode` specs) keeps the engine's own default heap unless `engineHeapMb` is set. A bad value exits 2 on the headless
+lanes only; an `engineHeapMb` above the machine's memory is used with one warning line.
 
 Device-lane header: the device lane prints `building, deploying to <host>, and running…` and never prints the serial number.
 

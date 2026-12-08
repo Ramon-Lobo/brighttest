@@ -72,8 +72,10 @@ export interface BrighttestConfig {
   instrument: InstrumentConfig;
   builds: BuildsConfig;
   deviceIdleTimeout?: number;
-  /** Heap (MB) of the headless engine child; integer, at least 256. Default: min(8192, 3/4 of memory), floor 512. */
+  /** Heap (MB) of the headless engine child; integer, at least 256. One cap for every isolate; wins over `engineHeapBudgetMb`. Default: the per-isolate budget on a patched engine, else min(8192, 3/4 of memory), floor 512. */
   engineHeapMb?: number;
+  /** Per-isolate heap caps (MB) of the headless engine (app thread, coverage task, Task hosts); each integer, at least 256. Needs a patched engine with per-isolate caps; ignored when `engineHeapMb` is set. Default: derived from the memory available. */
+  engineHeapBudgetMb?: { app?: number; coverage?: number; task?: number };
   /** Coverage hit counts: "first" (engine default, once per component instance) or "exact" (per execution; costs memory and time). Needs rooibos-roku 5.17.0-bt.4+. */
   coverageHitCounts?: 'first' | 'exact';
   /** Timers, Animations and Tasks a suite leaves running: "warn" (default) reports them, "stop" also stops them after the suite, "off" does nothing. Headless scene lanes with the patched engines only. */

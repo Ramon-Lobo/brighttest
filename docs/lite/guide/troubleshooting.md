@@ -84,9 +84,9 @@ Four distinct causes, all handled by the tool now.
 
 ### Headless engine runs out of memory
 
-- **Cause:** a large SceneGraph suite holds a lot of data in the engine process. The engine gets the smaller of 8192 MB and 3/4 of machine memory (floor 512). With `--coverage`, each engine worker isolate gets half of 3/4 of memory, at least 4096 MB, at most 8192 MB and 3/4 of memory (a machine under about 5.5 GB gets 3/4 of its memory). A heap overflow while the coverage results are saved is a coverage step failure (exit 3) with a hint to raise `engineHeapMb`.
+- **Cause:** a large SceneGraph suite holds a lot of data in the engine process. With a patched engine that has per-isolate caps (patch BRS-28) the app thread, the coverage task and each Task host have their own cap (app thread 2048 to 4096 MB by machine memory; coverage task and Task hosts 1536 MB). Other engines get one cap: the smaller of 8192 MB and 3/4 of machine memory (floor 512); with `--coverage`, half of 3/4 of memory, at least 4096 MB, at most 8192 MB and 3/4 of memory. A heap overflow while the coverage results are saved is a coverage step failure (exit 3) with a hint to raise `engineHeapMb`.
 - **What you see:** a V8 `JavaScript heap out of memory` error, or swapping.
-- **Fix:** set `engineHeapMb` (integer MB, at least 256) in `brighttest.json`. It also applies to the fast headless lane, which otherwise keeps the engine default heap.
+- **Fix:** raise the role that ran out in `engineHeapBudgetMb` (`{ "app": 6144 }`, integer MB, at least 256, each key optional), or set `engineHeapMb` (integer MB, at least 256) in `brighttest.json` for one cap for every isolate (it wins over `engineHeapBudgetMb`). `engineHeapMb` also applies to the fast headless lane, which otherwise keeps the engine default heap.
 
 ### Headless coverage says "COVERAGE STEP FAILED"
 
@@ -106,8 +106,8 @@ Four distinct causes, all handled by the tool now.
 
 ### A worker runs out of heap in the middle of the run
 
-- **What you see:** the console shows `ENGINE OUT OF MEMORY after N test(s) (engineHeapMb M per isolate)` and the engine's `ERR_WORKER_OUT_OF_MEMORY` line. The running test is reported as interrupted, not failed; a `Network failures` entry that was its in-flight request is not listed as a failure (it is marked `interrupted` in `.brighttest/net/last-run.ndjson`). Exit **3** when every completed test passed, **1** when one failed or without coverage.
-- **Fix:** raise `engineHeapMb` (4096 or more), use a bigger runner, or run the default lane for pass/fail. See [CI memory](#ci-memory-for-the-headless-coverage-lane).
+- **What you see:** the console shows `ENGINE OUT OF MEMORY after N test(s) (engineHeapMb M per isolate)` (or `(heap budget: app A MB, coverage task C MB, Task hosts T MB each)`) and the engine's `ERR_WORKER_OUT_OF_MEMORY` line. The running test is reported as interrupted, not failed; a `Network failures` entry that was its in-flight request is not listed as a failure (it is marked `interrupted` in `.brighttest/net/last-run.ndjson`). Exit **3** when every completed test passed, **1** when one failed or without coverage.
+- **Fix:** raise `engineHeapMb` (4096 or more) or the matching `engineHeapBudgetMb` key, use a bigger runner, or run the default lane for pass/fail. See [CI memory](#ci-memory-for-the-headless-coverage-lane).
 
 ### `assertEqual` fails on equal-looking numbers
 

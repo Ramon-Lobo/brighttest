@@ -28,7 +28,16 @@
     },
     "engineHeapMb": {
       "type": "integer",
-      "description": "Heap (MB) of the headless engine child; integer, at least 256."
+      "description": "Heap (MB) of the headless engine child, the same cap for every isolate; integer, at least 256. Wins over engineHeapBudgetMb."
+    },
+    "engineHeapBudgetMb": {
+      "type": "object",
+      "description": "Per-isolate heap caps (MB) of the headless engine: the app thread, the coverage task and the Task hosts. Needs a patched engine with per-isolate caps; ignored when engineHeapMb is set. Each key is optional and defaults to a budget derived from the memory available.",
+      "properties": {
+        "app": { "type": "integer", "description": "Old-generation cap of the app thread." },
+        "coverage": { "type": "integer", "description": "Old-generation cap of the coverage task thread." },
+        "task": { "type": "integer", "description": "Old-generation cap of each Task host thread." }
+      }
     },
     "coverageHitCounts": {
       "enum": ["first", "exact"],
