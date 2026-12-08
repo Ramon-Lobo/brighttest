@@ -1,4 +1,4 @@
-# engine @ramonlobo/brs-node@2.7.3-bt.3
+# engine @ramonlobo/brs-node@2.7.3-bt.4
 api components/roAnimatedImage code=0 timeout=false
 api components/roAnimatedImage create roAnimatedImage ok 5a5302e9
 api components/roAnimatedImage iface roAnimatedImage.ifAnimatedImage present da39a3ee
