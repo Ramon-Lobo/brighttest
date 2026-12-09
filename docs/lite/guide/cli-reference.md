@@ -609,6 +609,7 @@ While waiting, stderr shows `[brighttest lease] <host> is held by <agent> ... Yo
 | `BRIGHTTEST_HOOK_TIMEOUT_MS` | `device hook` | Budget, default 4000 ms |
 | `BRIGHTTEST_NO_LEASE=1` | lease | = `--no-lease`; never for agents |
 | `BRIGHTTEST_LEASE_NO_FOREGROUND_CHECK=1` | lease | Disable the foreground advisory |
+| `BRIGHTTEST_BSC_MEMO=0` | headless | Build with the stock brighterscript (default preloads a memo of `getFirstScopeForFile`: same output, faster build); set `0` to rule it out |
 | `BRIGHTTEST_ENGINES` | lanes | `auto`, `patched`, `stock` or a package (other kind: same flavor); wins over config |
 | `BRIGHTTEST_HUB_TOKEN` | instrument, e2e, mcp, studio | 32 hex token shared by build and hub |
 | `BRIGHTTEST_DOCTOR_HUB_PROBE=1` | doctor | Device-to-hub probe (needs `ROKU_PASSWORD`; replaces the dev channel) |

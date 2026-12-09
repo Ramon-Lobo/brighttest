@@ -5,6 +5,9 @@ Versions follow semver; while on 0.x, a minor release may contain breaking chang
 
 ## Unreleased {#unreleased}
 
+### Improvements
+- **Headless build:** the brighterscript build step is faster on large projects. The build child now memoises `Program.getFirstScopeForFile`, bsc's hottest function (it is called for every call expression the transpiler visits), and drops the memo whenever a file or scope changes. The staged package is byte-identical and errors are reported unchanged; on a synthetic 3250-test project with 700 components the build went from about 10.3 s to 6.2 s. `BRIGHTTEST_BSC_MEMO=0` builds with the stock compiler.
+
 ## v0.10.0 - 2026-12-09 {#v0-10-0}
 
 ### Breaking changes

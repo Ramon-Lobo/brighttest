@@ -740,6 +740,7 @@ every 30 s (details in the lease guide). `device reset` is described in [Resetti
 | `BRIGHTTEST_NO_LEASE=1` | lease | Same as `--no-lease`; never for agents |
 | `BRIGHTTEST_LEASE_NO_FOREGROUND_CHECK=1` | lease | Turn off the foreground advisory |
 | `BRIGHTTEST_ENGINES` | all lanes | `auto`, `patched`, `stock` or a package name (a package of the other engine kind picks the same flavor of this kind); wins over config |
+| `BRIGHTTEST_BSC_MEMO=0` | headless lanes | Build with the stock brighterscript compiler. By default the build child preloads a memo of `Program.getFirstScopeForFile` (same output, about a third less build time on a project with hundreds of components); set `0` to rule it out when a build differs |
 | `BRIGHTTEST_HUB_TOKEN` | instrument, e2e, mcp, studio | 32 hex hub token shared by the build and the hub |
 | `BRIGHTTEST_DOCTOR_HUB_PROBE=1` | doctor | Opt in to the device-to-hub reach probe (needs `ROKU_PASSWORD`; replaces the dev channel) |
 | `BRIGHTTEST_CACHE` | devices | Device cache path (default `~/.brighttest/devices.json`) |
