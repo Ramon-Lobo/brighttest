@@ -100,6 +100,15 @@ Also: `BTMedia_pause/resume/stop/finish/next`. Compare `position` with a toleran
 `assertEqual`. Plain suites cannot use a function-name `observeField` on a `createObject` Video node; use an
 `@SGNode` suite for the observer. `--no-sgnode` has no `roSGNode`, so these specs cannot run there.
 
+## Leave nothing running
+
+A test that starts a `Timer`, an `Animation` or a `Task` and never stops it leaves it running; in the headless simulator
+that keeps its component tree alive and its observers firing into later tests. Keep the node in `m` and stop it in
+`@afterEach` (or `tearDown`): `m.timer.control = "stop"`. Do not rely on dropping the last reference (that works on a
+device only). Do not hard-code short wall-clock deadlines in test hosts; the first Task of a run is slower under
+`--coverage`. Give an async test its own budget with the library's `@async(ms)`. Triage of the Leftovers report:
+`debugging-failing-tests`; full page: `docs/writing-tests/timers-and-leftovers.md`.
+
 ## Reference files — read the one you need
 
 - **[references/pitfalls.md](references/pitfalls.md)** — every common mistake as Symptom → Cause → Fix.

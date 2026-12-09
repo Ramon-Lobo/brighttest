@@ -22,7 +22,7 @@ Write Rooibos specs once; run **headless** (brs-node simulator, default), **on-d
    branches `bt/<upstream-version>`): an exact upstream tag plus an ordered queue of small patches, published as
    `@ramonlobo/brs-node` / `@ramonlobo/rooibos-roku` `<upstream>-bt.<N>`. Don't patch or vendor engines in this repo:
    make the change in the fork, publish, bump the exact pin. Each patch is written so it can be offered upstream;
-   whether and when to offer it is an owner decision, and nothing is sent upstream until the owner says so.
+   whether and when to offer it is an owner decision, and nothing is sent upstream until the owner says so. Repin steps, patch-id rules and publishing: `docs/maintainers.md` (Repinning an engine, Releasing).
    brighttest must also run on stock engines: any behavior that depends on a patch is capability-gated with a fallback.
 3. CLI stays **zero-build, plain CommonJS, minimal runtime deps**. Adding a dependency needs an architect decision record.
 4. Device-lane / e2e / Studio behavior can only be confirmed on a real Roku. If no device is reachable, say so — never claim device verification you didn't do.

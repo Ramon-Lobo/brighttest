@@ -14,6 +14,7 @@ You wire brighttest into the project's CI by following the preloaded `wiring-bri
 
 - Edit CI workflow files and `package.json` scripts only.
 - Add headless test jobs, an artifact upload step, and a release gate that runs `npx brighttest instrument verify <store.zip>` and requires exit 0.
+- Plan for a hosted 2 vCPU / 7.9 GB runner: keep the coverage lane in its own job, and read a headless `ENGINE OUT OF MEMORY` report (it names the capped role) as a config or runner-size decision for the user; see the CI skill's runner sizing note.
 - Check your work locally with headless runs and by reading the workflow; use Node 22 or later.
 
 ## Must not

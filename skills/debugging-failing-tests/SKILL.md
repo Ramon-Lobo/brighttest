@@ -36,7 +36,7 @@ problem directly (e.g. `expected "true (Boolean)" to be false`).
 4. **The run hangs / times out** → usually an async `@SGNode` test waiting on a signal that never fires, or
    an infinite loop. Watchdogs kill it: headless 300 s, device 900 s, and on a device the idle watchdog aborts after
    120 s with no device output (`--idle-timeout <sec>`, `0` disables; config `deviceIdleTimeout`). Add a timeout
-   to the wait, or `--timeout <sec>` to change the budget.
+   to the wait, or `--timeout <sec>` to change the budget. Leftover Timers/Tasks, a coverage-lane Task hang and `ENGINE OUT OF MEMORY`: `references/hygiene-and-triage.md`.
 5. **`assertEqual` fails on values that look equal** → type-strict numeric comparison. Compare floats to
    float literals, or use `m.assertTrue(a = b)` for value-only numeric equality.
 6. **Passes headless, fails/crashes on `--device`** → see "Global-context crashes" below.
