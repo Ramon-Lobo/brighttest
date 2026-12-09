@@ -8,8 +8,8 @@
   "cliVersion": "0.9.0",
   "deviceIdleTimeoutDefault": 120,
   "engines": {
-    "brsNode": "2.7.3-bt.4",
-    "rooibos": "5.17.0-bt.5"
+    "brsNode": "2.7.3-bt.5",
+    "rooibos": "5.17.0-bt.6"
   },
   "exitCodes": {
     "buildStrict": 4,

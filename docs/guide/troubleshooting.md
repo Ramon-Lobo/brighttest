@@ -136,7 +136,7 @@ engine log path. Read it like this:
 Hot code is the usual cause of a runaway peak. By default the engine reports each line, function and branch once per
 component instance (`@ramonlobo/rooibos-roku` 5.17.0-bt.4 and later), so a tight loop no longer floods the engine's
 message queue: a 256k-iteration loop took 304 s and 4.3 GB when every execution was counted and 9 s and 0.4 GB
-deduplicated, with the same covered lines. Percentages do not change; the `DA:`, `FNDA:` and `BRDA:` counts in the LCOV
+deduplicated, with the same covered lines. From `@ramonlobo/rooibos-roku` 5.17.0-bt.6 percentages do not change (older builds can under-report the else arm of an else-if ladder in branch coverage); the `DA:`, `FNDA:` and `BRDA:` counts in the LCOV
 are per component instance (1 each), not per execution. If you need exact counts, set `"coverageHitCounts": "exact"` in
 `brighttest.json`, and expect the memory and time of the old behaviour on hot code. This is the main fix for a 2 vCPU
 runner that is stopped (exit 143) or runs out of memory; `engineHeapMb` below is a mitigation.
