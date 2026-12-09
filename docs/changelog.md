@@ -5,6 +5,8 @@ Versions follow semver; while on 0.x, a minor release may contain breaking chang
 
 ## Unreleased {#unreleased}
 
+## v0.10.0 - 2026-12-09 {#v0-10-0}
+
 ### Breaking changes
 - **Headless:** with a patched engine, the default heap of the engine's app thread is now lower than the single cap it replaces (for example 7.9 GB runner: 4096 to 2048 MB with `--coverage`, 6067 to 2483 MB without). A suite whose app thread needs more now stops with `ENGINE OUT OF MEMORY`. See the upgrade notes below for every number and how to get the old behavior back. [Upgrade notes](#upgrade-next)
 - **Headless:** a `--max-old-space-size` in `NODE_OPTIONS` no longer applies to headless runs (it silently overrode the per-isolate caps). It is removed from the engine's environment with one warning; use `engineHeapMb` or `engineHeapBudgetMb` in `brighttest.json` instead.
@@ -24,6 +26,8 @@ Versions follow semver; while on 0.x, a minor release may contain breaking chang
 ### Upgrade notes {#upgrade-next}
 - **Headless heap:** before, every isolate got one `--max-old-space-size`; now the app thread gets what is left of 3/4 of the memory, kept between 2048 and 4096 MB. Coverage lane: 4 GB machine 3072 to 2048 MB, 7.9 GB runner 4096 to 2048, 16 GB 6144 to 4096, 32 GB or more 8192 to 4096. Without `--coverage` (scene lane): 7.9 GB runner 6067 to 2483, 16 GB or more 8192 to 4096. To get the old behavior back, set `engineHeapMb` in `brighttest.json` (one cap for every isolate, for example `"engineHeapMb": 8192`), or raise only the app thread with `engineHeapBudgetMb` (`{ "app": 6144 }`). Replace any `--max-old-space-size` in `NODE_OPTIONS` with these keys.
 - If a script compares LCOV hit counts, expect 1 per component instance, or set `coverageHitCounts: "exact"`.
+
+[Full diff](https://github.com/Ramon-Lobo/brighttest/compare/v0.9.0...v0.10.0)
 
 ## v0.9.0 - 2026-12-05 {#v0-9-0}
 
