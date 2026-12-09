@@ -31,3 +31,17 @@ describe('runBsc', () => {
     expect(r.stderr).toContain('killed by SIGKILL')
   })
 })
+
+describe('runBsc preload (getFirstScopeForFile memo)', () => {
+  const { PRELOAD } = createRequire(import.meta.url)('../lib/bsc-build')
+  it('preloads the memo into the build child by default', () => {
+    let args
+    runBsc('c.js', 'b.json', { env: {}, spawn: (_n, a) => ((args = a), { status: 0 }) })
+    expect(args).toEqual(['--require', PRELOAD, 'c.js', '--project', 'b.json'])
+  })
+  it('BRIGHTTEST_BSC_MEMO=0 builds with the stock compiler', () => {
+    let args
+    runBsc('c.js', 'b.json', { env: { BRIGHTTEST_BSC_MEMO: '0' }, spawn: (_n, a) => ((args = a), { status: 0 }) })
+    expect(args).toEqual(['c.js', '--project', 'b.json'])
+  })
+})
