@@ -42,7 +42,8 @@
     {
       "name": "debugging-failing-tests",
       "files": [
-        "SKILL.md"
+        "SKILL.md",
+        "references/hygiene-and-triage.md"
       ]
     },
     {

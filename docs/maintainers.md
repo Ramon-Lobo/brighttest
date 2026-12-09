@@ -218,6 +218,45 @@ the patch is not meant for upstream. `doctor --engines` marks it `NON-DEVICE` an
 let specs or shipped code depend on it. Details: [Engines and patches](/guide/engines#non-device-behavior).
 :::
 
+### Repinning an engine {#repinning-an-engine}
+
+After you pin a new `-bt.N` of either engine, in the same change:
+
+1. Run `node bin/cli.js doctor --engines` and read it (exit 0; every patch the pin claims is found or listed as metadata-only).
+2. Add a label in `CAP_LABELS` in `lib/engine-caps.js` for every new `BRS-NN` or `ROO-...` id. Add the id to the metadata-only set unless a cheap script-visible probe exists in `brs/probes/engine-caps`.
+3. Update the header of `test/engine-probes/baseline-patched.txt` (and refresh the baseline, see [Refresh the probe baseline](#refresh-probe-baseline)).
+4. Run `npm run skills:manifest` (the facts carry the pins) and commit the result.
+5. Add the changelog line under `## Unreleased`.
+
+Patch ids in the fork queues (`BRS-NN` in the engine, `ROO-...` in the Rooibos fork):
+
+- Run `git fetch origin` in the fork first and take the next free id from `origin`, right before you push.
+- Never reuse an id, not even across parallel lanes. An id that was published in a build cannot be renumbered.
+
+Publishing a build: engine fork, workflow `publish.yml` on the `bt/<upstream-version>` branch (`-f build=N`); Rooibos fork, `bt-publish.yml` (`-f n=N`). Both only stage the package; the owner approves it with npm 2FA. When the fork's `origin` push URL is `DISABLED_NO_PUSH`, push by the explicit URL (`git push https://github.com/Ramon-Lobo/<fork>.git <branch>`).
+
+Review checklist for lifetime and threading patches (reference counts, shared state, worker threads, heap limits):
+
+- Reference counts balance on every path, including errors and early returns (no double release, no leak).
+- Copy-on-write has no hole: every write path to a shared value copies first.
+- `Atomics.wait` has a matching wake on every path, and the ordering of writes and wakes cannot lose a wakeup.
+- Per-thread heap limits (`resourceLimits`) and `--max-old-space-size` do not fight: a flag in `NODE_OPTIONS` overrides per-isolate caps.
+- The new test fails on the base build (run it there) and passes on the patch.
+
+### Measuring performance {#measuring-performance}
+
+Measure on the machine shape you care about; the CI shape is a native Linux runner with 2 vCPU and about 7.9 GB.
+Keep it honest:
+
+- Report **whole-tree** numbers: sample the process and every descendant (the CLI, the engine and its worker threads) at a fixed interval, and report CPU seconds as the sum over the tree and peak RSS as the largest sampled sum of resident memory over the tree. A number for the parent process alone hides the engine.
+- Run one heavy measurement at a time on the machine; overlapping runs compete for CPU and memory and invalidate each other.
+- Take at least 3 repetitions of each case and compare medians, not single runs; keep the first run (cold caches) apart.
+- Bound every process (`timeout`) and kill leftovers when you finish.
+- When profiling the main thread, stop the run so the process exits cleanly (a killed process writes no profile).
+- Compare against the previous pin built the same way, on the same inputs.
+
+This repo does not ship a measurement script; `scripts/bench.js` (see `scripts/BENCH.md`) covers the lane benchmarks.
+
 The earlier model, where the fixes were applied at install time with `patch-package` and a vendored `brs-node` bundle,
 is described for context on the [maintainers history](/maintainers-history) page. Nothing there applies to the current
 repo.

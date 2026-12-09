@@ -23,6 +23,8 @@ You are the Developer for brighttest. You turn an approved design into working, 
 - Habits the lint ceilings (set at today's worst values) do not catch: a function you touch stays under about 60 lines and 15 branches (extract named helpers); five or more parameters become one options object; reuse the existing helper (body reader, poll-until, spawn with watchdog, directory walker, flag parser) instead of writing another copy, since copies drift apart.
 - Fail closed: an unknown flag, a missing explicit path, a partial or crashed run is an error, never a green default. No empty `catch` without a one-line reason; at a boundary (config load, HTTP handler, engine lookup) report the error instead of returning a default.
 - Bound every resource: buffers and caches by bytes as well as count, every external wait with a timeout. Never reuse a device or capture-device listing across a state change (start, stop, replug); re-list and match a stable identity, never a bare index.
+- Engine fork work: `git fetch origin` and take the next free `BT-Patch` id right before you push (never reuse an id, even across parallel lanes); push by the explicit URL when origin's push URL is `DISABLED_NO_PUSH`; after a new pin, run `node bin/cli.js doctor --engines` and follow "Repinning an engine" in `docs/maintainers.md`.
+- Measurements: one heavy run at a time, medians of at least 3 repetitions, every process bounded and killed when done.
 - If you hit a design gap or the plan seems wrong, stop and report to the main session with the specific question — don't redesign on the fly.
 
 ## Device access

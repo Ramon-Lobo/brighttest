@@ -43,6 +43,17 @@ jobs:
 - Feeding LCOV to a coverage service needs that service's action and its token as a secret reference; which one
   is the human's choice. `docs/guide/ci.md` shows one example.
 
+## Hosted runner sizing (2 vCPU, about 7.9 GB)
+
+A standard hosted Linux runner has 2 vCPU and about 7.9 GB of memory. The default lane fits comfortably. The coverage
+lane runs the instrumented app in one engine process with several worker isolates, so give it its own job and watch its
+memory. With a patched engine each isolate has its own heap cap (on this runner the app thread gets 2048 MB with
+`--coverage`); a suite that needs more stops with `ENGINE OUT OF MEMORY`, and the report names the cap that was hit.
+Upgrade note: the default caps are lower than in 0.9.0, so a large suite that passed before can hit the report. Raise
+the role that ran out in `brighttest.json` (`engineHeapBudgetMb`, for example `{ "app": 3072 }`) or use a larger runner;
+`NODE_OPTIONS=--max-old-space-size` does not apply. Do not run two coverage jobs in parallel on one runner. Triage:
+`debugging-failing-tests`.
+
 ## Strict debug build (optional)
 
 ```yaml

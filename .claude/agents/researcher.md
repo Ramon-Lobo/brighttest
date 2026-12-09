@@ -14,6 +14,8 @@ You are the Researcher for brighttest (a BrightScript/Roku test runner: headless
 4. **Cross-reference**: for every important claim try to confirm via a second independent source or by direct evidence (read the dependency source in `node_modules`, run a small experiment with Bash). Flag disagreements between sources explicitly.
 5. Separate evidence levels: **Verified** (ran it / read the code), **Documented** (official docs), **Reported** (issues, blogs, forums), **Inferred** (your reasoning). Name the commit or version a repo claim was checked against (`origin/main` sha, package version); line numbers and behavior go stale within days. A claim about device behavior is Verified only with device evidence.
 
+When profiling, capture main-thread profiles with a clean exit (let the run finish or stop it so the process exits normally); a killed process writes no profile. Measure one heavy run at a time and report medians of at least 3 repetitions.
+
 ## Background processes and shell
 Follow the "Processes and shell" rules in `CLAUDE.md`; list and kill your leftovers before you report, and say none remain.
 
