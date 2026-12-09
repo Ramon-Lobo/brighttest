@@ -6,6 +6,7 @@ Versions follow semver; while on 0.x, a minor release may contain breaking chang
 ## Unreleased {#unreleased}
 
 ### Improvements
+- **Engines:** `@ramonlobo/brs-node` 2.7.3-bt.6 (was 2.7.3-bt.5) and `@ramonlobo/rooibos-roku` 5.17.0-bt.7 (was 5.17.0-bt.6). Headless runs use less CPU and garbage collection: the engine no longer reads back and posts frames when nothing reads them (a SceneGraph app repainting every 16 ms for 15 s went from 4.9-6.4 s to 2.4-3.2 s of CPU), `Sleep()` blocks instead of spinning a core, and a node costs less memory at creation (a `Label` 9.5 to 6.1 KB, a `Group` that crosses to a Task thread 16.9 to 10.2 KB). The LCOV print phase of the coverage lane is much faster (12.1 s to 0.2 s on a 400-file repro). With the build memoisation below, the build step of a large project is about 40% shorter.
 - **Headless build:** the brighterscript build step is faster on large projects. The build child now memoises `Program.getFirstScopeForFile`, bsc's hottest function (it is called for every call expression the transpiler visits), and drops the memo whenever a file or scope changes. The staged package is byte-identical and errors are reported unchanged; on a synthetic 3250-test project with 700 components the build went from about 10.3 s to 6.2 s. `BRIGHTTEST_BSC_MEMO=0` builds with the stock compiler.
 
 ## v0.10.0 - 2026-12-09 {#v0-10-0}

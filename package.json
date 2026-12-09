@@ -66,8 +66,8 @@
     "docs:preview": "vitepress preview docs"
   },
   "dependencies": {
-    "@ramonlobo/brs-node": "2.7.3-bt.5",
-    "@ramonlobo/rooibos-roku": "5.17.0-bt.6",
+    "@ramonlobo/brs-node": "2.7.3-bt.6",
+    "@ramonlobo/rooibos-roku": "5.17.0-bt.7",
     "brighterscript": "^0.73.8",
     "brs-node": "~2.7.3",
     "jszip": "^3.10.2"
