@@ -89,6 +89,8 @@ before the suite began is left alone). It is not the default because it is stric
 something that outlives the suite (a service node, a global field) keeps firing on a device, and `stop` stops it. If your
 suites need such a `Timer` to run on, keep `warn` and stop the others in `tearDown`.
 
+With `@ramonlobo/brs-node` 2.7.3-bt.7 the same hook also releases detached state at the suite boundary: the focus pointers and the kept-alive list that would hold a dropped detached node, plus a garbage collection once many observing nodes are alive, so a node a suite dropped stops observing Scene and global fields. That release runs inside the Leftovers hook, so it happens in every mode except `off`; with `--leftovers off` it does not run.
+
 ## Writing tests that leave nothing behind
 
 - Stop what you start. Keep the `Timer` in `m` and stop it in `@afterEach`, or in `tearDown` for the suite:
