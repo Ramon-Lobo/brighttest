@@ -42,7 +42,7 @@ Install the package with `setting-up-brighttest`. `doctor --engines` exits 0 whe
 it fails or disagrees with package metadata, 2 when no engine is installed. `census` writes `census.json` and
 `census.md` into that folder, which sits outside the app, so `git status` stays unchanged. List `could not instrument` entries and `Not covered` reasons as known gaps. Do not enable strict yet.
 
-Engine smoke step: the pinned engines (`@ramonlobo/brs-node` 2.7.3-bt.5, `@ramonlobo/rooibos-roku` 5.17.0-bt.6) run `@SGNode` suites in the default run, and an earlier engine version hung. So do the default run bounded, with a hard
+Engine smoke step: the pinned engines (`@ramonlobo/brs-node` 2.7.3-bt.7, `@ramonlobo/rooibos-roku` 5.17.0-bt.7) run `@SGNode` suites in the default run, and an earlier engine version hung. So do the default run bounded, with a hard
 timeout, and report it as green, failed or hung; add `--timeout <sec>` when you try `@SGNode`. `--no-sgnode` stays
 available as a fallback. Do not claim it always works: the `@SGNode` result does not block the first green run.
 

@@ -163,7 +163,7 @@ frees an unreferenced one. A `Timer` a test starts and forgets fires into every 
 node tree reachable for the rest of the run.
 
 **Fix:** stop what a test starts in `@afterEach` or `tearDown`, or run with `--leftovers stop` to stop whatever a suite
-left when it ends. See [Timers and leftovers](/writing-tests/timers-and-leftovers).
+left when it ends. With `@ramonlobo/brs-node` 2.7.3-bt.7 or later, detached nodes a suite dropped are also released at the suite boundary (not with `--leftovers off`), which keeps memory from growing on that account; `BRS_RELEASE_DETACHED_DISABLE=1` turns it off to confirm a diagnosis. See [Timers and leftovers](/writing-tests/timers-and-leftovers).
 
 ## `assertEqual` fails on equal-looking numbers
 

@@ -59,7 +59,7 @@ flip in the spec only, never in app code.
 ## 4. Engine smoke step
 
 Run `npx brighttest doctor --engines` (exit 0 passes). A default run includes `@SGNode` suites. The pinned engines
-(`@ramonlobo/brs-node` 2.7.3-bt.5, `@ramonlobo/rooibos-roku` 5.17.0-bt.6) run them in the default run; an earlier engine version hung.
+(`@ramonlobo/brs-node` 2.7.3-bt.7, `@ramonlobo/rooibos-roku` 5.17.0-bt.7) run them in the default run; an earlier engine version hung.
 Do the default run bounded with a hard timeout and record which outcome you saw
 (default run green, failed or hung; `--no-sgnode` green). The `@SGNode` outcome does not block the first green run:
 do not block on it, and do not claim it works or fails beyond the run you did.

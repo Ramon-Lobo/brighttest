@@ -610,6 +610,9 @@ While waiting, stderr shows `[brighttest lease] <host> is held by <agent> ... Yo
 | `BRIGHTTEST_NO_LEASE=1` | lease | = `--no-lease`; never for agents |
 | `BRIGHTTEST_LEASE_NO_FOREGROUND_CHECK=1` | lease | Disable the foreground advisory |
 | `BRIGHTTEST_BSC_MEMO=0` | headless | Build with the stock brighterscript (default preloads a memo of `getFirstScopeForFile`: same output, faster build); set `0` to rule it out |
+| `BRS_LAYOUT_SHORTCUTS_DISABLE=1` | headless scene | Engine opt-out (brs-node 2.7.3-bt.7+): re-run the layout on equal-value writes like before |
+| `BRS_RELEASE_DETACHED_DISABLE=1` | headless scene | Engine opt-out (2.7.3-bt.7+): no release of detached nodes at the suite boundary (it only runs when `--leftovers` is not `off`) |
+| `BRS_RELEASE_GC_THRESHOLD=<n>` | headless scene | Engine (2.7.3-bt.7+): collect garbage at the suite boundary once `n` observing nodes are alive; `0` = never force it |
 | `BRIGHTTEST_ENGINES` | lanes | `auto`, `patched`, `stock` or a package (other kind: same flavor); wins over config |
 | `BRIGHTTEST_HUB_TOKEN` | instrument, e2e, mcp, studio | 32 hex token shared by build and hub |
 | `BRIGHTTEST_DOCTOR_HUB_PROBE=1` | doctor | Device-to-hub probe (needs `ROKU_PASSWORD`; replaces the dev channel) |

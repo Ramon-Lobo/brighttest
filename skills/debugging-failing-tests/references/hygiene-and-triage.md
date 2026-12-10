@@ -8,7 +8,7 @@ keep their whole component tree alive on the simulator, fire into later tests an
 a cause of cross-test flakiness and memory growth. Fix: stop them in `@afterEach` / `tearDown`
 (`m.timer.control = "stop"`). `--leftovers stop|warn|off` (config `leftovers`, flag wins; default `warn`) stops them at
 the end of each suite, only reports, or turns the check off. `stop` is a safety net, not a memory fix. A device prints
-no report.
+no report. With `@ramonlobo/brs-node` 2.7.3-bt.7 or later the same hook also releases detached nodes at each suite boundary (and forces a garbage collection when many observers are alive), so a dropped node stops observing Scene fields; `--leftovers off` skips that too. Opt-outs for diagnosis: `BRS_RELEASE_DETACHED_DISABLE=1`, `BRS_RELEASE_GC_THRESHOLD=0`, `BRS_LAYOUT_SHORTCUTS_DISABLE=1`.
 
 ## A hung Task or `Suite test execution exceeded` (coverage lane)
 
