@@ -3,10 +3,10 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { createRequire } from 'node:module'
-import { execFileSync } from 'node:child_process'
 
 const require = createRequire(import.meta.url)
 const { ProgramBuilder } = require('brighterscript')
+const JSZip = require('jszip')
 const createPlugin = require(path.resolve(__dirname, '../lib/instrument/plugin.js'))
 const lineshift = path.resolve(__dirname, 'fixtures/instrument-plugin/lineshift')
 
@@ -190,7 +190,7 @@ describe('instrument.lineMap', () => {
     expect(on.errors).toEqual([])
     expect(on.result.lineMap).toBe(path.join(dir, 'dist', 'bt-linemap.json'))
     expect(fs.existsSync(on.result.lineMap)).toBe(true)
-    const listing = execFileSync('unzip', ['-Z1', outFile]).toString().split('\n')
+    const listing = Object.keys((await JSZip.loadAsync(fs.readFileSync(outFile))).files)
     expect(listing).toContain('source/net.brs')
     expect(listing.filter((l) => /linemap/i.test(l))).toEqual([])
   })
