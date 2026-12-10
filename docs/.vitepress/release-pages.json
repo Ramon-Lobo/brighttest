@@ -2,7 +2,7 @@
   "schema": 1,
   "releases": [
     {
-      "version": "0.9.0",
+      "version": "0.10.0",
       "pages": [
         "architecture",
         "changelog",
@@ -56,11 +56,12 @@
         "writing-tests/scenegraph-async",
         "writing-tests/setup-teardown",
         "writing-tests/state-fixtures",
-        "writing-tests/test-doubles"
+        "writing-tests/test-doubles",
+        "writing-tests/timers-and-leftovers"
       ]
     },
     {
-      "version": "0.10.0",
+      "version": "0.10.1",
       "pages": [
         "architecture",
         "changelog",
