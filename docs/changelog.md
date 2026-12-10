@@ -5,6 +5,8 @@ Versions follow semver; while on 0.x, a minor release may contain breaking chang
 
 ## Unreleased {#unreleased}
 
+## v0.10.1 - 2026-12-10 {#v0-10-1}
+
 ### Improvements
 - **Headless speed and CPU:** the engine no longer spins while it waits: `Sleep()` blocks instead of using a core, and the scene loop sleeps while a Task fan-out slot is full. It also skips work nobody reads: no frame read-back or post when nothing consumes frames, and writing a value a field already holds no longer re-runs the layout (`BRS_LAYOUT_SHORTCUTS_DISABLE=1` turns the layout shortcut off). A node costs less memory at creation, and the coverage lane's LCOV print phase is much faster.
 - **Headless build:** the brighterscript build step is faster on large projects. The build child memoises `Program.getFirstScopeForFile`, bsc's hottest function, and drops the memo whenever a file or scope changes. The staged package is byte-identical and errors are reported unchanged. `BRIGHTTEST_BSC_MEMO=0` builds with the stock compiler.
@@ -13,6 +15,8 @@ Versions follow semver; while on 0.x, a minor release may contain breaking chang
 ### Fixes
 - **Headless (scene lanes):** a suite that drops a detached node no longer leaves it alive and observing. At the suite boundary the engine releases the focus pointers and the kept-alive list that held it, and forces a garbage collection once many observing nodes are alive, so dropped nodes stop reacting to Scene and global field writes and slowing later suites. The release runs inside the Leftovers hook, so it happens in every mode except `--leftovers off`. To rule it out, set `BRS_RELEASE_DETACHED_DISABLE=1` (no release) or `BRS_RELEASE_GC_THRESHOLD=0` (no forced collection). See [Timers and leftovers](/writing-tests/timers-and-leftovers).
 - **Headless (scene lanes):** a field write mirrored from a Task is no longer echoed back to its own thread.
+
+[Full diff](https://github.com/Ramon-Lobo/brighttest/compare/v0.10.0...v0.10.1)
 
 ## v0.10.0 - 2026-12-09 {#v0-10-0}
 
