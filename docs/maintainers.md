@@ -227,6 +227,7 @@ After you pin a new `-bt.N` of either engine, in the same change:
 3. Update the header of `test/engine-probes/baseline-patched.txt` (and refresh the baseline, see [Refresh the probe baseline](#refresh-probe-baseline)).
 4. Run `npm run skills:manifest` (the facts carry the pins) and commit the result.
 5. Add the changelog line under `## Unreleased`.
+6. Grep `skills/`, `docs/` and `.claude/` for the previous pin (`grep -rn "<old brs-node>\|<old rooibos>" skills docs .claude`): prose that quotes the pinned versions is not generated and goes stale. Mention any new `BRS_*` environment variable in the CLI reference table (full and lite).
 
 Patch ids in the fork queues (`BRS-NN` in the engine, `ROO-...` in the Rooibos fork):
 

@@ -142,7 +142,7 @@ Not a bug. Coverage reflects only the lines your tests exercised: a big utility 
 
 - **Symptom:** a long headless run slows down or its memory climbs suite after suite; a `Leftovers` section may follow the failures, naming the test and the `file:line` that started each item.
 - **Cause:** the simulator keeps a started `Timer` or `Animation` (and a running `Task`) until it is stopped; a device frees an unreferenced one.
-- **Fix:** stop what a test starts in `@afterEach` or `tearDown`, or run with `--leftovers stop`. See [Timers and leftovers](/writing-tests/timers-and-leftovers).
+- **Fix:** stop what a test starts in `@afterEach` or `tearDown`, or run with `--leftovers stop`. With brs-node 2.7.3-bt.7+ dropped detached nodes are also released at each suite boundary (not with `--leftovers off`); `BRS_RELEASE_DETACHED_DISABLE=1` turns that off to confirm a diagnosis. See [Timers and leftovers](/writing-tests/timers-and-leftovers).
 
 ## Interpreter notes
 

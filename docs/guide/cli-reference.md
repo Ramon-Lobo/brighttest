@@ -741,6 +741,9 @@ every 30 s (details in the lease guide). `device reset` is described in [Resetti
 | `BRIGHTTEST_LEASE_NO_FOREGROUND_CHECK=1` | lease | Turn off the foreground advisory |
 | `BRIGHTTEST_ENGINES` | all lanes | `auto`, `patched`, `stock` or a package name (a package of the other engine kind picks the same flavor of this kind); wins over config |
 | `BRIGHTTEST_BSC_MEMO=0` | headless lanes | Build with the stock brighterscript compiler. By default the build child preloads a memo of `Program.getFirstScopeForFile` (same output, about a third less build time on a project with hundreds of components); set `0` to rule it out when a build differs |
+| `BRS_LAYOUT_SHORTCUTS_DISABLE=1` | headless scene lanes | Engine opt-out (`@ramonlobo/brs-node` 2.7.3-bt.7 and later): turn off the layout shortcuts, so writing a value a field already holds re-runs the layout like before. Rule it out when a layout looks stale |
+| `BRS_RELEASE_DETACHED_DISABLE=1` | headless scene lanes | Engine opt-out (2.7.3-bt.7 and later): do not release detached nodes at the suite boundary (focus pointers, kept-alive list). The release only runs when `--leftovers` is not `off` |
+| `BRS_RELEASE_GC_THRESHOLD=<n>` | headless scene lanes | Engine (2.7.3-bt.7 and later): garbage-collect at the suite boundary once this many observing nodes are alive; `0` never forces a collection (the release itself still runs) |
 | `BRIGHTTEST_HUB_TOKEN` | instrument, e2e, mcp, studio | 32 hex hub token shared by the build and the hub |
 | `BRIGHTTEST_DOCTOR_HUB_PROBE=1` | doctor | Opt in to the device-to-hub reach probe (needs `ROKU_PASSWORD`; replaces the dev channel) |
 | `BRIGHTTEST_CACHE` | devices | Device cache path (default `~/.brighttest/devices.json`) |

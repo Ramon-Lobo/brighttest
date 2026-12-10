@@ -43,6 +43,8 @@ The location is the statement that set `control = "start"` (or `"run"` for a `Ta
 | `stop` | `--leftovers stop` or `"leftovers": "stop"` | report, then stop (`Timer`s and `Task`s get `control = "stop"`; `Animation`s stop without touching fields) |
 | `off` | `--leftovers off` or `"leftovers": "off"` | nothing |
 
+With brs-node 2.7.3-bt.7+ the hook also releases detached nodes (focus pointers, kept-alive list) at the suite boundary and forces a garbage collection once many observing nodes are alive; it runs in every mode except `off`. Opt-outs: `BRS_RELEASE_DETACHED_DISABLE=1` (no release), `BRS_RELEASE_GC_THRESHOLD=0` (no forced collection), `BRS_LAYOUT_SHORTCUTS_DISABLE=1` (re-run layout on equal-value writes).
+
 The flag wins over `brighttest.json`. `stop` only touches what the suite started. It is stricter than a device (a `Timer` held by a service node keeps firing there), so it is not the default.
 
 ## Writing tests that leave nothing behind
