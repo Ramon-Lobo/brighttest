@@ -9,7 +9,7 @@ All optional. Full reference: `docs/guide/cli-reference.md`, `docs/guide/engines
 
 | Key | Meaning | Default |
 |---|---|---|
-| `engines` | Which brs-node / rooibos build runs: `auto`, `patched`, `stock` or a package name (per kind: `brsNode`, `rooibos`). Env `BRIGHTTEST_ENGINES` wins | `auto` (patched) |
+| `engines` | Which brs-node / rooibos build runs: `auto`, `patched`, `stock` or a package name (per kind: `brsNode`, `rooibos`). Env `BRIGHTTEST_ENGINES` wins. A copy in the working directory or a parent `node_modules` is used before brighttest's own; a differing version prints a warning, also shown by `doctor --engines` | `auto` (patched) |
 | `deviceInfo` | Device identity the headless scene lane reports (`model`, `osVersion`, `locale`, `uiResolution`, `connectionType`, `friendlyName`, `country`); unset leaves the engine identity | unset |
 | `deviceLease` | Device lease settings: `enabled`, `pool` (hosts for `--device any`), `maxHold`, `wait`, `sessionIdle`, `sessionMax`, `studioIdle`, `studioYield`, `hygiene` | lease on, `wait` 30m, `maxHold` 60m |
 | `deviceIdleTimeout` | Seconds without device output before the idle watchdog aborts (`0` disables); `--idle-timeout` wins | 120 |

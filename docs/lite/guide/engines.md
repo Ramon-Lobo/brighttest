@@ -23,6 +23,18 @@ brighttest doctor --engines --json
 
 Each headless run prints one `engine:` line. Choose with the `engines` config block or `BRIGHTTEST_ENGINES` (`auto`, `patched`, `stock` or a package name; the variable wins). See [CLI reference](/guide/cli-reference), [Troubleshooting](/guide/troubleshooting#brighttest-doctor-engines-what-can-the-headless-engine-do).
 
+## A stale engine copy outside brighttest
+
+A copy in the working directory or a parent folder (such as `~/node_modules`) is used before brighttest's own install, so a project can pin its own engine. An old leftover copy therefore replaces the pinned version and its patches silently. A run that uses a copy outside brighttest's own install prints a second line after `engine:`:
+
+```text
+engine dir: @ramonlobo/brs-node at ~/node_modules/@ramonlobo/brs-node (outside brighttest's own install)
+```
+
+If its version also differs from the one brighttest depends on, one stderr warning gives the engine, both versions and the folder. A copy at the same version warns nothing. `brighttest doctor --engines` prints the same warning and still exits 0. Neither changes a run's exit code, and a project's own engine is not overridden.
+
+To clear it: check `npm ls -g` and `npm ls --prefix ~`, delete or update the folder in the warning, or run from a directory without it.
+
 ## Patches stock rooibos lacks
 
 On stock rooibos the run goes on with one stderr warning.
