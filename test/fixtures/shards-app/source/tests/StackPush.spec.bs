@@ -1,0 +1,23 @@
+namespace tests
+  @suite("stack")
+  class StackPushTests extends rooibos.BaseTestSuite
+
+    @describe("cases")
+
+    @it("pushes")
+    function _()
+      m.assertEqual(stackPush([], 1).count(), 1)
+    end function
+
+    @it("reads the top")
+    function _()
+      m.assertEqual(stackTop([1, 2]), 2)
+    end function
+
+    @it("has no top when empty")
+    function _()
+      m.assertInvalid(stackTop([]))
+    end function
+
+  end class
+end namespace

@@ -1,0 +1,16 @@
+namespace tests
+  @suite("calc sign")
+  class CalcSignTests extends rooibos.BaseTestSuite
+
+    @describe("cases")
+
+    @it("labels the sign")
+    @params(3, "positive")
+    @params(-3, "negative")
+    @params(0, "zero")
+    function _(n, expected)
+      m.assertEqual(calcSign(n), expected)
+    end function
+
+  end class
+end namespace

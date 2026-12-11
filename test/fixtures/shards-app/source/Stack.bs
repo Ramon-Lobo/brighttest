@@ -1,0 +1,9 @@
+function stackPush(items as object, v as dynamic) as object
+  items.push(v)
+  return items
+end function
+
+function stackTop(items as object) as dynamic
+  if items.count() = 0 then return invalid
+  return items[items.count() - 1]
+end function

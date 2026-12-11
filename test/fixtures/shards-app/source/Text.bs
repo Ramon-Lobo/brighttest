@@ -1,0 +1,10 @@
+function textShout(s as string) as string
+  return ucase(s) + "!"
+end function
+
+function textPad(s as string, width as integer) as string
+  while len(s) < width
+    s = " " + s
+  end while
+  return s
+end function

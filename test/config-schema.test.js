@@ -86,6 +86,13 @@ function parseInterfaces(src) {
   return out
 }
 
+function arrayOfStringArrays(resolved, at) {
+  const it = resolved.items
+  return resolved.type === 'array' && it && it.type === 'array' && it.items && it.items.type === 'string'
+    ? []
+    : [`${at}: expected array of array of string`]
+}
+
 // Compare a .d.ts type text with a schema node. Returns mismatch strings; throws on an unmapped type so new
 // kinds of type cannot slip through unchecked.
 function compareType(ifaces, node, ts, at) {
@@ -106,6 +113,7 @@ function compareType(ifaces, node, ts, at) {
       ? []
       : [`${at}: expected array of string`]
   }
+  if (ts === 'string[][]') return arrayOfStringArrays(resolved, at)
   if (ts === 'Record<string, unknown>') return resolved.type === 'object' ? [] : [`${at}: expected object`]
   if (ts === 'string | null') {
     return JSON.stringify([].concat(resolved.type || []).sort()) === '["null","string"]'

@@ -1,0 +1,18 @@
+namespace tests
+  @suite("calc add")
+  class CalcAddTests extends rooibos.BaseTestSuite
+
+    @describe("cases")
+
+    @it("adds")
+    function _()
+      m.assertEqual(calcAdd(2, 3), 5)
+    end function
+
+    @it("adds negatives")
+    function _()
+      m.assertEqual(calcAdd(-2, -3), -5)
+    end function
+
+  end class
+end namespace

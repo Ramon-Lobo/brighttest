@@ -1,0 +1,18 @@
+namespace tests
+  @suite("text shout")
+  class TextShoutTests extends rooibos.BaseTestSuite
+
+    @describe("cases")
+
+    @it("shouts")
+    function _()
+      m.assertEqual(textShout("hi"), "HI!")
+    end function
+
+    @it("pads")
+    function _()
+      m.assertEqual(textPad("a", 3), "  a")
+    end function
+
+  end class
+end namespace

@@ -126,7 +126,7 @@ describe('docs-lite-check (fixtures)', () => {
 
 describe('docs-lite-check (real repo)', () => {
   // Token counts printed by the planning tool coverage.mjs --json for the same pages (update when these pages change).
-  const parity = { 'guide/studio.md': 178, 'e2e/flows.md': 62, 'guide/cli-reference.md': 292 }
+  const parity = { 'guide/studio.md': 178, 'e2e/flows.md': 62, 'guide/cli-reference.md': 298 }
   for (const [page, count] of Object.entries(parity)) {
     it(`extracts the same token count as coverage.mjs for ${page}`, () => {
       const md = fs.readFileSync(path.join(root, 'docs', page), 'utf8')
