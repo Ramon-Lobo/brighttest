@@ -78,6 +78,10 @@ export interface BrighttestConfig {
   engineHeapBudgetMb?: { app?: number; coverage?: number; task?: number };
   /** Coverage hit counts: "first" (engine default, once per component instance) or "exact" (per execution; costs memory and time). Needs rooibos-roku 5.17.0-bt.4+. */
   coverageHitCounts?: 'first' | 'exact';
+  /** Headless lanes: run the spec files in this many engine processes at once (1 to 64, or "auto" by CPUs and memory) and merge the results. Unset or 1 runs one process; `--shards` wins. */
+  shards?: string | number;
+  /** With `shards`: lists of spec file globs (relative to rootDir) that must run in one shard; everything that runs between the first and last match stays with them. */
+  shardGroups?: string[][];
   /** Timers, Animations and Tasks a suite leaves running: "warn" (default) reports them, "stop" also stops them after the suite, "off" does nothing. Headless scene lanes with the patched engines only. */
   leftovers?: 'off' | 'warn' | 'stop';
   deviceInfo?: DeviceInfoConfig;

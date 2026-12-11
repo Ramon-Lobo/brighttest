@@ -5,6 +5,9 @@ Versions follow semver; while on 0.x, a minor release may contain breaking chang
 
 ## Unreleased {#unreleased}
 
+### Improvements
+- **Headless (opt-in sharding):** `--shards <n|auto>` (or `"shards"` in `brighttest.json`) runs the spec files in several engine processes at once and merges the results, which shortens a large suite on a runner with spare CPUs. Spec files stay whole and in order, balanced by earlier run times or test counts; each shard gets its share of the memory budget. JUnit becomes one file, coverage one table and one LCOV (the union of the shards' lines), and any failed or crashed shard fails the run and is named. A failure after the first shard is checked by running every spec once in one process, so a spec that depends on state left by another spec is caught (`shardGroups` keeps such specs together). Without the flag nothing changes. See [Sharding the headless lanes](/guide/cli-reference#sharding-the-headless-lanes).
+
 ### Fixes
 - **Engines:** an old engine copy in a parent `node_modules` (for example in your home folder) no longer replaces brighttest's pinned engine without a word. The engine search order is unchanged, so a project can still pin its own engine, but a run that uses a copy outside brighttest's own install now prints its folder on a second line after `engine:`. When that copy's version also differs from the one brighttest depends on, one warning names both versions and how to remove the copy. `brighttest doctor --engines` reports the same warning. Exit codes are unchanged. See [Engines](/guide/engines#a-stale-engine-copy-outside-brighttest).
 

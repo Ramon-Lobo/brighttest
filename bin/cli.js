@@ -80,6 +80,10 @@ function parseArgs(argv) {
       const n = argv[i + 1]
       opts.lcov = n && !n.startsWith('-') ? argv[++i] : DEFAULT_LCOV
     } else if (a === '--coverage') opts.coverage = true
+    else if (a === '--shards') opts.shards = argv[++i]
+    else if (a.startsWith('--shards=')) opts.shards = a.slice(9)
+    else if (a === '--shard-plan') opts.shardPlan = argv[++i]
+    else if (a === '--shard-index') opts.shardIndex = argv[++i]
     else if (a === '--no-sgnode' || a === '--skip-sgnode') opts.noSgnode = true
     else if (a === '--leftovers') opts.leftovers = argv[++i]
     else if (a.startsWith('--leftovers=')) opts.leftovers = a.slice(12)
@@ -1394,6 +1398,8 @@ Options:
       --leftovers <m>   Timers, Animations and Tasks a suite leaves running: warn (default; print a Leftovers report),
                         stop (also stop them after the suite) or off. Needs the patched engines
                         (config: leftovers; see docs/writing-tests/timers-and-leftovers.md)
+      --shards <n|auto> Headless: run the spec files in n engine processes at once and merge JUnit and LCOV
+                        (auto: by CPUs and memory; config: shards; needs spare CPUs and memory)
       --timeout <sec>   Watchdog timeout (headless 300s, device 900s by default)
       --idle-timeout <sec>  Device idle watchdog: abort after this many seconds without device output
                         (default 120; 0 disables; config: deviceIdleTimeout; also passed to the Rooibos CLI)
@@ -2008,6 +2014,8 @@ async function runCommand(argv) {
     )
     return 2
   }
+  const shardCode = await require('../lib/shards-cli').prepare(cfg, opts, argv)
+  if (typeof shardCode === 'number') return shardCode
   let lane, label
   if (opts.crossCheck) {
     lane = require('../lib/cross-check')

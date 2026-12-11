@@ -1,0 +1,16 @@
+function calcAdd(a as integer, b as integer) as integer
+  return a + b
+end function
+
+function calcSign(n as integer) as string
+  if n > 0
+    return "positive"
+  else if n < 0
+    return "negative"
+  end if
+  return "zero"
+end function
+
+function calcNeverCalled() as integer
+  return 42
+end function
