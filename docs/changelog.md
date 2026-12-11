@@ -5,6 +5,9 @@ Versions follow semver; while on 0.x, a minor release may contain breaking chang
 
 ## Unreleased {#unreleased}
 
+### Fixes
+- **Engines:** an old engine copy in a parent `node_modules` (for example in your home folder) no longer replaces brighttest's pinned engine without a word. The engine search order is unchanged, so a project can still pin its own engine, but a run that uses a copy outside brighttest's own install now prints its folder on a second line after `engine:`. When that copy's version also differs from the one brighttest depends on, one warning names both versions and how to remove the copy. `brighttest doctor --engines` reports the same warning. Exit codes are unchanged. See [Engines](/guide/engines#a-stale-engine-copy-outside-brighttest).
+
 ## v0.10.1 - 2026-12-10 {#v0-10-1}
 
 ### Improvements

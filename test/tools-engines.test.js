@@ -149,6 +149,7 @@ describe('banner', () => {
     const line = E.printBanner({ engines: { brsNode: 'stock' } }, (s) => lines.push(s), {
       ...P(),
       env: { BRIGHTTEST_ENGINES: 'patched' },
+      warn: () => {},
     })
     expect(line).toContain('engine: @ramonlobo/brs-node@2.7.0-bt.1 (patched: BRS-01, BRS-03; non-device: BRS-02')
     expect(line).toContain("env overrides config 'stock'")
@@ -159,7 +160,7 @@ describe('banner', () => {
   it('shows stock', () => {
     pkg('brs-node', { version: '2.7.0' })
     pkg('rooibos-roku', { version: '5.17.0' })
-    const line = E.printBanner({}, () => {}, { ...P(), env: { BRIGHTTEST_ENGINES: 'stock' } })
+    const line = E.printBanner({}, () => {}, { ...P(), warn: () => {}, env: { BRIGHTTEST_ENGINES: 'stock' } })
     expect(line).toBe('engine: brs-node@2.7.0 (stock) · rooibos 5.17.0 (stock)')
   })
 })
