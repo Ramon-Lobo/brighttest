@@ -13,7 +13,7 @@
     "happy-dom": "21.0.4",
     "svelte": "^5.60.2",
     "tailwindcss": "^4.0.0",
-    "vite": "^8.4.1",
+    "vite": "^8.4.2",
     "vitest": "5.1.2"
   },
   "dependencies": {
@@ -21,9 +21,9 @@
     "@codemirror/commands": "^6.11.2",
     "@codemirror/lang-yaml": "^6.1.0",
     "@codemirror/state": "^6.7.6",
-    "@codemirror/view": "^6.44.2",
-    "@fontsource-variable/jetbrains-mono": "^5.1.0",
-    "@fontsource-variable/space-grotesk": "^5.1.0"
+    "@codemirror/view": "^6.44.3",
+    "@fontsource-variable/jetbrains-mono": "^5.3.1",
+    "@fontsource-variable/space-grotesk": "^5.3.1"
   },
   "//overrides": "postcss arrives transitively via vite; pinned forward for GHSA-fxqj-rqcc-2cmp. Build-time only — nothing here ships, the bundle in lib/studio/public does.",
   "overrides": {
