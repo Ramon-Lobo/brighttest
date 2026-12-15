@@ -30,6 +30,10 @@ updates:
       # inside 6.x, but hold 7.x and 8.x until VitePress 2 is adopted.
       - dependency-name: vite
         versions: ["7.x", "8.x"]
+      # vitepress-plugin-mermaid 2.0.17 peers mermaid "10 || 11". mermaid 12 breaks `npm ci` with
+      # ERESOLVE, so hold it until the plugin widens its peer range.
+      - dependency-name: mermaid
+        versions: ["12.x"]
     commit-message:
       prefix: "chore(deps)"
       prefix-development: "chore(deps-dev)"
