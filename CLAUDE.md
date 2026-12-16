@@ -4,13 +4,13 @@ brighttest is a Node (>=22, CommonJS, no build step for the CLI) test runner for
 Write Rooibos specs once; run **headless** (brs-node simulator, default), **on-device** (coverage), or
 **cross-check** both. It also ships an **e2e lane** (ECP-driven UI flows in YAML) and **Studio**
 (`brighttest studio`: Svelte web app mirroring a live Roku). Read `README.md`, `docs/architecture.md`,
-`docs/maintainers.md`, the planning folder before non-trivial work.
+`docs/maintainers.md` before non-trivial work, plus the planning files the task points to. `BACKLOG.md` and `HISTORY.md` are large and are queried through the scripts the agent files name, not read whole.
 
 **Planning folder:** `<planning>` below means the owner-local planning folder (never in git, never pushed): `$BRIGHTTEST_PLANNING_DIR`, default `../brighttest-planning`. It holds `design/` working docs, `research/`, `decisions/` and test packs. If it is missing, ask the owner; do not recreate it inside the repo.
 
 ## Layout
 - `bin/cli.js` — arg parsing + dispatch. `lib/` — runner (`headless`, `device`, `cross-check`, coverage, `config`, `reporter`).
-- `lib/device-lease.js` — cross-process device lease (`lib/device-command.js`: `brighttest device status|with|unlock|log`).
+- `lib/device-lease.js` — cross-process device lease (`lib/device-command.js`: `brighttest device status|with|lock|unlock|log|watch`).
 - `lib/e2e/` — on-device UI lane. `lib/studio/` — Studio server; `lib/studio/web/` — Svelte client (own package.json).
 - `brs/headless_runner.brs` — Rooibos driver run on the simulator. `skills/` — bundled agent skills (shipped).
 - `docs/` VitePress site · `design/` RFCs · `experiments/` device spikes · `examples/` sample apps · `test/` Vitest.
@@ -30,7 +30,7 @@ Write Rooibos specs once; run **headless** (brs-node simulator, default), **on-d
 6. If you touch `skills/`, or change the version, a dependency range, any CLI flag/subcommand/help text, or a lease/instrument default, run `npm run skills:manifest` (it also regenerates `skills/facts.json`). If you touch `docs/`, run `npm run docs:build`.
 7. Behavior changes ship with tests (`test/`) and docs in the same change. Docs have two tiers: edit the full page (`docs/<path>.md`) first, then its lite page (`docs/lite/<path>.md`); `npm run test:unit` fails when a full-page fact is missing from the lite page.
 8. **No client references.** Never mention the client or employer, or any client-owned app, source or fixtures (including the names in this folder's parent path), in code, docs, designs, tests, fixtures, commits, PRs or issues. Use generic, self-contained fixture apps. Every feature's tests and acceptance steps must be writable as a hand-off brief that another agent or person can execute without any private context.
-9. **The Roku is a leased, serialized resource.** Every device access goes through a brighttest lane or `brighttest device with -- <cmd>` (session: `device lock` + inline `BRIGHTTEST_LEASE=`, Phase 2). Never hold the lease while not using the device; never pass `--no-lease`/`BRIGHTTEST_NO_LEASE`.
+9. **The Roku is a leased, serialized resource.** Every device access goes through a brighttest lane or `brighttest device with -- <cmd>` (session: `device lock` + inline `BRIGHTTEST_LEASE=`). Never hold the lease while not using the device; never pass `--no-lease`/`BRIGHTTEST_NO_LEASE`.
 
 ## Processes and shell (all agents)
 - Bound every process that can outlive one command (load generators, wait or poll loops, servers, watchers, background runs): wrap it in `timeout <seconds>` (macOS: `perl -e 'alarm N; exec @ARGV'`) and install the cleanup first (`trap 'kill $(jobs -p) 2>/dev/null' EXIT INT TERM`). Prefer a process group you can kill as a unit.

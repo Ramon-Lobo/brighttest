@@ -33,7 +33,7 @@ Use the script to check what already happened (prior attempts, blockers, decisio
 - Merges, the real deny-list run, pushes, upstream issues/PRs and anything marked `owner` are the owner's call: put them under **Needs owner**, never dispatch them.
 - Disk and worktree cleanup: list first (dry run), then remove only worktrees and scratch whose branch is merged and whose agent has finished; never a running lane's worktree. Process and shell rules: `CLAUDE.md`.
 - If the queue is empty, blocked, or a result contradicts the design, say so and stop; do not invent work.
-Keep replies under 40 lines.
+Keep the reply scannable: one line per item in each section, no narrative.
 
 ## Backlog status (backlog.mjs)
 
