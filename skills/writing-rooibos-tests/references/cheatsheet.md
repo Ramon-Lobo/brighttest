@@ -70,5 +70,5 @@ Exit code is `0` on success, non-zero on any failure (and when `--lcov` is reque
 
 On the default scene lane (coverage off) a plain `source/main.brs` is excluded from the test build automatically (logged); coverage, device and `--no-sgnode` runs keep it, and a `.bs` `Main` is always kept.
 
-Git-ignore `.brighttest/` and `coverage/`. Specs are auto-discovered by `testsFilePattern` — no manual
-registration.
+Git-ignore `.brighttest/` and `coverage/`. Every `.spec.bs` under `sourceGlobs` is auto-discovered — no manual
+registration. `testsFilePattern` does not narrow the run; use `!` negations in `sourceGlobs`.

@@ -15,7 +15,7 @@ device. Failure routes marked "unverified" were not reproduced.
 ## 1. Three meaningful specs
 
 Pick pure functions that already exist as global functions in `source/` (formatters, URL builders, parsers). A spec
-lives in `source/tests/*.spec.bs`, matches `testsFilePattern` (default `**/*.spec.bs`), and needs a `@suite`, a
+lives in `source/tests/*.spec.bs`, is a `.spec.bs` file under `sourceGlobs` (`testsFilePattern` does not select specs), and needs a `@suite`, a
 `@describe` and `@it` blocks (a spec without `@describe` failed here with `Cannot process it of a test group`):
 
 ```brightscript
@@ -69,7 +69,7 @@ do not block on it, and do not claim it works or fails beyond the run you did.
 | Symptom | Route |
 |---|---|
 | `Cannot read properties of null (reading 'addTestCase')` or `Cannot process it of a test group` | The spec has `@it` without a `@describe` before it (seen). Add the `@describe` line. |
-| `0 passed, 0 failed` | No spec matched `testsFilePattern`, or the run died early. Read the output above the last line. |
+| `0 passed, 0 failed` | No `.spec.bs` file is under `sourceGlobs` (or a `!` negation removed it), or the run died early. Read the output above the last line. |
 | `Use of uninitialized variable` in a spec | Unverified here: usually a spec outside `source/`. Move it under `source/tests/`. |
 | `Cannot find name 'rooibos'` | Unverified here: the Rooibos plugin is not loaded. Run through `npx brighttest`, not bsc alone. |
 | Build errors for `BS1107` | Silenced always. Other noisy codes go into `diagnosticFilters` in `brighttest.json`. |

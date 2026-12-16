@@ -17,7 +17,7 @@ source/tests/*.spec.bs        specs live under source/ and end in .spec.bs
 components/                   yours: Scenes, Tasks
 ```
 
-`brighttest.json` defaults (`sourceGlobs`, `testsFilePattern`) already cover this layout. Specs outside `source/`
+`brighttest.json` defaults (`sourceGlobs`) already cover this layout. Specs outside `source/`
 are not compiled (see `writing-rooibos-tests`).
 
 ## The seams
