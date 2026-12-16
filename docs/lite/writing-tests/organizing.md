@@ -60,7 +60,7 @@ source/
 ```
 
 - One suite per file, named `<Thing>.spec.bs`, one per source module.
-- Any `.spec.bs` under your `sourceGlobs` is discovered. No registration. (`testsFilePattern` does not select specs; narrow with `!` negations in `sourceGlobs`.)
+- Any `.spec.bs` under your `sourceGlobs` is discovered. No registration. (`testsFilePattern` narrows the run: a glob or list relative to `rootDir`; a pattern that matches nothing fails.)
 
 ## Naming that helps future-you
 

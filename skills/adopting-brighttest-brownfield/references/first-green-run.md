@@ -15,7 +15,7 @@ device. Failure routes marked "unverified" were not reproduced.
 ## 1. Three meaningful specs
 
 Pick pure functions that already exist as global functions in `source/` (formatters, URL builders, parsers). A spec
-lives in `source/tests/*.spec.bs`, is a `.spec.bs` file under `sourceGlobs` (`testsFilePattern` does not select specs), and needs a `@suite`, a
+lives in `source/tests/*.spec.bs`, is a `.spec.bs` file under `sourceGlobs` (and matches `testsFilePattern`; the default matches every `.spec.bs`), and needs a `@suite`, a
 `@describe` and `@it` blocks (a spec without `@describe` failed here with `Cannot process it of a test group`):
 
 ```brightscript

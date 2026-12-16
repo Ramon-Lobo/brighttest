@@ -234,9 +234,9 @@ All optional — sensible defaults apply. Drop a `brighttest.json` at your proje
 
 - **`sourceGlobs`** — what to compile (bsc `files`). Exclude your real `main` so the test scene boots
   instead of the app.
-- **`testsFilePattern`** — written to the generated `bsconfig.json` only; it does not select specs. Every `.spec.bs`
-  under `sourceGlobs` runs. To narrow a run, add `!` negations to `sourceGlobs` (or `includeFilters`). A non-default
-  value prints a warning on the headless lane.
+- **`testsFilePattern`** — selects which specs run, on every lane (headless, scene, coverage, device,
+  `--cross-check`): a glob relative to `rootDir`, or a list of globs where a `!` entry removes files. The default
+  `**/*.spec.bs` runs every spec under `sourceGlobs`. A pattern that matches no file fails the run.
 - **`diagnosticFilters`** — BrighterScript diagnostic codes to silence (e.g. cross-scope/third-party noise).
 - **`globalFields`** — seed `m.global` fields (per `@SGNode` type) so widgets that read global context
   construct correctly. See [Global context](docs/writing-tests/global-context.md).
