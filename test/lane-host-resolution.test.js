@@ -59,8 +59,9 @@ async function runDevice(opts) {
       seen.leasePw = o.password
       return { lease: null }
     },
-    spawn: (_node, args) => {
+    spawn: (_node, args, o) => {
       seen.args = args
+      seen.env = o && o.env
       return fakeChild()
     },
   })
@@ -76,7 +77,7 @@ describe('--device host/password resolution', () => {
     expect(code).toBe(0)
     expect(seen.leaseHost).toBe('10.0.0.1')
     expect(argOf(seen.args, 'host')).toBe('10.0.0.1')
-    expect(argOf(seen.args, 'password')).toBe('flagpw')
+    expect(seen.env.ROKU_PASSWORD).toBe('flagpw')
   })
 
   it('falls back to ROKU_HOST and ROKU_PASSWORD when no flags are given', async () => {
@@ -87,7 +88,7 @@ describe('--device host/password resolution', () => {
     expect(seen.leaseHost).toBe('10.0.0.9')
     expect(seen.leasePw).toBe('envpw')
     expect(argOf(seen.args, 'host')).toBe('10.0.0.9')
-    expect(argOf(seen.args, 'password')).toBe('envpw')
+    expect(seen.env.ROKU_PASSWORD).toBe('envpw')
   })
 
   it('an explicit --host with the password from the environment', async () => {
@@ -95,7 +96,7 @@ describe('--device host/password resolution', () => {
     process.env.ROKU_PASSWORD = 'envpw'
     const { seen } = await runDevice({ host: '10.0.0.1' })
     expect(argOf(seen.args, 'host')).toBe('10.0.0.1')
-    expect(argOf(seen.args, 'password')).toBe('envpw')
+    expect(seen.env.ROKU_PASSWORD).toBe('envpw')
   })
 
   it('ROKU_HOST is not overridden by a cached device', async () => {
@@ -111,19 +112,19 @@ describe('--device host/password resolution', () => {
     const { code, seen } = await runDevice({})
     expect(code).toBe(0)
     expect(argOf(seen.args, 'host')).toBe('10.0.0.5')
-    expect(argOf(seen.args, 'password')).toBe('cachepw')
+    expect(seen.env.ROKU_PASSWORD).toBe('cachepw')
   })
 
   it('supports the ip:pw host form: bare ip goes to the lease and Rooibos', async () => {
     const { seen } = await runDevice({ host: '10.0.0.1:inlinepw' })
     expect(seen.leaseHost).toBe('10.0.0.1')
     expect(argOf(seen.args, 'host')).toBe('10.0.0.1')
-    expect(argOf(seen.args, 'password')).toBe('inlinepw')
+    expect(seen.env.ROKU_PASSWORD).toBe('inlinepw')
   })
 
   it('--password beats the inline ip:pw password', async () => {
     const { seen } = await runDevice({ host: '10.0.0.1:inlinepw', password: 'flagpw' })
-    expect(argOf(seen.args, 'password')).toBe('flagpw')
+    expect(seen.env.ROKU_PASSWORD).toBe('flagpw')
   })
 
   it('keeps the error (exit 2) when nothing resolves, and never prints a password', async () => {
@@ -252,11 +253,11 @@ describe('no silent cached-device fallback with several known devices', () => {
     const a = await runDevice({ host: '10.0.0.5' })
     expect(a.code).toBe(0)
     expect(argOf(a.seen.args, 'host')).toBe('10.0.0.5')
-    expect(argOf(a.seen.args, 'password')).toBe('pw1')
+    expect(a.seen.env.ROKU_PASSWORD).toBe('pw1')
     process.env.ROKU_HOST = '10.0.0.6'
     const b = await runDevice({})
     expect(argOf(b.seen.args, 'host')).toBe('10.0.0.6')
-    expect(argOf(b.seen.args, 'password')).toBe('pw2')
+    expect(b.seen.env.ROKU_PASSWORD).toBe('pw2')
   })
 
   it('an explicit --host is never replaced by ROKU_HOST or the cache', async () => {
