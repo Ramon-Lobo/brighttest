@@ -38,7 +38,7 @@ Every key is optional; the defaults suit a standard layout.
 |---|---|---|
 | `rootDir` | Root that globs resolve against | `.` |
 | `sourceGlobs` | Files compiled into the test build | `["manifest","source/**/*","components/**/*"]` |
-| `testsFilePattern` | Written to the generated `bsconfig.json` only; it does not select specs (every `.spec.bs` under `sourceGlobs` runs; narrow with `!` negations in `sourceGlobs` or `includeFilters`). The feature tree reads its leading folder. A non-default value warns on the headless lane | `**/*.spec.bs` |
+| `testsFilePattern` | Selects which spec files run, on every lane (headless, scene, coverage, device, `--cross-check`): a glob relative to `rootDir`, or a list where `!` entries remove files. The default changes nothing; a pattern that matches no file fails the run. The feature tree reads its leading folder | `**/*.spec.bs` |
 | `stagingDir` | Scratch build dir (git-ignore it) | `.brighttest` |
 | `globalFields` | Per-`@SGNode`-type scene-field seeding (see the `writing-rooibos-tests` skill) | — |
 

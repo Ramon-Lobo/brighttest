@@ -75,8 +75,9 @@ Conventions that pay off:
 
 - **One suite per file**, file named `<Thing>.spec.bs`.
 - **Match the code**: a test file per source module makes it obvious what's covered.
-- The `testsFilePattern` (default `**/*.spec.bs`) controls discovery — any `.spec.bs` under your source
-  globs is picked up automatically. No manual registration.
+- The `testsFilePattern` (default `**/*.spec.bs`) selects which specs run — with the default, any `.spec.bs` under
+  your source globs is picked up automatically. No manual registration. Set it to a glob (or a list) relative to
+  `rootDir` to run a subset, on every lane; a pattern that matches nothing fails the run.
 
 ## Naming that helps future-you
 

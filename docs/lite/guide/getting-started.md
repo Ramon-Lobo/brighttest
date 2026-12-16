@@ -132,7 +132,7 @@ For editor completion, add `"$schema": "./node_modules/brighttest/schema/brightt
 |---|---|---|
 | `rootDir` | Project root that globs resolve against | `.` |
 | `sourceGlobs` | Files compiled into the test build. Roku only executes `source/` and `components/` | `["manifest","source/**/*","components/**/*"]` |
-| `testsFilePattern` | Written to the generated `bsconfig.json`; the Rooibos fork does not currently read it (it selects specs with `includeFilters`, default `**/*.spec.bs`); a non-default value warns on the headless lane, narrow with `!` negations in `sourceGlobs` | `**/*.spec.bs` |
+| `testsFilePattern` | Selects which spec files run on every lane (headless, scene, coverage, device, `--cross-check`): a glob relative to `rootDir`, or a list (`!` entries remove files). Default `**/*.spec.bs` changes nothing. A pattern that matches no file fails the run | `**/*.spec.bs` |
 | `stagingDir` | Scratch dir for generated builds and config. Git-ignore it | `.brighttest` |
 
 ::: tip A plain `source/main.brs`

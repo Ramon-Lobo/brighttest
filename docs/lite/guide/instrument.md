@@ -360,7 +360,7 @@ Headless lanes can route `roUrlTransfer` traffic through an in-process proxy ser
 ::: details When a `BTNet_*` spec counts
 - Not when every `BTNet_*` suite is `@ignore`d (annotation above or beside `@suite`, not in a comment or string), or the mention is only in a comment or string.
 - Shared helper code outside `@ignore`d suites counts when a non-ignored suite exists.
-- `testsFilePattern` is irrelevant: the Rooibos fork uses `includeFilters`.
+- `testsFilePattern` plays no part in this check: it looks at every spec file, even ones the pattern leaves out of the run.
 - No opt-out for running specs: `@ignore` them for a plugin-free run.
 - `enabled: true`, `state: false`, only `@ignore`d `BTNet_*` specs: exit 2 "nothing to instrument".
 :::
