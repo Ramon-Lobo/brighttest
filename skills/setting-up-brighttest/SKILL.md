@@ -38,7 +38,7 @@ Every key is optional; the defaults suit a standard layout.
 |---|---|---|
 | `rootDir` | Root that globs resolve against | `.` |
 | `sourceGlobs` | Files compiled into the test build | `["manifest","source/**/*","components/**/*"]` |
-| `testsFilePattern` | Where Rooibos looks for specs | `**/*.spec.bs` |
+| `testsFilePattern` | Written to the generated `bsconfig.json` only; it does not select specs (every `.spec.bs` under `sourceGlobs` runs; narrow with `!` negations in `sourceGlobs` or `includeFilters`). The feature tree reads its leading folder. A non-default value warns on the headless lane | `**/*.spec.bs` |
 | `stagingDir` | Scratch build dir (git-ignore it) | `.brighttest` |
 | `globalFields` | Per-`@SGNode`-type scene-field seeding (see the `writing-rooibos-tests` skill) | — |
 
