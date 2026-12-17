@@ -9,6 +9,10 @@ export default defineConfig({
     environment: 'node',
     testTimeout: 30000,
     hookTimeout: 30000,
-    setupFiles: ['./test/support/no-foreground-check.js', './test/support/win32-long-tmpdir.js'],
+    setupFiles: [
+      './test/support/no-foreground-check.js',
+      './test/support/no-ambient-hub-token.js',
+      './test/support/win32-long-tmpdir.js',
+    ],
   },
 })

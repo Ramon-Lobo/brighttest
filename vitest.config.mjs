@@ -24,7 +24,11 @@ export default defineConfig({
     // Many files compile with bsc or spawn the CLI; the 5s default flakes when the suite runs files in parallel on a loaded machine.
     testTimeout: 30000,
     hookTimeout: 30000,
-    setupFiles: ['./test/support/no-foreground-check.js', './test/support/win32-long-tmpdir.js'],
+    setupFiles: [
+      './test/support/no-foreground-check.js',
+      './test/support/no-ambient-hub-token.js',
+      './test/support/win32-long-tmpdir.js',
+    ],
     // Used by `npm run test:coverage` only. json-summary feeds scripts/coverage-floor.js (CI floor + per-file table).
     coverage: {
       provider: 'v8',
