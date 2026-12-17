@@ -55,6 +55,154 @@ describe('parseRooibosCases', () => {
   })
 })
 
+// Stock Rooibos output: the markers are padded with `>` / `<` to a fixed width, and a name that does not fit cuts the
+// END marker to `name...<<` with no `(PASS|FAIL)`.
+const pad = (text, ch, width = 80) => text + ch.repeat(Math.max(0, width - text.length))
+const endMarker = (name, ok) => {
+  const full = `<<<< END It: ${name} (${ok ? 'PASS' : 'FAIL'}) `
+  return full.length <= 80 ? pad(full, '<') : `<<<< END It: ${name.slice(0, 56)}...<<`
+}
+const laneOutput = (suites) =>
+  suites
+    .map(
+      (s) =>
+        pad(`> SUITE: ${s.name}`, '>') +
+        '\n\n' +
+        s.groups
+          .map(
+            (g) =>
+              pad(`>>>> Describe: ${g.name}`, '>') +
+              '\n  Location: file:///p/a.spec.bs:3\n\n' +
+              g.tests
+                .map(
+                  ([n, ok]) =>
+                    pad(`>>>>>> It: ${n.length > 64 ? n.slice(0, 61) + '...' : n}`, '>') +
+                    '\n  Location: file:///p/a.spec.bs:5\n\n' +
+                    endMarker(n, ok) +
+                    '\n\n',
+                )
+                .join(''),
+          )
+          .join(''),
+    )
+    .join('') + '[Rooibos Result]: PASS\nTotal: 0\n'
+
+describe('parseRooibosCases: every case counts', () => {
+  const long = 'compares floats to float literals (assertEqual is type-strict on numbers)'
+  const twoTests = laneOutput([
+    {
+      name: 'example',
+      groups: [
+        {
+          name: 'sanity',
+          tests: [
+            ['runs a passing assertion', true],
+            [long, true],
+          ],
+        },
+      ],
+    },
+  ])
+  it('keeps a case whose END marker was cut by a long name', () => {
+    const cases = parseRooibosCases(twoTests)
+    expect(cases.size).toBe(2)
+    expect([...cases.values()]).toEqual([true, true])
+  })
+  it('agree equals the number of cases when both lanes print two tests per suite', () => {
+    const four = laneOutput([
+      {
+        name: 'one',
+        groups: [
+          {
+            name: 'g',
+            tests: [
+              ['short a', true],
+              [long, true],
+            ],
+          },
+        ],
+      },
+      {
+        name: 'two',
+        groups: [
+          {
+            name: 'g',
+            tests: [
+              ['short b', true],
+              [long + ' again', true],
+            ],
+          },
+        ],
+      },
+    ])
+    const r = diffCases(parseRooibosCases(four), parseRooibosCases(four.replace(/\n/g, '\r\n')))
+    expect(r.agree).toHaveLength(4)
+    expect(r.headlessOnly).toEqual([])
+    expect(r.deviceOnly).toEqual([])
+  })
+  it('settles a cut END marker from the failures in the report tree', () => {
+    const out =
+      laneOutput([{ name: 'S', groups: [{ name: 'g', tests: [[long, false]] }] }]) +
+      '[START TEST REPORT]\nTotal: 1\nFailed: 1\n' +
+      `  |-g\n  | |--${long.slice(0, 49)} : FAIL\n`
+    expect([...parseRooibosCases(out).values()]).toEqual([false])
+  })
+  it('keeps suites that share test names apart', () => {
+    const out = laneOutput([
+      {
+        name: 'A',
+        groups: [
+          {
+            name: 'g',
+            tests: [
+              ['same', true],
+              ['other', true],
+            ],
+          },
+        ],
+      },
+      {
+        name: 'B',
+        groups: [
+          {
+            name: 'g',
+            tests: [
+              ['same', false],
+              ['other', true],
+            ],
+          },
+        ],
+      },
+    ])
+    expect([...parseRooibosCases(out)]).toEqual([
+      ['A | g | same', true],
+      ['A | g | other', true],
+      ['B | g | same', false],
+      ['B | g | other', true],
+    ])
+  })
+  it('keeps repeated describe names and repeated test names in one suite', () => {
+    const out = laneOutput([
+      {
+        name: 'S',
+        groups: [
+          {
+            name: 'g',
+            tests: [
+              ['t', true],
+              ['t', false],
+            ],
+          },
+          { name: 'g', tests: [['t', true]] },
+        ],
+      },
+    ])
+    const cases = parseRooibosCases(out)
+    expect(cases.size).toBe(3)
+    expect([...cases.values()]).toEqual([true, false, true])
+  })
+})
+
 // run(): exit codes with fake legs (no spawn, no device).
 const rooibos = (cases, { result = true, shutdown = true } = {}) =>
   '> SUITE: S\n  Describe: g\n' +
