@@ -37,6 +37,58 @@ describe('abortTail', () => {
     expect(tail).not.toContain('local05')
   })
 
+  // The device can print other console lines between `Backtrace:` and the first frame.
+  const interleaved = (between, afterFrame = []) =>
+    [
+      '> SUITE: A later suite >>>>',
+      'Interface not a member of BrightScript Component (runtime error &hf3) in pkg:/components/Crasher.brs(78)',
+      'Backtrace:',
+      ...between,
+      '#0  Function ontrigger() As Void',
+      ...afterFrame,
+      '   file/line: pkg:/components/Crasher.brs(78)',
+      '#1  Function runit() As Void',
+      '   file/line: pkg:/components/Crasher.brs(90)',
+      'Local Variables:',
+      ...Array.from({ length: 30 }, (_, i) => `local${i}          Integer val:${i} (&h${i})`),
+      'Threads:',
+      'Brightscript Debugger> ',
+    ].join('\n')
+  const foreign = [
+    '',
+    'Runtime Error: &hf3 - Interface not a member of BrightScript Component',
+    '[09:43:29.449][LOG  ] [dap][tadapter] Beginning app exit',
+  ]
+
+  it('prints every frame when other console lines sit between Backtrace: and frame #0', () => {
+    const tail = abortTail(interleaved(foreign)).split('\n')
+    expect(tail).toContain('#0  Function ontrigger() As Void')
+    expect(tail).toContain('   file/line: pkg:/components/Crasher.brs(78)')
+    expect(tail).toContain('#1  Function runit() As Void')
+    expect(tail).toContain('   file/line: pkg:/components/Crasher.brs(90)')
+    // in order, none duplicated or lost
+    for (const l of foreign.filter(Boolean)) expect(tail.filter((x) => x === l)).toHaveLength(1)
+    expect(tail.indexOf('Backtrace:')).toBeLessThan(
+      tail.indexOf('[09:43:29.449][LOG  ] [dap][tadapter] Beginning app exit'),
+    )
+    expect(tail.indexOf('[09:43:29.449][LOG  ] [dap][tadapter] Beginning app exit')).toBeLessThan(
+      tail.indexOf('#0  Function ontrigger() As Void'),
+    )
+    expect(tail).not.toContain('local05')
+  })
+
+  it('prints the file/line line of a frame when a foreign line sits between them', () => {
+    const tail = abortTail(interleaved([], ['[09:43:29.449][LOG  ] [dap] x'])).split('\n')
+    expect(tail).toContain('   file/line: pkg:/components/Crasher.brs(78)')
+    expect(tail).toContain('#1  Function runit() As Void')
+  })
+
+  it('stops a backtrace with no frame within 20 foreign lines', () => {
+    const noise = Array.from({ length: 25 }, (_, i) => `noise ${i}`)
+    const tail = abortTail(interleaved(noise))
+    expect(tail).not.toContain('Function ontrigger()')
+  })
+
   it('keeps the plain 25-line tail when there is no backtrace', () => {
     const out = Array.from({ length: 40 }, (_, i) => `line ${i}`).join('\n')
     const tail = abortTail(out).split('\n')
