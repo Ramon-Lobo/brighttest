@@ -273,11 +273,11 @@ describe('typed abort messages', () => {
     const out =
       '> SUITE: Boom first >>>>\nBrightscript Debugger> \n[roku-test] no device output for 90s \u2014 run stalled\n'
     expect(await device.run(cfg, opts, base({ spawn: () => fakeChild({ out }) }))).toBe(1)
-    expect(errs()).toMatch(/run aborted by runtime error in Boom first/)
+    expect(errs()).toMatch(/run aborted by runtime error while Boom first was running/)
   })
   it('runtime error with no suite header says the suite is unknown', async () => {
     expect(await device.run(cfg, opts, base({ spawn: () => fakeChild({ out: 'Brightscript Debugger> \n' }) }))).toBe(1)
-    expect(errs()).toMatch(/runtime error in unknown suite/)
+    expect(errs()).toMatch(/runtime error while an unknown suite/)
   })
 })
 

@@ -55,6 +55,18 @@ describe('parseEngineOutput', () => {
     expect(p.messages).toEqual({ raises: 'boom' })
   })
 
+  it('names the file, line and message the engine printed before the Finished line', () => {
+    const out = [
+      '>>>>>> It: is innocent >>>>>>',
+      "pkg:/components/Crasher.brs(6,41-46): 'Dot' Operator attempted with invalid BrightScript Component or interface reference.",
+      "------ Finished 'pkg.zip' execution [EXIT_BRIGHTSCRIPT_CRASH] ------",
+    ].join('\n')
+    const [c] = parseEngineOutput(out).crash.cases
+    expect(c.name).toBe('is innocent')
+    expect(c.reason).toContain("the engine reported pkg:/components/Crasher.brs(6,41-46): 'Dot' Operator attempted")
+    expect(c.reason).toContain('an earlier case left running')
+  })
+
   it('returns an already parsed object unchanged', () => {
     expect(parseEngineOutput(p)).toBe(p)
   })
