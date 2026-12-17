@@ -93,7 +93,9 @@ describe('testsFilePattern selects specs', () => {
 
   it('escapes glob characters in the root path', () => {
     const f = toIncludeFilters({ rootDir: '/p/a[1]/(x)', testsFilePattern: 'source/a.spec.bs' })
-    expect(f[0]).toBe('/p/a\\[1\\]/\\(x\\)/source/a.spec.bs')
+    // A root without a drive resolves against the current drive on Windows, so the expectation resolves it too.
+    expect(f[0]).toBe(`${rootToGlob(path.resolve('/p/a[1]/(x)'))}/source/a.spec.bs`)
+    expect(f[0].endsWith('/p/a\\[1\\]/\\(x\\)/source/a.spec.bs')).toBe(true)
   })
 })
 
@@ -131,7 +133,7 @@ describe('Windows-style roots', () => {
     const a = toIncludeFilters({ rootDir: '/p', testsFilePattern: 'source\\tests\\*.spec.bs' })
     const b = toIncludeFilters({ rootDir: '/p', testsFilePattern: 'source/tests/*.spec.bs' })
     expect(a).toEqual(b)
-    expect(a[0]).toBe('/p/source/tests/*.spec.bs')
+    expect(a[0]).toBe(`${rootToGlob(path.resolve('/p'))}/source/tests/*.spec.bs`)
   })
 
   it('an absolute pattern with a drive letter is not anchored again', () => {
