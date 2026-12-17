@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<component name="Widget" extends="Group">
+  <interface>
+    <field id="go" type="boolean" alwaysNotify="true" onChange="onGo"></field>
+  </interface>
+  <script type="text/brightscript" uri="Widget.brs"></script>
+</component>

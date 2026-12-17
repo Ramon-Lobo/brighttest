@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<component name="ItemTile" extends="Group">
+  <script type="text/brightscript" uri="ItemTile.brs"></script>
+  <interface>
+    <field id="itemContent" type="node"></field>
+    <field id="index" type="integer"></field>
+    <field id="rowIndex" type="integer"></field>
+    <field id="width" type="float"></field>
+    <field id="height" type="float"></field>
+    <field id="itemHasFocus" type="boolean"></field>
+    <field id="focusPercent" type="float"></field>
+    <field id="rowListHasFocus" type="boolean"></field>
+    <field id="rowHasFocus" type="boolean"></field>
+    <field id="gridHasFocus" type="boolean"></field>
+  </interface>
+  <children>
+    <Timer id="ticker" duration="0.1" repeat="true"></Timer>
+  </children>
+</component>
