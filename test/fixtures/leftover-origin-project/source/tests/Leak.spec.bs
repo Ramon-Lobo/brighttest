@@ -1,0 +1,27 @@
+namespace tests
+  @suite("Builder")
+  @SGNode("Holder")
+  class BuilderTests extends rooibos.BaseTestSuite
+    @describe("build")
+
+    @it("builds a widget and keeps it alive")
+    function _()
+      w = createObject("roSGNode", "Widget")
+      m.global.addFields({ keep: w })
+      sleep(700)
+      m.assertNotInvalid(w)
+    end function
+  end class
+
+  @suite("Unrelated")
+  @SGNode("Holder")
+  class UnrelatedTests extends rooibos.BaseTestSuite
+    @describe("unrelated")
+
+    @it("does not use any widget")
+    function _()
+      m.global.keep.go = true
+      m.assertTrue(true)
+    end function
+  end class
+end namespace

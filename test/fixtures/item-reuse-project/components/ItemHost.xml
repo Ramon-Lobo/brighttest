@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<component name="ItemHost" extends="Group">
+  <script type="text/brightscript" uri="ItemHost.brs"></script>
+  <interface>
+    <function name="itemBegin"></function>
+    <function name="itemSetContent"></function>
+    <function name="itemReport"></function>
+  </interface>
+</component>

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<component name="Anim" extends="Group">
+  <interface>
+    <function name="play"></function>
+  </interface>
+  <script type="text/brightscript" uri="Anim.brs"></script>
+  <children>
+    <Rectangle id="box" width="10" height="10"></Rectangle>
+    <SequentialAnimation id="tipAnim">
+      <Animation id="tipDelay" duration="0.3"></Animation>
+      <Animation id="tipFraction" duration="0.3">
+        <FloatFieldInterpolator id="tipInterp" fieldToInterp="box.opacity" key="[0,1]" keyValue="[0,1]"></FloatFieldInterpolator>
+      </Animation>
+    </SequentialAnimation>
+  </children>
+</component>

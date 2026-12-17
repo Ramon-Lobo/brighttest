@@ -1,0 +1,31 @@
+namespace tests
+  function itemsAfterFirstContent(ctx as object) as void
+    ctx.before = ctx.host.callFunc("itemReport")
+    ctx.host.callFunc("itemSetContent", "second-")
+    rooibos.promises.internal.delay(function(c as object)
+      ' the item count stays the same and the first item node shows the new content
+      expected = c.before.replace("first-", "second-")
+      c.suite.assertEqual(c.host.callFunc("itemReport"), expected)
+      rooibos.promises.resolve(true, c.p)
+    end function, ctx, 0.7)
+  end function
+
+  @suite("Item components on content replace")
+  @SGNode("ItemHost")
+  class ItemRecycleTests extends rooibos.BaseTestSuite
+    @describe("lists")
+
+    @params("MarkupGrid")
+    @params("MarkupList")
+    @async(10000)
+    @it("a second content set reuses the item components")
+    function _(kind as string)
+      m.top.callFunc("itemBegin", kind)
+      p = rooibos.promises.create()
+      rooibos.promises.internal.delay(function(c as object)
+        tests.itemsAfterFirstContent(c)
+      end function, { host: m.top, suite: m, p: p, before: "" }, 0.7)
+      return p
+    end function
+  end class
+end namespace

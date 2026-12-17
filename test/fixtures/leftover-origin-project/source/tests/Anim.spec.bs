@@ -1,0 +1,13 @@
+namespace tests
+  @suite("Animator")
+  @SGNode("Anim")
+  class AnimatorTests extends rooibos.BaseTestSuite
+    @describe("play")
+
+    @it("starts the sequence")
+    function _()
+      m.top.callFunc("play")
+      m.assertTrue(true)
+    end function
+  end class
+end namespace
