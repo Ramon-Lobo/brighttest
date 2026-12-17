@@ -6,12 +6,15 @@ import path from 'node:path'
 
 const require = createRequire(import.meta.url)
 const { writeBsConfig } = require('../lib/config.js')
-const { toIncludeFilters } = require('../lib/tests-file-pattern.js')
+const { toIncludeFilters, rootToGlob } = require('../lib/tests-file-pattern.js')
 const { buildGraph } = require('../lib/features/graph.js')
 
 let tmp
+// The root as the filters spell it: forward slashes and glob characters escaped (on Windows `C:\\x` is `C:/x`).
+let root
 beforeEach(() => {
   tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'bt-tfp-')))
+  root = rootToGlob(tmp)
   fs.writeFileSync(path.join(tmp, 'manifest'), 'title=x\n')
   for (const d of ['source/tests', 'source/other']) fs.mkdirSync(path.join(tmp, d), { recursive: true })
   for (const f of ['source/tests/Example.spec.bs', 'source/tests/Other.spec.bs', 'source/other/Third.spec.bs'])
@@ -41,7 +44,7 @@ describe('testsFilePattern selects specs', () => {
     (lane) => {
       const bc = bsconfig('source/tests/Example.spec.bs', lane)
       expect(bc.rooibos.includeFilters).toEqual([
-        `${tmp}/source/tests/Example.spec.bs`,
+        `${root}/source/tests/Example.spec.bs`,
         '!**/BaseTestSuite.spec.bs',
         '!**/roku_modules/**/*',
       ])
@@ -51,15 +54,15 @@ describe('testsFilePattern selects specs', () => {
 
   it('a glob is resolved against rootDir', () => {
     const bc = bsconfig('source/tests/*.spec.bs', 'headless')
-    expect(bc.rooibos.includeFilters[0]).toBe(`${tmp}/source/tests/*.spec.bs`)
+    expect(bc.rooibos.includeFilters[0]).toBe(`${root}/source/tests/*.spec.bs`)
     expect(negations(bc)).toEqual(['!source/other/Third.spec.bs'])
   })
 
   it('a list joins the positive entries and applies the ! entries', () => {
     const bc = bsconfig(['source/tests/*.spec.bs', 'source/other/*.spec.bs', '!source/tests/Other.spec.bs'], 'headless')
     expect(bc.rooibos.includeFilters).toEqual([
-      `${tmp}/{source/tests/*.spec.bs,source/other/*.spec.bs}`,
-      `!${tmp}/source/tests/Other.spec.bs`,
+      `${root}/{source/tests/*.spec.bs,source/other/*.spec.bs}`,
+      `!${root}/source/tests/Other.spec.bs`,
       '!**/BaseTestSuite.spec.bs',
       '!**/roku_modules/**/*',
     ])
@@ -68,13 +71,13 @@ describe('testsFilePattern selects specs', () => {
 
   it('a list of only ! entries narrows the default spec glob', () => {
     const bc = bsconfig(['!source/other/**'], 'headless')
-    expect(bc.rooibos.includeFilters[0]).toBe(`${tmp}/**/*.spec.bs`)
+    expect(bc.rooibos.includeFilters[0]).toBe(`${root}/**/*.spec.bs`)
     expect(negations(bc)).toEqual(['!source/other/Third.spec.bs'])
   })
 
   it('a pattern that matches nothing fails and names the pattern and the root', () => {
     expect(() => writeBsConfig(cfgAt('source/tests/Missing.spec.bs'), 'headless')).toThrow(
-      new RegExp(`"source/tests/Missing.spec.bs".*${tmp.replace(/[/.]/g, '\\$&')}`),
+      new RegExp(`"source/tests/Missing.spec.bs".*${tmp.replace(/[\\^$.*+?()[\]{}|/]/g, '\\$&')}`),
     )
     expect(fs.existsSync(path.join(tmp, '.brighttest'))).toBe(false)
   })
@@ -101,10 +104,47 @@ describe('the feature tree still reads testsFilePattern', () => {
     fs.writeFileSync(path.join(d, 'Foo.spec.bs'), '@suite("f")\n')
     fs.writeFileSync(path.join(tmp, 'source', 'util.brs'), 'function util()\nend function\n')
     const cfg = { ...cfgAt('qa/unit/**/*.spec.bs'), sourceGlobs: ['manifest', 'source/**/*', 'qa/**/*'] }
-    expect(readBs(cfg, 'headless').rooibos.includeFilters[0]).toBe(`${tmp}/qa/unit/**/*.spec.bs`)
+    expect(readBs(cfg, 'headless').rooibos.includeFilters[0]).toBe(`${root}/qa/unit/**/*.spec.bs`)
     const g = await buildGraph(tmp, { config: cfg })
     expect(g.nodes.some((n) => n.id === 'file:qa/unit/Foo.spec.bs' && n.spec === true)).toBe(true)
     const plain = await buildGraph(tmp, {})
     expect(plain.nodes.some((n) => n.id === 'file:qa/unit/Foo.spec.bs')).toBe(false)
+  })
+})
+
+describe('Windows-style roots', () => {
+  // `rootToGlob` and `toIncludeFilters` take the root as given; `path.resolve` keeps a `C:\\` path as it is only on
+  // Windows, so these cases go through the platform-neutral helper. The Windows CI job is the real signal.
+  it('turns backslashes into forward slashes and keeps the drive letter', () => {
+    expect(rootToGlob('C:\\Users\\me\\proj')).toBe('C:/Users/me/proj')
+  })
+
+  it('escapes glob characters in each segment and leaves a space alone', () => {
+    expect(rootToGlob('C:\\Users\\my proj\\a{1}\\b[2]')).toBe('C:/Users/my proj/a\\{1\\}/b\\[2\\]')
+  })
+
+  it('keeps a UNC-style double slash prefix', () => {
+    expect(rootToGlob('\\\\host\\share\\p')).toBe('//host/share/p')
+  })
+
+  it('a pattern written with backslashes anchors the same as one with slashes', () => {
+    const a = toIncludeFilters({ rootDir: '/p', testsFilePattern: 'source\\tests\\*.spec.bs' })
+    const b = toIncludeFilters({ rootDir: '/p', testsFilePattern: 'source/tests/*.spec.bs' })
+    expect(a).toEqual(b)
+    expect(a[0]).toBe('/p/source/tests/*.spec.bs')
+  })
+
+  it('an absolute pattern with a drive letter is not anchored again', () => {
+    const f = toIncludeFilters({ rootDir: '/p', testsFilePattern: ['C:\\x\\a.spec.bs', '!C:\\x\\b.spec.bs'] })
+    expect(f.slice(0, 2)).toEqual(['C:/x/a.spec.bs', '!C:/x/b.spec.bs'])
+  })
+
+  it('backslashes in the patterns become slashes in the anchored filters', () => {
+    const f = toIncludeFilters({
+      rootDir: tmp,
+      testsFilePattern: ['source\\tests\\*.spec.bs', '!source\\tests\\Other.spec.bs'],
+    })
+    expect(f[0]).toBe(`${root}/source/tests/*.spec.bs`)
+    expect(f[1]).toBe(`!${root}/source/tests/Other.spec.bs`)
   })
 })
