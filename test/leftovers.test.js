@@ -161,6 +161,72 @@ describe('printLeftovers', () => {
     })
   })
 
+  describe('with the label the node was created under', () => {
+    const CREATED = [
+      'LEFTOVERS timers=2 animations=1 tasks=0 stopped=false suite=Builder',
+      'LEFTOVER timer Timer started in: unrelated > sets a field created in: build > builds a widget at pkg:/components/Widget.brs:8',
+      'LEFTOVER timer Timer started in: build > builds a widget created in: build > builds a widget',
+      'LEFTOVER animation Animation#tipFraction started in: build > builds a widget created in: animator > starts it at pkg:/source/rooibos/TestRunner.brs:224',
+    ].join('\n')
+
+    it('parses the created label, with and without a location', () => {
+      const { leftovers } = parseEngineOutput(CREATED)
+      expect(leftovers[0].items.map((i) => [i.createdLabel, i.file, i.line])).toEqual([
+        ['build > builds a widget', 'pkg:/components/Widget.brs', 8],
+        ['build > builds a widget', undefined, undefined],
+        ['animator > starts it', 'pkg:/source/rooibos/TestRunner.brs', 224],
+      ])
+      expect(leftovers[0].items[0].label).toBe('unrelated > sets a field')
+    })
+
+    it('says where it was created and which test was running when it started, only when they differ', () => {
+      printLeftovers(CREATED, false)
+      const text = written.join('')
+      expect(text).toContain(
+        'created in build > builds a widget, started while unrelated > sets a field was running: Timer at pkg:/components/Widget.brs:8',
+      )
+      expect(text).toContain('started in build > builds a widget: Timer\n')
+      expect(text).toContain(
+        'created in animator > starts it, started while build > builds a widget was running: Animation#tipFraction\n',
+      )
+    })
+
+    it('never prints a location inside the Rooibos runner', () => {
+      printLeftovers(CREATED, false)
+      expect(written.join('')).not.toContain('rooibos')
+      expect(written.join('')).not.toContain('TestRunner')
+    })
+
+    it('leaves the output as before when the engine sends no created label', () => {
+      printLeftovers(OUT, false)
+      expect(written.join('')).not.toContain('created in')
+      expect(written.join('')).toContain('started in group > first test: Timer#heartbeat, Timer')
+    })
+
+    it('puts the created label in the JUnit system-out when it differs, and drops a runner location', () => {
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-leftovers-created-'))
+      try {
+        const file = path.join(dir, 'r.xml')
+        buildRooibosJunit({
+          junit: file,
+          cases: [{ suite: 'S', name: 't', ok: true }],
+          out: CREATED + '\nTotal: 1\n Passed: 1\n',
+          failed: 0,
+          crash: null,
+          sawResult: true,
+          lane: 'headless',
+        })
+        const xml = fs.readFileSync(file, 'utf8')
+        expect(xml).toContain(
+          'started in: unrelated &gt; sets a field created in: build &gt; builds a widget at pkg:/components/Widget.brs:8',
+        )
+        expect(xml).not.toContain('TestRunner')
+      } finally {
+        fs.rmSync(dir, { recursive: true, force: true })
+      }
+    })
+  })
+
   it('prints nothing when there are no leftovers', () => {
     printLeftovers('Total: 1', false)
     expect(written.join('')).toBe('')
