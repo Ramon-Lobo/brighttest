@@ -60,6 +60,18 @@ The report never changes the verdict or the exit code. The same lines go into th
 property and a `<system-out>` block, with the location on each item) and into the raw engine output (`LEFTOVERS` and
 `LEFTOVER` lines, see the log under `.brighttest/`).
 
+### Created in one test, started in another
+
+An entry names the test that started the item. A `Timer` or `Animation` can be created in one test and started later by an
+observer that a field write in another test fires, so the report would blame the later test. With the patched engine
+`BRS-98` and a Rooibos that prints it, an item whose creating test differs from the one that was running when it started
+is listed as `created in <suite > test>, started while <suite > test> was running`; the same item otherwise reads
+`started in <suite > test>` as before. An `Animation` that the engine itself starts (the second child of a
+`SequentialAnimation`, or the children of a `ParallelAnimation` that repeats) is reported at the file and line where its
+container was started, and has no location when the container had none. A location inside the Rooibos runner
+(`pkg:/source/rooibos/`) is never printed, because it is not your code. Without the field the report is the same as
+before.
+
 ### Where it started
 
 The location is the statement that set `control = "start"` (or `"run"` for a `Task`), in whatever function holds it: a
