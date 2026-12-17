@@ -1424,7 +1424,9 @@ Options:
   -v, --version         Print the version and exit
   -h, --help            Show this help
 
-Config (brighttest.json, all optional):
+Config (brighttest.json, all optional; testsFilePattern selects which spec files run on every lane
+(headless, device, cross-check, e2e), as a glob relative to rootDir or an absolute path; a pattern that
+matches no .bs/.brs file is an error, exit 2):
   { "rootDir": ".", "sourceGlobs": ["manifest","source/**/*","components/**/*"],
     "testsFilePattern": "**/*.spec.bs", "stagingDir": ".brighttest" }
 `
@@ -1436,6 +1438,12 @@ async function run(argv) {
     return await runCommand(argv)
   } catch (e) {
     if (e instanceof CommandExit) return e.code
+    // A bad config value found while building (for example a testsFilePattern that matches no file) is a
+    // configuration error: one line, exit 2, no stack trace. Other error types still propagate.
+    if (e instanceof ConfigError) {
+      console.error(`brighttest: ${e.message}`)
+      return 2
+    }
     throw e
   }
 }
