@@ -56,9 +56,9 @@ describe('compareCaps', () => {
     })
     expect(C.METADATA_ONLY.has('BRS-09') && C.METADATA_ONLY.has('BRS-10')).toBe(true)
   })
-  it('mutation: an unknown claimed id (BRS-99) is still a mismatch', () => {
-    const r = C.compareCaps(eng({ caps: ['BRS-09', 'BRS-99'] }), probe({}))
-    expect(r.mismatches.map((x) => x.id)).toEqual(['BRS-99'])
+  it('mutation: an unknown claimed id (BRS-999) is still a mismatch', () => {
+    const r = C.compareCaps(eng({ caps: ['BRS-09', 'BRS-999'] }), probe({}))
+    expect(r.mismatches.map((x) => x.id)).toEqual(['BRS-999'])
   })
   it('flags a capability the probe shows but metadata lacks', () => {
     const r = C.compareCaps(eng({ caps: [] }), probe({ 'BRS-03': 1 }))

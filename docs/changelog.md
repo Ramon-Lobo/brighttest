@@ -6,7 +6,7 @@ Versions follow semver; while on 0.x, a minor release may contain breaking chang
 ## Unreleased {#unreleased}
 
 ### Improvements
-- **Engines:** pins `@ramonlobo/brs-node` 2.7.3-bt.8 and `@ramonlobo/rooibos-roku` 5.17.0-bt.8. Grid, list and target-group item components are reused when the content is set again (fewer node creations on a content refresh), and leftover items carry the label of the test that created them.
+- **Engines:** pins `@ramonlobo/brs-node` 2.7.3-bt.9 and `@ramonlobo/rooibos-roku` 5.17.0-bt.8. Grid, list and target-group item components are reused when the content is set again (fewer node creations on a content refresh), leftover items carry the label of the test that created them, and a node made with `createObject("roSGNode")` in a component or the Scene reports its creator as `getParent()` (main thread and Task contexts are unchanged).
 - **Headless (opt-in sharding):** `--shards <n|auto>` (or `"shards"` in `brighttest.json`) runs the spec files in several engine processes at once and merges the results, which shortens a large suite on a runner with spare CPUs. Spec files stay whole and in order, balanced by earlier run times or test counts; each shard gets its share of the memory budget. JUnit becomes one file, coverage one table and one LCOV (the union of the shards' lines), and any failed or crashed shard fails the run and is named. A failure after the first shard is checked by running every spec once in one process, so a spec that depends on state left by another spec is caught (`shardGroups` keeps such specs together). Without the flag nothing changes. See [Sharding the headless lanes](/guide/cli-reference#sharding-the-headless-lanes).
 
 ### Fixes
