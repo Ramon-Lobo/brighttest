@@ -38,8 +38,10 @@ Several distinct causes, all handled by the tool now:
 
 The engine hit a runtime error it cannot catch (for example `invalid.method()` in a node's `init()`) and stopped, so
 the run is incomplete and fails. The case that was running is listed as failed (and in the JUnit file); cases that had
-not started are not listed, because nothing names them. Find the error line just above the crash in the output, fix it,
-and re-run.
+not started are not listed, because nothing names them. When the engine printed the failing line just before the crash
+(`pkg:/<file>(<line>,<cols>): <message>`), the failure reason quotes it. The engine names no function. That code can
+belong to a node an earlier case left running (for example a timer handler that fires during a later suite), so the
+file named may not be the suite listed. Fix the error and re-run.
 
 ## "Cannot zip package: missing manifest file" when runs overlap
 
@@ -214,6 +216,15 @@ registered, `rooibosRunSuite` does nothing, and the main-thread runner waits for
 you run Rooibos yourself, set it in your bsconfig — this is a hard requirement for `@SGNode` tests
 (RokuCommunity Rooibos issue #203). It's *not* a coverage problem: node tests work with coverage on once
 the script is linked.
+
+## Device run aborted by a runtime error
+
+A `--device` run that ends without a `[Rooibos Result]` line prints `run aborted by runtime error while <suite> was
+running`, because the device stops at the `Brightscript Debugger>` prompt. The suite named is the one running when the
+crash fired; the crashing code can belong to a node an earlier suite left running. Under the header brighttest prints
+the runtime-error line and the whole `Backtrace:` block, then the last 10 console lines. A run that printed no backtrace
+shows the last 25 lines. The full console is saved to `<stagingDir>/device/console-<timestamp>.log` (default
+`.brighttest/device/`) and the path is printed; the known device password is replaced in that file.
 
 ## Device run aborted: "no device output for Ns (idle watchdog)"
 

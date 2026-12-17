@@ -75,7 +75,8 @@ Four distinct causes, all handled by the tool now.
 
 - **Cause:** the engine hit a runtime error it cannot catch (for example `invalid.method()` in a node's `init()`) and stopped. The run is incomplete and fails.
 - **What you see:** the running case is listed as failed (also in the JUnit file). Cases not yet started are not listed, because nothing names them.
-- **Fix:** find the error line just above the crash in the output, fix it, re-run.
+- **Where:** when the engine printed the failing line just before the crash (`pkg:/<file>(<line>,<cols>): <message>`), the failure reason quotes it. The engine names no function. That code can belong to a node an earlier case left running, so the file named may not be the suite listed.
+- **Fix:** fix the error and re-run.
 
 ### "Cannot zip package: missing manifest file" when runs overlap
 
@@ -168,6 +169,13 @@ Runs on a real Roku that hang, abort or crash.
   2. BrighterScript auto-links a component's same-named script only when the **`autoImportComponentScript`** compiler option is on.
   3. Without it, the XML never includes its own `.brs`, so the component falls back to the base component's `init`. The observer is never registered, `rooibosRunSuite` does nothing, and the main-thread runner waits forever on `rooibosTestResult` (its `while` loop has no timeout).
 - **Fix (already in brighttest):** the generated device bsconfig sets `"autoImportComponentScript": true`. If you run Rooibos yourself, set it: it is a hard requirement for `@SGNode` tests (RokuCommunity Rooibos issue #203). It is not a coverage problem: node tests work with coverage on once the script is linked.
+
+### Device run aborted by a runtime error
+
+- **Symptom:** a `--device` run ends without `[Rooibos Result]` and prints `run aborted by runtime error while <suite> was running`.
+- **Cause:** the device stopped at the `Brightscript Debugger>` prompt. The suite named is the one running when the crash fired; the crashing code can belong to a node an earlier suite left running.
+- **What you see:** the runtime-error line and the whole `Backtrace:` block, then the last 10 console lines (the last 25 when there is no backtrace).
+- **Full console:** saved to `<stagingDir>/device/console-<timestamp>.log` (default `.brighttest/device/`), with its path printed. The known device password is replaced in the file.
 
 ### Device run aborted: "no device output for Ns (idle watchdog)"
 
