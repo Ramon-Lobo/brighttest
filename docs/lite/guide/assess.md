@@ -82,8 +82,16 @@ The file name and message stay.
 
 Host, project, bsconfig, manifest, engines, census, CI, `.gitignore`, devices, recommendation. JSON
 (`schema: "brighttest-assess/v1"`) top-level keys: `schema`, `cliVersion`, `root`, `host`, `project` (with
-`bsconfig`, `manifestKeys`), `brighttest` (config, `engines`), `census`, `secrets`, `risky`, `scans`, `ci`,
+`bsconfig`, `manifestKeys`, `rsg2`), `brighttest` (config, `engines`), `census`, `secrets`, `risky`, `scans`, `ci`,
 `gitignore`, `devices`, `recommendation` (`path`, `editPermission`, `blockers`, `nextSteps`, `unknowns`), `scan`.
+
+### RSG 2.0
+
+`project.rsg2` (`detected`, `signals`, `rsgVersion`, `scope`, `warnings`) is detected from `rsg_version=2.0`, a
+`roku-config.ts` (or `.js`, `.mjs`, `.cjs`) at the root or beside the manifest, or an `@roku-sdk/*` dependency. It states
+that TypeScript components are not run. `warnings` flags an absent, older than 1.3 or unknown `rsg_version` (1.3 advice
+is Reported from Roku's manifest docs). Exit code and path are unchanged. See
+[RSG 2.0](/guide/rsg-2-0).
 
 ### Build step
 
