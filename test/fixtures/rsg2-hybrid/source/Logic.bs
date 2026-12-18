@@ -1,0 +1,10 @@
+' Pure BrightScript half: no SceneGraph, no anchor node. Testable headless.
+function formatTotal(total as integer) as string
+  if total < 0 then return "invalid"
+  return "total " + total.toStr()
+end function
+
+function nextStep(current as integer, maxStep as integer) as integer
+  if current >= maxStep then return 1
+  return current + 1
+end function

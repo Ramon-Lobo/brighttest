@@ -1,0 +1,24 @@
+import "pkg:/source/Logic.bs"
+
+' BrightScript side of the seam: mount the anchor, write its input fields, observe its output fields.
+' There is no callFunc across the seam; commands are field writes and results are observed output fields.
+sub init()
+  m.panel = m.top.createChild("CounterPanel")
+  if m.panel = invalid then return ' an unknown component name gives invalid
+  m.panel.observeField("total", "onPanelTotal")
+  m.panel.observeField("sendData", "onPanelData")
+  m.panel.step = 2
+  m.panel.resetRequested = false
+end sub
+
+sub onPanelTotal(event as object)
+  m.top.summary = formatTotal(event.getData())
+end sub
+
+sub onPanelData(event as object)
+  m.top.lastPayload = event.getData()
+end sub
+
+sub requestReset()
+  if m.panel <> invalid then m.panel.resetRequested = true
+end sub
