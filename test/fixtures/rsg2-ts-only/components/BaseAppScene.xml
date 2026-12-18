@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component name="BaseAppScene" extends="Scene">
+  <script type="text/brightscript" uri="BaseAppScene.brs" />
+</component>
