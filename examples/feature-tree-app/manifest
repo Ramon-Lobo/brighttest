@@ -4,3 +4,4 @@ minor_version=0
 build_version=00001
 ui_resolutions=fhd
 bs_const=DEBUG=false
+rsg_version=1.3
