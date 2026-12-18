@@ -227,6 +227,7 @@ describe('assess: --json shape (brighttest-assess/v1)', () => {
       'packageManagerDeps',
       'rooibos',
       'ropm',
+      'rsg2',
     ])
     expect(keys(r.project.bsconfig)).toEqual([
       'bsConstOverride',

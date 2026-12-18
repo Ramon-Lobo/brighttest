@@ -7,7 +7,9 @@ import { withMermaid } from 'vitepress-plugin-mermaid'
 // Two-tier docs (ADR 0061): docs/lite/ pages are served at the usual URLs and the full page for the same path
 // at /full/<path>, through VitePress rewrites. With no docs/lite/ everything below is empty and the site
 // builds as a single tier.
-const tiersMod = createRequire(import.meta.url)(path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'scripts', 'docs-tiers.js'))
+const tiersMod = createRequire(import.meta.url)(
+  path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'scripts', 'docs-tiers.js'),
+)
 const tiers = tiersMod.tierMap(path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'))
 const hasTiers = tiers.tiered.length > 0 || tiers.liteOnly.length > 0
 const tierRewrites: Record<string, string> = tiersMod.rewritesFor(tiers)
@@ -32,11 +34,20 @@ function loadBadges() {
     const channel = badgeChannel()
     if (channel === 'old') return none
     let releasePages: unknown = null
-    try { releasePages = JSON.parse(fs.readFileSync(path.join(here, 'release-pages.json'), 'utf8')) } catch {}
+    try {
+      releasePages = JSON.parse(fs.readFileSync(path.join(here, 'release-pages.json'), 'utf8'))
+    } catch {}
     const changelogText = fs.existsSync(path.join(docsRoot, 'changelog.md'))
-      ? fs.readFileSync(path.join(docsRoot, 'changelog.md'), 'utf8') : ''
+      ? fs.readFileSync(path.join(docsRoot, 'changelog.md'), 'utf8')
+      : ''
     const version = JSON.parse(fs.readFileSync(path.resolve(docsRoot, '..', 'package.json'), 'utf8')).version
-    const info = mod.badgeInfo({ pages: mod.listPages(docsRoot, { srcExclude: ['lite/**'] }), releasePages, changelogText, channel, version })
+    const info = mod.badgeInfo({
+      pages: mod.listPages(docsRoot, { srcExclude: ['lite/**'] }),
+      releasePages,
+      changelogText,
+      channel,
+      version,
+    })
     if (!info.baseline) {
       console.log(`docs badges: none (${info.reason})`)
       return none
@@ -100,6 +111,7 @@ const FULL_SIDEBAR_UNPREFIXED = [
     items: [
       { text: 'Adopting brighttest', link: '/guide/adopting' },
       { text: 'Assess a project', link: '/guide/assess' },
+      { text: 'RSG 2.0 (TypeScript SDK)', link: '/guide/rsg-2-0' },
       { text: 'Map the app', link: '/guide/feature-tree' },
       { text: 'Examples of mapping', link: '/guide/external-examples' },
       { text: 'Mapping results', link: '/guide/mapping-results' },
@@ -188,82 +200,119 @@ const FULL_SIDEBAR_UNPREFIXED = [
 
 // The lite sidebar (docs/lite pages at the usual URLs). Same grouping as the full guide, plus a "For AI agents" entry.
 const LITE_SIDEBAR = [
-  { text: 'Start', collapsed: false, items: [
-    { text: 'Overview', link: '/' },
-    { text: 'Quick start', link: '/guide/getting-started' },
-    { text: 'Example apps', link: '/guide/examples' },
-    { text: 'Adopting brighttest', link: '/guide/adopting' },
-    { text: 'Assess a project', link: '/guide/assess' },
-    { text: 'Map the app', link: '/guide/feature-tree' },
-    { text: 'Examples of mapping', link: '/guide/external-examples' },
-    { text: 'Mapping results', link: '/guide/mapping-results' },
-    { text: 'Motivation', link: '/motivation' },
-    { text: 'Architecture', link: '/architecture' },
-  ] },
-  { text: 'Write tests', collapsed: false, items: [
-    { text: 'Start here', link: '/writing-tests/' },
-    { text: '1. Your first test', link: '/writing-tests/first-test' },
-    { text: '2. Anatomy of a test file', link: '/writing-tests/anatomy' },
-    { text: '3. Assertions', link: '/writing-tests/assertions' },
-    { text: '4. Organizing tests', link: '/writing-tests/organizing' },
-    { text: '5. Parameterized tests', link: '/writing-tests/parameterized' },
-    { text: '6. Setup and teardown', link: '/writing-tests/setup-teardown' },
-    { text: '7. Mocks, stubs and spies', link: '/writing-tests/test-doubles' },
-    { text: '8. SceneGraph and async', link: '/writing-tests/scenegraph-async' },
-    { text: '9. Headless vs device', link: '/writing-tests/headless-vs-device' },
-    { text: '10. Global context', link: '/writing-tests/global-context' },
-    { text: '11. Cookbook', link: '/writing-tests/cookbook' },
-    { text: '12. Common mistakes', link: '/writing-tests/mistakes' },
-    { text: 'Media state (headless)', link: '/writing-tests/media-state' },
-    { text: 'Timers and leftovers (headless)', link: '/writing-tests/timers-and-leftovers' },
-    { text: 'State fixtures (headless)', link: '/writing-tests/state-fixtures' },
-  ] },
-  { text: 'Run on a device', collapsed: false, items: [
-    { text: 'E2E overview', link: '/e2e/' },
-    { text: 'Flow reference', link: '/e2e/flows' },
-    { text: 'Authoring flows', link: '/e2e/authoring' },
-    { text: 'Screen maps', link: '/e2e/screen-maps' },
-    { text: 'Scaling and CI', link: '/e2e/scaling' },
-  ] },
-  { text: 'Studio', collapsed: false, items: [
-    { text: 'Studio', link: '/guide/studio' },
-  ] },
-  { text: 'Instrument and state', collapsed: false, items: [
-    { text: 'Instrumented builds', link: '/guide/instrument' },
-    { text: 'App state', link: '/e2e/app-state' },
-  ] },
-  { text: 'Network', collapsed: false, items: [
-    { text: 'Network recipe', link: '/guide/network-recipe' },
-    { text: 'Network fault model', link: '/guide/net-faults' },
-    { text: 'HTTP fixtures in specs', link: '/writing-tests/http-fixtures' },
-    { text: 'roChannelStore fixtures', link: '/guide/store-fixtures' },
-  ] },
-  { text: 'Builds', collapsed: false, items: [
-    { text: 'Builds', link: '/guide/builds' },
-  ] },
-  { text: 'Lease and sharing', collapsed: false, items: [
-    { text: 'Sharing a device (lease)', link: '/guide/device-lease' },
-    { text: 'Several agents on one device', link: '/guide/multi-agent-device' },
-  ] },
-  { text: 'CI', collapsed: false, items: [
-    { text: 'CI integration', link: '/guide/ci' },
-    { text: 'Device shelf (CI)', link: '/guide/ci-device-shelf' },
-  ] },
-  { text: 'MCP and agents', collapsed: false, items: [
-    { text: 'Agent surface (MCP)', link: '/guide/mcp' },
-    { text: 'Agent skills', link: '/guide/agent-skills' },
-    { text: 'For AI agents', link: '/guide/agent-skills#for-ai-agents' },
-  ] },
-  { text: 'Reference', collapsed: false, items: [
-    { text: 'Command cheat sheet', link: '/cheat-sheet' },
-    { text: 'CLI reference', link: '/guide/cli-reference' },
-    { text: 'Engines and patches', link: '/guide/engines' },
-    { text: 'Maintainer pages', link: '/maintainer-pages' },
-  ] },
-  { text: 'Troubleshooting', collapsed: false, items: [
-    { text: 'Troubleshooting', link: '/guide/troubleshooting' },
-    { text: 'Reporting issues', link: '/guide/reporting-issues' },
-  ] },
+  {
+    text: 'Start',
+    collapsed: false,
+    items: [
+      { text: 'Overview', link: '/' },
+      { text: 'Quick start', link: '/guide/getting-started' },
+      { text: 'Example apps', link: '/guide/examples' },
+      { text: 'Adopting brighttest', link: '/guide/adopting' },
+      { text: 'Assess a project', link: '/guide/assess' },
+      { text: 'RSG 2.0 (TypeScript SDK)', link: '/guide/rsg-2-0' },
+      { text: 'Map the app', link: '/guide/feature-tree' },
+      { text: 'Examples of mapping', link: '/guide/external-examples' },
+      { text: 'Mapping results', link: '/guide/mapping-results' },
+      { text: 'Motivation', link: '/motivation' },
+      { text: 'Architecture', link: '/architecture' },
+    ],
+  },
+  {
+    text: 'Write tests',
+    collapsed: false,
+    items: [
+      { text: 'Start here', link: '/writing-tests/' },
+      { text: '1. Your first test', link: '/writing-tests/first-test' },
+      { text: '2. Anatomy of a test file', link: '/writing-tests/anatomy' },
+      { text: '3. Assertions', link: '/writing-tests/assertions' },
+      { text: '4. Organizing tests', link: '/writing-tests/organizing' },
+      { text: '5. Parameterized tests', link: '/writing-tests/parameterized' },
+      { text: '6. Setup and teardown', link: '/writing-tests/setup-teardown' },
+      { text: '7. Mocks, stubs and spies', link: '/writing-tests/test-doubles' },
+      { text: '8. SceneGraph and async', link: '/writing-tests/scenegraph-async' },
+      { text: '9. Headless vs device', link: '/writing-tests/headless-vs-device' },
+      { text: '10. Global context', link: '/writing-tests/global-context' },
+      { text: '11. Cookbook', link: '/writing-tests/cookbook' },
+      { text: '12. Common mistakes', link: '/writing-tests/mistakes' },
+      { text: 'Media state (headless)', link: '/writing-tests/media-state' },
+      { text: 'Timers and leftovers (headless)', link: '/writing-tests/timers-and-leftovers' },
+      { text: 'State fixtures (headless)', link: '/writing-tests/state-fixtures' },
+    ],
+  },
+  {
+    text: 'Run on a device',
+    collapsed: false,
+    items: [
+      { text: 'E2E overview', link: '/e2e/' },
+      { text: 'Flow reference', link: '/e2e/flows' },
+      { text: 'Authoring flows', link: '/e2e/authoring' },
+      { text: 'Screen maps', link: '/e2e/screen-maps' },
+      { text: 'Scaling and CI', link: '/e2e/scaling' },
+    ],
+  },
+  { text: 'Studio', collapsed: false, items: [{ text: 'Studio', link: '/guide/studio' }] },
+  {
+    text: 'Instrument and state',
+    collapsed: false,
+    items: [
+      { text: 'Instrumented builds', link: '/guide/instrument' },
+      { text: 'App state', link: '/e2e/app-state' },
+    ],
+  },
+  {
+    text: 'Network',
+    collapsed: false,
+    items: [
+      { text: 'Network recipe', link: '/guide/network-recipe' },
+      { text: 'Network fault model', link: '/guide/net-faults' },
+      { text: 'HTTP fixtures in specs', link: '/writing-tests/http-fixtures' },
+      { text: 'roChannelStore fixtures', link: '/guide/store-fixtures' },
+    ],
+  },
+  { text: 'Builds', collapsed: false, items: [{ text: 'Builds', link: '/guide/builds' }] },
+  {
+    text: 'Lease and sharing',
+    collapsed: false,
+    items: [
+      { text: 'Sharing a device (lease)', link: '/guide/device-lease' },
+      { text: 'Several agents on one device', link: '/guide/multi-agent-device' },
+    ],
+  },
+  {
+    text: 'CI',
+    collapsed: false,
+    items: [
+      { text: 'CI integration', link: '/guide/ci' },
+      { text: 'Device shelf (CI)', link: '/guide/ci-device-shelf' },
+    ],
+  },
+  {
+    text: 'MCP and agents',
+    collapsed: false,
+    items: [
+      { text: 'Agent surface (MCP)', link: '/guide/mcp' },
+      { text: 'Agent skills', link: '/guide/agent-skills' },
+      { text: 'For AI agents', link: '/guide/agent-skills#for-ai-agents' },
+    ],
+  },
+  {
+    text: 'Reference',
+    collapsed: false,
+    items: [
+      { text: 'Command cheat sheet', link: '/cheat-sheet' },
+      { text: 'CLI reference', link: '/guide/cli-reference' },
+      { text: 'Engines and patches', link: '/guide/engines' },
+      { text: 'Maintainer pages', link: '/maintainer-pages' },
+    ],
+  },
+  {
+    text: 'Troubleshooting',
+    collapsed: false,
+    items: [
+      { text: 'Troubleshooting', link: '/guide/troubleshooting' },
+      { text: 'Reporting issues', link: '/guide/reporting-issues' },
+    ],
+  },
 ]
 
 const labeledFullSidebar = labelSidebar(FULL_SIDEBAR_UNPREFIXED)
@@ -282,7 +331,14 @@ const sidebarConfig: any = hasTiers
 // keeps pointing at the same page whether that page is tiered (/full/x) or full-only (/x). The routed path
 // (full/guide/a.md) would otherwise resolve ./changelog to a /full/ URL that does not exist.
 function absoluteInSource(href: string, routedPath: string): string {
-  if (!routedPath.startsWith('full/') || !href || href.startsWith('/') || href.startsWith('#') || /^[a-z][a-z0-9+.-]*:/i.test(href)) return href
+  if (
+    !routedPath.startsWith('full/') ||
+    !href ||
+    href.startsWith('/') ||
+    href.startsWith('#') ||
+    /^[a-z][a-z0-9+.-]*:/i.test(href)
+  )
+    return href
   const m = /^([^#?]*)([?#].*)?$/.exec(href)
   if (!m || !m[1]) return href
   const dir = path.posix.dirname('/' + routedPath.slice('full/'.length))
@@ -291,8 +347,7 @@ function absoluteInSource(href: string, routedPath: string): string {
 
 export default withMermaid({
   title: 'brighttest',
-  description:
-    'Unified BrightScript test runner — write Rooibos specs once, run headless or on-device with coverage.',
+  description: 'Unified BrightScript test runner — write Rooibos specs once, run headless or on-device with coverage.',
   cleanUrls: true,
   // Two-tier docs: map form would treat page paths as path-to-regexp patterns, so use the function form.
   ...(hasTiers ? { rewrites: (id: string) => tierRewrites[id] } : {}),
@@ -324,19 +379,21 @@ export default withMermaid({
       try {
         const req = createRequire(import.meta.url)
         const repoRoot = path.resolve(docsRoot, '..')
-        head.push(...req(path.resolve(repoRoot, 'scripts', 'docs-seo.js')).seoHead({
-          repoRoot,
-          srcDir: siteConfig.srcDir,
-          relativePath: pageData.relativePath,
-          filePath,
-          base: siteConfig.site.base,
-          origin: req(path.resolve(repoRoot, 'scripts', 'docs-agent-files.js')).siteOrigin(repoRoot),
-          title: pageData.title,
-          description: pageData.description,
-          lastUpdated: pageData.lastUpdated,
-          siteTitle: siteConfig.site.title,
-          siteDescription: siteConfig.site.description,
-        }))
+        head.push(
+          ...req(path.resolve(repoRoot, 'scripts', 'docs-seo.js')).seoHead({
+            repoRoot,
+            srcDir: siteConfig.srcDir,
+            relativePath: pageData.relativePath,
+            filePath,
+            base: siteConfig.site.base,
+            origin: req(path.resolve(repoRoot, 'scripts', 'docs-agent-files.js')).siteOrigin(repoRoot),
+            title: pageData.title,
+            description: pageData.description,
+            lastUpdated: pageData.lastUpdated,
+            siteTitle: siteConfig.site.title,
+            siteDescription: siteConfig.site.description,
+          }),
+        )
       } catch (e) {
         console.log(`docs seo: none for ${pageData.relativePath} (${(e as Error).message})`)
       }
@@ -383,7 +440,8 @@ export default withMermaid({
           for (const t of blk.children) {
             if (t.type !== 'link_open') continue
             const href = t.attrGet('href') || ''
-            if (href.startsWith('full:')) t.attrSet('href', tiersMod.fullLink('/' + href.slice('full:'.length).replace(/^\/+/, ''), tiers))
+            if (href.startsWith('full:'))
+              t.attrSet('href', tiersMod.fullLink('/' + href.slice('full:'.length).replace(/^\/+/, ''), tiers))
             else if (inFull) t.attrSet('href', tiersMod.fullLink(absoluteInSource(href, relPath), tiers))
           }
         }
@@ -412,6 +470,7 @@ export default withMermaid({
         items: [
           { text: 'Adopting brighttest', link: '/guide/adopting' },
           { text: 'Assess a project', link: '/guide/assess' },
+          { text: 'RSG 2.0 (TypeScript SDK)', link: '/guide/rsg-2-0' },
           { text: 'Map the app', link: '/guide/feature-tree' },
           { text: 'Examples of mapping', link: '/guide/external-examples' },
           { text: 'Mapping results', link: '/guide/mapping-results' },
@@ -456,9 +515,7 @@ export default withMermaid({
       ...(hasTiers ? [{ text: 'Full guide', link: '/full/' }] : []),
     ],
 
-    socialLinks: [
-      { icon: 'github', link: 'https://github.com/Ramon-Lobo/brighttest' },
-    ],
+    socialLinks: [{ icon: 'github', link: 'https://github.com/Ramon-Lobo/brighttest' }],
 
     editLink: {
       pattern: 'https://github.com/Ramon-Lobo/brighttest/edit/main/docs/:path',
@@ -475,7 +532,8 @@ export default withMermaid({
           options: {
             // Lite pages have every fact; do not index the /full/ copy of a page a second time.
             // env.relativePath is the source path here (not the routed one): skip the full-tier source of a tiered page.
-            _render: (src: string, env: any, md: any) => (tieredSet.has(String(env?.relativePath || '')) ? '' : md.render(src, env)),
+            _render: (src: string, env: any, md: any) =>
+              tieredSet.has(String(env?.relativePath || '')) ? '' : md.render(src, env),
           },
         }
       : { provider: 'local' },
