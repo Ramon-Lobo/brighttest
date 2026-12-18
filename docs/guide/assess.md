@@ -62,9 +62,16 @@ alias. When `-c` points outside the project, `brighttest.config.file` is `null`,
 
 Host, project, bsconfig, manifest, engines, census, CI, `.gitignore`, devices, recommendation. In the JSON
 (`schema: "brighttest-assess/v1"`) the top-level keys are `schema`, `cliVersion`, `root`, `host`, `project` (including
-`bsconfig` and `manifestKeys`), `brighttest` (config and `engines`), `census`, `secrets`, `risky`, `scans`, `ci`,
+`bsconfig`, `manifestKeys` and `rsg2`), `brighttest` (config and `engines`), `census`, `secrets`, `risky`, `scans`, `ci`,
 `gitignore`, `devices`, `recommendation` (`path`, `editPermission`, `blockers`, `nextSteps`, `unknowns`) and `scan`.
 
+- `project.rsg2` (`detected`, `signals`, `rsgVersion`, `scope`, `warnings`): `detected` is true when the manifest says
+  `rsg_version=2.0`, a `roku-config.ts` (or `.js`, `.mjs`, `.cjs`) sits at the project root or beside the manifest, or
+  `package.json` depends on an `@roku-sdk/*` package. Then `scope` says that brighttest covers the BrightScript half and
+  TypeScript components are not run. `warnings` flags an absent `rsg_version`, a value below 1.3 and a value other than
+  1.0, 1.1, 1.2, 1.3 or 2.0. The 1.3 advice is Reported from Roku's manifest documentation (1.3 required for
+  certification from 2026-10-01), not checked by brighttest. Warnings never change the exit code or the recommended
+  path. See [RSG 2.0 (TypeScript SDK) and brighttest](./rsg-2-0.md).
 - `project.buildStep` (`scripts`, `placeholders`, `advise`): `package.json` scripts named `build`, `package` or `bundle`
   (with `pre`/`post` or a `:suffix`) and `{{NAME}}` / `__NAME__` tokens in the manifest or tool config. When `advise` is true the
   human report prints a `build:` line recommending `instrument build --from <dir|zip>`

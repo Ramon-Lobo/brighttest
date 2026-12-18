@@ -13,7 +13,7 @@ Three forms: the terminal summary (default), `--json` (the document), and `asses
 |---|---|
 | `schema`, `cliVersion`, `root` | Schema id, tool version, `root` is always `.`. |
 | `host` | `node`, `nodeRequired`, `nodeOk`, `platform`. |
-| `project` | `isRokuApp`, `manifest`, `dirs`, `language`, `bsconfig` (`present`, `file`, `rootDir`, `files`, `plugins`, `bsConstOverride`, `unsupported`), `ropm`, `packageManagerDeps`, `rooibos` (`present`, `specFiles`, `specsOutsideSource`, `brsAnnotated`), `manifestKeys`, `files` (counts, `truncated`). |
+| `project` | `isRokuApp`, `manifest`, `dirs`, `language`, `bsconfig` (`present`, `file`, `rootDir`, `files`, `plugins`, `bsConstOverride`, `unsupported`), `ropm`, `packageManagerDeps`, `rooibos` (`present`, `specFiles`, `specsOutsideSource`, `brsAnnotated`), `manifestKeys`, `rsg2` (`detected`, `signals`, `rsgVersion`, `scope`, `warnings`; when `detected`, brighttest covers the BrightScript half and TypeScript components are not run), `files` (counts, `truncated`). |
 | `brighttest` | `installed`, `config` (`present`, `file`, `keys`, `deprecatedKeys`), `engines` (brs-node and rooibos versions, `warnings`). |
 | `census` | `components`, `scenes`, `tasks`, `setUrlSites`, `setUrlCovered`, `notCovered` (reason and count), `couldNotInstrument`, `inlineCdataScenes`, `registrySections`, `globalFields`, `error`. |
 | `secrets` | `{ file, line, key, kind }`. Kinds: `assignment`, `bearer-literal`, `private-key`, `url-credentials` (the last three have `key: null`). No value, no line text. |

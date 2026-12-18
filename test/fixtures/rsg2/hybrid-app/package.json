@@ -1,0 +1,5 @@
+{
+  "name": "hybrid-fixture",
+  "private": true,
+  "devDependencies": { "@roku-sdk/solid": "2.20.0" }
+}
