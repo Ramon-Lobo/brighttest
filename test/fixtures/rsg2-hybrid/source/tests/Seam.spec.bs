@@ -1,0 +1,17 @@
+namespace tests
+  ' Hosted in the real scene, which mounts the anchor node CounterPanel. The anchor is registered by the firmware
+  ' from the TypeScript bundle, so headless runs cannot create it; this spec belongs to the device lane.
+  @suite("Seam")
+  @SGNode("BaseAppScene")
+  class SeamTests extends rooibos.BaseTestSuite
+
+    @describe("anchor mount")
+
+    @it("mounts the anchor and writes its input field")
+    function _()
+      m.assertNotInvalid(m.panel)
+      m.assertEqual(m.panel.step, 2)
+    end function
+
+  end class
+end namespace
