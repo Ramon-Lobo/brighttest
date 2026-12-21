@@ -39,8 +39,9 @@ describe('hybrid fixture, BrightScript half', () => {
     expect(res.status).not.toBe(0)
   })
 
-  it('prints no hint about RSG 2.0, anchor nodes or rsg_version', () => {
-    expect(res.output).not.toMatch(/rsg|anchor node|TypeScript/i)
+  it('prints the one RSG 2.0 note and nothing about anchor nodes', () => {
+    expect(res.output.match(/\[brighttest\] note: RSG 2\.0 project/g)).toHaveLength(1)
+    expect(res.output).not.toMatch(/anchor node/i)
   })
 })
 
@@ -53,14 +54,15 @@ describe('rsg_version in the manifest', () => {
     ['an unknown value', '9.9'],
   ]
   for (const [label, version] of cases) {
-    it(`is ignored by the headless lane when it is ${label}`, () => {
+    it(`does not change the headless result when it is ${label}`, () => {
       const dir = makeProject('rsg2-hybrid')
       fs.rmSync(path.join(dir, 'source', 'tests', 'Seam.spec.bs'))
       setManifestVersion(dir, version)
       const res = runCli(dir)
       expect(res.output).toMatch(/3 passed, 0 failed/)
       expect(res.status).toBe(0)
-      expect(res.output).not.toMatch(/rsg_version/)
+      // The fixture has roku-config.ts, so the note appears whatever the manifest says, once, without changing the result.
+      expect(res.output.match(/\[brighttest\] note: RSG 2\.0 project/g)).toHaveLength(1)
     }, 240000)
   }
 })
