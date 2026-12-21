@@ -19,9 +19,13 @@ stop a false result (see "Results fail closed" below), but it never replaces the
 are drafted in batches per project and posted by a maintainer.
 
 **No dependency on Roku's own SDK at runtime; Node 22, plain CommonJS, no build step.** The CLI must install with
-`npm i -D` and run anywhere Node runs. Interop with other Roku tools happens across process boundaries. Adding a
+`npm i -D` and run anywhere Node runs. Interop with other Roku tools happens across process boundaries. In a project
+that uses Roku's TypeScript SDK (RSG 2.0), brighttest may start that project's own TypeScript tools, its test runner
+(Jest) and its build (`rk build`), as child processes on the project's own Node, and reads only their output files and
+exit codes; brighttest itself still lists no `@roku-sdk/*` package and needs no TypeScript toolchain. Adding a
 runtime dependency needs a written decision; where a small, well-understood piece was needed (an MCP server, an HTTP
-Digest client, a YAML subset, a Perfetto protobuf decoder) it was written on Node core.
+Digest client, a YAML subset, a Perfetto protobuf decoder) it was written on Node core. Cost: the TypeScript part runs
+on the Node version the SDK requires (24 or newer), which brighttest does not check or provide.
 
 ## Results
 
@@ -155,6 +159,8 @@ Windows.
 Comments in the source and tests refer to numbered decision records as "ADR nnnn". The records themselves are not
 published; the sections above carry their reasoning, and each cited number is listed here with its title.
 
+- **0002** No runtime dependency on Roku's SDK; Node 22, CommonJS; interop only across a process boundary, including a
+  project's own TypeScript test runner and build.
 - **0003** Agent surface: a zero-dependency `brighttest mcp` stdio server over the e2e primitives.
 - **0004** Per-device ECP request queue with per-endpoint gaps and one transient retry.
 - **0005** Launch readiness gate and crash classification.
