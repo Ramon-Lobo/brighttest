@@ -272,6 +272,21 @@ describe('run', () => {
     expect(text).toContain('JUnit report:')
   })
 
+  it('appendJunit adds the suite after the one already in --junit and exits 1 when that file cannot take it', async () => {
+    capture()
+    const p = project()
+    const f = path.join(p.app, 'j.xml')
+    fs.writeFileSync(f, '<testsuites>\n  <testsuite name="brighttest" tests="1" failures="0"/>\n</testsuites>\n')
+    const a = await go(p, { junit: f, appendJunit: true })
+    expect(a.code).toBe(0)
+    const xml = fs.readFileSync(f, 'utf8')
+    expect(xml.indexOf('name="brighttest"')).toBeLessThan(xml.indexOf('name="brighttest.ts"'))
+    fs.writeFileSync(f, 'not xml')
+    const b = await go(p, { junit: f, appendJunit: true })
+    expect(b.code).toBe(1)
+    expect(b.err).toContain('could not write --junit')
+  })
+
   it('exit 3 and a coverageReporters hint when no lcov.info was written', async () => {
     capture()
     const r = await go(project(), { coverage: true }, { lcov: false })

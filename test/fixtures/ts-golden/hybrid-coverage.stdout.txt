@@ -1,0 +1,37 @@
+brighttest: headless coverage lane
+
+  building the test bundle…
+
+Logic
+  source/tests/Logic.spec.bs
+  ✓ formats a count
+  ✓ rejects a negative count
+  ✓ wraps at the maximum
+
+Seam
+  source/tests/Seam.spec.bs
+  ✗ mounts the anchor and writes its input field
+
+  Failures (1)
+
+  ✗ Seam › mounts the anchor and writes its input field
+    source/tests/Seam.spec.bs:11
+    11 │     function _()
+    12 │       m.assertNotInvalid(m.panel)
+    13 │       m.assertEqual(m.panel.step, 2)
+    14 │     end function
+    expected "Invalid" to not be invalid
+
+  Coverage — lines/statements  (branch & function coverage not emitted by Rooibos)
+  File                       | % Lines | Lines | Uncovered Line #s
+  ----------------------------|---------|-------|---------------------------------------------
+  All files                  |   46.15 |  6/13 | 
+  ----------------------------|---------|-------|---------------------------------------------
+  components/BaseAppScene.bs |   22.22 |   2/9 | 8-11, 15, 19, 23
+  source/Logic.bs            |  100.00 |   4/4 | 
+  ----------------------------|---------|-------|---------------------------------------------
+
+────────────────────────────────────────────────────────
+  brighttest (headless coverage): 3 passed, 1 failed · 2 suites · lines 46.15%
+  LCOV: coverage/lcov.info  (2 file record(s))
+────────────────────────────────────────────────────────

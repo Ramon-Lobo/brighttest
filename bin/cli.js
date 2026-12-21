@@ -89,6 +89,9 @@ function parseArgs(argv) {
     else if (a.startsWith('--leftovers=')) opts.leftovers = a.slice(12)
     else if (a === '--cross-check') opts.crossCheck = true
     else if (a === '--ts-host') opts.tsHost = true
+    else if (a === '--ts') opts.ts = true
+    else if (a === '--ts-lcov') opts.tsLcov = argv[++i]
+    else if (a.startsWith('--ts-lcov=')) opts.tsLcov = a.slice(10)
     else if (a === '--timeout') opts.timeout = parseInt(argv[++i], 10) || undefined
     else if (a.startsWith('--timeout=')) opts.timeout = parseInt(a.slice(10), 10) || undefined
     else if (a === '--idle-timeout') opts.idleTimeout = argv[++i]
@@ -1440,6 +1443,10 @@ Options:
       --ts-host         EXPERIMENTAL. Headless only: run the built RSG 2.0 TypeScript bundle (manifest ts_path) next to
                         the BrightScript app; its anchor components work in @SGNode suites (needs the scene lane;
                         see docs/guide/rsg-2-0.md). Off by default.
+      --ts              Headless: after the BrightScript lane, run the project's own Jest and report both (two JUnit
+                        suites, two coverage tables, no combined number; exit is the worse of the two). Not with
+                        --device, --cross-check or --shards (use: brighttest ts)
+      --ts-lcov <file>  With --ts --coverage: where to write the TypeScript LCOV (default coverage/ts/lcov.info)
       --leftovers <m>   Timers, Animations and Tasks a suite leaves running: warn (default; print a Leftovers report),
                         stop (also stop them after the suite) or off. Needs the patched engines
                         (config: leftovers; see docs/writing-tests/timers-and-leftovers.md)
@@ -2080,12 +2087,10 @@ async function runCommand(argv) {
     )
     return 2
   }
-  if (opts.tsHost) {
-    const why = require('../lib/headless').tsHostConflict(opts)
-    if (why) {
-      console.error(`[brighttest] ${why}`)
-      return 2
-    }
+  const flagConflict = require('../lib/ts-combined').flagConflict(opts) // --ts-host and --ts / --ts-lcov
+  if (flagConflict) {
+    console.error(`[brighttest] ${flagConflict}`)
+    return 2
   }
   const shardCode = await require('../lib/shards-cli').prepare(cfg, opts, argv)
   if (typeof shardCode === 'number') return shardCode
@@ -2108,6 +2113,7 @@ async function runCommand(argv) {
   try {
     if (!opts.device) require('../lib/engine-caps').warnNonDeviceUse(cfg) // BRS-02 is non-device: say so on stderr
     code = await lane.run(cfg, opts)
+    code = await require('../lib/ts-combined').runTsAfter(cfg, opts, code)
   } catch (e) {
     if (e && e.name === 'EngineError') {
       console.error(`[brighttest] ${e.message}`)

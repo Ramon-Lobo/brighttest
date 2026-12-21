@@ -39,6 +39,8 @@ brighttest --cross-check --host <ip> --password <pw>   headless plus device, dif
 | `--device any` (`--device=any`, `-d any`) | First free device of `deviceLease.pool`, FIFO; `--host` wins ([pool](/guide/device-lease#a-pool-of-devices-device-any)) |
 | `--coverage` / `--cross-check` / `--no-sgnode` | Headless coverage / headless vs device diff / skip `@SGNode` |
 | `--ts-host` | Experimental, headless only: run the built RSG 2.0 TypeScript bundle next to the BrightScript app (exits 2 with `--device`, `--cross-check`, `--no-sgnode` or `--shards`) |
+| `--ts` | Headless only: after the BrightScript lane run the project's Jest; second JUnit suite `brighttest.ts`; with `--coverage` two tables, each with its own total, none combined; exit is the worse of the two. Exits 2 with `--device`, `--cross-check`, `--shards` (use `brighttest ts`; `ts --device` comes later) |
+| `--ts-lcov <file>` | With `--ts --coverage`: TypeScript LCOV (default `coverage/ts/lcov.info`); `--lcov` stays BrightScript only |
 | `--host <ip>` (or `ip:pw`) | Else `ROKU_HOST`, project `.env`, device cache. Several cached and none chosen is an error, not a guess |
 | `--password <pw>` (`--pass`) | Else `ROKU_PASSWORD`, the cache |
 | `--lcov [path]` | LCOV (default `coverage/lcov.info`); `--coverage` and device lanes |
