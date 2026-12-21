@@ -96,4 +96,26 @@ describe('printCoverageTable', () => {
     expect(all).toMatch(/function and branch records are in the LCOV file/)
     expect(all).toMatch(/branch & function coverage not emitted by Rooibos/)
   })
+
+  it('opts.title replaces the heading and the Rooibos note; the default heading is unchanged', () => {
+    const run = (opts) => {
+      const out = []
+      const spy = vi.spyOn(process.stdout, 'write').mockImplementation((x) => {
+        out.push(String(x))
+        return true
+      })
+      try {
+        printCoverageTable(['SF:a.ts', 'DA:1,1', 'end_of_record'].join('\n'), { rootDir: '.' }, false, opts)
+      } finally {
+        spy.mockRestore()
+      }
+      return out.join('')
+    }
+    const titled = run({ title: 'Coverage: TypeScript' })
+    expect(titled).toContain('Coverage: TypeScript')
+    expect(titled).not.toContain('lines/statements')
+    expect(titled).not.toContain('Rooibos')
+    expect(titled).toContain('All files')
+    expect(run({})).toContain('Coverage — lines/statements')
+  })
 })

@@ -23,6 +23,7 @@ brighttest state set             change the running app's state (confirm, or --y
 brighttest state snapshot        copy the running app's state layers, masked
 brighttest setup                 save a Roku as the project default (ROKU_HOST in .env)
 brighttest mcp                   MCP stdio server for AI agents
+brighttest ts                    run the project's own Jest (TypeScript tests)
 brighttest devices               discover Rokus, cache credentials
 brighttest device <action>       the device lease
 brighttest builds <action>       the build history store
@@ -689,6 +690,28 @@ mcp
 Takes no arguments. Serves newline-delimited JSON-RPC 2.0 on stdin/stdout (logs on stderr), contract
 `brighttest-mcp/v1`. The device comes only from `ROKU_HOST`, `ROKU_PASSWORD`, the project `.env` and the device cache.
 Exit `0` on a clean end of input, `1` internal error, `2` usage. See [the MCP guide](/guide/mcp) for the tool list.
+
+## `brighttest ts`
+
+```
+brighttest ts [--coverage] [--junit <file>] [--ts-lcov <file>] [--timeout <sec>] [--config <brighttest.json>] [-- <jest args>]
+```
+
+Runs the project's own Jest (TypeScript components) as a child process, on the project's own Node, from the project folder, and reports the result in brighttest's format. brighttest does not install, import or configure Jest: it resolves `jest` from the project folder (or runs `ts.command`) and adds `--json --outputFile <file>` (and, with `--coverage`, `--coverage --coverageDirectory <dir>`). The result comes only from that file and Jest's exit code.
+
+It fails closed (exit `1`) when a test fails, a suite fails to run, the results file is missing, not valid JSON or disagrees with its own counts, no test ran (unless you pass `--passWithNoTests` to Jest), the run exceeds the timeout, or Jest exits non-zero after all tests passed (for example a coverage threshold).
+
+| Flag | Meaning |
+|---|---|
+| `--coverage` | Also write Jest's `lcov.info` to `--ts-lcov` and print a "Coverage: TypeScript" table with its own "All files" total. It is never combined with the BrightScript table. The project's Jest config must write the `lcov` reporter |
+| `--ts-lcov <file>` | TypeScript LCOV path (default `coverage/ts/lcov.info`); `SF:` paths inside the project are made relative to it |
+| `--junit <file>` | JUnit XML with one `<testsuite name="brighttest.ts">` (property `brighttest.lane=ts`) |
+| `--timeout <sec>` | Kill Jest after this many seconds (`ts.timeoutSec`, default 600) |
+| `-- <jest args>` | Passed to Jest unchanged, after the lane's own flags |
+
+Config (`brighttest.json`, block `ts`, all optional): `projectDir` (default: `rootDir` or its parent, whichever lists `jest` or holds a `roku-config.*` file), `node` (default `node` on `PATH`), `command` (replaces the whole Jest command, for example `["pnpm", "exec", "jest"]`), `jestConfig`, `args`, `timeoutSec`. An unknown key is an error. The `@roku-sdk/*` packages declare Node 24 or newer; with an older project Node, brighttest prints one note and still runs Jest.
+
+**Exit:** `0` pass, `1` any failure, `2` usage or setup error (no project, Jest not found, `ts.node` not runnable, bad `ts` block), `3` `--coverage` and Jest wrote no `lcov.info` (a failure still gives `1`). Tested with a stand-in Jest and with Jest 30.5.2 on a plain TypeScript project (outside CI); not tried with `@roku-sdk/testing-library` or on a device. `--ts` on the headless lanes and `ts --device` are not available yet.
 
 ## `brighttest devices`
 

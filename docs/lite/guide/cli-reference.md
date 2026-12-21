@@ -554,6 +554,19 @@ mcp
 
 No arguments. Newline-delimited JSON-RPC 2.0 on stdin/stdout (logs on stderr), contract `brighttest-mcp/v1`. Device only from `ROKU_HOST`, `ROKU_PASSWORD`, project `.env`, device cache. **Exit:** `0` clean end of input · `1` internal · `2` usage.
 
+## `brighttest ts`
+
+`brighttest ts [--coverage] [--junit <file>] [--ts-lcov <file>] [--timeout <sec>] [--config <brighttest.json>] [-- <jest args>]`
+
+Runs the project's own Jest as a child process (project's Node, project folder) with `--json --outputFile` added (and `--coverage --coverageDirectory` with `--coverage`); the result comes from that file and Jest's exit code. Fails closed: a failed test, a suite that failed to run, a missing or unreadable results file, no tests (unless `--passWithNoTests` goes to Jest), a timeout, or a non-zero Jest exit all give `1`.
+
+- `--coverage`: also write Jest's `lcov.info` to `--ts-lcov` (default `coverage/ts/lcov.info`) and print a "Coverage: TypeScript" table with its own total, never combined with the BrightScript table. The Jest config must write `lcov`.
+- `--junit <file>`: one `<testsuite name="brighttest.ts">`.
+- `--timeout <sec>`: kill Jest after this long (`ts.timeoutSec`, default 600).
+- Config block `ts`: `projectDir`, `node` (`ts.node`), `command` (`ts.command`, replaces the Jest command), `jestConfig`, `args`, `timeoutSec`; unknown keys are errors. A project Node older than 24 gets one note (the `@roku-sdk/*` packages need 24) and Jest still runs.
+
+**Exit:** `0` pass · `1` failure · `2` usage or setup error · `3` `--coverage` and no `lcov.info`. Tested with a stand-in Jest and plain Jest 30.5.2 (outside CI); not with `@roku-sdk/testing-library` or a device. `--ts` on the headless lanes and `ts --device` are not available yet.
+
 ## `brighttest devices`
 
 Discover Rokus on the LAN (4 s), list model and address. In a terminal, offers to save one: asks the dev password (unless cached), checks it answers, caches it so later commands need no `--host`. Exit 1 if unreachable. No lease (one read).
