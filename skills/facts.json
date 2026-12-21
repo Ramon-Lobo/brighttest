@@ -194,6 +194,7 @@
     "--text-contains",
     "--textContains",
     "--timeout",
+    "--ts-host",
     "--update",
     "--uri",
     "--url",

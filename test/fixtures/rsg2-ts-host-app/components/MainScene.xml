@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<component name="MainScene" extends="Scene">
+  <children>
+    <CounterPanel id="panel" step="3" />
+  </children>
+  <script type="text/brightscript"><![CDATA[
+    sub init()
+      panel = m.top.findNode("panel")
+      panel.observeField("total", "onTotal")
+    end sub
+    sub onTotal(event as object)
+      print "OBS total=" event.getData()
+    end sub
+  ]]></script>
+</component>

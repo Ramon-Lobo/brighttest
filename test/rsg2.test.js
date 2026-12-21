@@ -80,7 +80,7 @@ describe('rsg2 headless note', () => {
   test('the lane entry points call it (so a run prints it and the exit code is untouched)', () => {
     for (const f of ['headless.js', 'coverage-headless.js'])
       expect(fs.readFileSync(path.join(__dirname, '..', 'lib', f), 'utf8')).toMatch(
-        /rsg2'\)\.noteHeadless\(cfg\.rootDir\)/,
+        /rsg2'\)\.noteHeadless\(cfg\.rootDir, console\.error, \{ tsHost: !!opts\.tsHost \}\)/,
       )
   })
 })

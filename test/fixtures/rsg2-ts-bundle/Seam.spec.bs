@@ -1,0 +1,30 @@
+namespace tests
+  ' Hosted in the real scene; BaseAppScene mounts CounterPanel, whose TypeScript half is the bundle run by --ts-host.
+  @suite("Seam")
+  @SGNode("BaseAppScene")
+  class SeamTests extends rooibos.BaseTestSuite
+
+    @describe("anchor mount")
+
+    @it("mounts the anchor and the bundle answers the input BrightScript wrote")
+    function _()
+      panel = m.top.getChild(0)
+      m.assertNotInvalid(panel)
+      m.assertEqual(panel.step, 2)
+      m.assertEqual(panel.total, 2)
+    end function
+
+    @it("reacts to a new input and reports it through the output fields")
+    function _()
+      panel = m.top.getChild(0)
+      panel.step = 5
+      m.assertEqual(panel.total, 7)
+      m.assertEqual(panel.sendData.total, 7)
+      m.assertEqual(panel.getChild(0).text, "total 7")
+      m.assertEqual(panel.echo, "label:total 7")
+      panel.resetRequested = true
+      m.assertEqual(panel.total, 0)
+    end function
+
+  end class
+end namespace

@@ -5,6 +5,9 @@ Versions follow semver; while on 0.x, a minor release may contain breaking chang
 
 ## Unreleased {#unreleased}
 
+### Improvements
+- **RSG 2.0, experimental `--ts-host`:** opt-in headless flag that runs the built TypeScript bundle (manifest `ts_path`) next to the BrightScript app, so a spec can write an anchor node's input fields and read the bundle's output fields and tree edits. Scene lane only; fails closed with `BT-RSG2-UNSUPPORTED` for a `roku.*` member it does not provide; not checked on a device. Off by default, nothing changes without it. See [RSG 2.0](/guide/rsg-2-0#running-the-typescript-bundle-headless-experimental).
+
 ## v0.10.2 - 2026-12-21 {#v0-10-2}
 
 ### Improvements

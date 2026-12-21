@@ -88,6 +88,7 @@ function parseArgs(argv) {
     else if (a === '--leftovers') opts.leftovers = argv[++i]
     else if (a.startsWith('--leftovers=')) opts.leftovers = a.slice(12)
     else if (a === '--cross-check') opts.crossCheck = true
+    else if (a === '--ts-host') opts.tsHost = true
     else if (a === '--timeout') opts.timeout = parseInt(argv[++i], 10) || undefined
     else if (a.startsWith('--timeout=')) opts.timeout = parseInt(a.slice(10), 10) || undefined
     else if (a === '--idle-timeout') opts.idleTimeout = argv[++i]
@@ -1396,6 +1397,9 @@ Options:
                         (no device) and writes LCOV. Runs @SGNode node suites too.
       --no-sgnode       Skip @SGNode node suites and use the faster SceneGraph-off driver.
                         (Node suites otherwise run headless by default.)
+      --ts-host         EXPERIMENTAL. Headless only: run the built RSG 2.0 TypeScript bundle (manifest ts_path) next to
+                        the BrightScript app; its anchor components work in @SGNode suites (needs the scene lane;
+                        see docs/guide/rsg-2-0.md). Off by default.
       --leftovers <m>   Timers, Animations and Tasks a suite leaves running: warn (default; print a Leftovers report),
                         stop (also stop them after the suite) or off. Needs the patched engines
                         (config: leftovers; see docs/writing-tests/timers-and-leftovers.md)
@@ -2022,6 +2026,13 @@ async function runCommand(argv) {
       '[brighttest] --instrument applies to the headless lanes only (for a device build use: brighttest instrument build --sideload)',
     )
     return 2
+  }
+  if (opts.tsHost) {
+    const why = require('../lib/headless').tsHostConflict(opts)
+    if (why) {
+      console.error(`[brighttest] ${why}`)
+      return 2
+    }
   }
   const shardCode = await require('../lib/shards-cli').prepare(cfg, opts, argv)
   if (typeof shardCode === 'number') return shardCode
