@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<component name="MainScene" extends="Scene">
+  <interface>
+    <field id="hostDone" type="boolean" value="false" />
+    <field id="hostReady" type="boolean" value="false" />
+    <field id="seen" type="string" />
+    <field id="poke" type="string" alwaysNotify="true" />
+  </interface>
+  <children>
+    <Seam id="seam" title="from-xml" />
+  </children>
+  <script type="text/brightscript"><![CDATA[
+    sub init()
+      seam = m.top.findNode("seam")
+      seam.observeField("picked", "onPicked")
+      seam.observeField("title", "onTitle")
+      m.seam = seam
+      m.top.observeField("poke", "onPoke")
+      m.top.hostReady = true
+    end sub
+    sub onPicked(event as object)
+      m.top.seen = "picked=" + event.getData()
+      print "APP saw " m.top.seen
+    end sub
+    sub onPoke(event as object)
+      m.seam.title = "bs-" + event.getData()
+    end sub
+    sub onTitle(event as object)
+      print "APP title=" event.getData()
+    end sub
+  ]]></script>
+</component>
