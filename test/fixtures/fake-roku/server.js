@@ -218,6 +218,8 @@ function createFakeRoku(opts = {}) {
     // sgnodes-hangs: sgnodes accepts and never answers; /query/app-ui still serves the tree (ROB-10 hang follow-up).
     if (cfg.sgnodes === 'hang-sgnodes' && p !== '/query/app-ui') return;
     if (cfg.sgnodes === 'hang') return;
+    // not-running: the device answers every sgnodes query with the not-running error (no dev channel on screen).
+    if (cfg.sgnodes === 'not-running') return reply(res, 200, B.sgnodesNotRunning());
     if (cfg.sgnodes === 'cold-stall') {
       const wait = state.launchedAt + cfg.coldStallMs - Date.now();
       if (wait > 0) await sleep(wait);

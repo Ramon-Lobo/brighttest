@@ -278,6 +278,37 @@ describe('brighttest state get (CLI, fake Roku)', () => {
     noHolder(leaseDir)
   })
 
+  it('a bare state get presses no key (no Home hygiene), takes the lease and releases it', async () => {
+    const dir = fs.mkdtempSync(path.join(proj, 'lnh-'))
+    stub.keypresses.length = 0
+    const r = await bt(['get', '--json'], {}, dir)
+    expect(r.status).toBe(0)
+    expect(stub.keypresses).toEqual([])
+    const logs = fs.readdirSync(dir).map((k) => path.join(dir, k, 'events.log'))
+    const log = logs
+      .filter((f) => fs.existsSync(f))
+      .map((f) => fs.readFileSync(f, 'utf8'))
+      .join('')
+    expect(log).toMatch(/acquired/)
+    expect(log).toMatch(/released/)
+    noHolder(dir)
+  })
+
+  it('when the channel is truly not running it says so (exit 1), still presses no key and releases the lease', async () => {
+    const idle = createFakeRoku({ scenario: 'channel-not-running' })
+    const port = (await idle.start()).ecpPort
+    try {
+      const dir = fs.mkdtempSync(path.join(proj, 'lnr-'))
+      const r = await bt(['get'], { ROKU_ECP_PORT: String(port) }, dir)
+      expect(r.status).toBe(1)
+      expect(r.stderr).toMatch(/Channel not running/)
+      expect(idle.keypresses).toEqual([])
+      noHolder(dir)
+    } finally {
+      await idle.stop()
+    }
+  })
+
   it('exit 3 when the app publishes nothing, and the lease is released', async () => {
     const dir = fs.mkdtempSync(path.join(proj, 'l3-'))
     const env = { ROKU_ECP_PORT: String(bareEcpPort) }

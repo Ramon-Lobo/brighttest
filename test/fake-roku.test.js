@@ -96,6 +96,7 @@ const SCENARIO_NAMES = [
   'system-dialog-root',
   'launch-404-after-sideload',
   'sgnodes-fails',
+  'channel-not-running',
   'sgnodes-hangs',
   'halted-app',
   'installer-page',
@@ -257,6 +258,13 @@ describe('fake-roku scenarios (one smoke test each)', () => {
     expect((await post(a, '/launch/dev')).status).toBe(404)
     expect((await post(a, '/launch/dev')).status).toBe(404)
     expect((await post(a, '/launch/dev')).status).toBe(200)
+  })
+
+  it('channel-not-running: sgnodes answers FAILED with the not-running error', async () => {
+    const { a } = await boot('channel-not-running')
+    const t = await (await ecp(a, '/query/sgnodes/all')).text()
+    expect(t).toContain('<status>FAILED</status>')
+    expect(t).toContain('<error>Channel not running: active UI</error>')
   })
 
   it('sgnodes-fails', async () => {

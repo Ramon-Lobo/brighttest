@@ -134,6 +134,7 @@ function sgnodesNode(root, id) {
   return XML + `<sgnodes>\n\t<status>OK</status>\n\t<Nodes_Nodes node-id="${esc(id)}" node-count="2">\n\t\t<Default extends="Node" />\n\t\t<${hit.type}${attrs} />\n\t</Nodes_Nodes>\n</sgnodes>\n`;
 }
 
+const sgnodesNotRunning = () => XML + '<sgnodes>\n\t<status>FAILED</status>\n\t<error>Channel not running: active UI</error>\n</sgnodes>\n';
 const sgnodesFailed = () => XML + '<sgnodes>\n\t<status>FAILED</status>\n</sgnodes>\n';
 
 function appUi(root, dialog) {
@@ -227,6 +228,6 @@ const DEBUG_CRASH = [
 
 module.exports = {
   SERIAL, DEVICE_ID, IP, deviceInfo, activeApp, apps, buildTree, sgnodesAll, sgnodesRoots, sgnodesNode,
-  sgnodesFailed, appUi, installPage, SGPERF_REPORT, CHANPERF, CONSOLE_BANNER, consoleBanner, rooibosTranscript, DEBUG_HISTORY, DEBUG_CRASH,
+  sgnodesFailed, sgnodesNotRunning, appUi, installPage, SGPERF_REPORT, CHANPERF, CONSOLE_BANNER, consoleBanner, rooibosTranscript, DEBUG_HISTORY, DEBUG_CRASH,
   perfFailed, chanperfOk, r2d2Ok, frameRateOk,
 };
