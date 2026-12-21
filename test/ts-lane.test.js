@@ -8,6 +8,7 @@ const SAMPLES = path.join(import.meta.dirname, 'fixtures', 'jest-results')
 const sample = (n) => fs.readFileSync(path.join(SAMPLES, n), 'utf8')
 
 let tmp
+const mkTmp = () => fs.mkdtempSync(path.join(tmp, 'j-'))
 beforeEach(() => {
   tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-ts-unit-'))
   lane._resetNodeWarning()
@@ -317,5 +318,64 @@ describe('run', () => {
     const b = await go(q, {}, {}, { timeoutSec: 'x' })
     expect(b.code).toBe(2)
     expect(b.err).toContain('ts.timeoutSec')
+  })
+})
+
+describe('appendJunitSuite', () => {
+  const SUITE = '  <testsuite name="brighttest.ts" tests="1" failures="0">\n  </testsuite>\n'
+  const BS =
+    '<?xml version="1.0" encoding="UTF-8"?>\n<testsuites>\n  <testsuite name="brighttest" tests="2" failures="0">\n  </testsuite>\n</testsuites>\n'
+  it('adds the suite after the existing one and leaves that suite as it was', () => {
+    const f = path.join(mkTmp(), 'j.xml')
+    fs.writeFileSync(f, BS)
+    expect(lane.appendJunitSuite(f, SUITE)).toBeNull()
+    const text = fs.readFileSync(f, 'utf8')
+    expect(text.startsWith(BS.slice(0, BS.indexOf('</testsuites>')))).toBe(true)
+    expect(text.indexOf('name="brighttest"')).toBeLessThan(text.indexOf('name="brighttest.ts"'))
+    expect(text.endsWith('</testsuites>\n')).toBe(true)
+    expect(text.match(/<testsuite /g)).toHaveLength(2)
+  })
+  it('writes a document with just the suite when the file is missing, making its folder', () => {
+    const f = path.join(mkTmp(), 'new', 'j.xml')
+    expect(lane.appendJunitSuite(f, SUITE)).toBeNull()
+    expect(fs.readFileSync(f, 'utf8')).toBe(
+      `<?xml version="1.0" encoding="UTF-8"?>\n<testsuites>\n${SUITE}</testsuites>\n`,
+    )
+  })
+  it('refuses a file that is not a JUnit document and leaves it alone', () => {
+    const f = path.join(mkTmp(), 'j.xml')
+    fs.writeFileSync(f, 'not xml')
+    expect(lane.appendJunitSuite(f, SUITE)).toContain('no </testsuites>')
+    expect(fs.readFileSync(f, 'utf8')).toBe('not xml')
+  })
+  it('reports an unreadable file instead of throwing', () => {
+    const d = mkTmp() // a folder where the file should be
+    expect(typeof lane.appendJunitSuite(d, SUITE)).toBe('string')
+  })
+})
+
+describe('defaults and error paths', () => {
+  it('runJest and run use the real stderr when no deps are given, and report a missing project as exit 2', async () => {
+    const p = project({ listJest: false })
+    const written = []
+    vi.spyOn(process.stderr, 'write').mockImplementation((x) => (written.push(String(x)), true))
+    await expect(lane.runJest(p.cfg(), { cwd: p.app })).rejects.toThrow(/no TypeScript project found/)
+    expect(await lane.run(p.cfg(), { cwd: p.app })).toBe(2)
+    expect(written.join('')).toContain('[brighttest ts] no TypeScript project found')
+  })
+
+  it('treats a rootDir that is not a folder as "not a project" instead of throwing', () => {
+    const f = path.join(tmp, 'afile')
+    fs.writeFileSync(f, '')
+    const cfg = { rootDir: f }
+    expect(() => lane.resolveProjectDir(cfg, { projectDir: null }, tmp)).toThrow(/no TypeScript project found/)
+  })
+
+  it('rethrows an error that is not a setup error', async () => {
+    const p = project()
+    const spawn = () => {
+      throw new RangeError('boom')
+    }
+    await expect(lane.run(p.cfg(), { cwd: p.app }, { spawn, err: () => {} })).rejects.toThrow('boom')
   })
 })

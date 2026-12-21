@@ -1,21 +1,10 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import fs from 'node:fs'
-import os from 'node:os'
-import path from 'node:path'
 import combined from '../lib/ts-combined.js'
-import lane from '../lib/ts-lane.js'
 import cli from '../bin/cli.js'
 import args from '../lib/cli-args.js'
 
-const tmps = []
-const tmp = () => {
-  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-tsc-'))
-  tmps.push(d)
-  return d
-}
 afterEach(() => {
   vi.restoreAllMocks()
-  while (tmps.length) fs.rmSync(tmps.pop(), { recursive: true, force: true })
 })
 
 describe('tsFlagConflict', () => {
@@ -99,36 +88,13 @@ describe('runTsAfter', () => {
   })
 })
 
-describe('appendJunitSuite', () => {
-  const SUITE = '  <testsuite name="brighttest.ts" tests="1" failures="0">\n  </testsuite>\n'
-  const BS =
-    '<?xml version="1.0" encoding="UTF-8"?>\n<testsuites>\n  <testsuite name="brighttest" tests="2" failures="0">\n  </testsuite>\n</testsuites>\n'
-  it('adds the suite after the existing one and leaves that suite as it was', () => {
-    const f = path.join(tmp(), 'j.xml')
-    fs.writeFileSync(f, BS)
-    expect(lane.appendJunitSuite(f, SUITE)).toBeNull()
-    const text = fs.readFileSync(f, 'utf8')
-    expect(text.startsWith(BS.slice(0, BS.indexOf('</testsuites>')))).toBe(true)
-    expect(text.indexOf('name="brighttest"')).toBeLessThan(text.indexOf('name="brighttest.ts"'))
-    expect(text.endsWith('</testsuites>\n')).toBe(true)
-    expect(text.match(/<testsuite /g)).toHaveLength(2)
-  })
-  it('writes a document with just the suite when the file is missing, making its folder', () => {
-    const f = path.join(tmp(), 'new', 'j.xml')
-    expect(lane.appendJunitSuite(f, SUITE)).toBeNull()
-    expect(fs.readFileSync(f, 'utf8')).toBe(
-      `<?xml version="1.0" encoding="UTF-8"?>\n<testsuites>\n${SUITE}</testsuites>\n`,
-    )
-  })
-  it('refuses a file that is not a JUnit document and leaves it alone', () => {
-    const f = path.join(tmp(), 'j.xml')
-    fs.writeFileSync(f, 'not xml')
-    expect(lane.appendJunitSuite(f, SUITE)).toContain('no </testsuites>')
-    expect(fs.readFileSync(f, 'utf8')).toBe('not xml')
-  })
-  it('reports an unreadable file instead of throwing', () => {
-    const d = tmp() // a folder where the file should be
-    expect(typeof lane.appendJunitSuite(d, SUITE)).toBe('string')
+describe('runTsAfter defaults', () => {
+  it('writes the blank line to stdout when no writer is given', async () => {
+    const written = []
+    vi.spyOn(process.stdout, 'write').mockImplementation((x) => (written.push(String(x)), true))
+    const code = await combined.runTsAfter({}, { ts: true }, 0, { run: async () => 0 })
+    expect(code).toBe(0)
+    expect(written).toEqual(['\n'])
   })
 })
 
