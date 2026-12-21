@@ -2,7 +2,7 @@
   "schema": 1,
   "releases": [
     {
-      "version": "0.10.0",
+      "version": "0.10.1",
       "pages": [
         "architecture",
         "changelog",
@@ -61,7 +61,7 @@
       ]
     },
     {
-      "version": "0.10.1",
+      "version": "0.10.2",
       "pages": [
         "architecture",
         "changelog",
@@ -93,6 +93,7 @@
         "guide/net-faults",
         "guide/network-recipe",
         "guide/reporting-issues",
+        "guide/rsg-2-0",
         "guide/store-fixtures",
         "guide/studio",
         "guide/troubleshooting",

@@ -5,6 +5,8 @@ Versions follow semver; while on 0.x, a minor release may contain breaking chang
 
 ## Unreleased {#unreleased}
 
+## v0.10.2 - 2026-12-21 {#v0-10-2}
+
 ### Improvements
 - **State commands keep the running app:** a bare `brighttest state get`, `state set` or `state snapshot` takes its own short lease but presses no Home (only `device with` and `e2e run` do), so it reads or changes an app that is already running. When no app is running, `state get` exits `1` with the device's `Channel not running` message. This was already the behavior; it is now documented and pinned by tests.
 - **RSG 2.0 (TypeScript SDK):** new page [RSG 2.0 (TypeScript SDK) and brighttest](/guide/rsg-2-0) on what brighttest covers (the BrightScript half; the headless engine does not run TypeScript). `brighttest assess` reports `project.rsg2` for a project with `rsg_version=2.0`, a `roku-config.*` file or an `@roku-sdk/*` dependency, and warns on an absent, older than 1.3 or unknown `rsg_version`. A headless or cross-check run on such a project prints one note that TypeScript components are not executed; exit codes are unchanged.
@@ -19,6 +21,8 @@ Versions follow semver; while on 0.x, a minor release may contain breaking chang
 - **CLI:** a `testsFilePattern` that matches no `.bs`/`.brs` file now prints one line (`brighttest: <message>`) and exits 2 instead of an uncaught exception with a stack trace and exit 1; `brighttest --help` now says that `testsFilePattern` selects the spec files for every lane, as a glob relative to `rootDir` or an absolute path. Fixes #833.
 - **Device lanes:** `--device` and `--cross-check` now pass the dev password to the Rooibos child through its environment (`ROKU_PASSWORD`) instead of a `--password=` argument, so it no longer shows in the process list of the machine. The password sources are unchanged (`--password`, `ip:pw`, `ROKU_PASSWORD`, the cache).
 - **Engines:** an old engine copy in a parent `node_modules` (for example in your home folder) no longer replaces brighttest's pinned engine without a word. The engine search order is unchanged, so a project can still pin its own engine, but a run that uses a copy outside brighttest's own install now prints its folder on a second line after `engine:`. When that copy's version also differs from the one brighttest depends on, one warning names both versions and how to remove the copy. `brighttest doctor --engines` reports the same warning. Exit codes are unchanged. See [Engines](/guide/engines#a-stale-engine-copy-outside-brighttest).
+
+[Full diff](https://github.com/Ramon-Lobo/brighttest/compare/v0.10.1...v0.10.2)
 
 ## v0.10.1 - 2026-12-10 {#v0-10-1}
 
