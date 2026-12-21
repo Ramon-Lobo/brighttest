@@ -51,6 +51,7 @@ feature; nothing on this page is a claim of device verification.
 | `--coverage` | Headless coverage run |
 | `--cross-check` | Headless vs device diff |
 | `--no-sgnode` | Skip `@SGNode` suites |
+| `--ts-host` | **Experimental.** Headless only: run the built RSG 2.0 TypeScript bundle (manifest `ts_path`) in the engine next to the BrightScript app, on the scene lane. Exits 2 with `--device`, `--cross-check`, `--no-sgnode` or `--shards`. See [RSG 2.0](./rsg-2-0.md#running-the-typescript-bundle-headless-experimental) |
 | `--host <ip>` (also `ip:pw`) | Device IP. Else `ROKU_HOST`, a project `.env`, then the device cache. Device commands take the cached device only when exactly one is cached; with several, pass `--host` or run `brighttest setup`. `doctor` is the exception: it warns and uses the last one |
 | `--password <pw>` (`--pass`) | Dev password. Else `ROKU_PASSWORD`, the device cache |
 | `--lcov [path]` | Write LCOV (default `coverage/lcov.info`); headless `--coverage` and device lanes |

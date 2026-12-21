@@ -38,6 +38,7 @@ brighttest --cross-check --host <ip> --password <pw>   headless plus device, dif
 | `-d`, `--device` | Run on a Roku (deploy, run Rooibos, report coverage) |
 | `--device any` (`--device=any`, `-d any`) | First free device of `deviceLease.pool`, FIFO; `--host` wins ([pool](/guide/device-lease#a-pool-of-devices-device-any)) |
 | `--coverage` / `--cross-check` / `--no-sgnode` | Headless coverage / headless vs device diff / skip `@SGNode` |
+| `--ts-host` | Experimental, headless only: run the built RSG 2.0 TypeScript bundle next to the BrightScript app (exits 2 with `--device`, `--cross-check`, `--no-sgnode` or `--shards`) |
 | `--host <ip>` (or `ip:pw`) | Else `ROKU_HOST`, project `.env`, device cache. Several cached and none chosen is an error, not a guess |
 | `--password <pw>` (`--pass`) | Else `ROKU_PASSWORD`, the cache |
 | `--lcov [path]` | LCOV (default `coverage/lcov.info`); `--coverage` and device lanes |

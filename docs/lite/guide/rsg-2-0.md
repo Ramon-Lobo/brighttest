@@ -25,8 +25,8 @@ Sources read 2026-12-17: `gitlab.com/rokudev/rsg-sdk` (2.20.0) and `developer.ro
 
 ## What brighttest covers today
 
-brighttest covers the **BrightScript half**. The headless engine does **not** run TypeScript, TSX or Hermes, so
-TypeScript components are never executed there. How a headless BrightScript scene behaves when it creates an anchor
+brighttest covers the **BrightScript half**. The headless engine does **not** run TypeScript, TSX or Hermes by default, so
+TypeScript components are not executed there unless you opt in with the experimental `--ts-host` (below). How a headless BrightScript scene behaves when it creates an anchor
 node is **Unknown**.
 
 - Headless, Rooibos, coverage and instrumentation cover your BrightScript source only.
@@ -37,6 +37,20 @@ node is **Unknown**.
 
 A headless or cross-check run that sees `rsg_version=2.0`, a `roku-config.*` file or an `@roku-sdk/*` dependency prints
 one note that TypeScript is not executed. The exit code does not change.
+
+## Running the TypeScript bundle headless (experimental)
+
+`brighttest --ts-host` runs the **built** bundle (manifest `ts_path`; looked up in the project, then `dist-build/bundle/`
+and `dist-build/pkg-dir/`) in the headless engine, on the scene lane, so a BrightScript spec can test the seam. Off by
+default. **Experimental**: built on the frozen Tree Manipulation v1 interfaces, not checked on a device.
+
+- The bundle runs in a worker and a `vm` context with only the `roku` global, `eval` off, 5 seconds to load.
+- Declared anchor components exist from XML and `createChild`; input fields go to the bundle, output fields and tree
+  edits come back, and the next BrightScript statement already sees them. No answer in 10 seconds is `BT-RSG2-TS-TIMEOUT`.
+- Fails closed: a missing `roku.*` member such as `roku.crypto` (`BT-RSG2-UNSUPPORTED`), an undeclared output field, no `roku.Setup.initApiObject` call, or a
+  base other than `Group` or `Node` prints `[brighttest] ts-host error (CODE)` and the run exits 1.
+- Not covered yet: timers, `fetch`, the transaction error callback, telling the bundle when an anchor is removed.
+  Cannot be combined with `--shards`, `--device`, `--cross-check` or `--no-sgnode` (exit 2).
 
 ## What is planned
 
