@@ -194,7 +194,7 @@ describe('tm-adapter', () => {
     expect(() => b.insertBefore(p, p, c)).toThrow(/descendant|itself/)
   })
 
-  test('engine access is not wired in this slice: the facade fails closed', () => {
-    expect(() => loadSgFacade()).toThrow(/not implemented/)
+  test('the facade refuses to load without an engine path', () => {
+    expect(() => loadSgFacade()).toThrow(/absolute path/)
   })
 })
