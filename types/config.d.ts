@@ -87,6 +87,8 @@ export interface BrighttestConfig {
   deviceInfo?: DeviceInfoConfig;
   /** End-to-end settings. `screens`: the screen map library, a directory or `.screen.json` file or a list of them, relative to the project root. No default. */
   e2e?: { screens?: string | string[]; [key: string]: unknown };
+  /** TypeScript (Jest) lane, `brighttest ts`: the project's own Jest is spawned as a child process. See docs/guide/rsg-2-0.md. */
+  ts?: { projectDir?: string; node?: string; command?: string[]; jestConfig?: string; args?: string[]; timeoutSec?: number; device?: { jestConfig?: string } };
   studio?: { feed?: { device?: string; fps: number; width: number; quality: number }; feedWarning?: string; [key: string]: unknown };
   instrumentExclude?: string[];
   [key: string]: unknown;

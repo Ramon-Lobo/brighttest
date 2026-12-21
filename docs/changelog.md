@@ -6,6 +6,7 @@ Versions follow semver; while on 0.x, a minor release may contain breaking chang
 ## Unreleased {#unreleased}
 
 ### Improvements
+- **RSG 2.0, `brighttest ts`:** runs the project's own Jest (TypeScript components) as a child process on the project's Node and reports it in brighttest's format: a summary, an optional JUnit file with one `brighttest.ts` suite (`--junit`), and with `--coverage` a separate "Coverage: TypeScript" table and LCOV file (`--ts-lcov`, default `coverage/ts/lcov.info`), never combined with BrightScript coverage. Results come from Jest's `--json --outputFile` file; it fails closed (exit 1) on a failed test, a suite that failed to run, a missing or unreadable results file or no tests, and exits 3 when coverage was asked for and Jest wrote no `lcov.info`. New config block `ts`. Without the subcommand nothing changes. See [CLI reference](/guide/cli-reference#brighttest-ts).
 - **RSG 2.0, experimental `--ts-host`:** opt-in headless flag that runs the built TypeScript bundle (manifest `ts_path`) next to the BrightScript app, so a spec can write an anchor node's input fields and read the bundle's output fields and tree edits. Scene lane only; fails closed with `BT-RSG2-UNSUPPORTED` for a `roku.*` member it does not provide; not checked on a device. Off by default, nothing changes without it. See [RSG 2.0](/guide/rsg-2-0#running-the-typescript-bundle-headless-experimental).
 
 ## v0.10.2 - 2026-12-21 {#v0-10-2}

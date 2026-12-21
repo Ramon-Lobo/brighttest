@@ -65,6 +65,19 @@
       },
       "description": "End-to-end settings."
     },
+    "ts": {
+      "type": "object",
+      "properties": {
+        "projectDir": { "type": "string", "description": "Folder with the project's package.json and Jest. Default: rootDir or its parent, whichever lists jest or holds a roku-config file." },
+        "node": { "type": "string", "description": "The Node that runs Jest (default: node on PATH)." },
+        "command": { "type": "array", "items": { "type": "string" }, "description": "Replaces the whole Jest command, for example [\"pnpm\", \"exec\", \"jest\"]." },
+        "jestConfig": { "type": "string", "description": "Passed to Jest as --config." },
+        "args": { "type": "array", "items": { "type": "string" }, "description": "Extra Jest arguments." },
+        "timeoutSec": { "type": "integer", "description": "Kill Jest after this many seconds, at least 1 (default 600)." },
+        "device": { "type": "object", "properties": { "jestConfig": { "type": "string" } }, "description": "Reserved for device suites." }
+      },
+      "description": "TypeScript (Jest) lane: `brighttest ts` runs the project's own Jest."
+    },
     "studio": { "$ref": "#/$defs/StudioConfig" },
     "instrumentExclude": {
       "type": "array",

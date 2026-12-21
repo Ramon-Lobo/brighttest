@@ -149,6 +149,45 @@ function parseDoctorArgs(rest) {
   return doctorFlags(rest).o
 }
 
+// `brighttest ts [--coverage] [--junit <f>] [--ts-lcov <f>] [-- <jest args>]`: run the project's own Jest (TypeScript lane).
+const TS_HELP = `
+brighttest ts — run the project's own Jest (TypeScript components) and report the results
+
+Usage: brighttest ts [--coverage] [--junit <file>] [--ts-lcov <file>] [--timeout <sec>] [--config <brighttest.json>] [-- <jest args>]
+
+  Spawns the project's Jest as a child process (never imported) on the project's Node, from the project folder, with
+  --json --outputFile added; results come from that file and Jest's exit code. Fails closed: a failed test, a suite that
+  failed to run, a missing or unreadable results file, no tests (unless --passWithNoTests is passed to Jest) or a
+  non-zero Jest exit all give exit 1.
+
+  --coverage        Also pass --coverage and write Jest's lcov.info to --ts-lcov; prints a "Coverage: TypeScript" table
+                    (its own total; it is never combined with the BrightScript table). The Jest config must write lcov.
+  --ts-lcov <file>  Where to write the TypeScript LCOV (default coverage/ts/lcov.info)
+  --junit <file>    Write a JUnit XML file with one <testsuite name="brighttest.ts">
+  --timeout <sec>   Kill Jest after this many seconds (config: ts.timeoutSec, default 600)
+  -- <jest args>     Everything after -- goes to Jest unchanged
+
+Config (brighttest.json "ts", all optional): projectDir, node, command (replaces the whole Jest command), jestConfig,
+args, timeoutSec. Without projectDir the folder is rootDir or its parent, whichever lists jest or has a roku-config file.
+Exit codes: 0 pass, 1 any failure, 2 usage or setup error (no project, Jest not found, bad config), 3 --coverage and no lcov.info.
+`
+const TS_SPEC = {
+  coverage: { flags: ['--coverage'], type: 'boolean' },
+  junit: { flags: ['--junit'], type: 'string' },
+  tsLcov: { flags: ['--ts-lcov'], type: 'string' },
+  timeout: { flags: ['--timeout'], type: 'int' },
+  config: { flags: ['--config', '-c'], type: 'string' },
+  help: { flags: ['--help', '-h'], type: 'boolean' },
+}
+const TS_DEFAULTS = { coverage: false, junit: null, tsLcov: null, timeout: null, config: null, help: false }
+// Splits at the first `--`: our flags before it, Jest's arguments after it.
+function tsFlags(rest) {
+  const i = rest.indexOf('--')
+  const ours = i < 0 ? rest : rest.slice(0, i)
+  const r = parseWith(TS_SPEC, TS_DEFAULTS, ours, true)
+  return { ...r, jestArgs: i < 0 ? [] : rest.slice(i + 1) }
+}
+
 // `brighttest state get|set|snapshot`: read, change or copy the app's published state, each under a command lease.
 const STATE_HELP = `
 brighttest state get — read the app's published state from a running Roku, masked and capped, then exit
@@ -1387,6 +1426,7 @@ Usage:
   brighttest state snapshot [--out <file.json>]      Copy the app's state layers, masked (see: state --help)
   brighttest setup [--host <ip>] [--write]           Save a Roku as the project's default device (ROKU_HOST in .env)
   brighttest mcp                                     Serve e2e primitives to an AI agent over MCP stdio (see: mcp --help)
+  brighttest ts [--coverage] [-- <jest args>]        Run the project's own Jest (TypeScript tests): own summary, JUnit suite and coverage table (see: ts --help)
   brighttest devices                                 Discover Rokus on the network and cache one's credentials
   brighttest device status|with|unlock|log           Share a device safely: the device lease (see: device --help)
 
@@ -1436,10 +1476,23 @@ matches no .bs/.brs file is an error, exit 2):
     "testsFilePattern": "**/*.spec.bs", "stagingDir": ".brighttest" }
 `
 
+// `brighttest ts`: parse, load the config and run the project's Jest.
+async function runTs(rest) {
+  const { o, errors, jestArgs } = tsFlags(rest)
+  if (o.help) {
+    console.log(TS_HELP)
+    return 0
+  }
+  if (errors.length) return usageErrors('ts', errors)
+  const cfg = loadConfigOrExit(process.cwd(), o.config)
+  return await require('../lib/ts-lane').run(cfg, { ...o, jestArgs })
+}
+
 // Runs one CLI invocation and returns the exit code (a number). It never exits the process itself; an
 // undefined return means a long-running command (studio) keeps the process alive and exits on its own.
 async function run(argv) {
   try {
+    if (argv[0] === 'ts') return await runTs(argv.slice(1)) // kept out of runCommand (its complexity is at the lint ceiling)
     return await runCommand(argv)
   } catch (e) {
     if (e instanceof CommandExit) return e.code

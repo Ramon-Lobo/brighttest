@@ -195,6 +195,7 @@
     "--textContains",
     "--timeout",
     "--ts-host",
+    "--ts-lcov",
     "--update",
     "--uri",
     "--url",
@@ -422,6 +423,7 @@
     "state get",
     "state set",
     "state snapshot",
-    "studio"
+    "studio",
+    "ts"
   ]
 }
