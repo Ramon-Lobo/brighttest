@@ -170,8 +170,9 @@ Usage: brighttest state get [--layer <global|scene|focus>] [--path <dotted.path>
                     --as or --purpose.
   --studio-url <u>  Use that Studio (http://127.0.0.1:<port>, localhost or [::1] only); implies --studio.
 
-  Reads what the app already publishes: no launch, no Home press, no hub, no token. The app must be running an
-  instrumented build. Sensitive keys and instrument.state.redact.paths are masked as <redacted:...>; output is capped
+  Reads what the app already publishes: no launch, no Home press (even though it takes its own short lease), no hub,
+  no token. The app must be running an instrumented build.
+  Sensitive keys and instrument.state.redact.paths are masked as <redacted:...>; output is capped
   at 128 KB (narrow with --layer and --path). Human mode: one header line on stderr, the value as indented JSON on stdout.
   The device is the first of --host, ROKU_HOST, the project .env or the cached device.
   Exit codes: 0 ok, 1 read failed, 2 usage error, 3 state not published (not an instrumented build, or the app
@@ -185,7 +186,7 @@ Usage: brighttest state set --path <dotted.path> (--value <json> | --string <tex
                             [--host <ip>] [--ecp-port <n>] [--wait <dur>] [--as <agent>] [--purpose <text>]
        brighttest state set --ops-file <file|-> [--layer <name>] [--node <id>] [--ack <phase>] [same flags]
 
-  state set CHANGES THE RUNNING APP. It sends one command (set, or registry.write for --layer registry) through an
+  state set CHANGES THE RUNNING APP. Like state get it presses no Home. It sends one command (set, or registry.write for --layer registry) through an
   instrumented build. Nothing is sent until you confirm: run with --dry-run first to see the plan (no device, no lease),
   then confirm at the prompt, or pass --yes (required when there is no terminal).
   --value <json>       Strict JSON: '"premium"', 3, true, '{"a":1}'. Not JSON: use --string.

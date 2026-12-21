@@ -15,9 +15,9 @@ user**.
 | `brighttest --cross-check` | around the device phase only (the headless phase runs without it) |
 | `brighttest e2e run` | per device, around all of that device's flows; presses Home ×2 first |
 | `brighttest e2e inspect` / `e2e record` | for the whole command |
-| `brighttest state get` | one ECP read of the app state (`--wait` defaults to `0`: a busy device exits `75` at once) |
+| `brighttest state get` | one ECP read of the app state; no Home press, so it reads an app that is already running (`--wait` defaults to `0`: a busy device exits `75` at once). With no app running it exits `1` with `Channel not running` and still releases the lease |
 | `brighttest state get --studio`, `brighttest net list --studio` | nothing: they read the lease record and ask the Studio that holds the device (exit `69` when none does, `75` when a non-Studio holder does) |
-| `brighttest state set`, `brighttest state snapshot` | the one command: after the confirmation (or `--yes`), a command lease around its own short-lived hub and the single command (`--wait` defaults to `0`); the purpose is `state set <layer>:<path>` (the path, never the value) |
+| `brighttest state set`, `brighttest state snapshot` | the one command: after the confirmation (or `--yes`), a command lease around its own short-lived hub and the single command (`--wait` defaults to `0`); the purpose is `state set <layer>:<path>` (the path, never the value); no Home press, so the running app stays up |
 | `brighttest net capture` | the whole capture: `--duration` (default `120s`, capped by `sessionMax`) or the wrapped command's lifetime; `--wait` defaults to `0` |
 | `brighttest studio` | while you use it (see [Studio](#studio)) |
 | `brighttest device with -- <cmd>` | around any other command (`curl`, `npx rooibos`, a script) |

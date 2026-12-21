@@ -72,6 +72,8 @@ Active app is `dev`; `keypress/Home` switches to Roku, `launch/dev` switches bac
 Run `--list`. Also: `console-slow` (700 ms per console write), `keypress-home-500` (only
 `keypress/Home` -> 500), `keyup-fails` (`keyup/*` -> 503), `rooibos-pass` / `rooibos-fail` (Rooibos transcript on
 8085 after a successful install, replayed to later connections), `focus-grid`, `installer-500`, `late-node`.
+`channel-not-running`: the active app is the Roku home and every `/query/sgnodes/*` answers `FAILED` with `Channel not running: active UI`.
+
 `sgnodes-fails`: every `/query/sgnodes/*` answers a `FAILED` body; `/query/app-ui` still serves the scenario tree
 (no parent links), so the app-ui fallback source can be exercised.
 `sgnodes-hangs`: every `/query/sgnodes/*` request is accepted and never answered (the client timeout fires);

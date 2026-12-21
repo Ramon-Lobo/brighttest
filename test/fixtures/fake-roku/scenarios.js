@@ -55,6 +55,7 @@ const SCENARIOS = {
   // Interpretation: a system dialog is the top screen/root of the tree.
   'system-dialog-root': { tree: 'dialog-root' },
   'launch-404-after-sideload': { launch404Count: 2 },
+  'channel-not-running': { activeApp: 'roku', sgnodes: 'not-running' },
   'sgnodes-fails': { sgnodes: 'fail' },
   // sgnodes never answers (client timeout), app-ui still works.
   'sgnodes-hangs': { sgnodes: 'hang-sgnodes' },

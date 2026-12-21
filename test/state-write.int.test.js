@@ -148,6 +148,22 @@ describe('state set against a fake agent (real hub, real lease)', () => {
     expect(t.out.join('') + t.err.join('')).not.toContain(SECRET)
     await expectClean(t)
   })
+  it('a bare state set presses no key (no Home hygiene) and still takes and releases the lease', async () => {
+    const t = await boot()
+    const deps = t.mk()
+    let holderDuring = null
+    const real = deps.deviceCommand.acquireForLane
+    deps.acquireForLane = async (a) => {
+      expect(a.hygiene).toBe(false)
+      const got = await real(a)
+      holderDuring = t.holders().length
+      return got
+    }
+    expect(await runSet({ path: 'user.tier', value: '"gold"', yes: true }, {}, deps)).toBe(0)
+    expect(t.stub.keypresses).toEqual([])
+    expect(holderDuring).toBeGreaterThan(0)
+    await expectClean(t)
+  })
   it('a registry write goes out as registry.write; an --ops-file is one set command with all ops', async () => {
     const t = await boot()
     expect(await runSet({ layer: 'registry', path: 'prefs.theme', string: 'dark', yes: true }, {}, t.mk())).toBe(0)
