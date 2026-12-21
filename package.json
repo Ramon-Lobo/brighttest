@@ -31,6 +31,7 @@
     "lib/instrument",
     "lib/lease",
     "lib/mcp",
+    "lib/rsg2-host",
     "lib/skills",
     "lib/spec-api",
     "lib/studio/*.js",
