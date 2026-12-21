@@ -1,0 +1,1 @@
+[brighttest] note: RSG 2.0 project (manifest rsg_version=2.0). brighttest covers the BrightScript half of the project; TypeScript (RSG 2.0) components are not run by the headless engine; run them with Roku's own tools or on a device.
